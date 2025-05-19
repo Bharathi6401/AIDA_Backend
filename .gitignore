@@ -1,0 +1,57 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Django stuff:
+*.log
+*.pot
+*.pyc
+*.sqlite3
+db.sqlite3
+media/
+staticfiles/
+
+# If using environment variables file
+.env
+
+# VS Code settings
+.vscode/
+
+# Docker
+*.env
+docker-compose.override.yml
+
+# Ignore Docker containers and volumes (if you keep them in project folder)
+**/docker-compose.override.yml
+**/docker-compose.override.yml
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+
+# Pytest cache
+.pytest_cache/
+
+# IDEs and editors
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# MacOS
+.DS_Store
+
+# Logs
+*.log
+
+# Coverage reports
+.coverage
+htmlcov/
+
+# mypy type checker
+.mypy_cache/
+
+# PyCharm
+.idea/
+

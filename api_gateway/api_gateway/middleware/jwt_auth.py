@@ -1,0 +1,114 @@
+# api_gateway/middleware/jwt_auth.py
+import jwt
+from django.conf import settings
+from django.http import JsonResponse
+from jwt import PyJWTError, ExpiredSignatureError
+import logging
+from datetime import datetime
+
+logger = logging.getLogger(__name__)
+
+
+class JWTAuthMiddleware:
+    def __init__(self, get_response):
+        self.get_response = get_response
+        self.exempt_paths = [
+            "/api/users/auth/create_user",
+            "/api/users/auth/login_user",
+            "/api/users/auth/refresh_token",
+            "/api/health/",
+            "/admin/",
+            "/docs/",
+        ]
+
+    def __call__(self, request):
+        if self._should_exempt_request(request):
+            return self.get_response(request)
+
+        try:
+            auth_header = request.headers.get("Authorization", "")
+            if not auth_header.startswith("Bearer "):
+                raise ValueError("Missing or invalid Authorization header")
+
+            token = auth_header.split(" ")[1]
+
+            # First decode without verification to check expiration
+            unverified = jwt.decode(token, options={"verify_signature": False})
+
+            # Manually check expiration
+            exp = unverified.get("exp")
+            if not exp:
+                raise ValueError("Token has no expiration claim")
+
+            if datetime.utcnow() > datetime.utcfromtimestamp(exp):
+                raise ExpiredSignatureError("Token has expired")
+
+            # Then verify signature if needed (or trust internal network)
+            if settings.VERIFY_JWT_SIGNATURE:  # Add this to your settings
+                payload = jwt.decode(
+                    token,
+                    settings.SECRET_KEY,
+                    algorithms=["HS256"],
+                    options={"verify_exp": True},  # Double-check expiration
+                )
+            else:
+                payload = unverified
+
+            request.user_info = {
+                "user_id": payload.get("user_id") or payload.get("sub"),
+                "username": payload.get("username")
+                or payload.get("preferred_username"),
+                "roles": payload.get("roles", []),
+                "original_token": token,
+                "expires_at": datetime.utcfromtimestamp(exp).isoformat(),
+            }
+
+        except ExpiredSignatureError as e:
+            return JsonResponse(
+                {"error": "Token expired", "detail": str(e)}, status=401
+            )
+        except (ValueError, PyJWTError) as e:
+            return JsonResponse(
+                {"error": "Authentication failed", "detail": str(e)}, status=401
+            )
+
+        return self.get_response(request)
+
+    def _should_exempt_request(self, request):
+        path = request.path.lower()
+        return (
+            any(path.startswith(exempt.lower()) for exempt in self.exempt_paths)
+            or request.method == "OPTIONS"
+        )
+
+
+class UserContextMiddleware:
+    """
+    Middleware to propagate user context to microservices
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+
+        if hasattr(request, "user_info"):
+            self._add_user_headers(request)
+
+        return response
+
+    def _add_user_headers(self, request):
+        """Add standardized user headers"""
+        user_info = request.user_info
+        headers = {
+            "X-User-ID": user_info["user_id"],
+            "X-Username": user_info["username"],
+            "X-User-Roles": ",".join(user_info["roles"]),
+            "X-Auth-Token": user_info["original_token"],
+            "X-Request-From-Gateway": "true",
+        }
+
+        for key, value in headers.items():
+            meta_key = f"HTTP_{key.replace('-', '_').upper()}"
+            request.META[meta_key] = value
