@@ -13,6 +13,7 @@ def health_check():
 
 SERVICE_MAPPING = {
     "users": os.getenv("USER_SERVICE_URL", "http://user-service:8000"),
+    "dashboards":os.getenv("DASHBOARD_SERVICE_URL","http://dashboard-service:8000")
 }
 
 

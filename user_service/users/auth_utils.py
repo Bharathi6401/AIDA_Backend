@@ -193,43 +193,6 @@ def insert_new_user(cursor, data):
     )
     user_id = cursor.fetchone()[0]
 
-    # username = data.get("username", "guest")
-    # today = datetime.today().strftime("%d%m%Y")
-
-    # folder_path = os.path.join(settings.MEDIA_ROOT, "documents", today, username)
-    # os.makedirs(folder_path, exist_ok=True)
-
-    # for key in ["profile", "certificate", "register", "document"]:
-    #     uploaded_file = files.get(key)
-    #     if uploaded_file:
-    #         extension = os.path.splitext(uploaded_file.name)[1]
-    #         new_file_name = f"{key}{extension}"
-    #         relative_url = f"documents/{today}/{username}/{new_file_name}"
-    #         absolute_path = os.path.join(folder_path, new_file_name)
-
-    #         try:
-    #             with open(absolute_path, "wb+") as destination:
-    #                 for chunk in uploaded_file.chunks():
-    #                     destination.write(chunk)
-
-    #             cursor.execute(
-    #                 """
-    #                 INSERT INTO public.file_manager(
-    #                     user_id, file_name, file_path, file_size, file_type
-    #                 ) VALUES (%s, %s, %s, %s, %s);
-    #                 """,
-    #                 [
-    #                     user_id,
-    #                     new_file_name,
-    #                     relative_url,
-    #                     uploaded_file.size,
-    #                     extension or "application/octet-stream",
-    #                 ],
-    #             )
-
-    #             print(f"Uploaded successfully: {relative_url}", flush=True)
-
-    #         except Exception as e:
-    #             print(f"Failed to upload {key}: {e}", flush=True)
+  
 
     return user_id

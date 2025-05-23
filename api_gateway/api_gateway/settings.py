@@ -7,7 +7,7 @@ SECRET_KEY = os.getenv("SECRET_KEY", "SKYRICH-USER-PLATFORM")
 
 DEBUG = os.getenv("DEBUG", "True") == "True"
 
-ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "*").split(",")
+ALLOWED_HOSTS = ['*']
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -91,7 +91,8 @@ STATIC_URL = "/static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 MICROSERVICES = {
-    "USER_SERVICE": os.getenv("USER_SERVICE_URL", "http://user-service:8001"),
+    "USER_SERVICE": os.getenv("USER_SERVICE_URL", "http://user-service:8000"),
+    "dashboard-service": os.getenv("DASHBOARD_SERVICE_URL", "http://dashboard-service:8000")
 }
 
 LOGGING = {

@@ -19,6 +19,20 @@ services:
       - redis
     restart: always
 
+  dashboard-service:
+    build: ./dashboard_service 
+    volumes:
+      - ~/uploads:/home/uploads 
+    ports:
+      - "8002:8000"
+    expose:
+      - "8000"
+    depends_on:
+      - redis
+    restart: always
+
+
+
   api-gateway:
     build: ./api_gateway
     volumes:
@@ -42,6 +56,7 @@ services:
       - .env
     restart: always
 
+
   celery-beat:
     build: ./user_service
     command: celery -A user_service beat --loglevel=info
@@ -61,3 +76,4 @@ services:
       - "5432:5432"
     restart: always
     command: postgres -c ssl=off
+

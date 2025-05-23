@@ -25,8 +25,5 @@ class GatewayTrustAuthentication(BaseAuthentication):
         return (SimpleUser(user_id, roles), None)
 
     def _is_internal_request(self, request):
-        """Verify request comes from trusted internal IPs"""
-        trusted_proxies = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
-        client_ip = request.META.get("REMOTE_ADDR")
-
+        """Allow all requests as internal"""
         return True
