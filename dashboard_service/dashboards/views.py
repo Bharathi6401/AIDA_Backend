@@ -43,31 +43,37 @@ class RegisterUser(APIView):
             )
 
 
-
 class InsertUser(APIView):
-        def post(self, request):
-            username = request.data.get('username')
-            fullname = request.data.get('fullname')
-            email = request.data.get('email')
-            role = request.data.get('role')
-            gender = request.data.get('gender')
-            raw_password = "user@123"
-            hashed_password = make_password(raw_password)
+    def post(self, request):
+        username = request.data.get("username")
+        fullname = request.data.get("fullname")
+        email = request.data.get("email")
+        role = request.data.get("role")
+        gender = request.data.get("gender")
+        raw_password = "user@123"
+        hashed_password = make_password(raw_password)
 
+        if not all([username, fullname, email]):
+            return Response(
+                {"error": "Required fields are missing"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
-            if not all([username, fullname, email]):
-                return Response({'error': 'Required fields are missing'}, status=status.HTTP_400_BAD_REQUEST)
-            
-
-            try:
-                with connection.cursor() as cursor:
-                    cursor.execute("""
-                    INSERT INTO users (username, fullname, email, password, role, gender)
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO public.users (username, fullname, email, password, role, gender)
                     VALUES (%s, %s, %s, %s, %s, %s)
-                """, [username, fullname, email, hashed_password, role, gender])
-                return Response({'message': 'User inserted successfully'}, status=status.HTTP_201_CREATED)
-            except Exception as e:
-                return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+                    """,
+                    [username, fullname, email, hashed_password, role, gender],
+                )
 
-
-
+            return Response(
+                {"message": "User inserted successfully"},
+                status=status.HTTP_201_CREATED,
+            )
+        except Exception as e:
+            return Response(
+                {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

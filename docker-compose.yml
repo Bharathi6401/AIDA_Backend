@@ -25,6 +25,8 @@ services:
       - ~/uploads:/home/uploads 
     ports:
       - "8002:8000"
+    env_file:
+    - .env
     expose:
       - "8000"
     depends_on:
