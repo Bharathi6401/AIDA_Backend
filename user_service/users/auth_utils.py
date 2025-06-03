@@ -6,6 +6,10 @@ from django.conf import settings
 from datetime import datetime
 from django.core.files.storage import default_storage
 from django.core.files.base import ContentFile
+import logging
+
+logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.DEBUG)
 
 
 def dictfetchone(cursor):
@@ -125,17 +129,17 @@ def find_URL_by_user(user_id):
         if not userData:
             return None
 
-        cursor.execute(
-            """
-            SELECT UL.id, UL.screenurl, UL.screenname
-            FROM urlmaster AS UL
-            INNER JOIN user_url_mapping AS UUM ON UL.id = UUM.url_id
-            WHERE UUM.userType = %s
-            ORDER BY UL.id ASC
-            """,
-            [userData["usertype"]],
-        )
-        userURL = dictfetchall(cursor)
+        # cursor.execute(
+        #     """
+        #     SELECT UL.id, UL.screenurl, UL.screenname
+        #     FROM urlmaster AS UL
+        #     INNER JOIN user_url_mapping AS UUM ON UL.id = UUM.url_id
+        #     WHERE UUM.userType = %s
+        #     ORDER BY UL.id ASC
+        #     """,
+        #     [userData["usertype"]],
+        # )
+        # userURL = dictfetchall(cursor)
 
         cursor.execute(
             """
@@ -148,9 +152,9 @@ def find_URL_by_user(user_id):
             [userData["usertype"]],
         )
         baseURL = dictfetchall(cursor)
-
-        if userURL and baseURL:
-            return userData, userURL, baseURL
+        logger.info(baseURL, "lkkkkkkkkkkkkkkkkkkkkkkk")
+        if baseURL:
+            return userData, baseURL
         else:
             return None
 
@@ -167,32 +171,36 @@ def check_user_exists(cursor, username, email):
 
 
 def insert_new_user(cursor, data):
-    fullname_parts = data["fullname"].split()
-    print(hash_password(data["password"]), flush=True)
-    firstname = fullname_parts[0]
-    lastname = " ".join(fullname_parts[1:]) if len(fullname_parts) > 1 else ""
+    logger.info(hash_password(data.get("password")))
 
     cursor.execute(
         """
-        INSERT INTO users_mst (
-            username, firstname, lastname, gender,
-            email, userRole, password, location
-        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-        RETURNING id
-        """,
+    INSERT INTO users_mst (
+        username, gender, email, usertype, password,
+        designation, state, address, employee_id,
+        employment_type, plant, plant_location, contact, line,role
+    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+    RETURNING id
+    """,
         [
-            data["username"],
-            firstname,
-            lastname,
-            data.get("gender", ""),
-            data["email"],
-            data.get("role", ""),
-            hash_password(data["password"]),
-            data.get("location", ""),
+            data.get("username"),
+            data.get("gender"),
+            data.get("email"),
+            data.get("usertype"),
+            hash_password(data.get("password")),
+            data.get("designation"),
+            data.get("state"),
+            data.get("address"),
+            data.get("employee_id"),
+            data.get("employment_type"),
+            data.get("plant"),
+            data.get("plant_location"),
+            data.get("contact"),
+            data.get("line"),
+            data.get("role"),
         ],
     )
+
     user_id = cursor.fetchone()[0]
-
-  
-
+    logger.info(user_id,'jjjjjjjjjjjj')
     return user_id

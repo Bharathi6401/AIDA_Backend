@@ -6,16 +6,34 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser
+import logging
+
+logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.DEBUG)
 
 
 class RegisterUser(APIView):
-    parser_classes = [MultiPartParser, FormParser]
-
     def post(self, request):
         try:
             data = request.data
-
-            required_fields = ["username", "email", "password", "fullname"]
+            logger.info(data)
+            required_fields = [
+                "username",
+                "password",
+                "usertype",
+                "designation",
+                "gender",
+                "state",
+                "address",
+                "employee_id",
+                "employment_type",
+                "plant",
+                "plant_location",
+                "email",
+                "contact",
+                "line",
+                "role"
+            ]
             if not all(field in data for field in required_fields):
                 return Response(
                     {"error": "Missing required fields"},
@@ -25,14 +43,14 @@ class RegisterUser(APIView):
             with connection.cursor() as cursor:
                 cursor.execute("SET search_path TO public")
 
-                if check_user_exists(cursor, data["username"], data["email"]):
+                if check_user_exists(cursor, data.get("username"), data.get("email")):
                     return Response(
                         {"error": "User already exists"},
                         status=status.HTTP_409_CONFLICT,
                     )
 
                 user_id = insert_new_user(cursor, data)
-
+                logger.info(user_id,'kkkkkkkkkkkkkk')
             return Response(
                 {"status": True, "user_id": user_id}, status=status.HTTP_201_CREATED
             )
@@ -67,9 +85,9 @@ class LoginUser(APIView):
             user = RawSQLUser(user_id, hashed_password)
 
             refresh = RefreshToken.for_user(user)
-
-            userData, userURL, baseURL = find_URL_by_user(user_id)
-            if not userData or not userURL or not baseURL:
+            userData, baseURL = find_URL_by_user(user_id)
+            logger.info(userData, baseURL,'llllll')
+            if not userData or not baseURL:
                 return Response(
                     {"error": "User data or URL not found"},
                     status=status.HTTP_404_NOT_FOUND,
@@ -88,7 +106,6 @@ class LoginUser(APIView):
                     "accessToken": str(refresh.access_token),
                     "refreshToken": str(refresh),
                     "userData": userData,
-                    "userURL": userURL,
                     "baseURL": baseURL,
                 },
                 status=status.HTTP_200_OK,

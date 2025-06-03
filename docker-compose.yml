@@ -8,7 +8,10 @@ services:
   user-service:
     build: ./user_service
     volumes:
+      - ./user_service:/app
       - ~/uploads:/home/uploads
+    working_dir: /app
+    command: python manage.py runserver 0.0.0.0:8000
     ports:
       - "8001:8000"
     env_file:
@@ -22,7 +25,10 @@ services:
   dashboard-service:
     build: ./dashboard_service 
     volumes:
-      - ~/uploads:/home/uploads 
+      - ./dashboard_service:/app
+      - ~/uploads:/home/uploads
+    working_dir: /app
+    command: python manage.py runserver 0.0.0.0:8000
     ports:
       - "8002:8000"
     env_file:
@@ -39,6 +45,8 @@ services:
     build: ./api_gateway
     volumes:
       - ./api_gateway:/app
+    working_dir: /app
+    command: python manage.py runserver 0.0.0.0:8000
     ports:
       - "8000:8000"
     env_file:

@@ -12,6 +12,7 @@ ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "*").split(",")
 MEDIA_URL = "/skyrich_platform/"
 MEDIA_ROOT = os.getenv("DJANGO_MEDIA_ROOT", "/home/uploads")
 
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
