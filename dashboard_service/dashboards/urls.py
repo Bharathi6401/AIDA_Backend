@@ -17,11 +17,13 @@ Including another URLconf
 
 from django.urls import path
 from . import views
+from .views import UserListView, UserCreateView
 
 urlpatterns = [
-   
-    path('register', views.RegisterUser.as_view(), name='register'), 
     path('insert',views.InsertUser.as_view(),name='insert'),
+    path('newuser/', UserListView.as_view()),
+    path('insertuser/', UserCreateView.as_view()),
+    path('updateuser/<int:pk>/', UserCreateView.as_view())  
 ]
 
 

@@ -50,7 +50,7 @@ def forward_request(service_name: str, path: str, request):
         )
 
         if response.headers.get("content-type") == "application/json":
-            return JsonResponse(response.json(), status=response.status_code)
+            return JsonResponse(response.json(), status=response.status_code, safe=False)
         else:
             return JsonResponse(
                 {"content": response.text}, status=response.status_code, safe=False
