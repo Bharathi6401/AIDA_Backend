@@ -170,6 +170,7 @@ def check_user_exists(cursor, username, email):
     return cursor.fetchone() is not None
 
 
+
 def insert_new_user(cursor, data):
     logger.info(hash_password(data.get("password")))
 
