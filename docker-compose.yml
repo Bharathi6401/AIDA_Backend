@@ -52,6 +52,7 @@ services:
     env_file:
       - .env
     depends_on:
+    
       - user-service
     restart: always
 

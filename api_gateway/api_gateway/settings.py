@@ -1,6 +1,15 @@
 import os
 from pathlib import Path
 
+
+
+
+# HOME_DIR = os. path. expanduser("~")
+
+MEDIA_URL = '/media/'
+MEDIA_ROOT = os.getenv('DJANGO_MEDIA_ROOT', '/home/uploads')
+# MEDIA_ROOT = os.path.join(HOME_DIR, 'media') 
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv("SECRET_KEY", "SKYRICH-USER-PLATFORM")

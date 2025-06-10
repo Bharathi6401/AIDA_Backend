@@ -18,13 +18,23 @@ Including another URLconf
 from django.urls import path
 from . import views
 from .views import UserListView, UserCreateView
+from .asset import ModelMasterView, ModelMasterUploadView
+from django.conf import settings
+from django.conf.urls.static import static
 
 urlpatterns = [
     path('insert',views.InsertUser.as_view(),name='insert'),
     path('newuser/', UserListView.as_view()),
     path('insertuser/', UserCreateView.as_view()),
-    path('updateuser/<int:pk>/', UserCreateView.as_view())  
+    path('updateuser/<int:pk>/', UserCreateView.as_view()),
+
+    path('getmodel/', ModelMasterView.as_view(), name='assets-list'),
+    path('uploadmodel/',ModelMasterUploadView.as_view(), name='upload-model' ),
+    path('updatemodel/<int:id>/', ModelMasterUploadView.as_view(), name='update-model')
+
 ]
 
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
 
