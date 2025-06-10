@@ -25,10 +25,13 @@ def api_router(request, service_name: str, path: str):
 
 
 def forward_request(service_name: str, path: str, request):
+    """Helper to forward requests to services"""
     if service_name not in SERVICE_MAPPING:
         return JsonResponse({"error": "Service not found"}, status=404)
 
     service_url = SERVICE_MAPPING[service_name]
+    if path.startswith("api/"):
+        path = path[4:]
 
     try:
         headers = {
@@ -39,7 +42,7 @@ def forward_request(service_name: str, path: str, request):
 
         response = requests.request(
             method=request.method,
-            url=f"{service_url}/api/{path}",  # Note: always prefix with /api/
+            url=f"{service_url}/{path}",
             headers=headers,
             params=request.GET,
             data=request.body,
@@ -57,6 +60,7 @@ def forward_request(service_name: str, path: str, request):
         return JsonResponse({"error": "Service timeout"}, status=504)
     except requests.exceptions.RequestException as e:
         return JsonResponse({"error": f"Service unavailable: {str(e)}"}, status=503)
+
 
 urlpatterns = [
     path("api/", api.urls),
