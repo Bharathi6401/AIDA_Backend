@@ -36,10 +36,10 @@ class InsertUser(APIView):
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
-                    INSERT INTO insert_user (username, fullname, email, password, gender)
+                    INSERT INTO insert_user (username, fullname, email, password, role, gender)
                     VALUES (%s, %s, %s, %s, %s, %s)
                 """,
-                    [username, fullname, email, hashed_password, gender],
+                    [username, fullname, email, hashed_password, role, gender],
                 )
             return Response(
                 {"message": "User inserted successfully"},
@@ -50,22 +50,38 @@ class InsertUser(APIView):
                 {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
-def dictfetchall(cursor):
-    columns = [col[0] for col in cursor.description]
-    return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
 # Retrive data
 class UserListView(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT id, username, gender,isactive usertype, designation, state, address, employment_type, password, plant_location, email, contact, line, employee_id, plant  FROM users_mst"
+                "SELECT id, username, gender,isactive usertype, designation, state, address, employment_type, password, plant_location, email, contact, line, employee_id, plant, role  FROM users_mst"
             )
-            # rows = cursor.fetchall()
-            rows = dictfetchall(cursor)
+            rows = cursor.fetchall()
 
-       
-        return JsonResponse(rows, safe=False, status=200)
+        data = [
+            {
+                "id": row[0],
+                "username": row[1],
+                "gender": row[2],
+                "isactive": row[3],
+                "usertype": row[4],
+                "designation": row[5],
+                "state": row[6],
+                "address": row[7],
+                "employment_type": row[8],
+                "password": row[9],
+                "plant_location": row[10],
+                "email": row[11],
+                "contact": row[12],
+                "line": row[13],
+                "employee_id": row[14],
+                "plant": row[15],
+            }
+            for row in rows
+        ]
+        return JsonResponse(data, safe=False, status=200)
 
 
 # Post
@@ -78,7 +94,7 @@ class UserCreateView(APIView):
 
         user_id = pk or data.get("id")
 
-        hashed_password = make_password("user@123")
+        hashed_password = make_password(data["password"])
 
         try:
             with connection.cursor() as cursor:
