@@ -126,9 +126,9 @@ CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_TIMEZONE = "UTC"
 
-CELERY_BEAT_SCHEDULE = {
-    "delete-expired-refresh-tokens": {
-        "task": "user_service.tasks.delete_expired_refresh_tokens",
-        "schedule": 300.0,
-    },
-}
+# CELERY_BEAT_SCHEDULE = {
+#     "delete-expired-refresh-tokens": {
+#         "task": "user_service.tasks.delete_expired_refresh_tokens",
+#         "schedule": 300.0,
+#     },
+# }
