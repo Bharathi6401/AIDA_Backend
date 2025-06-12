@@ -12,6 +12,7 @@ RUN apt-get update && \
 
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
+RUN python manage.py migrate
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt gunicorn
