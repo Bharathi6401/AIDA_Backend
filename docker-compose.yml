@@ -39,8 +39,6 @@ services:
       - redis
     restart: always
 
-
-
   api-gateway:
     build: ./api_gateway
     volumes:
@@ -66,7 +64,6 @@ services:
     env_file:
       - .env
     restart: always
-
 
   celery-beat:
     build: ./user_service

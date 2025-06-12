@@ -39,7 +39,7 @@ def forward_request(service_name: str, path: str, request):
 
         response = requests.request(
             method=request.method,
-            url=f"{service_url}/api/{path}",  # Note: always prefix with /api/
+            url=f"{service_url}/{path}",
             headers=headers,
             params=request.GET,
             data=request.body,
