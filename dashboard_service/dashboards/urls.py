@@ -22,6 +22,7 @@ from .asset import ModelMasterView, ModelMasterUploadView
 from django.conf import settings
 from django.conf.urls.static import static
 from .taskboard import *
+from .dropdown import *
 
 urlpatterns = [
     path('insert',views.InsertUser.as_view(),name='insert'),
@@ -29,11 +30,13 @@ urlpatterns = [
     path('insertuser', UserCreateView.as_view()),
     path('updateuser/<int:pk>', UserCreateView.as_view()),
 
-    path('getmodel/', ModelMasterView.as_view(), name='assets-list'),
-    path('uploadmodel/',ModelMasterUploadView.as_view(), name='upload-model' ),
-    path('updatemodel/<int:id>/', ModelMasterUploadView.as_view(), name='update-model'),
+    path('getmodel', ModelMasterView.as_view(), name='assets-list'),
+    path('uploadmodel',ModelMasterUploadView.as_view(), name='upload-model' ),
+    path('updatemodel/<int:id>', ModelMasterUploadView.as_view(), name='update-model'),
 
-    path('tasks/', TaskBoardView.as_view(), name = 'get-task' )
+    path('tasks', TaskBoardView.as_view(), name = 'get-task' ),
+    path('taskassign', TaskBoardAssignView.as_view(), name = 'assign-task'),
+    path('usertype',userTypeDropDown.as_view(), name="user-type" )
 
 ]
 
