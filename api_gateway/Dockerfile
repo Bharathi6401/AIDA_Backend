@@ -16,7 +16,6 @@ RUN apt-get update && \
 # Create and activate virtual environment
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
-RUN python manage.py migrate
 
 RUN apt-get update && apt-get install -y apt-utils
 # Install Python dependencies
