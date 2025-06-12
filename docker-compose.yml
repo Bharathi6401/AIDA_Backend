@@ -11,7 +11,9 @@ services:
       - ./user_service:/app
       - ~/uploads:/home/uploads
     working_dir: /app
-    command: python manage.py runserver 0.0.0.0:8000
+    command: >
+      sh -c "python manage.py migrate &&
+            gunicorn --bind 0.0.0.0:8000 --workers 2 --capture-output --log-level debug user_service.wsgi:application"
     ports:
       - "8001:8000"
     env_file:
@@ -28,7 +30,10 @@ services:
       - ./dashboard_service:/app
       - ~/uploads:/home/uploads
     working_dir: /app
-    command: python manage.py runserver 0.0.0.0:8000
+    command: >
+      sh -c "python manage.py migrate &&
+            gunicorn --bind 0.0.0.0:8000 --workers 2 --capture-output --log-level debug user_service.wsgi:application"
+
     ports:
       - "8002:8000"
     env_file:
@@ -44,7 +49,9 @@ services:
     volumes:
       - ./api_gateway:/app
     working_dir: /app
-    command: python manage.py runserver 0.0.0.0:8000
+    command: >
+      sh -c "python manage.py migrate &&
+            gunicorn --bind 0.0.0.0:8000 --workers 2 --capture-output --log-level debug user_service.wsgi:application"
     ports:
       - "8000:8000"
     env_file:
