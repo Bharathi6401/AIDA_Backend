@@ -16,7 +16,7 @@ class RegisterUser(APIView):
     def post(self, request):
         try:
             data = request.data
-            logger.info(data)
+            
             required_fields = [
                 "username",
                 "password",
@@ -32,7 +32,6 @@ class RegisterUser(APIView):
                 "email",
                 "contact",
                 "line",
-                "role"
             ]
             if not all(field in data for field in required_fields):
                 return Response(
@@ -50,7 +49,6 @@ class RegisterUser(APIView):
                     )
 
                 user_id = insert_new_user(cursor, data)
-                logger.info(user_id,'kkkkkkkkkkkkkk')
             return Response(
                 {"status": True, "user_id": user_id}, status=status.HTTP_201_CREATED
             )
@@ -83,10 +81,10 @@ class LoginUser(APIView):
 
             user_id, hashed_password = result
             user = RawSQLUser(user_id, hashed_password)
-
+           
             refresh = RefreshToken.for_user(user)
             userData, baseURL = find_URL_by_user(user_id)
-            logger.info(userData, baseURL,'llllll')
+            
             if not userData or not baseURL:
                 return Response(
                     {"error": "User data or URL not found"},

@@ -152,7 +152,7 @@ def find_URL_by_user(user_id):
             [userData["usertype"]],
         )
         baseURL = dictfetchall(cursor)
-        logger.info(baseURL, "lkkkkkkkkkkkkkkkkkkkkkkk")
+     
         if baseURL:
             return userData, baseURL
         else:
@@ -172,15 +172,14 @@ def check_user_exists(cursor, username, email):
 
 
 def insert_new_user(cursor, data):
-    logger.info(hash_password(data.get("password")))
 
     cursor.execute(
         """
     INSERT INTO users_mst (
         username, gender, email, usertype, password,
         designation, state, address, employee_id,
-        employment_type, plant, plant_location, contact, line,role
-    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        employment_type, plant, plant_location, contact, line
+    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
     RETURNING id
     """,
         [
@@ -198,10 +197,8 @@ def insert_new_user(cursor, data):
             data.get("plant_location"),
             data.get("contact"),
             data.get("line"),
-            data.get("role"),
         ],
     )
 
     user_id = cursor.fetchone()[0]
-    logger.info(user_id,'jjjjjjjjjjjj')
     return user_id
