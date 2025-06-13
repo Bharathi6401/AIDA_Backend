@@ -124,7 +124,7 @@ class UserCreateView(APIView):
                             username, gender, isactive, usertype, designation, state, address,
                             employment_type, plant_location, email, contact, line,
                             employee_id, plant
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                         [
                             data["username"],
