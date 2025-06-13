@@ -39,7 +39,7 @@ class plantDropDown(APIView):
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
 
-        DDDDDDDDDDDDDD =  [dict(zip(columns, row)) for row in rows]
+        data =  [dict(zip(columns, row)) for row in rows]
         return JsonResponse(data, safe=False)
     
 class plantLocationDropDown(APIView):
@@ -91,4 +91,6 @@ class technicianDropDown(APIView):
 
         data =  [dict(zip(columns, row)) for row in rows]
         return  JsonResponse(data, safe=False)
+    
+
     

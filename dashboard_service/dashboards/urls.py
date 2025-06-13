@@ -23,6 +23,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from .taskboard import *
 from .dropdown import *
+from .report import *
 
 urlpatterns = [
 
@@ -44,7 +45,20 @@ urlpatterns = [
     path('gender', genderDropDown.as_view(), name="gender"),
     path('state', stateDropDown.as_view(), name="state"),
 
-    path('technician', technicianDropDown.as_view(), name="technician")
+    path('technician', technicianDropDown.as_view(), name="technician"),
+    path('task_description', TaskDescription.as_view(), name="task-des"),
+
+    path('user_report', UserInfoView.as_view(), name="user_report"),
+    path('machine_report', MachineInfoView.as_view(), name="machine_report"),
+
+    
+
+    
+
+    
+
+
+    
 
 
 ]
