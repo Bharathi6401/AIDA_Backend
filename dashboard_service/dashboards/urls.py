@@ -25,7 +25,7 @@ from .taskboard import *
 from .dropdown import *
 
 urlpatterns = [
-    path('insert',views.InsertUser.as_view(),name='insert'),
+
     path('newuser', UserListView.as_view(), name='new_user'),
     path('insertuser', UserCreateView.as_view()),
     path('updateuser/<int:pk>', UserCreateView.as_view()),
@@ -35,8 +35,17 @@ urlpatterns = [
     path('updatemodel/<int:id>', ModelMasterUploadView.as_view(), name='update-model'),
 
     path('tasks', TaskBoardView.as_view(), name = 'get-task' ),
-    path('taskassign', TaskBoardAssignView.as_view(), name = 'assign-task'),
-    path('usertype',userTypeDropDown.as_view(), name="user-type" )
+    path('usertype',userTypeDropDown.as_view(), name="user-type" ),
+    path('designation', designationDropDown.as_view(), name="designation"),
+    path('emptype', employmentDropDown.as_view(), name="employment"),
+    path('plant', plantDropDown.as_view(), name="plant"),
+    path('plant_location', plantLocationDropDown.as_view(), name="plant_location"),
+    path('line', lineDropDown.as_view(), name="line"),
+    path('gender', genderDropDown.as_view(), name="gender"),
+    path('state', stateDropDown.as_view(), name="state"),
+
+    path('technician', technicianDropDown.as_view(), name="technician")
+
 
 ]
 

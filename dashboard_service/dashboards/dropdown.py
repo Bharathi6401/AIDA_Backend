@@ -11,3 +11,84 @@ class userTypeDropDown(APIView):
 
         data =  [dict(zip(columns, row)) for row in rows]
         return  JsonResponse(data, safe=False)
+
+class designationDropDown(APIView):
+    def get(self, request):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT designation_id, designation_name FROM designation_mst" )
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+
+        data =  [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(data, safe=False)
+    
+class employmentDropDown(APIView):
+    def get(self, request):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT employment_id, employment_type FROM employment_mst" )
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+
+        data =  [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(data, safe=False)
+    
+class plantDropDown(APIView):
+    def get(self, request):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT plant_id, plant_name FROM plant_mst" )
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+
+        DDDDDDDDDDDDDD =  [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(data, safe=False)
+    
+class plantLocationDropDown(APIView):
+    def get(self, request):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT id, city FROM location_mst" )
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+
+        data =  [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(data, safe=False)
+    
+class lineDropDown(APIView):
+    def get(self, request):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT line_id, line_name FROM line_mst" )
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+
+        data =  [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(data, safe=False)
+    
+class genderDropDown(APIView):
+    def get(self, request):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT gender_id, gender FROM gender_mst" )
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+
+        data =  [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(data, safe=False)
+    
+class stateDropDown(APIView):
+    def get(self, request):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT state_id, state_name FROM state_mst" )
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+
+        data =  [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(data, safe=False)
+    
+class technicianDropDown(APIView):
+    def get(self, request):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT id, username FROM public.users_mst where designation in (1,2)")
+            columns =  [col[0] for col in cursor.description]
+            rows =  cursor.fetchall()
+
+        data =  [dict(zip(columns, row)) for row in rows]
+        return  JsonResponse(data, safe=False)
+    

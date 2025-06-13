@@ -14,57 +14,51 @@ from django.db import connection
 from datetime import datetime
 
 
-class InsertUser(APIView):
-    def post(self, request):
-        print("checking.......", flush=True)
-        username = request.data.get("username")
-        fullname = request.data.get("fullname")
-        email = request.data.get("email")
-        role = request.data.get("role")
-        gender = request.data.get("gender")
-        raw_password = "user@123"
-        hashed_password = make_password(raw_password)
-
-        if not all([username, fullname, email]):
-            return Response(
-                {"error": "Required fields are missing"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        print("checking.......", flush=True)
-        try:
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    """
-                    INSERT INTO insert_user (username, fullname, email, password, gender)
-                    VALUES (%s, %s, %s, %s, %s, %s)
-                """,
-                    [username, fullname, email, hashed_password, gender],
-                )
-            return Response(
-                {"message": "User inserted successfully"},
-                status=status.HTTP_201_CREATED,
-            )
-        except Exception as e:
-            return Response(
-                {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
-
 def dictfetchall(cursor):
     columns = [col[0] for col in cursor.description]
     return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
 
 # Retrive data
 class UserListView(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT id, username, gender,isactive usertype, designation, state, address, employment_type, password, plant_location, email, contact, line, employee_id, plant  FROM users_mst"
+                """
+                SELECT 
+                    u.id, 
+                    u.username, 
+                    u.gender, 
+                    u.isactive, 
+                    ut.user_type AS usertype,
+                    ud.designation_name AS designation,
+                    us.state_name AS state,  
+                    u.address, 
+                    ue.employment_type AS employment_type,
+                    u.plant_location, 
+                    u.email, 
+                    u.contact, 
+                    li.line_name AS line, 
+                    u.employee_id AS employment_id,
+                    up.plant_name AS  plant  
+                FROM 
+                    users_mst u
+                INNER JOIN 
+                user_type ut ON u.usertype = ut.id
+                INNER JOIN 
+                    designation_mst ud ON u.designation = ud.designation_id
+                INNER JOIN 
+                    state_mst us  ON u.state = us.state_id
+                INNER JOIN 
+                    employment_mst ue  ON u.employment_type = ue.employment_id
+                INNER JOIN 
+                    plant_mst up  ON u.plant = up.plant_id
+                INNER JOIN 
+                    line_mst li  ON u.line = li.line_id
+                 WHERE u.isactive = true                                                                                                                                                                                                                                                                                                                             
+                """
             )
-            # rows = cursor.fetchall()
             rows = dictfetchall(cursor)
-
-       
         return JsonResponse(rows, safe=False, status=200)
 
 
@@ -78,12 +72,10 @@ class UserCreateView(APIView):
 
         user_id = pk or data.get("id")
 
-        hashed_password = make_password("user@123")
-
         try:
             with connection.cursor() as cursor:
                 if user_id:
-                    # update logic
+
                     cursor.execute(
                         """
                         UPDATE users_mst SET
@@ -95,7 +87,6 @@ class UserCreateView(APIView):
                             state = %s,
                             address = %s,
                             employment_type = %s,
-                            password = %s,
                             plant_location = %s,
                             email = %s,
                             contact = %s,
@@ -113,7 +104,6 @@ class UserCreateView(APIView):
                             data["state"],
                             data["address"],
                             data["employment_type"],
-                            hashed_password,
                             data["plant_location"],
                             data["email"],
                             data["contact"],
@@ -127,12 +117,12 @@ class UserCreateView(APIView):
                         {"message": "User updated successfully"}, status=200
                     )
                 else:
-                    
+
                     cursor.execute(
                         """
                         INSERT INTO users_mst (
                             username, gender, isactive, usertype, designation, state, address,
-                            employment_type, password, plant_location, email, contact, line,
+                            employment_type, plant_location, email, contact, line,
                             employee_id, plant
                         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
@@ -145,7 +135,6 @@ class UserCreateView(APIView):
                             data["state"],
                             data["address"],
                             data["employment_type"],
-                            hashed_password,
                             data["plant_location"],
                             data["email"],
                             data["contact"],

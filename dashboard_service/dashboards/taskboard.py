@@ -13,18 +13,18 @@ class TaskBoardView(APIView):
         with connection.cursor() as cursor:
             cursor.execute("""
                 SELECT 
-                    model_number, 
-                    model_name, 
-                    task_date, 
-                    reason, 
-                    status, 
-                    assigned_to, 
-                    assigned_at, 
-                    technician_name, 
-                    task_description, 
-                    maintenance_date, 
-                    maintenance_description 
-                FROM task_board
+                    mm.id AS asset_master_id,
+                    u.username AS assigned_to,
+                    assigned_at,
+                    description,
+                    is_active,
+                    is_scheduled,
+                    mt.service_name AS maintanence_type,
+                    mm.machine_name          
+                FROM task_board tb
+                INNER JOIN maintanence_type_mst mt ON tb.maintanence_type=mt.service_id
+                INNER JOIN users_mst u ON tb.assigned_to=u.id
+                INNER JOIN model_master mm ON tb.asset_master_id=mm.id WHERE tb.is_active=true
             """)
             columns = [col[0] for col in cursor.description]
             data = [
@@ -32,3 +32,4 @@ class TaskBoardView(APIView):
                 for row in cursor.fetchall()
             ]
         return JsonResponse(data, safe=False)
+    
