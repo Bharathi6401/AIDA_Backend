@@ -77,7 +77,7 @@ class ModelMasterUploadView(APIView):
             model_line = data.get("model_line")
             location = data.get("location")
             status = data.get("status", "true").lower() == "true"
-            pdf_file = request.FILES.get("pdf_file")
+            pdf_file = request.FILES.get("pdfFile")
 
             with connection.cursor() as cursor:
                 if id:
@@ -143,20 +143,20 @@ class ModelMasterUploadView(APIView):
 
             if pdf_file:
                 file_info = self.save_file(pdf_file, asset_db_id)
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    """
-                    INSERT INTO file_manager (asset_id, file_name, file_type, file_path, file_size)
-                    VALUES (%s, %s, %s, %s, %s)
-                """,
-                    [
-                        asset_db_id,
-                        file_info["filename"],
-                        file_info["filetype"],
-                        file_info["filepath"],
-                        file_info["file_size"],
-                    ],
-                )
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        """
+                        INSERT INTO file_manager (asset_id, file_name, file_type, file_path, file_size)
+                        VALUES (%s, %s, %s, %s, %s)
+                    """,
+                        [
+                            asset_db_id,
+                            file_info["filename"],
+                            file_info["filetype"],
+                            file_info["filepath"],
+                            file_info["file_size"],
+                        ],
+                    )
 
             return JsonResponse(
                 {"status": "success", "message": "Model saved successfully."}
