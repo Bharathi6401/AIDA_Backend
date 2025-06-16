@@ -50,6 +50,22 @@ urlpatterns = [
     path('machine_info', MachineInfoDropDown.as_view(), name="machine_info"),
     path('reason', ReasonDropDown.as_view(), name="reason"),
 
+    path('technician', technicianDropDown.as_view(), name="technician"),
+    path('task_description', TaskDescription.as_view(), name="task-des"),
+
+    path('user_report', UserInfoView.as_view(), name="user_report"),
+    path('machine_report', MachineInfoView.as_view(), name="machine_report"),
+
+    
+
+    
+
+    
+
+
+    
+
+
 ]
 
 if settings.DEBUG:

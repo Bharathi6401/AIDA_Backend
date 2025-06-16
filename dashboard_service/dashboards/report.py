@@ -7,6 +7,9 @@ import os
 from django.conf import settings
 from django.utils import timezone
 
+from rest_framework.views import APIView
+from django.db import connection
+from django.http import JsonResponse
 
 
 class MachineInfoView(APIView):
@@ -16,7 +19,7 @@ class MachineInfoView(APIView):
                 SELECT
                     mm.id AS machine_id,
                     mm.machine_name AS model_name,
-                    tb.asiigned_at AS date_of_service,
+                    tb.assigned_at AS date_of_service,
                     mt.service_name AS reason,
                     mm.model_incharge AS assigned_to,
                     tb.description 
@@ -44,7 +47,7 @@ class UserInfoView(APIView):
                 tb.assigned_at,
                 mm.id AS machine_id
                 FROM  task_board tb
-                INNER JOIN model_master mm ON tb.asset_master_id = mm.id 
+                INNER JOIN model_master mm ON tb.asset_master_id = mm.id
 """
             )
             columns = [col[0] for col in cursor.description]
