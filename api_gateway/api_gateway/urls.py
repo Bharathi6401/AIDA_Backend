@@ -72,7 +72,7 @@ def forward_request(service_name: str, path: str, request):
             timeout=5,
         )
 
-        if response.headers.get("content-type", "").startswith("application/json"):
+        if response.headers.get("content-type") == "application/json":
             return JsonResponse(
                 response.json(), status=response.status_code, safe=False
             )

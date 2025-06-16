@@ -129,18 +129,6 @@ def find_URL_by_user(user_id):
         if not userData:
             return None
 
-        # cursor.execute(
-        #     """
-        #     SELECT UL.id, UL.screenurl, UL.screenname
-        #     FROM urlmaster AS UL
-        #     INNER JOIN user_url_mapping AS UUM ON UL.id = UUM.url_id
-        #     WHERE UUM.userType = %s
-        #     ORDER BY UL.id ASC
-        #     """,
-        #     [userData["usertype"]],
-        # )
-        # userURL = dictfetchall(cursor)
-
         cursor.execute(
             """
             SELECT BL.id, BL.base_url, BL.url_name
@@ -152,11 +140,38 @@ def find_URL_by_user(user_id):
             [userData["usertype"]],
         )
         baseURL = dictfetchall(cursor)
-     
+
+        moduleList = get_modules_with_urls()
+
         if baseURL:
-            return userData, baseURL
+            return userData, baseURL, moduleList
         else:
             return None
+
+
+def get_modules_with_urls():
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT 
+                m.id AS module_id,
+                m.module_name,
+                m.is_active,
+                json_agg(
+                    json_build_object(
+                        'id', u.id,
+                        'base_url', u.base_url,
+                        'url_name', u.url_name,
+                        'is_active', u.is_active
+                    )
+                ) AS urls
+            FROM module_master m
+            LEFT JOIN base_url_master u ON m.id = u.module_id
+            GROUP BY m.id, m.module_name, m.is_active;
+        """
+        )
+        result = cursor.fetchall()
+    return result
 
 
 def check_user_exists(cursor, username, email):
@@ -168,7 +183,6 @@ def check_user_exists(cursor, username, email):
         [username, email],
     )
     return cursor.fetchone() is not None
-
 
 
 def insert_new_user(cursor, data):

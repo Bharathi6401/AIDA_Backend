@@ -83,9 +83,9 @@ class LoginUser(APIView):
             user = RawSQLUser(user_id, hashed_password)
            
             refresh = RefreshToken.for_user(user)
-            userData, baseURL = find_URL_by_user(user_id)
+            userData, baseURL, moduleList = find_URL_by_user(user_id)
             
-            if not userData or not baseURL:
+            if not userData or not baseURL or not moduleList:
                 return Response(
                     {"error": "User data or URL not found"},
                     status=status.HTTP_404_NOT_FOUND,
@@ -105,6 +105,7 @@ class LoginUser(APIView):
                     "refreshToken": str(refresh),
                     "userData": userData,
                     "baseURL": baseURL,
+                    "moduleList": moduleList,
                 },
                 status=status.HTTP_200_OK,
             )

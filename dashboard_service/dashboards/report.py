@@ -1,3 +1,12 @@
+from django.http import JsonResponse
+from rest_framework.views import APIView
+from django.db import connection
+from rest_framework.parsers import MultiPartParser, FormParser
+from datetime import datetime
+import os
+from django.conf import settings
+from django.utils import timezone
+
 from rest_framework.views import APIView
 from django.db import connection
 from django.http import JsonResponse
@@ -51,6 +60,7 @@ class MachineInfoView(APIView):
         ]
 
         return JsonResponse(result, safe=False)
+
 
 
 class UserInfoView(APIView):
