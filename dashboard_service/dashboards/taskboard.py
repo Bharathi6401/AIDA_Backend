@@ -6,6 +6,7 @@ from datetime import datetime
 import os
 from django.conf import settings
 from django.utils import timezone
+import json
 
 
 class TaskBoardView(APIView):
@@ -17,7 +18,7 @@ class TaskBoardView(APIView):
                     u.username AS assigned_to,
                     assigned_at,
                     description,
-                    is_active,
+                    tb.is_active,
                     is_scheduled,
                     mt.service_name AS maintanence_type,
                     mm.machine_name          
@@ -32,4 +33,19 @@ class TaskBoardView(APIView):
                 for row in cursor.fetchall()
             ]
         return JsonResponse(data, safe=False)
-    
+
+
+class TaskDescription(APIView):
+    def post(self, request):
+        data = json.loads(request.body)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+            INSERT INTO task_board (
+            description,  assigned_at
+            ) VALUES (%s, %s) 
+
+        """,
+                [data["description"], data["assigned_at"]],
+            )
+        return JsonResponse({"message": "task  updated"})
