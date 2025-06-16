@@ -18,7 +18,7 @@ class TaskBoardView(APIView):
                     u.username AS assigned_to,
                     assigned_at,
                     description,
-                    is_active,
+                    tb.is_active,
                     is_scheduled,
                     mt.service_name AS maintanence_type,
                     mm.machine_name          

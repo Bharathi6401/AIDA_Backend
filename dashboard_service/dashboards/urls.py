@@ -26,44 +26,29 @@ from .dropdown import *
 from .report import *
 
 urlpatterns = [
-
-    path('newuser', UserListView.as_view(), name='new_user'),
-    path('insertuser', UserCreateView.as_view()),
-    path('updateuser/<int:pk>', UserCreateView.as_view()),
-
-    path('getmodel', ModelMasterView.as_view(), name='assets-list'),
-    path('uploadmodel',ModelMasterUploadView.as_view(), name='upload-model' ),
-    path('updatemodel/<int:id>', ModelMasterUploadView.as_view(), name='update-model'),
-
-    path('tasks', TaskBoardView.as_view(), name = 'get-task' ),
-    path('usertype',userTypeDropDown.as_view(), name="user-type" ),
-    path('designation', designationDropDown.as_view(), name="designation"),
-    path('emptype', employmentDropDown.as_view(), name="employment"),
-    path('plant', plantDropDown.as_view(), name="plant"),
-    path('plant_location', plantLocationDropDown.as_view(), name="plant_location"),
-    path('line', lineDropDown.as_view(), name="line"),
-    path('gender', genderDropDown.as_view(), name="gender"),
-    path('state', stateDropDown.as_view(), name="state"),
-
-    path('technician', technicianDropDown.as_view(), name="technician"),
-    path('task_description', TaskDescription.as_view(), name="task-des"),
-
-    path('user_report', UserInfoView.as_view(), name="user_report"),
-    path('machine_report', MachineInfoView.as_view(), name="machine_report"),
-
-    
-
-    
-
-    
-
-
-    
-
-
+    path("newuser", UserListView.as_view(), name="new_user"),
+    path("insertuser", UserCreateView.as_view()),
+    path("updateuser/<int:pk>", UserCreateView.as_view()),
+    path("getmodel", ModelMasterView.as_view(), name="assets-list"),
+    path("uploadmodel", ModelMasterUploadView.as_view(), name="upload-model"),
+    path("updatemodel/<int:id>", ModelMasterUploadView.as_view(), name="update-model"),
+    path("tasks", TaskBoardView.as_view(), name="get-task"),
+    path("usertype", userTypeDropDown.as_view(), name="user-type"),
+    path("designation", designationDropDown.as_view(), name="designation"),
+    path("emptype", employmentDropDown.as_view(), name="employment"),
+    path("plant", plantDropDown.as_view(), name="plant"),
+    path("plant_location", plantLocationDropDown.as_view(), name="plant_location"),
+    path("line", lineDropDown.as_view(), name="line"),
+    path("gender", genderDropDown.as_view(), name="gender"),
+    path("state", stateDropDown.as_view(), name="state"),
+    path("technician", technicianDropDown.as_view(), name="technician"),
+    path("task_description", TaskDescription.as_view(), name="task-des"),
+    path("user_report", UserInfoView.as_view(), name="user_report"),
+    path("machine_report", MachineInfoView.as_view(), name="machine_report"),
+    path("user_info", UserInfoDropDown.as_view(), name="user_info"),
+    path("machine_info", MachineInfoDropDown.as_view(), name="machine_info"),
+    path("reason", ReasonDropDown.as_view(), name="reason"),
 ]
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-
-
