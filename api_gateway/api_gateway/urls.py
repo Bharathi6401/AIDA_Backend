@@ -13,7 +13,7 @@ def health_check():
 
 SERVICE_MAPPING = {
     "users": os.getenv("USER_SERVICE_URL", "http://user-service:8000"),
-    "dashboards":os.getenv("DASHBOARD_SERVICE_URL","http://dashboard-service:8000")
+    "dashboards": os.getenv("DASHBOARD_SERVICE_URL", "http://dashboard-service:8000"),
 }
 
 
@@ -47,7 +47,9 @@ def forward_request(service_name: str, path: str, request):
         )
 
         if response.headers.get("content-type") == "application/json":
-            return JsonResponse(response.json(), status=response.status_code, safe=False)
+            return JsonResponse(
+                response.json(), status=response.status_code, safe=False
+            )
         else:
             return JsonResponse(
                 {"content": response.text}, status=response.status_code, safe=False
@@ -57,6 +59,7 @@ def forward_request(service_name: str, path: str, request):
         return JsonResponse({"error": "Service timeout"}, status=504)
     except requests.exceptions.RequestException as e:
         return JsonResponse({"error": f"Service unavailable: {str(e)}"}, status=503)
+
 
 urlpatterns = [
     path("api/", api.urls),
