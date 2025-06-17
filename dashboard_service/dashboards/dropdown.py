@@ -98,7 +98,7 @@ class technicianDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT id, username FROM public.users_mst where designation in (1,2)"
+                "SELECT id, username FROM public.users_mst where usertype=2"
             )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
@@ -111,7 +111,7 @@ class UserInfoDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT id, username FROM public.users_mst where designation in (1,2)"
+                "SELECT id, username FROM public.users_mst where usertype=2"
             )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
@@ -141,35 +141,35 @@ class ReasonDropDown(APIView):
         return  JsonResponse(data, safe=False)
         return  JsonResponse(data, safe=False)
     
-class UserInfoDropDown(APIView):
-    def get(self, request):
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT id, username FROM public.users_mst where designation in (1,2)")
-            columns =  [col[0] for col in cursor.description]
-            rows =  cursor.fetchall()
+# class UserInfoDropDown(APIView):
+#     def get(self, request):
+#         with connection.cursor() as cursor:
+#             cursor.execute("SELECT id, username FROM public.users_mst where designation in (1,2)")
+#             columns =  [col[0] for col in cursor.description]
+#             rows =  cursor.fetchall()
 
-        data =  [dict(zip(columns, row)) for row in rows]
-        return  JsonResponse(data, safe=False)
+#         data =  [dict(zip(columns, row)) for row in rows]
+#         return  JsonResponse(data, safe=False)
     
-class MachineInfoDropDown(APIView):
-    def get(self, request):
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT id, machine_name FROM public.model_master")
-            columns =  [col[0] for col in cursor.description]
-            rows =  cursor.fetchall()
+# class MachineInfoDropDown(APIView):
+#     def get(self, request):
+#         with connection.cursor() as cursor:
+#             cursor.execute("SELECT id, machine_name FROM public.model_master")
+#             columns =  [col[0] for col in cursor.description]
+#             rows =  cursor.fetchall()
 
-        data =  [dict(zip(columns, row)) for row in rows]
-        return  JsonResponse(data, safe=False) 
+#         data =  [dict(zip(columns, row)) for row in rows]
+#         return  JsonResponse(data, safe=False) 
     
-class ReasonDropDown(APIView):
-    def get(self, request):
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT service_id,service_name FROM public.maintanence_type_mst")
-            columns =  [col[0] for col in cursor.description]
-            rows =  cursor.fetchall()
+# class ReasonDropDown(APIView):
+#     def get(self, request):
+#         with connection.cursor() as cursor:
+#             cursor.execute("SELECT service_id,service_name FROM public.maintanence_type_mst")
+#             columns =  [col[0] for col in cursor.description]
+#             rows =  cursor.fetchall()
 
-        data =  [dict(zip(columns, row)) for row in rows]
-        return  JsonResponse(data, safe=False)  
+#         data =  [dict(zip(columns, row)) for row in rows]
+#         return  JsonResponse(data, safe=False)  
 
     
 
