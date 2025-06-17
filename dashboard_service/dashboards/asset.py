@@ -7,7 +7,11 @@ from datetime import datetime
 import os
 from django.conf import settings
 from django.utils import timezone
+import logging
 
+
+logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.DEBUG)
 
 class ModelMasterView(APIView):
     def get(self, request):
@@ -35,7 +39,6 @@ class ModelMasterUploadView(APIView):
             return None
 
         date_folder = timezone.now().strftime("%d%m%Y")
-
         upload_dir = os.path.join(settings.MEDIA_ROOT, date_folder, str(asset_id))
         os.makedirs(upload_dir, exist_ok=True)
 
@@ -59,12 +62,13 @@ class ModelMasterUploadView(APIView):
     def parse_date(self, date_str):
         return datetime.strptime(date_str, "%Y-%m-%d").date() if date_str else None
 
-    def post(self, request, id=None):
+    def post(self, request):
         try:
-            
             data = request.data
-            # id =  data.get("id")
-            model_id = int(data.get("model_id"))
+
+            id = data.get("id")
+            logger.info(id)
+            model_id = str(data.get("model_id"))
             machine_name = data.get("machine_name")
             oem = data.get("oem")
             oem_contact = data.get("oem_contact")
@@ -82,19 +86,18 @@ class ModelMasterUploadView(APIView):
 
             with connection.cursor() as cursor:
                 if id:
+                    logger.info(id)
                     cursor.execute(
                         """
                         UPDATE model_master SET
-                            model_id = %s, machine_name = %s, oem = %s, oem_contact = %s,
+                            oem = %s, oem_contact = %s,
                             amc_start_date = %s, amc_end_date = %s, renewal_date = %s,
                             oem_visit_date = %s, warranty_renewal_date = %s,
                             model_incharge = %s, model_plant = %s, model_line = %s,
                             location = %s, status = %s
                         WHERE id = %s
-                    """,
+                        """,
                         [
-                            model_id,
-                            machine_name,
                             oem,
                             oem_contact,
                             amc_start_date,
@@ -112,6 +115,7 @@ class ModelMasterUploadView(APIView):
                     )
                     asset_db_id = id
                 else:
+                    logger.info('kkkkkkkkkkkkkkk')
                     cursor.execute(
                         """
                         INSERT INTO model_master (
@@ -122,7 +126,7 @@ class ModelMasterUploadView(APIView):
                             location, status
                         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         RETURNING id
-                    """,
+                        """,
                         [
                             model_id,
                             machine_name,
@@ -149,7 +153,7 @@ class ModelMasterUploadView(APIView):
                         """
                         INSERT INTO file_manager (asset_id, file_name, file_type, file_path, file_size)
                         VALUES (%s, %s, %s, %s, %s)
-                    """,
+                        """,
                         [
                             asset_db_id,
                             file_info["filename"],
@@ -159,9 +163,9 @@ class ModelMasterUploadView(APIView):
                         ],
                     )
 
-            return JsonResponse(
-                {"status": "success", "message": "Model saved successfully."}
-            )
-
+            if id:
+                return JsonResponse({"status": "success", "message": "Model updated successfully."})
+            else:
+                return JsonResponse({"status": "success", "message": "Model created successfully."})
         except Exception as e:
             return JsonResponse({"status": "error", "message": str(e)}, status=400)
