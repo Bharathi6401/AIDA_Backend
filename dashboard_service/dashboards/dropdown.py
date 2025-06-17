@@ -1,30 +1,31 @@
 from django.db import connection
 from rest_framework.views import APIView
 from django.http import JsonResponse
+import json
 
 
-class userTypeDropDown(APIView):
-    def get(self, request):
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT id, user_type FROM user_type")
-            columns = [col[0] for col in cursor.description]
-            rows = cursor.fetchall()
+# class userTypeDropDown(APIView):
+#     def get(self, request):
+#         with connection.cursor() as cursor:
+#             cursor.execute("SELECT id, user_type FROM user_type")
+#             columns = [col[0] for col in cursor.description]
+#             rows = cursor.fetchall()
 
-        data = [dict(zip(columns, row)) for row in rows]
-        return JsonResponse(data, safe=False)
+#         data = [dict(zip(columns, row)) for row in rows]
+#         return JsonResponse(data, safe=False)
 
 
-class designationDropDown(APIView):
-    def get(self, request):
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT designation_id, designation_name FROM designation_mst"
-            )
-            columns = [col[0] for col in cursor.description]
-            rows = cursor.fetchall()
+# class designationDropDown(APIView):
+#     def get(self, request):
+#         with connection.cursor() as cursor:
+#             cursor.execute(
+#                 "SELECT designation_id, designation_name FROM designation_mst"
+#             )
+#             columns = [col[0] for col in cursor.description]
+#             rows = cursor.fetchall()
 
-        data = [dict(zip(columns, row)) for row in rows]
-        return JsonResponse(data, safe=False)
+#         data = [dict(zip(columns, row)) for row in rows]
+#         return JsonResponse(data, safe=False)
 
 
 class employmentDropDown(APIView):
@@ -171,3 +172,24 @@ class ReasonDropDown(APIView):
         return  JsonResponse(data, safe=False)  
 
     
+
+
+class DesignationByUserType(APIView):
+    def post(self, request):
+        data = json.loads(request.body)
+        user_type_id = data.get("user_type_id")
+
+        if user_type_id not in [1, 2]:
+            return JsonResponse({"error": "Invalid user_type_id"}, status=400)
+
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT designation_id, designation_name
+                FROM designation_mst
+                WHERE user_type_id = %s
+            """, [user_type_id])
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+
+        result = [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(result, safe=False)

@@ -40,27 +40,46 @@ class TaskBoardView(APIView):
 class TaskInsert(APIView):
     def post(self, request):
         data = json.loads(request.body)
+        is_scheduled = data.get("is_scheduled")
 
         with connection.cursor() as cursor:
-            cursor.execute("""
-                INSERT INTO task_board (
-                    asset_master_id,
-                    assigned_to,
-                    assigned_at,
-                    description,
-                    is_active,
-                    is_scheduled,
-                    maintanence_type,
-                    date
-                ) VALUES (%s, %s, NOW(), %s, %s, %s, %s, CURRENT_DATE)
-            """, [
-                data["asset_master_id"],
-                data["assigned_to"],
-                # data["assigned_at"],
-                data["description"],
-                data["is_active"],
-                data["is_scheduled"],
-                data["maintanence_type"],
-                # data["date"]
-            ])
-        return JsonResponse({"message": "Task inserted successfully"})
+            if is_scheduled:  # ===> True: Update maintenance
+                cursor.execute("""
+                    UPDATE task_board
+                    SET
+                        assigned_to = %s,
+                        assigned_at = NOW(),
+                        description = %s,
+                        is_active = %s,
+                        maintanence_type = %s,
+                        date = CURRENT_DATE
+                    WHERE asset_master_id = %s AND is_scheduled = TRUE
+                """, [
+                    data["assigned_to"],
+                    data["description"],
+                    data["is_active"],
+                    data["maintanence_type"],
+                    data["asset_master_id"]
+                ])
+                return JsonResponse({"message": "Scheduled maintenance updated successfully"})
+            else:  # ===> False: Insert new task
+                cursor.execute("""
+                    INSERT INTO task_board (
+                        asset_master_id,
+                        assigned_to,
+                        assigned_at,
+                        description,
+                        is_active,
+                        is_scheduled,
+                        maintanence_type,
+                        date
+                    ) VALUES (%s, %s, NOW(), %s, %s, %s, %s, CURRENT_DATE)
+                """, [
+                    data["asset_master_id"],
+                    data["assigned_to"],
+                    data["description"],
+                    data["is_active"],
+                    data["is_scheduled"],
+                    data["maintanence_type"]
+                ])
+                return JsonResponse({"message": "Task inserted successfully"})
