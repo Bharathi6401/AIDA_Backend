@@ -1,22 +1,21 @@
-from django.http import JsonResponse
-from rest_framework.views import APIView
-from django.db import connection
-from rest_framework.parsers import MultiPartParser, FormParser
-from datetime import datetime
-import os
-from django.conf import settings
-from django.utils import timezone
-
 from rest_framework.views import APIView
 from django.db import connection
 from django.http import JsonResponse
 from datetime import datetime
 from django.utils.dateparse import parse_date
+import logging
+
+logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.DEBUG)
+
 
 class MachineInfoView(APIView):
     def post(self, request):
-        machine_name = request.data.get('machine_name')
-        reason = request.data.get('reason')
+        machine_ids = request.data.get('id', [])         
+        reasons = request.data.get('reasons', [])        
+        start_date_str = request.data.get('start')      
+        end_date_str = request.data.get('end')   
+                
 
         query = """
             SELECT 
@@ -30,17 +29,27 @@ class MachineInfoView(APIView):
             FROM task_board tb
             INNER JOIN model_master mm ON tb.asset_master_id = mm.id
             INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-            WHERE 1=1
         """
         params = []
 
-        if machine_name:
-            query += " AND mm.machine_name = %s"
-            params.append(machine_name)
+        if machine_ids:
+            placeholders = ','.join(['%s'] * len(machine_ids))
+            query += f" where mm.id IN ({placeholders})"
+            params.extend(machine_ids)
 
-        if reason:
-            query += " AND mt.service_id = %s"
-            params.append(reason)
+        if reasons:
+            placeholders = ','.join(['%s'] * len(reasons))
+            query += f" AND mt.service_id IN ({placeholders})"
+            params.extend(reasons)
+
+        if start_date_str and end_date_str:
+            start_date = datetime.strptime(start_date_str, "%d/%m/%Y").date()
+            end_date = datetime.strptime(end_date_str, "%d/%m/%Y").date()
+            query += " AND tb.date BETWEEN %s AND %s"
+            params.append(start_date)
+            params.append(end_date)
+
+        logger.info(query)
 
         with connection.cursor() as cursor:
             cursor.execute(query, params)
@@ -50,7 +59,7 @@ class MachineInfoView(APIView):
             {
                 "machine_id": row[0],
                 "machine_name": row[1],
-                "date_of_service": row[2],
+                "date_of_service": row[2].strftime("%d/%m/%Y") if row[2] else None,
                 "reason": row[3],
                 "status": "Active" if row[4] == 1 else "Inactive",
                 "assigned_to": row[5],
@@ -62,13 +71,11 @@ class MachineInfoView(APIView):
         return JsonResponse(result, safe=False)
 
 
-
 class UserInfoView(APIView):
     def post(self, request):
         assigned_to = request.data.get('assigned_to')
         machine_name = request.data.get('machine_name')
 
-        # If either condition is missing, return empty response
         if not assigned_to or not machine_name:
             return JsonResponse([], safe=False)
 
