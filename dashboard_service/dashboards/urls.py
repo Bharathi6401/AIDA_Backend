@@ -43,28 +43,19 @@ urlpatterns = [
     path('gender', genderDropDown.as_view(), name="gender"),
     path('state', stateDropDown.as_view(), name="state"),
     path('technician', technicianDropDown.as_view(), name="technician"),
-    path('task_description', TaskDescription.as_view(), name="task-des"),
     path('user_report', UserInfoView.as_view(), name="user_report"),
     path('machine_report', MachineInfoView.as_view(), name="machine_report"),
     path('user_info', UserInfoDropDown.as_view(), name="user_info"),
     path('machine_info', MachineInfoDropDown.as_view(), name="machine_info"),
     path('reason', ReasonDropDown.as_view(), name="reason"),
-
     path('technician', technicianDropDown.as_view(), name="technician"),
-    path('task_description', TaskDescription.as_view(), name="task-des"),
-
+    path('task_insert', TaskInsert.as_view(), name="task-insert"),
     path('user_report', UserInfoView.as_view(), name="user_report"),
     path('machine_report', MachineInfoView.as_view(), name="machine_report"),
 
     
 
     
-
-    
-
-
-    
-
 
 ]
 

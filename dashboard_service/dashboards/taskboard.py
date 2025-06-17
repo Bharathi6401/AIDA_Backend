@@ -21,7 +21,8 @@ class TaskBoardView(APIView):
                     tb.is_active,
                     is_scheduled,
                     mt.service_name AS maintanence_type,
-                    mm.machine_name          
+                    mm.machine_name,
+                    date        
                 FROM task_board tb
                 INNER JOIN maintanence_type_mst mt ON tb.maintanence_type=mt.service_id
                 INNER JOIN users_mst u ON tb.assigned_to=u.id
@@ -35,17 +36,31 @@ class TaskBoardView(APIView):
         return JsonResponse(data, safe=False)
 
 
-class TaskDescription(APIView):
+
+class TaskInsert(APIView):
     def post(self, request):
         data = json.loads(request.body)
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-            INSERT INTO task_board (
-            description,  assigned_at
-            ) VALUES (%s, %s) 
 
-        """,
-                [data["description"], data["assigned_at"]],
-            )
-        return JsonResponse({"message": "task  updated"})
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                INSERT INTO task_board (
+                    asset_master_id,
+                    assigned_to,
+                    assigned_at,
+                    description,
+                    is_active,
+                    is_scheduled,
+                    maintanence_type,
+                    date
+                ) VALUES (%s, %s, NOW(), %s, %s, %s, %s, CURRENT_DATE)
+            """, [
+                data["asset_master_id"],
+                data["assigned_to"],
+                # data["assigned_at"],
+                data["description"],
+                data["is_active"],
+                data["is_scheduled"],
+                data["maintanence_type"],
+                # data["date"]
+            ])
+        return JsonResponse({"message": "Task inserted successfully"})

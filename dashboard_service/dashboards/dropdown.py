@@ -163,7 +163,7 @@ class MachineInfoDropDown(APIView):
 class ReasonDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("SELECT service_id,service_name public.maintanence_type_mst")
+            cursor.execute("SELECT service_id,service_name FROM public.maintanence_type_mst")
             columns =  [col[0] for col in cursor.description]
             rows =  cursor.fetchall()
 
