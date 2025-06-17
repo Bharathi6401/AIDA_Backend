@@ -11,11 +11,10 @@ logging.basicConfig(level=logging.DEBUG)
 
 class MachineInfoView(APIView):
     def post(self, request):
-        machine_ids = request.data.get('id', [])         
-        reasons = request.data.get('reasons', [])        
-        start_date_str = request.data.get('start')      
-        end_date_str = request.data.get('end')   
-                
+        machine_ids = request.data.get("id", [])
+        reasons = request.data.get("reasons", [])
+        start_date_str = request.data.get("start")
+        end_date_str = request.data.get("end")
 
         query = """
             SELECT 
@@ -33,12 +32,12 @@ class MachineInfoView(APIView):
         params = []
 
         if machine_ids:
-            placeholders = ','.join(['%s'] * len(machine_ids))
+            placeholders = ",".join(["%s"] * len(machine_ids))
             query += f" where mm.id IN ({placeholders})"
             params.extend(machine_ids)
 
         if reasons:
-            placeholders = ','.join(['%s'] * len(reasons))
+            placeholders = ",".join(["%s"] * len(reasons))
             query += f" AND mt.service_id IN ({placeholders})"
             params.extend(reasons)
 
@@ -63,7 +62,7 @@ class MachineInfoView(APIView):
                 "reason": row[3],
                 "status": "Active" if row[4] == 1 else "Inactive",
                 "assigned_to": row[5],
-                "description": row[6]
+                "description": row[6],
             }
             for row in rows
         ]
@@ -72,25 +71,45 @@ class MachineInfoView(APIView):
 
 
 class UserInfoView(APIView):
-    def post(self, request):
-        assigned_to = request.data.get('assigned_to')
-        machine_name = request.data.get('machine_name')
 
-        if not assigned_to or not machine_name:
-            return JsonResponse([], safe=False)
+    def post(self, request):
+        user_ids = request.data.get("id", [])
+        reasons = request.data.get("reasons", [])
+        start_date_str = request.data.get("start")
+        end_date_str = request.data.get("end")
 
         query = """
             SELECT
                 tb.assigned_to,
                 mm.machine_name AS machine,
-                tb.assigned_at,
-                tb.is_active AS status,
-                mm.id AS machine_id
-            FROM task_board tb
-            INNER JOIN model_master mm ON tb.asset_master_id = mm.id
-            WHERE tb.assigned_to = %s AND mm.machine_name = %s
-        """
-        params = [assigned_to, machine_name]
+                 tb.assigned_at,
+                 tb.is_active AS status,
+                 mm.id AS machine_id,
+                mt.service_id AS reason
+                FROM task_board tb
+                INNER JOIN users_mst um ON tb.assigned_to = um.id
+                INNER JOIN model_master mm ON tb.asset_master_id = mm.id 
+                INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+
+"""
+        params = []
+
+        if user_ids:
+            placeholders = ",".join(["%s"] * len(user_ids))
+            query += f" where um.id IN ({placeholders})"
+            params.extend(user_ids)
+
+        if reasons:
+            placeholders = ",".join(["%s"] * len(reasons))
+            query += f" AND mt.service_id IN ({placeholders})"
+            params.extend(reasons)
+
+        if start_date_str and end_date_str:
+            start_date = datetime.strptime(start_date_str, "%d/%m/%Y").date()
+            end_date = datetime.strptime(end_date_str, "%d/%m/%Y").date()
+            query += " AND tb.date BETWEEN %s AND %s"
+            params.append(start_date)
+            params.append(end_date)
 
         with connection.cursor() as cursor:
             cursor.execute(query, params)
@@ -102,9 +121,10 @@ class UserInfoView(APIView):
                 "machine": row[1],
                 "assigned_at": row[2],
                 "status": "Active" if row[3] == 1 else "Inactive",
-                "machine_id": row[4]
+                "machine_id": row[4],
             }
             for row in rows
         ]
 
         return JsonResponse(result, safe=False)
+
