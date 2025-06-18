@@ -61,7 +61,7 @@ class UserListView(APIView):
                     line_mst li  ON u.line = li.line_id
                 INNER JOIN
                     department_mst dm ON u.department = dm.department_id
-                 WHERE u.isactive = true                                                                                                                                                                                                                                                                                                                             
+                                                                                                                                                                                                                                                                                                                                             
                 """
             )
             rows = dictfetchall(cursor)
