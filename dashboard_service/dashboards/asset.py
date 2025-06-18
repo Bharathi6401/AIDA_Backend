@@ -1,5 +1,4 @@
-
-from django.http import JsonResponse
+from django.http import JsonResponse, FileResponse, Http404
 from rest_framework.views import APIView
 from django.db import connection
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -13,22 +12,65 @@ import logging
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
 
+
 class ModelMasterView(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("SELECT * FROM model_master;")
-            columns = [c[0] for c in cursor.description]
+            cursor.execute(
+                """
+                SELECT 
+                    mm.*, 
+                    fm.file_name AS pdf_file_name,
+                    fm.file_path AS pdf_file_path
+                FROM model_master mm
+                LEFT JOIN file_manager fm ON mm.id = fm.asset_id
+            """
+            )
+            columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
 
-        def clean(col, value):
-            if col == "pdf_file":
-                return None
-            return value
-
-        data = [
-            {col: clean(col, val) for col, val in zip(columns, row)} for row in rows
-        ]
+        data = [{col: val for col, val in zip(columns, row)} for row in rows]
         return JsonResponse(data, safe=False)
+
+
+class FilePathView(APIView):
+    def post(self, request):
+        try:
+            asset_id = request.data.get("asset_id")
+
+            if not asset_id:
+                return JsonResponse(
+                    {"status": "error", "message": "Missing asset_id"}, status=400
+                )
+
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT file_path, file_name FROM file_manager WHERE asset_id = %s",
+                    [asset_id],
+                )
+                row = cursor.fetchone()
+
+            if not row:
+                return JsonResponse(
+                    {"status": "error", "message": "File not found"}, status=404
+                )
+
+            file_path, file_name = row
+            full_path = os.path.join(settings.MEDIA_ROOT, file_path)
+            logger.info("Full path: %s", full_path)
+
+            if not os.path.exists(full_path):
+                raise Http404("File does not exist")
+
+            return FileResponse(
+                open(full_path, "rb"),
+                as_attachment=True,
+                filename=file_name,
+                content_type="application/pdf",
+            )
+
+        except Exception as e:
+            return JsonResponse({"status": "error", "message": str(e)}, status=500)
 
 
 class ModelMasterUploadView(APIView):
@@ -38,6 +80,7 @@ class ModelMasterUploadView(APIView):
         if not file:
             return None
 
+        logger.info("nnnnnnnnnnnnnn")
         date_folder = timezone.now().strftime("%d%m%Y")
         upload_dir = os.path.join(settings.MEDIA_ROOT, date_folder, str(asset_id))
         os.makedirs(upload_dir, exist_ok=True)
@@ -49,8 +92,7 @@ class ModelMasterUploadView(APIView):
             for chunk in file.chunks():
                 destination.write(chunk)
 
-        relative_path = os.path.relpath(file_path, settings.MEDIA_ROOT)
-        public_path = f"/media/{relative_path.replace(os.sep, '/')}"
+        public_path = f"{date_folder}/{str(asset_id)}/{filename}"
 
         return {
             "filename": file.name,
@@ -65,7 +107,6 @@ class ModelMasterUploadView(APIView):
     def post(self, request):
         try:
             data = request.data
-
             id = data.get("id")
             logger.info(id)
             model_id = str(data.get("model_id"))
@@ -82,7 +123,8 @@ class ModelMasterUploadView(APIView):
             model_line = data.get("model_line")
             location = data.get("location")
             status = data.get("status", "true").lower() == "true"
-            pdf_file = request.FILES.get("pdfFile")
+            pdf_file = request.FILES.get("pdf_file")
+            logger.info(request.FILES)
 
             with connection.cursor() as cursor:
                 if id:
@@ -115,7 +157,7 @@ class ModelMasterUploadView(APIView):
                     )
                     asset_db_id = id
                 else:
-                    logger.info('kkkkkkkkkkkkkkk')
+                    logger.info("kkkkkkkkkkkkkkk")
                     cursor.execute(
                         """
                         INSERT INTO model_master (
@@ -164,8 +206,12 @@ class ModelMasterUploadView(APIView):
                     )
 
             if id:
-                return JsonResponse({"status": "success", "message": "Model updated successfully."})
+                return JsonResponse(
+                    {"status": "success", "message": "Model updated successfully."}
+                )
             else:
-                return JsonResponse({"status": "success", "message": "Model created successfully."})
+                return JsonResponse(
+                    {"status": "success", "message": "Model created successfully."}
+                )
         except Exception as e:
             return JsonResponse({"status": "error", "message": str(e)}, status=400)

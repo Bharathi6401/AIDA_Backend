@@ -18,12 +18,13 @@ Including another URLconf
 from django.urls import path
 from . import views
 from .views import UserListView, UserCreateView
-from .asset import ModelMasterView, ModelMasterUploadView
+from .asset import *
 from django.conf import settings
 from django.conf.urls.static import static
 from .taskboard import *
 from .dropdown import *
 from .report import *
+from .department import  *
 
 urlpatterns = [
 
@@ -32,7 +33,7 @@ urlpatterns = [
     path('updateuser/<int:pk>', UserCreateView.as_view()),
     path('getmodel', ModelMasterView.as_view(), name='assets-list'),
     path('uploadmodel',ModelMasterUploadView.as_view(), name='upload-model' ),
-    path('updatemodel/<int:id>', ModelMasterUploadView.as_view(), name='update-model'),
+    path('updatemodel', ModelMasterUploadView.as_view(), name='update-model'),
     path('tasks', TaskBoardView.as_view(), name = 'get-task' ),
     # path('usertype',userTypeDropDown.as_view(), name="user-type" ),
     path('designation', DesignationByUserType.as_view(), name="designation"),
@@ -49,13 +50,11 @@ urlpatterns = [
     path('machine_info', MachineInfoDropDown.as_view(), name="machine_info"),
     path('reason', ReasonDropDown.as_view(), name="reason"),
     path('technician', technicianDropDown.as_view(), name="technician"),
-    path('task_insert', TaskInsert.as_view(), name="task-insert"),
-    path('user_report', UserInfoView.as_view(), name="user_report"),
-    path('machine_report', MachineInfoView.as_view(), name="machine_report"),
+    # path('task_description', TaskDescription.as_view(), name="task-des"),
+    path('filepath', FilePathView.as_view(), name="filepath"),
 
     
 
-    
 
 ]
 
