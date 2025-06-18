@@ -144,7 +144,7 @@ class ReasonDropDown(APIView):
 class ShiftDropDown(APIView):
     def get(self,request):
         with connection.cursor()as cursor:
-            cursor.execute("SELECT id,shift_name FROM public.shift_mst")
+            cursor.execute("SELECT id,shift_name FROM public.shift_mst ORDER BY id ASC")
             columns=[col[0] for col in cursor.description]
             rows=cursor.fetchall()
         data=[dict(zip(columns,row)) for row in rows]
