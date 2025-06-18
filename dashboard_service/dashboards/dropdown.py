@@ -4,15 +4,15 @@ from django.http import JsonResponse
 import json
 
 
-# class userTypeDropDown(APIView):
-#     def get(self, request):
-#         with connection.cursor() as cursor:
-#             cursor.execute("SELECT id, user_type FROM user_type")
-#             columns = [col[0] for col in cursor.description]
-#             rows = cursor.fetchall()
+class userTypeDropDown(APIView):
+    def get(self, request):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT id, user_type FROM user_type")
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
 
-#         data = [dict(zip(columns, row)) for row in rows]
-#         return JsonResponse(data, safe=False)
+        data = [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(data, safe=False)
 
 
 # class designationDropDown(APIView):
@@ -139,7 +139,16 @@ class ReasonDropDown(APIView):
 
         data =  [dict(zip(columns, row)) for row in rows]
         return  JsonResponse(data, safe=False)
-        return  JsonResponse(data, safe=False)
+        
+    
+class ShiftDropDown(APIView):
+    def get(self,request):
+        with connection.cursor()as cursor:
+            cursor.execute("SELECT id,shift_name FROM public.shift_mst")
+            columns=[col[0] for col in cursor.description]
+            rows=cursor.fetchall()
+        data=[dict(zip(columns,row)) for row in rows]
+        return JsonResponse(data,safe=False)
     
 # class UserInfoDropDown(APIView):
 #     def get(self, request):
