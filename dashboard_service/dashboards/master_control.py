@@ -1,0 +1,545 @@
+from django.db import connection,DatabaseError
+from rest_framework.views import APIView
+from django.http import JsonResponse
+import json
+from django.utils import timezone
+
+
+class DepartmentView(APIView):
+    def post(self,request):
+        data=request.data
+
+
+        department_id=data.get("department_id")
+        department_name=data.get("department_name")
+        is_active=data.get("is_active",True)
+        created_by=data.get("created_by")
+
+        if not department_name or created_by is None:
+            return JsonResponse({"status":"error","message":"Missing required fields",},status=400)
+        
+        updated_at=timezone.now()
+
+        try:
+            with connection.cursor() as cursor:
+                if department_id:
+                    cursor.execute("SELECT 1 FROM department_mst WHERE department_id=%s",[department_id])
+                    if cursor.fetchone():
+                        cursor.execute("""
+                            UPDATE department_mst
+                                       SET department_name=%s,
+                                           is_active=%s,
+                                           updated_at=%s
+                                        WHERE department_id=%s""",
+                                       [department_name, is_active, updated_at, department_id]
+                                       )
+                        return JsonResponse({"status":"success","message":"Department updated",},status=200)
+                    else:
+                        return JsonResponse({
+                            "status": "error", "message": "Department ID not found",}, status=404)
+                else:
+                    
+                    created_at = timezone.now()
+                    cursor.execute("""
+                        INSERT INTO department_mst (department_name, is_active, created_at, created_by, updated_at)
+                        VALUES (%s, %s, %s, %s, %s)
+                        RETURNING department_id
+                    """, [department_name, is_active, created_at, created_by, updated_at])
+                    new_id = cursor.fetchone()[0]
+
+                    return JsonResponse({
+                        "status": "success",
+                        "message": "Department inserted successfully",}, status=201)
+
+        except DatabaseError as e:
+            return JsonResponse({"status": "error","message": "Database error","data": str(e)}, status=500)
+
+        except Exception as e:
+            return JsonResponse({
+                "status": "error","message": "Unexpected error","data": str(e)}, status=500)
+
+class DesignationView(APIView):
+    def post(self,request):
+        data=request.data
+
+        designation_id = data.get("designation_id")  
+        designation_name = data.get("designation_name")
+        user_type_id = data.get("user_type_id")
+        is_active = data.get("is_active", True)
+        created_by = data.get("created_by")
+
+        if not designation_name or created_by is None:
+            return JsonResponse({"status":"error","message":"Missing required fields",},status=400)
+        
+        updated_at=timezone.now()
+
+        try:
+            with connection.cursor() as cursor:
+                if designation_id:
+                    cursor.execute("SELECT 1 FROM department_mst WHERE department_id=%s",[designation_id])
+                    if cursor.fetchone():
+                        cursor.execute("""
+                             UPDATE designation_mst
+                            SET designation_name = %s,
+                                is_active = %s,
+                                user_type_id = %s,
+                                updated_at = %s
+                            WHERE designation_id = %s
+                        """, [designation_name, is_active, user_type_id, updated_at, designation_id])
+                        return JsonResponse({"status": "success","message": "Designation updated"}, status=200)
+                    else:
+                        return JsonResponse({
+                            "status": "error", "message": "Designation ID not found",}, status=404)
+                else:
+                    
+                    created_at = timezone.now()
+                    cursor.execute("""
+                        INSERT INTO designation_mst 
+                        (designation_name, is_active, user_type_id, created_by, created_at, updated_at)
+                        VALUES (%s, %s, %s, %s, %s, %s)
+                        RETURNING designation_id
+                    """, [designation_name, is_active, user_type_id, created_by, created_at, updated_at])
+                    new_id = cursor.fetchone()[0]
+
+
+                    return JsonResponse({
+                        "status": "success","message": "Department inserted successfully",}, status=201)
+
+        except DatabaseError as e:
+            return JsonResponse({"status": "error","message": "Database error","data": str(e)}, status=500)
+
+        except Exception as e:
+            return JsonResponse({
+                "status": "error","message": "Unexpected error","data": str(e)}, status=500)
+
+
+class EmploymentView(APIView):
+    def post(self, request):
+        data = request.data
+
+        employment_id = data.get("employment_id") 
+        employment_type = data.get("employment_type")
+        is_active = data.get("is_active", True)
+        created_by = data.get("created_by")
+
+        if not employment_type or created_by is None:
+            return JsonResponse({
+                "status": "error","message": "Missing required fields"}, status=400)
+
+        updated_at = timezone.now()
+
+        try:
+            with connection.cursor() as cursor:
+                if employment_id:
+                    
+                    cursor.execute("SELECT 1 FROM employment_mst WHERE employment_id = %s", [employment_id])
+                    if cursor.fetchone():
+                        
+                        cursor.execute("""
+                            UPDATE employment_mst
+                            SET employment_type = %s,
+                                is_active = %s,
+                                updated_at = %s
+                            WHERE employment_id = %s
+                        """, [employment_type, is_active, updated_at, employment_id])
+
+                        return JsonResponse({
+                            "status": "success","message": "Employment updated"}, status=200)
+                    else:
+                        return JsonResponse({
+                            "status": "error","message": "Employment ID not found"}, status=404)
+                else:
+                    
+                    created_at = timezone.now()
+                    cursor.execute("""
+                        INSERT INTO employment_mst (employment_type, is_active, created_at, created_by, updated_at)
+                        VALUES (%s, %s, %s, %s, %s)
+                        RETURNING employment_id
+                    """, [employment_type, is_active, created_at, created_by, updated_at])
+                    new_id = cursor.fetchone()[0]
+
+                    return JsonResponse({ "status": "success","message": "Employment inserted successfully",}, status=201)
+
+        except DatabaseError as e:
+            return JsonResponse({"status": "error","message": "Database error","details": str(e)}, status=500)
+
+
+class GenderView(APIView):
+    def post(self, request):
+        data = request.data
+
+        gender_id = data.get("gender_id")  
+        gender = data.get("gender")
+        is_active = data.get("is_active", True)
+        created_by = data.get("created_by")
+
+        if not gender or created_by is None:
+            return JsonResponse({"status": "error","message": "Missing required fields"}, status=400)
+
+        updated_at = timezone.now()
+
+        try:
+            with connection.cursor() as cursor:
+                if gender_id:
+                    
+                    cursor.execute("SELECT 1 FROM gender_mst WHERE gender_id = %s", [gender_id])
+                    if cursor.fetchone():
+                        
+                        cursor.execute("""
+                            UPDATE gender_mst
+                            SET gender = %s,
+                                is_active = %s,
+                                updated_at = %s
+                            WHERE gender_id = %s
+                        """, [gender, is_active, updated_at, gender_id])
+
+                        return JsonResponse({"status": "success","message": "Gender updated"}, status=200)
+                    else:
+                        return JsonResponse({"status": "error","message": "Gender ID not found"}, status=404)
+                else:
+                    
+                    created_at = timezone.now()
+                    cursor.execute("""
+                        INSERT INTO gender_mst (gender, is_active, created_by, updated_at, created_at)
+                        VALUES (%s, %s, %s, %s, %s)
+                        RETURNING gender_id
+                    """, [gender, is_active, created_by, updated_at, created_at])
+                    new_id = cursor.fetchone()[0]
+
+                    return JsonResponse({"status": "success","message": "Gender inserted successfully",}, status=201)
+
+        except DatabaseError as e:
+            return JsonResponse({"status": "error","message": "Database error", "details": str(e)}, status=500)
+
+        except Exception as e:
+            return JsonResponse({"status": "error","message": "Unexpected error","details": str(e)}, status=500)
+
+
+
+class LineView(APIView):
+    def post(self, request):
+        data = request.data
+
+        line_id = data.get("line_id")  
+        line_name = data.get("line_name")
+        is_active = data.get("is_active", True)
+        created_by = data.get("created_by")
+
+        if not line_name or created_by is None:
+            return JsonResponse({"status": "error","message": "Missing required fields"}, status=400)
+
+        updated_at = timezone.now()
+
+        try:
+            with connection.cursor() as cursor:
+                if line_id:
+                    
+                    cursor.execute("SELECT 1 FROM line_mst WHERE line_id = %s", [line_id])
+                    if cursor.fetchone():
+                        cursor.execute("""
+                            UPDATE line_mst
+                            SET line_name = %s,
+                                is_active = %s,
+                                updated_at = %s
+                            WHERE line_id = %s
+                        """, [line_name, is_active, updated_at, line_id])
+
+                        return JsonResponse({"status": "success","message": "Line updated"}, status=200)
+                    else:
+                        return JsonResponse({"status": "error","message": "Line ID not found"}, status=404)
+                else:
+                    
+                    created_at = timezone.now()
+                    cursor.execute("""
+                        INSERT INTO line_mst (line_name, is_active, created_by, updated_at, created_at)
+                        VALUES (%s, %s, %s, %s, %s)
+                        RETURNING line_id
+                    """, [line_name, is_active, created_by, updated_at, created_at])
+                    new_id = cursor.fetchone()[0]
+
+                    return JsonResponse({
+                        "status": "success","message": "Line inserted successfully",}, status=201)
+
+        except DatabaseError as e:
+            return JsonResponse({"status": "error","message": "Database error","details": str(e)}, status=500)
+
+        except Exception as e:
+            return JsonResponse({"status": "error","message": "Unexpected error","details": str(e)}, status=500)
+
+
+class MaintenanceTypeView(APIView):
+    def post(self, request):
+        data = request.data
+
+        service_id = data.get("service_id")  
+        service_name = data.get("service_name")
+        is_active = data.get("is_active", True)
+        created_by = data.get("created_by")
+
+        if not service_name or created_by is None:
+            return JsonResponse({"status": "error","message": "Missing required fields"}, status=400)
+
+        updated_at = timezone.now()
+
+        try:
+            with connection.cursor() as cursor:
+                if service_id:
+                    cursor.execute("SELECT 1 FROM maintanence_type_mst WHERE service_id = %s", [service_id])
+                    if cursor.fetchone():
+                        cursor.execute("""
+                            UPDATE maintanence_type_mst
+                            SET service_name = %s,
+                                is_active = %s,
+                                updated_at = %s
+                            WHERE service_id = %s
+                        """, [service_name, is_active, updated_at, service_id])
+
+                        return JsonResponse({"status": "success","message": "Service updated" }, status=200)
+                    else:
+                        return JsonResponse({ "status": "error", "message": "Service ID not found"}, status=404)
+                else:
+                    created_at = timezone.now()
+                    cursor.execute("""
+                        INSERT INTO maintanence_type_mst (
+                            service_name, is_active, created_by, updated_at, created_at
+                        ) VALUES (%s, %s, %s, %s, %s)
+                        RETURNING service_id
+                    """, [service_name, is_active, created_by, updated_at, created_at])
+                    new_id = cursor.fetchone()[0]
+
+                    return JsonResponse({"status": "success","message": "Service inserted successfully",}, status=201)
+
+        except DatabaseError as e:
+            return JsonResponse({"status": "error","message": "Database error", "details": str(e)}, status=500)
+
+        except Exception as e:
+            return JsonResponse({"status": "error","message": "Unexpected error","details": str(e)}, status=500)
+        
+
+
+class ModuleMasterView(APIView):
+    def post(self, request):
+        data = request.data
+
+        module_id = data.get("id")  
+        module_name = data.get("module_name")
+        is_active = data.get("is_active", True)
+        created_by = data.get("created_by")
+
+        if not module_name or created_by is None:
+            return JsonResponse({
+                "status": "error",
+                "message": "Missing required fields"
+            }, status=400)
+
+        updated_at = timezone.now()
+
+        try:
+            with connection.cursor() as cursor:
+                if module_id:
+                    cursor.execute("SELECT 1 FROM module_master WHERE id = %s", [module_id])
+                    if cursor.fetchone():
+                        cursor.execute("""
+                            UPDATE module_master
+                            SET module_name = %s,
+                                is_active = %s,
+                                updated_at = %s
+                            WHERE id = %s
+                        """, [module_name, is_active, updated_at, module_id])
+                        return JsonResponse({
+                            "status": "success",
+                            "message": "Module updated"
+                        }, status=200)
+                    else:
+                        return JsonResponse({
+                            "status": "error",
+                            "message": "Module ID not found"
+                        }, status=404)
+                else:
+                    created_at = timezone.now()
+                    cursor.execute("""
+                        INSERT INTO module_master (
+                            module_name, is_active, created_by, created_at, updated_at
+                        ) VALUES (%s, %s, %s, %s, %s)
+                        RETURNING id
+                    """, [module_name, is_active, created_by, created_at, updated_at])
+                    new_id = cursor.fetchone()[0]
+
+                    return JsonResponse({
+                        "status": "success",
+                        "message": "Module inserted successfully",
+                        
+                    }, status=201)
+
+        except DatabaseError as e:
+            return JsonResponse({
+                "status": "error",
+                "message": "Database error",
+                "details": str(e)
+            }, status=500)
+
+        except Exception as e:
+            return JsonResponse({
+                "status": "error",
+                "message": "Unexpected error",
+                "details": str(e)
+            }, status=500)
+
+
+class ShiftMasterView(APIView):
+    def post(self, request):
+        data = request.data
+
+        shift_id = data.get("id")
+        shift_name = data.get("shift_name")
+        start_time = data.get("start_time")
+        end_time = data.get("end_time")
+        created_by = data.get("created_by")
+
+        if not all([shift_name, start_time, end_time, created_by]):
+            return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
+
+        updated_at = timezone.now()
+
+        try:
+            with connection.cursor() as cursor:
+                if shift_id:
+                    cursor.execute("SELECT 1 FROM shift_mst WHERE id = %s", [shift_id])
+                    if cursor.fetchone():
+                        cursor.execute("""
+                            UPDATE shift_mst
+                            SET shift_name = %s, start_time = %s, end_time = %s, updated_at = %s
+                            WHERE id = %s
+                        """, [shift_name, start_time, end_time, updated_at, shift_id])
+                        return JsonResponse({"status": "success", "message": "Shift updated"}, status=200)
+                    else:
+                        return JsonResponse({"status": "error", "message": "Shift ID not found"}, status=404)
+                else:
+                    created_at = timezone.now()
+                    cursor.execute("""
+                        INSERT INTO shift_mst (shift_name, start_time, end_time, created_by, created_at, updated_at)
+                        VALUES (%s, %s, %s, %s, %s, %s)
+                        RETURNING id
+                    """, [shift_name, start_time, end_time, created_by, created_at, updated_at])
+                    new_id = cursor.fetchone()[0]
+                    return JsonResponse({"status": "success", "message": "Shift inserted"}, status=201)
+
+        except Exception as e:
+            return JsonResponse({"status": "error", "message": "Database error", "details": str(e)}, status=500)
+
+
+
+class PlantMasterView(APIView):
+    def post(self, request):
+        data = request.data
+
+        plant_id = data.get("plant_id")
+        plant_name = data.get("plant_name")
+        is_active = data.get("is_active", True)
+        created_by = data.get("created_by")
+
+        if not plant_name or created_by is None:
+            return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
+
+        updated_at = timezone.now()
+
+        try:
+            with connection.cursor() as cursor:
+                if plant_id:
+                    cursor.execute("SELECT 1 FROM plant_mst WHERE plant_id = %s", [plant_id])
+                    if cursor.fetchone():
+                        cursor.execute("""
+                            UPDATE plant_mst
+                            SET plant_name = %s, is_active = %s, updated_at = %s
+                            WHERE plant_id = %s
+                        """, [plant_name, is_active, updated_at, plant_id])
+                        return JsonResponse({"status": "success", "message": "Plant updated"}, status=200)
+                    else:
+                        return JsonResponse({"status": "error", "message": "Plant ID not found"}, status=404)
+                else:
+                    created_at = timezone.now()
+                    cursor.execute("""
+                        INSERT INTO plant_mst (plant_name, is_active, created_by, created_at, updated_at)
+                        VALUES (%s, %s, %s, %s, %s)
+                        RETURNING plant_id
+                    """, [plant_name, is_active, created_by, created_at, updated_at])
+                    new_id = cursor.fetchone()[0]
+                    return JsonResponse({"status": "success", "message": "Plant inserted"}, status=201)
+
+        except Exception as e:
+            return JsonResponse({"status": "error", "message": "Database error", "details": str(e)}, status=500)
+
+
+
+class BaseUrlMasterView(APIView):
+    def post(self, request):
+        data = request.data
+
+        base_id = data.get("id")  
+        base_url = data.get("base_url")
+        url_name = data.get("url_name")
+        is_active = data.get("is_active", True)
+        module_id = data.get("module_id")
+        created_by = data.get("created_by")
+
+        if not all([base_url, url_name, module_id, created_by]):
+            return JsonResponse({
+                "status": "error",
+                "message": "Missing required fields"
+            }, status=400)
+
+        now = timezone.now()
+
+        try:
+            with connection.cursor() as cursor:
+                if base_id:
+                   
+                    cursor.execute("SELECT 1 FROM base_url_master WHERE id = %s", [base_id])
+                    if cursor.fetchone():
+                        cursor.execute("""
+                            UPDATE base_url_master
+                            SET base_url = %s,
+                                url_name = %s,
+                                is_active = %s,
+                                module_id = %s,
+                                updated_at = %s
+                            WHERE id = %s
+                        """, [base_url, url_name, is_active, module_id, now, base_id])
+                        return JsonResponse({
+                            "status": "success",
+                            "message": "Base URL updated"
+                        }, status=200)
+                    else:
+                        return JsonResponse({
+                            "status": "error",
+                            "message": "ID not found"
+                        }, status=404)
+                else:
+                    
+                    cursor.execute("""
+                        INSERT INTO base_url_master (
+                            base_url, url_name, is_active, module_id, created_by, created_at, updated_at
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        RETURNING id
+                    """, [base_url, url_name, is_active, module_id, created_by, now, now])
+                    new_id = cursor.fetchone()[0]
+
+                    return JsonResponse({
+                        "status": "success",
+                        "message": "Base URL inserted successfully",
+                        
+                    }, status=201)
+
+        except DatabaseError as e:
+            return JsonResponse({
+                "status": "error",
+                "message": "Database error",
+                "details": str(e)
+            }, status=500)
+
+        except Exception as e:
+            return JsonResponse({
+                "status": "error",
+                "message": "Unexpected error",
+                "details": str(e)
+            }, status=500)

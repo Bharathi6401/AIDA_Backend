@@ -25,6 +25,7 @@ from .taskboard import *
 from .dropdown import *
 from .report import *
 from .department import  *
+from.master_control import*
 
 urlpatterns = [
 
@@ -54,9 +55,20 @@ urlpatterns = [
     path('user_report', UserInfoView.as_view(), name="user_report"),
     path('machine_report', MachineInfoView.as_view(), name="machine_report"),
     path('shifts',ShiftDropDown.as_view(),name="shift"),
-    path('tasks/<int:technician_id',TasksByTechnician.as_view(),name='task_by_technician')
-
+    path('tasks/<int:technician_id>',TasksByTechnician.as_view(),name='task_by_technician'),
     
+    
+    # urls for master tables insert and update
+    path('department/',DepartmentView.as_view(),name='department'),
+    path('designation/',DesignationView.as_view(),name='designation'),
+    path('employment/',EmploymentView.as_view(),name='employment'),
+    path('gender/',GenderView.as_view(),name='gender'),
+    path('line/',LineView.as_view(),name='line'),
+    path('maintenance_type/',MaintenanceTypeView.as_view(),name='maintenance_type'),
+    path('module/',ModuleMasterView.as_view(),name='module'),
+    path('shift/',ShiftMasterView.as_view(),name='shift'),
+    path('plant/',PlantMasterView.as_view(),name='plant'),
+    path('baseurl/',BaseUrlMasterView.as_view(),name='baseurl')
 
 
 ]
