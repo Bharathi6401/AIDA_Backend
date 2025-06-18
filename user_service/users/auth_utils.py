@@ -186,14 +186,16 @@ def check_user_exists(cursor, username, email):
 
 
 def insert_new_user(cursor, data):
-
+    hashedPassword = hash_password("User@123")
+    departId = 1
+    logger.info(hashedPassword)
     cursor.execute(
         """
     INSERT INTO users_mst (
         username, gender, email, usertype, password,
         designation, state, address, employee_id,
-        employment_type, plant, plant_location, contact, line
-    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        employment_type, plant, plant_location, contact, line, department
+    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
     RETURNING id
     """,
         [
@@ -201,7 +203,7 @@ def insert_new_user(cursor, data):
             data.get("gender"),
             data.get("email"),
             data.get("usertype"),
-            hash_password(data.get("password")),
+            hashedPassword,
             data.get("designation"),
             data.get("state"),
             data.get("address"),
@@ -211,6 +213,7 @@ def insert_new_user(cursor, data):
             data.get("plant_location"),
             data.get("contact"),
             data.get("line"),
+            departId,
         ],
     )
 

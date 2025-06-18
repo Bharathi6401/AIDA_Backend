@@ -16,6 +16,7 @@ class TaskBoardView(APIView):
                 SELECT 
                     mm.id AS asset_master_id,
                     u.username AS assigned_to,
+                    u.id as assigned_to_id,
                     assigned_at,
                     description,
                     tb.is_active,

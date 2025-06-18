@@ -14,6 +14,10 @@ from django.db import connection
 from datetime import datetime
 
 
+def hash_password(password: str) -> str:
+    return make_password(password)
+
+
 def dictfetchall(cursor):
     columns = [col[0] for col in cursor.description]
     return [dict(zip(columns, row)) for row in cursor.fetchall()]
@@ -71,6 +75,7 @@ class UserListView(APIView):
 # Post
 class UserCreateView(APIView):
     def post(self, request, pk=None):
+        hashedPassword = hash_password("User@123")
         try:
             data = json.loads(request.body.decode("utf-8"))
         except json.JSONDecodeError:
@@ -98,7 +103,9 @@ class UserCreateView(APIView):
                             contact = %s,
                             line = %s,
                             employee_id = %s,
-                            plant = %s
+                            plant = %s,
+                            password = %s,
+                            department = %s
                             
                         WHERE id = %s
                     """,
@@ -117,6 +124,8 @@ class UserCreateView(APIView):
                             data["line"],
                             data["employee_id"],
                             data["plant"],
+                            hashedPassword,
+                            1,
                             user_id,
                         ],
                     )
@@ -130,8 +139,8 @@ class UserCreateView(APIView):
                         INSERT INTO users_mst (
                             username, gender, isactive, usertype, designation, state, address,
                             employment_type, plant_location, email, contact, line,
-                            employee_id, plant
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                            employee_id, plant, password, department
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                         [
                             data["username"],
@@ -148,6 +157,8 @@ class UserCreateView(APIView):
                             data["line"],
                             data["employee_id"],
                             data["plant"],
+                            hashedPassword,
+                            1,
                         ],
                     )
                     return JsonResponse(

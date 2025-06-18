@@ -19,7 +19,6 @@ class RegisterUser(APIView):
             
             required_fields = [
                 "username",
-                "password",
                 "usertype",
                 "designation",
                 "gender",
