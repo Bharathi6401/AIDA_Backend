@@ -35,7 +35,7 @@ urlpatterns = [
     path('uploadmodel',ModelMasterUploadView.as_view(), name='upload-model' ),
     path('updatemodel', ModelMasterUploadView.as_view(), name='update-model'),
     path('tasks', TaskBoardView.as_view(), name = 'get-task' ),
-    # path('usertype',userTypeDropDown.as_view(), name="user-type" ),
+    path('usertype',userTypeDropDown.as_view(), name="user-type" ),
     path('designation', DesignationByUserType.as_view(), name="designation"),
     path('emptype', employmentDropDown.as_view(), name="employment"),
     path('plant', plantDropDown.as_view(), name="plant"),
@@ -50,8 +50,11 @@ urlpatterns = [
     path('machine_info', MachineInfoDropDown.as_view(), name="machine_info"),
     path('reason', ReasonDropDown.as_view(), name="reason"),
     path('technician', technicianDropDown.as_view(), name="technician"),
-    # path('task_description', TaskDescription.as_view(), name="task-des"),
-    path('filepath', FilePathView.as_view(), name="filepath"),
+    path('task_insert', TaskInsert.as_view(), name="task-insert"),
+    path('user_report', UserInfoView.as_view(), name="user_report"),
+    path('machine_report', MachineInfoView.as_view(), name="machine_report"),
+    path('shifts',ShiftDropDown.as_view(),name="shift"),
+    path('tasks/<int:technician_id',TasksByTechnician.as_view(),name='task_by_technician')
 
     
 
