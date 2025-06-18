@@ -31,7 +31,9 @@ class UserListView(APIView):
                     u.gender, 
                     u.isactive, 
                     ut.user_type AS usertype,
+                    ut.id as userTypeId,
                     ud.designation_name AS designation,
+                    ud.designation_id as designationId,
                     us.state_name AS state,  
                     u.address, 
                     ue.employment_type AS employment_type,
@@ -39,8 +41,10 @@ class UserListView(APIView):
                     u.email, 
                     u.contact, 
                     li.line_name AS line, 
-                    u.employee_id AS employment_id,
-                    up.plant_name AS  plant  
+                    u.employee_id,
+                    up.plant_name AS  plant,
+                    dm.department_id AS department
+                    
                 FROM 
                     users_mst u
                 INNER JOIN 
@@ -55,6 +59,8 @@ class UserListView(APIView):
                     plant_mst up  ON u.plant = up.plant_id
                 INNER JOIN 
                     line_mst li  ON u.line = li.line_id
+                INNER JOIN
+                    department_mst dm ON u.department = dm.department_id
                  WHERE u.isactive = true                                                                                                                                                                                                                                                                                                                             
                 """
             )
@@ -93,6 +99,7 @@ class UserCreateView(APIView):
                             line = %s,
                             employee_id = %s,
                             plant = %s
+                            
                         WHERE id = %s
                     """,
                         [
