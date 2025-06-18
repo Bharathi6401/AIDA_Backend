@@ -108,6 +108,7 @@ class UserCreateView(APIView):
                             department = %s
                             
                         WHERE id = %s
+                        
                     """,
                         [
                             data["username"],
@@ -161,6 +162,16 @@ class UserCreateView(APIView):
                             1,
                         ],
                     )
+                    userid = cursor.fetchone()[0]
+
+                    cursor.execute(
+                        """
+                        INSERT INTO user_url_access (user_id, url_id, read, edit)
+                        SELECT %s, id, TRUE, FALSE FROM base_url_master
+                        """,
+                        [userid],
+                    )
+
                     return JsonResponse(
                         {"message": "User inserted successfully"}, status=201
                     )
