@@ -22,7 +22,7 @@ class MachineInfoView(APIView):
                 mm.machine_name,
                 tb.assigned_at AS date_of_service,
                 mt.service_id AS reason,
-                tb.is_active AS status,
+                tb.status,
                 tb.assigned_to,
                 tb.description
             FROM task_board tb
@@ -60,7 +60,7 @@ class MachineInfoView(APIView):
                 "machine_name": row[1],
                 "date_of_service": row[2].strftime("%d/%m/%Y") if row[2] else None,
                 "reason": row[3],
-                "status": "Active" if row[4] == 1 else "Inactive",
+                "status": row[4],
                 "assigned_to": row[5],
                 "description": row[6],
             }
