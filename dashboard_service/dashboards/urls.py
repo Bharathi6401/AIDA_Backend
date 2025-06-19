@@ -64,12 +64,6 @@ urlpatterns = [
         name="MachineUserShiftView",
     ),
     path("asset_shift_insert", MachineShiftInsertView.as_view(), name="file_insert"),
-    path(
-        "asset_shift_update/<int:id>",
-        MachineShiftInsertView.as_view(),
-        name="file_update",
-    ),
-    # URLs for master tables insert and update
     path("department/", DepartmentView.as_view(), name="department"),
     path("designation/", DesignationView.as_view(), name="designation"),
     path("employment/", EmploymentView.as_view(), name="employment"),
@@ -80,4 +74,5 @@ urlpatterns = [
     path("shift/", ShiftMasterView.as_view(), name="shift"),
     path("plant/", PlantMasterView.as_view(), name="plant"),
     path("baseurl/", BaseUrlMasterView.as_view(), name="baseurl"),
+    
 ]
