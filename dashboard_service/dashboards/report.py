@@ -24,7 +24,9 @@ class MachineInfoView(APIView):
                 mt.service_id AS reason,
                 tb.status,
                 tb.assigned_to,
-                tb.description
+                tb.description,
+                tb.completed_at,
+                tb.approved_at   
             FROM task_board tb
             INNER JOIN model_master mm ON tb.asset_master_id = mm.id
             INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
@@ -83,9 +85,11 @@ class UserInfoView(APIView):
                 tb.assigned_to,
                 mm.machine_name AS machine,
                  tb.assigned_at,
-                 tb.is_active AS status,
+                 tb.status,
                  mm.id AS machine_id,
-                mt.service_id AS reason
+                mt.service_id AS reason,
+                tb.completed_at,
+                tb.approved_at 
                 FROM task_board tb
                 INNER JOIN users_mst um ON tb.assigned_to = um.id
                 INNER JOIN model_master mm ON tb.asset_master_id = mm.id 
@@ -120,11 +124,13 @@ class UserInfoView(APIView):
                 "assigned_to": row[0],
                 "machine": row[1],
                 "assigned_at": row[2],
-                "status": "Active" if row[3] == 1 else "Inactive",
+                "status": row[3],
                 "machine_id": row[4],
+                "reason": row[5],
+                "completed_at": row[6],
+                "approved_at": row[7]
             }
             for row in rows
         ]
 
         return JsonResponse(result, safe=False)
-
