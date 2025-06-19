@@ -153,25 +153,31 @@ def get_modules_with_urls():
     with connection.cursor() as cursor:
         cursor.execute(
             """
-            SELECT 
-                m.id AS module_id,
-                m.module_name,
-                m.is_active,
-                json_agg(
+            SELECT json_agg(
+                json_build_object(
+                    'module_id', m.id,
+                    'module_name', m.module_name,
+                    'is_active', m.is_active,
+                    'children', COALESCE(u.children, '[]'::json)
+                )
+            ) AS result
+            FROM module_master m
+            LEFT JOIN LATERAL (
+                SELECT json_agg(
                     json_build_object(
                         'id', u.id,
                         'base_url', u.base_url,
                         'url_name', u.url_name,
                         'is_active', u.is_active
                     )
-                ) AS urls
-            FROM module_master m
-            LEFT JOIN base_url_master u ON m.id = u.module_id
-            GROUP BY m.id, m.module_name, m.is_active;
-        """
+                ) AS children
+                FROM base_url_master u
+                WHERE u.module_id = m.id
+            ) u ON true;
+            """
         )
-        result = cursor.fetchall()
-    return result
+        row = cursor.fetchone()
+    return row[0]
 
 
 def check_user_exists(cursor, username, email):

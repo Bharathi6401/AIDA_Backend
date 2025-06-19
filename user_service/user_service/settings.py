@@ -95,7 +95,6 @@ REST_FRAMEWORK = {
 PUBLIC_PATHS = [r"^/auth/", r"^/health/"]
 
 
-
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(hours=1),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
