@@ -71,6 +71,7 @@ class LoginUser(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+            logger.info(username)
             result = get_user_by_credentials(username, password)
             if not result:
                 return Response(
@@ -80,7 +81,7 @@ class LoginUser(APIView):
 
             user_id, hashed_password = result
             user = RawSQLUser(user_id, hashed_password)
-           
+            logger.info(user_id, hashed_password)
             refresh = RefreshToken.for_user(user)
             userData, baseURL, moduleList = find_URL_by_user(user_id)
             

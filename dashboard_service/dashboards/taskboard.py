@@ -24,7 +24,8 @@ class TaskBoardView(APIView):
                     mt.service_name AS maintanence_type,
                     mm.machine_name,
                     date ,
-                    tb.status      
+                    tb.status,
+                    tb.completed_at    
                 FROM task_board tb
                 INNER JOIN maintanence_type_mst mt ON tb.maintanence_type=mt.service_id
                 INNER JOIN users_mst u ON tb.assigned_to=u.id
@@ -110,7 +111,7 @@ class TaskInsert(APIView):
                     data.get("is_active",True),
                     data["is_scheduled"],
                     data.get("maintanence_type",1),
-                    data.get("status",0)
+                    data["status"]
                 ])
                 return JsonResponse({"message": "Task inserted successfully"})
 
