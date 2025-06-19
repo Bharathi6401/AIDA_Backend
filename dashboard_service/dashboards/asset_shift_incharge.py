@@ -13,32 +13,63 @@ logging.basicConfig(level=logging.DEBUG)
 class MachineUserShiftView(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT 
-                    mm.id AS id,
-                    mm.model_id AS machineid,
-                    mm.machine_name AS machine,
-                    JSON_AGG(
-                        JSON_BUILD_OBJECT(
-                            'shift', sm.shift_name,
-                            'userId', um.id,
-                            'username', um.username
-                        )
-                    ) AS child
-                FROM asset_shift_incharge asa
-                INNER JOIN model_master mm ON asa.asset_master_id = mm.id
-                INNER JOIN shift_mst sm ON asa.shift_id = sm.id
-                INNER JOIN users_mst um ON asa.user_master_id = um.id
-                GROUP BY mm.id, mm.model_id, mm.machine_name
-                ORDER BY mm.id;
-            """
-            )
+            cursor.execute("""
+    SELECT 
+        mm.id AS id,
+        mm.model_id AS machineid,
+        mm.machine_name AS machine,
+        sm.id AS shiftid,
+        sm.shift_name AS shift,
+        um.id AS userid,
+        um.username
+    FROM asset_shift_incharge asa
+    INNER JOIN model_master mm ON asa.asset_master_id = mm.id
+    INNER JOIN shift_mst sm ON asa.shift_id = sm.id
+    INNER JOIN users_mst um ON asa.user_master_id = um.id
+    ORDER BY mm.id, sm.id
+""")
+
             rows = cursor.fetchall()
             columns = [col[0] for col in cursor.description]
 
-        result = [dict(zip(columns, row)) for row in rows]
-        return JsonResponse(result, safe=False)
+        machines = {}
+        shift_names = ["Shift 1", "Shift 2", "Shift 3"]
+
+        for row in rows:
+            record = dict(zip(columns, row))
+            machine_id = record["id"]
+
+            if machine_id not in machines:
+                machines[machine_id] = {
+                    "id": record["id"],
+                    "machineid": record["machineid"],
+                    "machine": record["machine"],
+                    "child": []
+                }
+
+            machines[machine_id]["child"].append({
+                "shiftId": record["shiftid"],
+                "shift": record["shift"],
+                "userId": record["userid"],
+                
+                "username": record["username"]
+            })
+
+        final_result = []
+        for machine in machines.values():
+            existing_shifts = {c["shift"] for c in machine["child"]}
+            for shift in shift_names:
+                if shift not in existing_shifts:
+                    machine["child"].append({
+                        "shift": shift,
+                        "userId": None,
+                        "username": None
+                    })
+
+            machine["child"].sort(key=lambda x: x["shift"])
+            final_result.append(machine)
+
+        return JsonResponse(final_result, safe=False)
 
 
 class MachineShiftInsertView(APIView):
