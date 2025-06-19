@@ -82,8 +82,8 @@ class TaskInsert(APIView):
                 cursor.execute(update_query, [
                     data["assigned_to"],
                     data["description"],
-                    data["is_active"],
-                    data["maintanence_type"],
+                    data.get("is_active"),
+                    data.get("maintanence_type",1),
                     status,
                     asset_id
                 ])
@@ -107,10 +107,10 @@ class TaskInsert(APIView):
                     data["asset_master_id"],
                     data["assigned_to"],
                     data["description"],
-                    data["is_active"],
+                    data.get("is_active",True),
                     data["is_scheduled"],
-                    data["maintanence_type"],
-                    data["status"]
+                    data.get("maintanence_type",1),
+                    data.get("status",0)
                 ])
                 return JsonResponse({"message": "Task inserted successfully"})
 
