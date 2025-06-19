@@ -14,21 +14,21 @@ class MachineUserShiftView(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
             cursor.execute("""
-                SELECT DISTINCT ON (um.id)
-                    mm.id AS id,
-                    mm.model_id AS machineid,
-                    mm.machine_name AS machine,
-                    sm.id AS shift_id,
-                    sm.shift_name AS shift,
-                    um.id AS userId,
-                    sm.id AS shiftId,
-                    um.username
-                FROM asset_shift_incharge asa
-                INNER JOIN model_master mm ON asa.asset_master_id = mm.id
-                INNER JOIN shift_mst sm ON asa.shift_id = sm.id
-                INNER JOIN users_mst um ON asa.user_master_id = um.id
-                ORDER BY um.id, sm.id  -- ensures the lowest shift_id is picked per user
-            """)
+    SELECT 
+        mm.id AS id,
+        mm.model_id AS machineid,
+        mm.machine_name AS machine,
+        sm.id AS shiftid,
+        sm.shift_name AS shift,
+        um.id AS userid,
+        um.username
+    FROM asset_shift_incharge asa
+    INNER JOIN model_master mm ON asa.asset_master_id = mm.id
+    INNER JOIN shift_mst sm ON asa.shift_id = sm.id
+    INNER JOIN users_mst um ON asa.user_master_id = um.id
+    ORDER BY mm.id, sm.id
+""")
+
             rows = cursor.fetchall()
             columns = [col[0] for col in cursor.description]
 
