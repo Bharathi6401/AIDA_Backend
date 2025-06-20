@@ -30,41 +30,34 @@ class UserListView(APIView):
             cursor.execute(
                 """
                 SELECT 
-                    u.id, 
-                    u.username, 
-                    u.gender, 
-                    u.isactive, 
-                    ut.user_type AS usertype,
-                    ut.id as userTypeId,
-                    ud.designation_name AS designation,
-                    ud.designation_id as designationId,
-                    us.state_name AS state,  
-                    u.address, 
-                    ue.employment_type AS employment_type,
-                    u.plant_location, 
-                    u.email, 
-                    u.contact, 
-                    li.line_name AS line, 
-                    u.employee_id,
-                    up.plant_name AS  plant,
-                    dm.department_id AS department
-                    
-                FROM 
-                    users_mst u
-                INNER JOIN 
-                user_type ut ON u.usertype = ut.id
-                INNER JOIN 
-                    designation_mst ud ON u.designation = ud.designation_id
-                INNER JOIN 
-                    state_mst us  ON u.state = us.state_id
-                INNER JOIN 
-                    employment_mst ue  ON u.employment_type = ue.employment_id
-                INNER JOIN 
-                    plant_mst up  ON u.plant = up.plant_id
-                INNER JOIN 
-                    line_mst li  ON u.line = li.line_id
-                INNER JOIN
-                    department_mst dm ON u.department = dm.department_id
+    u.id, 
+    u.username, 
+    u.gender, 
+    u.isactive, 
+    ut.user_type AS usertype,
+    ut.id as userTypeId,
+    ud.designation_name AS designation,
+    ud.designation_id as designationId,
+    us.state_name AS state,  
+    u.address, 
+    ue.employment_type AS employment_type,
+    u.plant_location, 
+    u.email, 
+    u.contact, 
+    li.line_name AS line, 
+    u.employee_id,
+    up.plant_name AS  plant,
+    dm.department_id AS department
+FROM 
+    users_mst u
+LEFT JOIN user_type ut ON u.usertype = ut.id
+LEFT JOIN designation_mst ud ON u.designation = ud.designation_id
+LEFT JOIN state_mst us ON u.state = us.state_id
+LEFT JOIN employment_mst ue ON u.employment_type = ue.employment_id
+LEFT JOIN plant_mst up ON u.plant = up.plant_id
+LEFT JOIN line_mst li ON u.line = li.line_id
+LEFT JOIN department_mst dm ON u.department = dm.department_id
+
                                                                                                                                                                                                                                                                                                                                              
                 """
             )
