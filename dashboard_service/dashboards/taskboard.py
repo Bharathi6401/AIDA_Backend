@@ -7,7 +7,10 @@ import os
 from django.conf import settings
 from django.utils import timezone
 import json
-
+from datetime import datetime
+import pytz
+ 
+local_tz = pytz.timezone("Asia/Kolkata")
 
 class TaskBoardView(APIView):
     def get(self, request):
@@ -15,6 +18,7 @@ class TaskBoardView(APIView):
             cursor.execute(
                 """
                 SELECT 
+                    tb.task_id,
                     mm.id AS asset_master_id,
                     u.username AS assigned_to,
                     u.id as assigned_to_id,
@@ -25,9 +29,7 @@ class TaskBoardView(APIView):
                     mt.service_name AS maintanence_type,
                     mm.machine_name,
                     date ,
-                    tb.status,
-                    tb.completed_at,
-                    approved_at   
+                    tb.status
                 FROM task_board tb
                 INNER JOIN maintanence_type_mst mt ON tb.maintanence_type=mt.service_id
                 INNER JOIN users_mst u ON tb.assigned_to=u.id
@@ -46,17 +48,30 @@ class TaskInsert(APIView):
         assigned_to = data.get("assigned_to")
         description = data.get("description")
         task_id = data.get("taskid")
+        scheduleDate = data.get("date")
 
         with connection.cursor() as cursor:
 
+            schedulevalue = ""
+
+            if is_scheduled:
+              schedule_dt = datetime.strptime(scheduleDate, "%Y-%m-%dT%H:%M:%S.%fZ")
+              schedule_dt = schedule_dt.replace(tzinfo=pytz.UTC).astimezone(local_tz)
+              schedulevalue = schedule_dt.strftime("%d-%m-%Y %H:%M:%S")
+            else:
+             schedule_dt = timezone.localtime(timezone.now(), timezone=local_tz)
+             schedulevalue = schedule_dt.strftime("%d-%m-%Y %H:%M:%S")
+
+
             update_query = """
-                    UPDATE task_board SET assigned_to = %s, assigned_at = NOW(), description = %s,
+                    UPDATE task_board SET assigned_to = %s, assigned_at = %s, description = %s,
                     is_scheduled = %s WHERE task_id = %s 
                 """
             cursor.execute(
                 update_query,
                 [
                     assigned_to,
+                    schedulevalue,
                     description,
                     is_scheduled,
                     task_id,
@@ -66,33 +81,8 @@ class TaskInsert(APIView):
                 {"message": "Scheduled task updated with status transitions"}
             )
 
-        # else:
 
-        #     cursor.execute(
-        #         """
-        #         INSERT INTO task_board (
-        #             asset_master_id,
-        #             assigned_to,
-        #             assigned_at,
-        #             description,
-        #             is_active,
-        #             is_scheduled,
-        #             maintanence_type,
-        #             date,
-        #             status
-        #         ) VALUES (%s, %s, NOW(), %s, %s, %s, %s, CURRENT_DATE, %s)
-        #     """,
-        #         [
-        #             data["asset_master_id"],
-        #             data["assigned_to"],
-        #             data["description"],
-        #             data.get("is_active", True),
-        #             data["is_scheduled"],
-        #             data.get("maintanence_type", 1),
-        #             data["status"],
-        #         ],
-        #     )
-        #     return JsonResponse({"message": "Task inserted successfully"})
+
 
 
 class TasksByTechnician(APIView):
