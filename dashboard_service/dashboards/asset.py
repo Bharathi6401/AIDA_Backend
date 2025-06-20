@@ -52,14 +52,14 @@ class FilePathView(APIView):
 
         file_path, file_name = row
         full_path = os.path.join(settings.MEDIA_ROOT, file_path)
-
+        logger.info(full_path)
         if not os.path.exists(full_path):
             raise Http404("File not found")
 
         response = FileResponse(open(full_path, "rb"), content_type="application/pdf")
-        response["Content-Disposition"] = f'attachment; filename="{file_name}"'
+        response["Content-Disposition"] = f'inline; filename="{file_name}"'
         response["X-Filename"] = file_name
-
+        response["Access-Control-Expose-Headers"] = "Content-Disposition, X-Filename"
         return response
 
 

@@ -42,7 +42,7 @@ class employmentDropDown(APIView):
 class plantDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("SELECT plant_id, plant_name FROM plant_mst")
+            cursor.execute("SELECT plant_id, plant_name FROM plant_mst ORDER BY plant_name ASC")
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
 
@@ -53,7 +53,7 @@ class plantDropDown(APIView):
 class plantLocationDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("SELECT id, city FROM location_mst")
+            cursor.execute("SELECT id, city FROM location_mst ORDER BY city ASC")
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
 
@@ -64,7 +64,7 @@ class plantLocationDropDown(APIView):
 class lineDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("SELECT line_id, line_name FROM line_mst")
+            cursor.execute("SELECT line_id, line_name FROM line_mst ORDER BY line_name ASC")
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
 
@@ -86,7 +86,7 @@ class genderDropDown(APIView):
 class stateDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("SELECT state_id, state_name FROM state_mst")
+            cursor.execute("SELECT state_id, state_name FROM state_mst ORDER BY state_name ASC")
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
 
