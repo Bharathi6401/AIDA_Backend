@@ -63,7 +63,7 @@ class RaiseTicketView(APIView):
                 False,
                 current_date,
                 0,
-                2
+                1
             ])
             task_id = cursor.fetchone()[0]
 
