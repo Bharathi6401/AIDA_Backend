@@ -83,7 +83,7 @@ class MachineShiftInsertView(APIView):
             with connection.cursor() as cursor:
                 with transaction.atomic():
                     for item in data:
-                        machine_id = item.get("machineid")
+                        machine_id = item.get("id")
                         child_entries = item.get("child", [])
 
                         for child in child_entries:
