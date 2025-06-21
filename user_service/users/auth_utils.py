@@ -141,7 +141,7 @@ def find_URL_by_user(user_id):
         )
         baseURL = dictfetchall(cursor)
 
-        moduleList = get_modules_with_urls()
+        moduleList = get_modules_with_urls(userData["usertype"])
 
         if baseURL:
             return userData, baseURL, moduleList
@@ -149,32 +149,36 @@ def find_URL_by_user(user_id):
             return None
 
 
-def get_modules_with_urls():
+def get_modules_with_urls(user_id):
     with connection.cursor() as cursor:
         cursor.execute(
             """
-            SELECT json_agg(
-                json_build_object(
-                    'module_id', m.id,
-                    'module_name', m.module_name,
-                    'is_active', m.is_active,
-                    'children', COALESCE(u.children, '[]'::json)
-                )
-            ) AS result
-            FROM module_master m
-            LEFT JOIN LATERAL (
                 SELECT json_agg(
                     json_build_object(
-                        'id', u.id,
-                        'base_url', u.base_url,
-                        'url_name', u.url_name,
-                        'is_active', u.is_active
+                        'module_id', m.id,
+                        'module_name', m.module_name,
+                        'is_active', m.is_active,
+                        'children', COALESCE(u.children, '[]'::json)
                     )
-                ) AS children
-                FROM base_url_master u
-                WHERE u.module_id = m.id
-            ) u ON true;
-            """
+                    ) AS result
+                    FROM module_master m
+                    LEFT JOIN LATERAL (
+                        SELECT json_agg(
+                            json_build_object(
+                                'id', b.id,
+                                'base_url', b.base_url,
+                                'url_name', b.url_name,
+                                'is_active', b.is_active
+                            )
+                        ) AS children
+                        FROM base_url_master b
+                        JOIN user_base_url_mapping a ON a.url_id = b.id
+                        WHERE b.module_id = m.id
+                        AND a.usertype = %s
+                        AND b.base_url != '/account-setting'
+                    ) u ON true;
+                """,
+            [user_id],
         )
         row = cursor.fetchone()
     return row[0]
