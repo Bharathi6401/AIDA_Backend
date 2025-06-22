@@ -25,6 +25,7 @@ class ModelMasterView(APIView):
                     fm.file_path AS pdf_file_path
                 FROM model_master mm
                 LEFT JOIN file_manager fm ON mm.id = fm.asset_id
+                where fm.isactive = TRUE
             """
             )
             columns = [col[0] for col in cursor.description]
@@ -36,31 +37,43 @@ class ModelMasterView(APIView):
 
 class FilePathView(APIView):
     def post(self, request):
-        asset_id = request.data.get("asset_id")
-        if not asset_id:
-            return JsonResponse({"error": "Missing asset_id"}, status=400)
+        try:
+            asset_id = request.data.get("asset_id")
+            if not asset_id:
+                return JsonResponse({"error": "Missing asset_id"}, status=400)
 
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT file_path, file_name FROM file_manager WHERE asset_id = %s",
-                [asset_id],
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT file_path, file_name, file_type FROM file_manager WHERE asset_id = %s",
+                    [asset_id],
+                )
+                row = cursor.fetchone()
+
+            if not row:
+                return JsonResponse({"error": "File not found"}, status=404)
+
+            file_path, file_name, file_type = row
+            full_path = os.path.join(settings.MEDIA_ROOT, file_path)
+
+            if not os.path.exists(full_path):
+                raise Http404("File not found")
+
+            content_type = file_type if file_type else "application/octet-stream"
+
+            file = open(full_path, "rb")
+            response = FileResponse(file, content_type=content_type)
+
+            safe_filename = file_name.replace('"', "")
+            response["Content-Disposition"] = f'attachment; filename="{safe_filename}"'
+            response["X-Filename"] = safe_filename
+            response["Access-Control-Expose-Headers"] = (
+                "Content-Disposition, X-Filename"
             )
-            row = cursor.fetchone()
+            return response
 
-        if not row:
-            return JsonResponse({"error": "File not found"}, status=404)
-
-        file_path, file_name = row
-        full_path = os.path.join(settings.MEDIA_ROOT, file_path)
-        logger.info(full_path)
-        if not os.path.exists(full_path):
-            raise Http404("File not found")
-
-        response = FileResponse(open(full_path, "rb"), content_type="application/pdf")
-        response["Content-Disposition"] = f'inline; filename="{file_name}"'
-        response["X-Filename"] = file_name
-        response["Access-Control-Expose-Headers"] = "Content-Disposition, X-Filename"
-        return response
+        except Exception as e:
+            logger.error(f"Error retrieving file: {str(e)}")
+            return JsonResponse({"error": str(e)}, status=500)
 
 
 class ModelMasterUploadView(APIView):
@@ -98,7 +111,6 @@ class ModelMasterUploadView(APIView):
         try:
             data = request.data
             id = data.get("id")
-            logger.info(id)
             model_id = str(data.get("model_id"))
             machine_name = data.get("machine_name")
             oem = data.get("oem")
@@ -146,6 +158,11 @@ class ModelMasterUploadView(APIView):
                         ],
                     )
                     asset_db_id = id
+                    cursor.execute(
+                        "UPDATE file_manager SET isactive = FALSE WHERE asset_id = %s",
+                        [asset_db_id],
+                    )
+
                 else:
                     cursor.execute(
                         """
