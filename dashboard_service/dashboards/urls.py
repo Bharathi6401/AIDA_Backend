@@ -29,6 +29,7 @@ from .master_control import *
 from .asset_shift_incharge import *
 from .user_url_access import *
 from .tickets import *
+from .account_settings import *
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
@@ -66,9 +67,12 @@ urlpatterns = [
         name="MachineUserShiftView",
     ),
     path("asset_shift_insert", MachineShiftInsertView.as_view(), name="file_insert"),
-    path( "asset_shift_update/<int:id>",MachineShiftInsertView.as_view(), name="file_update", ),
-    path("ticket",RaiseTicketView.as_view(),name="ticketsraise"),
-    
+    path(
+        "asset_shift_update/<int:id>",
+        MachineShiftInsertView.as_view(),
+        name="file_update",
+    ),
+    path("ticket", RaiseTicketView.as_view(), name="ticketsraise"),
     # URLs for master tables insert and update
     path("department/", DepartmentView.as_view(), name="department"),
     path("designation/", DesignationView.as_view(), name="designation"),
@@ -80,6 +84,6 @@ urlpatterns = [
     path("shift/", ShiftMasterView.as_view(), name="shift"),
     path("plant/", PlantMasterView.as_view(), name="plant"),
     path("baseurl/", BaseUrlMasterView.as_view(), name="baseurl"),
-    path("userurl/", UserURLAccessView.as_view(), name="UserURLAccessView")
-    
+    path("userurl/", UserURLAccessView.as_view(), name="UserURLAccessView"),
+    path("account_settings", AccountDetailView.as_view(), name="AccountDetailView"),
 ]
