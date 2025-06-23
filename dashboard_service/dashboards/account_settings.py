@@ -5,7 +5,7 @@ from django.db import connection
 
 class AccountDetailView(APIView):
     def post(self, request):
-        
+
         data = request.data
         user_id = data.get("id")
         username = data.get("username")
@@ -109,6 +109,4 @@ class AccountDetailView(APIView):
 
         response_data = dict(zip(fields, row))
 
-        return JsonResponse(
-            {"message": "User updated successfully"}
-        )
+        return JsonResponse({"message": "User updated successfully"})

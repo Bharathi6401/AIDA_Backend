@@ -29,6 +29,7 @@ from .master_control import *
 from .asset_shift_incharge import *
 from .user_url_access import *
 from .account_settings import *
+from .change_password import *
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
@@ -81,6 +82,7 @@ urlpatterns = [
     path("plant/", PlantMasterView.as_view(), name="plant"),
     path("baseurl/", BaseUrlMasterView.as_view(), name="baseurl"),
     path("userurl/", UserURLAccessView.as_view(), name="UserURLAccessView"),
-    path("account_settings", AccountDetailView.as_view(), name="AccountDetailView")
+    path("account_settings", AccountDetailView.as_view(), name="AccountDetailView"),
+    path("change_password", ChangePasswordView.as_view(), name="change-password")
     
 ]
