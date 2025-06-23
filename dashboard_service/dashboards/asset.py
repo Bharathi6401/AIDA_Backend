@@ -128,6 +128,14 @@ class ModelMasterUploadView(APIView):
             pdf_file = request.FILES.get("pdf_file")
             logger.info(request.FILES)
 
+
+            if id:
+                if not pdf_file:
+                    return JsonResponse(
+                        {"status": "error", "message": "PDF file is required for update."},
+                        status=400
+                    )
+
             with connection.cursor() as cursor:
                 if id:
                     logger.info(id)
