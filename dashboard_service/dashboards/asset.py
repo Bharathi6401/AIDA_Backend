@@ -120,7 +120,6 @@ class ModelMasterUploadView(APIView):
             renewal_date = self.parse_date(data.get("renewal_date"))
             oem_visit_date = self.parse_date(data.get("oem_visit_date"))
             warranty_renewal_date = self.parse_date(data.get("warranty_renewal_date"))
-            model_incharge = data.get("model_incharge")
             model_plant = data.get("model_plant")
             model_line = data.get("model_line")
             location = data.get("location")
@@ -145,7 +144,7 @@ class ModelMasterUploadView(APIView):
                             oem = %s, oem_contact = %s,
                             amc_start_date = %s, amc_end_date = %s, renewal_date = %s,
                             oem_visit_date = %s, warranty_renewal_date = %s,
-                            model_incharge = %s, model_plant = %s, model_line = %s,
+                            model_plant = %s, model_line = %s,
                             location = %s, status = %s
                         WHERE id = %s
                         """,
@@ -157,7 +156,6 @@ class ModelMasterUploadView(APIView):
                             renewal_date,
                             oem_visit_date,
                             warranty_renewal_date,
-                            model_incharge,
                             model_plant,
                             model_line,
                             location,
@@ -178,9 +176,9 @@ class ModelMasterUploadView(APIView):
                             model_id, machine_name, oem, oem_contact,
                             amc_start_date, amc_end_date, renewal_date,
                             oem_visit_date, warranty_renewal_date,
-                            model_incharge, model_plant, model_line,
+                            model_plant, model_line,
                             location, status
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         RETURNING id
                         """,
                         [
@@ -193,7 +191,6 @@ class ModelMasterUploadView(APIView):
                             renewal_date,
                             oem_visit_date,
                             warranty_renewal_date,
-                            model_incharge,
                             model_plant,
                             model_line,
                             location,
