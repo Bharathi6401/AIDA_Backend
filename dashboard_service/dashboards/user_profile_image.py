@@ -39,13 +39,13 @@ class UserProfileImage(APIView):
 
             if not os.path.exists(full_path):
                 raise Http404("File not found")
-
-            content_type = "image/jpeg"
+            content_type = file_type if file_type else "application/octet-stream"
             file = open(full_path, "rb")
             response = FileResponse(file, content_type=content_type)
 
             safe_filename = file_name.replace('"', "")
-            response["Content-Disposition"] = f'attachment; filename="{safe_filename}"'
+            response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
+
             response["X-Filename"] = safe_filename
             response["Access-Control-Expose-Headers"] = "Content-Disposition, X-Filename"
 
