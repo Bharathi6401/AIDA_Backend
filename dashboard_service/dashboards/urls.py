@@ -79,7 +79,8 @@ urlpatterns = [
     ),
     path("ticket", RaiseTicketView.as_view(), name="ticketsraise"),
     path('getotp', GetOtpView.as_view(), name='get-otp'),
-    path('updatepassword', VerifyOtpAndUpdatePasswordView.as_view(), name='update-password'),
+    path('verifyotp',VerifyOtpView.as_view(),name="verify_otp"),
+    path('updatepassword', UpdatePasswordView.as_view(), name='update-password'),
 
     # URLs for master tables insert and update
     path("department/", DepartmentView.as_view(), name="department"),
