@@ -12,7 +12,14 @@ class DepartmentView(APIView):
 
         department_id=data.get("department_id")
         department_name=data.get("department_name")
-        is_active=data.get("is_active",True)
+        is_active = data.get("is_active")
+        if isinstance(is_active, str):
+            if is_active.strip() == "":
+             is_active = True   
+            else:
+             is_active = is_active.lower() in ["true", "1", "t", "yes"]
+        elif is_active in [None]:
+             is_active = True 
         created_by=data.get("created_by")
 
         if not department_name or created_by is None:
@@ -65,7 +72,14 @@ class DesignationView(APIView):
         designation_id = data.get("designation_id")  
         designation_name = data.get("designation_name")
         user_type_id = data.get("user_type_id")
-        is_active = data.get("is_active", True)
+        is_active = data.get("is_active")
+        if isinstance(is_active, str):
+            if is_active.strip() == "":
+             is_active = True   
+            else:
+             is_active = is_active.lower() in ["true", "1", "t", "yes"]
+        elif is_active in [None]:
+             is_active = True 
         created_by = data.get("created_by")
 
         if not designation_name or created_by is None:
@@ -119,7 +133,14 @@ class EmploymentView(APIView):
 
         employment_id = data.get("employment_id") 
         employment_type = data.get("employment_type")
-        is_active = data.get("is_active", True)
+        is_active = data.get("is_active")
+        if isinstance(is_active, str):
+            if is_active.strip() == "":
+             is_active = True   
+            else:
+             is_active = is_active.lower() in ["true", "1", "t", "yes"]
+        elif is_active in [None]:
+             is_active = True 
         created_by = data.get("created_by")
 
         if not employment_type or created_by is None:
@@ -170,7 +191,14 @@ class GenderView(APIView):
 
         gender_id = data.get("gender_id")  
         gender = data.get("gender")
-        is_active = data.get("is_active", True)
+        is_active = data.get("is_active")
+        if isinstance(is_active, str):
+            if is_active.strip() == "":
+             is_active = True   
+            else:
+             is_active = is_active.lower() in ["true", "1", "t", "yes"]
+        elif is_active in [None]:
+             is_active = True 
         created_by = data.get("created_by")
 
         if not gender or created_by is None:
@@ -222,10 +250,17 @@ class LineView(APIView):
 
         line_id = data.get("line_id")  
         line_name = data.get("line_name")
-        is_active = data.get("is_active", True)
+        is_active = data.get("is_active")
+        if isinstance(is_active, str):
+            if is_active.strip() == "":
+             is_active = True   
+            else:
+             is_active = is_active.lower() in ["true", "1", "t", "yes"]
+        elif is_active in [None]:
+             is_active = True 
         created_by = data.get("created_by")
 
-        if not line_name or created_by is None:
+        if not line_name or created_by is [None, '']:
             return JsonResponse({"status": "error","message": "Missing required fields"}, status=400)
 
         updated_at = timezone.now()
@@ -273,7 +308,14 @@ class MaintenanceTypeView(APIView):
 
         service_id = data.get("service_id")  
         service_name = data.get("service_name")
-        is_active = data.get("is_active", True)
+        is_active = data.get("is_active")
+        if isinstance(is_active, str):
+            if is_active.strip() == "":
+             is_active = True   
+            else:
+             is_active = is_active.lower() in ["true", "1", "t", "yes"]
+        elif is_active in [None]:
+             is_active = True 
         created_by = data.get("created_by")
 
         if not service_name or created_by is None:
@@ -323,7 +365,15 @@ class ModuleMasterView(APIView):
 
         module_id = data.get("id")  
         module_name = data.get("module_name")
-        is_active = data.get("is_active", True)
+        is_active = data.get("is_active")
+        if isinstance(is_active, str):
+            if is_active.strip() == "":
+             is_active = True   
+            else:
+             is_active = is_active.lower() in ["true", "1", "t", "yes"]
+        elif is_active in [None]:
+             is_active = True 
+
         created_by = data.get("created_by")
 
         if not module_name or created_by is None:
@@ -435,7 +485,16 @@ class PlantMasterView(APIView):
 
         plant_id = data.get("plant_id")
         plant_name = data.get("plant_name")
-        is_active = data.get("is_active", True)
+        is_active = data.get("is_active")
+        if isinstance(is_active, str):
+            if is_active.strip() == "":
+             is_active = True   
+            else:
+             is_active = is_active.lower() in ["true", "1", "t", "yes"]
+        elif is_active in [None]:
+             is_active = True 
+
+
         created_by = data.get("created_by")
 
         if not plant_name or created_by is None:
@@ -478,7 +537,14 @@ class BaseUrlMasterView(APIView):
         base_id = data.get("id")  
         base_url = data.get("base_url")
         url_name = data.get("url_name")
-        is_active = data.get("is_active", True)
+        is_active = data.get("is_active")
+        if isinstance(is_active, str):
+            if is_active.strip() == "":
+             is_active = True   
+            else:
+             is_active = is_active.lower() in ["true", "1", "t", "yes"]
+        elif is_active in [None]:
+             is_active = True 
         module_id = data.get("module_id")
         created_by = data.get("created_by")
 

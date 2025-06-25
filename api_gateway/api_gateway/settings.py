@@ -16,6 +16,8 @@ DEBUG = os.getenv("DEBUG", "True") == "True"
 
 ALLOWED_HOSTS = ["*"]
 
+
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -41,6 +43,8 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = "api_gateway.urls"
+
+
 
 
 CORS_ALLOW_ALL_ORIGINS = True

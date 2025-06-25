@@ -19,6 +19,8 @@ class JWTAuthMiddleware:
             "/api/health/",
             "/admin/",
             "/docs/",
+            "/api/dashboards/check/getotp",
+            "/api/dashboards/check/updatepassword",
         ]
 
     def __call__(self, request):

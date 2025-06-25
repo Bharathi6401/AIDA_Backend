@@ -49,10 +49,12 @@ urlpatterns = [
     path("task_insert", TaskInsert.as_view(), name="task-insert"),
     path("usertype", userTypeDropDown.as_view(), name="user-type"),
     path("designation", DesignationByUserType.as_view(), name="designation"),
+    path("getdesignation",designationDropDown.as_view(),name="getdesignation"),
     path("emptype", employmentDropDown.as_view(), name="employment"),
     path("plant", plantDropDown.as_view(), name="plant"),
     path("plant_location", plantLocationDropDown.as_view(), name="plant_location"),
     path("line", lineDropDown.as_view(), name="line"),
+    path('department',DepartmentGetView.as_view(),name='department'),
     path("gender", genderDropDown.as_view(), name="gender"),
     path("state", stateDropDown.as_view(), name="state"),
     path("technician", technicianDropDown.as_view(), name="technician"),
@@ -75,6 +77,9 @@ urlpatterns = [
         name="file_update",
     ),
     path("ticket", RaiseTicketView.as_view(), name="ticketsraise"),
+    path('getotp', GetOtpView.as_view(), name='get-otp'),
+    path('updatepassword', VerifyOtpAndUpdatePasswordView.as_view(), name='update-password'),
+
     # URLs for master tables insert and update
     path("department/", DepartmentView.as_view(), name="department"),
     path("designation/", DesignationView.as_view(), name="designation"),
