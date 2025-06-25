@@ -32,7 +32,7 @@ from .tickets import *
 from .account_settings import *
 from .change_password import *
 from .user_profile_image import *
-from .reset_password import *   
+from .reset_password import *
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
