@@ -439,12 +439,12 @@ class ModuleMasterView(APIView):
 class ShiftMasterView(APIView):
     def post(self, request):
         data = request.data
-
         shift_id = data.get("id")
         shift_name = data.get("shift_name")
         start_time = data.get("start_time")
         end_time = data.get("end_time")
         created_by = data.get("created_by")
+        is_active=data.get("is_active",True)
 
         if not all([shift_name, start_time, end_time, created_by]):
             return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
@@ -458,19 +458,19 @@ class ShiftMasterView(APIView):
                     if cursor.fetchone():
                         cursor.execute("""
                             UPDATE shift_mst
-                            SET shift_name = %s, start_time = %s, end_time = %s, updated_at = %s
+                            SET shift_name = %s, start_time = %s, end_time = %s,is_active=%s,updated_at = %s
                             WHERE id = %s
-                        """, [shift_name, start_time, end_time, updated_at, shift_id])
+                        """, [shift_name, start_time, end_time,is_active, updated_at, shift_id])
                         return JsonResponse({"status": "success", "message": "Shift updated"}, status=200)
                     else:
                         return JsonResponse({"status": "error", "message": "Shift ID not found"}, status=404)
                 else:
                     created_at = timezone.now()
                     cursor.execute("""
-                        INSERT INTO shift_mst (shift_name, start_time, end_time, created_by, created_at, updated_at)
-                        VALUES (%s, %s, %s, %s, %s, %s)
+                        INSERT INTO shift_mst (shift_name, start_time, end_time,is_active, created_by, created_at, updated_at)
+                        VALUES (%s, %s, %s, %s, %s, %s,%s)
                         RETURNING id
-                    """, [shift_name, start_time, end_time, created_by, created_at, updated_at])
+                    """, [shift_name, start_time, end_time,is_active, created_by, created_at, updated_at])
                     new_id = cursor.fetchone()[0]
                     return JsonResponse({"status": "success", "message": "Shift inserted"}, status=201)
 
