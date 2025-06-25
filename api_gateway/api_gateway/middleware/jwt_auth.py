@@ -35,10 +35,8 @@ class JWTAuthMiddleware:
 
             token = auth_header.split(" ")[1]
 
-            # First decode without verification to check expiration
             unverified = jwt.decode(token, options={"verify_signature": False})
 
-            # Manually check expiration
             exp = unverified.get("exp")
             if not exp:
                 raise ValueError("Token has no expiration claim")
@@ -46,13 +44,12 @@ class JWTAuthMiddleware:
             if datetime.utcnow() > datetime.utcfromtimestamp(exp):
                 raise ExpiredSignatureError("Token has expired")
 
-            # Then verify signature if needed (or trust internal network)
-            if settings.VERIFY_JWT_SIGNATURE:  # Add this to your settings
+            if settings.VERIFY_JWT_SIGNATURE:
                 payload = jwt.decode(
                     token,
                     settings.SECRET_KEY,
                     algorithms=["HS256"],
-                    options={"verify_exp": True},  # Double-check expiration
+                    options={"verify_exp": True},
                 )
             else:
                 payload = unverified

@@ -44,7 +44,11 @@ class FilePathView(APIView):
 
             with connection.cursor() as cursor:
                 cursor.execute(
-                    "SELECT file_path, file_name, file_type FROM file_manager WHERE asset_id = %s",
+                    """
+                    SELECT file_path, file_name, file_type
+                    FROM file_manager
+                    WHERE asset_id = %s AND isactive = TRUE
+                    """,
                     [asset_id],
                 )
                 row = cursor.fetchone()
@@ -127,12 +131,14 @@ class ModelMasterUploadView(APIView):
             pdf_file = request.FILES.get("pdf_file")
             logger.info(request.FILES)
 
-
             if id:
                 if not pdf_file:
                     return JsonResponse(
-                        {"status": "error", "message": "PDF file is required for update."},
-                        status=400
+                        {
+                            "status": "error",
+                            "message": "PDF file is required for update.",
+                        },
+                        status=400,
                     )
 
             with connection.cursor() as cursor:
