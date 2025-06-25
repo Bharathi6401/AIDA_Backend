@@ -13,6 +13,9 @@ logging.basicConfig(level=logging.DEBUG)
 class MachineUserShiftView(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
+            cursor.execute("SELECT shift_name FROM shift_mst ORDER BY id")
+            shift_names = [row[0] for row in cursor.fetchall()]
+
             cursor.execute(
                 """
                 SELECT 
@@ -31,10 +34,10 @@ class MachineUserShiftView(APIView):
             )
 
             rows = cursor.fetchall()
-            columns = [col[0] for col in cursor.description]
+            columns = [col[ 0] for col in cursor.description]
 
         machines = {}
-        shift_names = ["Shift 1", "Shift 2", "Shift 3"]
+        # shift_names = ["Shift 1", "Shift 2", "Shift 3"]
 
         for row in rows:
             record = dict(zip(columns, row))
