@@ -32,6 +32,7 @@ from .tickets import *
 from .account_settings import *
 from .change_password import *
 from .user_profile_image import *
+from .reset_password import *   
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
@@ -99,6 +100,9 @@ urlpatterns = [
         UserProfileImageUploadView.as_view(),
         name="upload_profile",
     ),
-    path("get_profile_image", UserProfileImage.as_view(), name="get_profile")
+    path("get_profile_image", UserProfileImage.as_view(), name="get_profile"),
+    path("get_account_detail", AccountRetrieveView.as_view(), name="get_account_detail")
+
+    
     # path("get_profile_image", UserProfileImage.as_view(), name="get_profile_image"),
 ]
