@@ -45,7 +45,7 @@ def api_router(request, service_name: str, path: str):
 
 
 def forward_request(service_name: str, path: str, request):
-    """Forward requests with retry support"""
+    """Forward requests with retry support and stream handling for large uploads"""
     if service_name not in SERVICE_MAPPING:
         return JsonResponse({"error": "Service not found"}, status=404)
 
@@ -54,39 +54,53 @@ def forward_request(service_name: str, path: str, request):
         path = path[4:]
 
     try:
-        headers = {
-            k: v
-            for k, v in request.headers.items()
-            if k.lower() not in ["host", "content-length"]
-        }
+        # Preserve critical headers like content-length and content-type
+        headers = {k: v for k, v in request.headers.items() if k.lower() != "host"}
 
         session = get_retry_session()
+
         response = session.request(
             method=request.method,
             url=f"{service_url}/{path}",
             headers=headers,
             params=request.GET,
-            data=request.body,
-            timeout=5,
+            data=request.META["wsgi.input"],
+            timeout=30,
             stream=True,
         )
 
-        if "application/pdf" in response.headers.get(
-            "content-type", ""
-        ) or "application/octet-stream" in response.headers.get("content-type", ""):
+        content_type = response.headers.get("content-type", "").lower()
+
+        if any(
+            ft in content_type
+            for ft in [
+                "application/pdf",
+                "application/octet-stream",
+                "application/msword",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "image/",
+                "application/zip",
+            ]
+        ):
             django_response = HttpResponse(
-                response.content,
-                content_type=response.headers["content-type"],
+                response.raw.read(),
+                content_type=content_type,
                 status=response.status_code,
             )
             for header, value in response.headers.items():
-                if header.lower() in ["content-disposition", "x-filename"]:
+                if header.lower() in [
+                    "content-disposition",
+                    "x-filename",
+                    "content-length",
+                ]:
                     django_response[header] = value
             return django_response
-        elif response.headers.get("content-type") == "application/json":
+
+        elif "application/json" in content_type:
             return JsonResponse(
                 response.json(), status=response.status_code, safe=False
             )
+
         else:
             return JsonResponse(
                 {"content": response.text}, status=response.status_code, safe=False
