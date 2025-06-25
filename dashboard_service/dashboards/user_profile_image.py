@@ -10,22 +10,21 @@ import logging
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
 
+
 class UserProfileImage(APIView):
     def post(self, request):
-        try:    
+        try:
             user_id = request.data.get("user_id")
 
             if not user_id:
                 return JsonResponse({"error": "Missing user_id"}, status=400)
-            
+
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
                     SELECT file_path, file_name, file_type 
                     FROM user_image_manager 
-                    WHERE user_id = %s AND isactive = TRUE 
-                    ORDER BY uploaded_at
-                    LIMIT 1
+                    WHERE user_id = %s AND isactive = TRUE
                     """,
                     [user_id],
                 )
@@ -47,7 +46,9 @@ class UserProfileImage(APIView):
             response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
 
             response["X-Filename"] = safe_filename
-            response["Access-Control-Expose-Headers"] = "Content-Disposition, X-Filename"
+            response["Access-Control-Expose-Headers"] = (
+                "Content-Disposition, X-Filename"
+            )
 
             return response
 
@@ -55,15 +56,14 @@ class UserProfileImage(APIView):
             logger.error(f"Error retrieving file: {str(e)}")
             return JsonResponse({"error": str(e)}, status=500)
 
-
         # try:
         #     with connection.cursor() as cursor:
         #         cursor.execute(
         #             """
-        #             SELECT id, file_path 
-        #             FROM user_image_manager 
-        #             WHERE user_id = %s AND isactive = TRUE 
-        #             ORDER BY uploaded_at DESC 
+        #             SELECT id, file_path
+        #             FROM user_image_manager
+        #             WHERE user_id = %s AND isactive = TRUE
+        #             ORDER BY uploaded_at DESC
         #             LIMIT 1
         #             """,
         #             [user_id],
