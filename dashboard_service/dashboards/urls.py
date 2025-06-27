@@ -33,6 +33,7 @@ from .account_settings import *
 from .change_password import *
 from .user_profile_image import *
 from .reset_password import *
+from .configuration import *
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
@@ -42,11 +43,7 @@ urlpatterns = [
     path("uploadmodel", ModelMasterUploadView.as_view(), name="upload-model"),
     path("updatemodel", ModelMasterUploadView.as_view(), name="update-model"),
     path("tasks", TaskBoardView.as_view(), name="get-task"),
-    path(
-        "tasks/<int:technician_id>",
-        TasksByTechnician.as_view(),
-        name="task_by_technician",
-    ),
+    path("tasks/<int:technician_id>",TasksByTechnician.as_view(),name="task_by_technician",),
     path("task_insert", TaskInsert.as_view(), name="task-insert"),
     path("usertype", userTypeDropDown.as_view(), name="user-type"),
     path("designation", DesignationByUserType.as_view(), name="designation"),
@@ -65,22 +62,24 @@ urlpatterns = [
     path("machine_report", MachineInfoView.as_view(), name="machine_report"),
     path("user_info", UserInfoDropDown.as_view(), name="user_info"),
     path("machine_info", MachineInfoDropDown.as_view(), name="machine_info"),
+    path("commonmaster",CommonMasterView.as_view(),name="common_master"),
     path("filepath", FilePathView.as_view(), name="filepath"),
-    path(
-        "asset_shift_incharge",
-        MachineUserShiftView.as_view(),
-        name="MachineUserShiftView",
-    ),
+    path("asset_shift_incharge",MachineUserShiftView.as_view(),name="MachineUserShiftView",),
     path("asset_shift_insert", MachineShiftInsertView.as_view(), name="file_insert"),
-    path(
-        "asset_shift_update/<int:id>",
-        MachineShiftInsertView.as_view(),
-        name="file_update",
-    ),
+    path("asset_shift_update/<int:id>",MachineShiftInsertView.as_view(),name="file_update",),
     path("ticket", RaiseTicketView.as_view(), name="ticketsraise"),
     path('getotp', GetOtpView.as_view(), name='get-otp'),
     path('verifyotp',VerifyOtpView.as_view(),name="verify_otp"),
     path('updatepassword', UpdatePasswordView.as_view(), name='update-password'),
+
+    #config
+    path("department_conf", Department.as_view(), name="department"),
+    path("designation_conf", Designation.as_view(), name="designation"),
+    path("line_conf", Line.as_view(), name="line"),
+    path("shift_conf", Shift.as_view(), name="shift"),
+    path("plant_conf", Plant.as_view(), name="plant"),
+    path("employment_conf", Employment.as_view(), name="employment"),
+    
 
     # URLs for master tables insert and update
     path("department/", DepartmentView.as_view(), name="department"),
@@ -96,11 +95,7 @@ urlpatterns = [
     path("userurl/", UserURLAccessView.as_view(), name="UserURLAccessView"),
     path("account_settings", AccountDetailView.as_view(), name="AccountDetailView"),
     path("change_password", ChangePasswordView.as_view(), name="change-password"),
-    path(
-        "upload_profile_image",
-        UserProfileImageUploadView.as_view(),
-        name="upload_profile",
-    ),
+    path("upload_profile_image",UserProfileImageUploadView.as_view(),name="upload_profile",),
     path("get_profile_image", UserProfileImage.as_view(), name="get_profile"),
     path("get_account_detail", AccountRetrieveView.as_view(), name="get_account_detail")
 

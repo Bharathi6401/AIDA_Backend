@@ -35,7 +35,7 @@ class GetOtpView(APIView):
             fail_silently=False,
         )
 
-        return JsonResponse({"message": f"OTP sent to your email {otp}", 'timeout':timeout}, status=status.HTTP_200_OK)
+        return JsonResponse({"message": "OTP sent to your email", 'timeout':timeout}, status=status.HTTP_200_OK)
 
 
 # class VerifyOtpAndUpdatePasswordView(APIView):

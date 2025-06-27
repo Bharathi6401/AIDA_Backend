@@ -16,7 +16,7 @@ class RaiseTicketView(APIView):
         current_date = now.date()
         assigned_at = timezone.now().isoformat()
 
-
+    
         with connection.cursor() as cursor:
             cursor.execute("""
                 SELECT id FROM model_master 
