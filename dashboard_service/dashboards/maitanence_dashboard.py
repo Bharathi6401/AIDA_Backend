@@ -13,8 +13,8 @@ class DashboardSummary(APIView):
                     SELECT
                         (SELECT COUNT(*) FROM public.users_mst) AS total_employees,
                         (SELECT COUNT(*) FROM public.model_master) AS total_machines,
-                        (SELECT COUNT(*) FROM public.task_board WHERE maintanence_type = 2) AS total_breakdown,
-                        (SELECT COUNT(*) FROM public.task_board WHERE maintanence_type = 1) AS total_maintenance
+                        (SELECT COUNT(*) FROM public.task_board WHERE maintanence_type = 1) AS total_breakdown,
+                        (SELECT COUNT(*) FROM public.task_board WHERE maintanence_type = 2) AS total_maintenance
                 """)
                 columns = [col[0] for col in cursor.description]
                 row = cursor.fetchone()
