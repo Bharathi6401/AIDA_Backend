@@ -34,6 +34,7 @@ from .change_password import *
 from .user_profile_image import *
 from .reset_password import *
 from .configuration import *
+from .maitanence_dashboard import *
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
@@ -71,6 +72,11 @@ urlpatterns = [
     path('getotp', GetOtpView.as_view(), name='get-otp'),
     path('verifyotp',VerifyOtpView.as_view(),name="verify_otp"),
     path('updatepassword', UpdatePasswordView.as_view(), name='update-password'),
+
+
+
+    #maintanence dashboard
+    path("summary",DashboardSummary.as_view(),name="summary"),
 
     #config
     path("department_conf", Department.as_view(), name="department"),
