@@ -164,108 +164,166 @@ class RaiseTicketView(APIView):
         Maintenance Type: {task_dict['maintanence_type']}
         """
 
-        # HTML message
         html_message = f"""
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8">
+    <title>Maintenance Task Assigned</title>
     <style>
         body {{
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #f9f9f9;
             margin: 0;
-            padding: 20px;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f2f6fc;
+            color: #333;
         }}
-        .container {{
+        .email-container {{
             max-width: 700px;
-            margin: auto;
+            margin: 30px auto;
             background-color: #ffffff;
-            border-radius: 8px;
-            box-shadow: 0 0 15px rgba(0,0,0,0.1);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }}
+        .header {{
+            background: linear-gradient(to right, #4facfe, #00f2fe);
+            padding: 25px 30px;
+            text-align: center;
+            color: #fff;
+        }}
+        .header img {{
+            height: 60px;
+            margin-bottom: 15px;
+        }}
+        .header h1 {{
+            margin: 0;
+            font-size: 24px;
+        }}
+        .content {{
             padding: 30px;
         }}
-        h2 {{
-            color: #2c3e50;
-            border-bottom: 2px solid #3498db;
-            padding-bottom: 10px;
-        }}
         .greeting {{
-            font-size: 16px;
+            font-size: 18px;
             margin-bottom: 20px;
         }}
-        .info-table {{
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 20px;
+        .info-grid {{
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
         }}
-        .info-table th, .info-table td {{
-            text-align: left;
-            padding: 12px;
-            border: 1px solid #ddd;
+        .info-item {{
+            background-color: #f9fbff;
+            border: 1px solid #e1e8f0;
+            border-radius: 10px;
+            padding: 15px 20px;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.03);
         }}
-        .info-table th {{
-            background-color: #3498db;
-            color: white;
+        .info-item span {{
+            display: block;
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 6px;
         }}
-        .info-table tr:nth-child(even) {{
-            background-color: #f2f2f2;
+        .info-item strong {{
+            font-size: 16px;
+            color: #333;
+        }}
+        .full-width {{
+            grid-column: span 2;
+        }}
+        .actions {{
+            margin-top: 30px;
+            text-align: center;
+        }}
+        .button {{
+            display: inline-block;
+            padding: 12px 25px;
+            margin: 10px;
+            font-size: 16px;
+            border-radius: 6px;
+            text-decoration: none;
+            color: #fff;
+            font-weight: bold;
+        }}
+        .start-btn {{
+            background-color: #27ae60;
+        }}
+        .complete-btn {{
+            background-color: #2980b9;
         }}
         .footer {{
-            margin-top: 30px;
-            font-size: 14px;
-            color: #555;
+            background-color: #f0f3f7;
+            padding: 20px;
+            text-align: center;
+            font-size: 13px;
+            color: #666;
+        }}
+        @media only screen and (max-width: 600px) {{
+            .info-grid {{
+                grid-template-columns: 1fr;
+            }}
+            .full-width {{
+                grid-column: span 1;
+            }}
         }}
     </style>
 </head>
 <body>
-    <div class="container">
-        <h2>New Maintenance Task Assigned</h2>
-        <p class="greeting">Hello <strong>{task_dict['assigned_to']}</strong>,</p>
-        <p>A new <strong>maintenance task</strong> has been assigned to you. Please review the details below:</p>
+    <div class="email-container">
+        <div class="header">
+            <img src="https://via.placeholder.com/150x50?text=LOGO" alt="Company Logo">
+            <h1>New Maintenance Task Assigned</h1>
+        </div>
+        <div class="content">
+            <p class="greeting">Hello <strong>{task_dict['assigned_to']}</strong>,</p>
+            <p>A maintenance task has been assigned to you. Below are the task details:</p>
 
-        <table class="info-table">
-            <tr>
-                <th>Field</th>
-                <th>Value</th>
-            </tr>
-            <tr>
-                <td>Task ID</td>
-                <td>{task_dict['task_id']}</td>
-            </tr>
-            <tr>
-                <td>Machine</td>
-                <td>{task_dict['machine_name']}</td>
-            </tr>
-            <tr>
-                <td>Assigned At</td>
-                <td>{task_dict['assigned_at']}</td>
-            </tr>
-            <tr>
-                <td>Date</td>
-                <td>{task_dict['date']}</td>
-            </tr>
-            <tr>
-                <td>Maintenance Type</td>
-                <td>{task_dict['maintanence_type']}</td>
-            </tr>
-            <tr>
-                <td>Description</td>
-                <td>{task_dict['description'] or 'No description provided'}</td>
-            </tr>
-            <tr>
-                <td>Status</td>
-                <td>{'Pending' if task_dict['status'] == 0 else 'In Progress' if task_dict['status'] == 1 else 'Completed'}</td>
-            </tr>
-        </table>
+            <div class="info-grid">
+                <div class="info-item">
+                    <span>Task ID</span>
+                    <strong>{task_dict['task_id']}</strong>
+                </div>
+                <div class="info-item">
+                    <span>Machine</span>
+                    <strong>{task_dict['machine_name']}</strong>
+                </div>
+                <div class="info-item">
+                    <span>Assigned At</span>
+                    <strong>{task_dict['assigned_at']}</strong>
+                </div>
+                <div class="info-item">
+                    <span>Maintenance Date</span>
+                    <strong>{task_dict['date']}</strong>
+                </div>
+                <div class="info-item">
+                    <span>Maintenance Type</span>
+                    <strong>{task_dict['maintanence_type']}</strong>
+                </div>
+                <div class="info-item">
+                    <span>Status</span>
+                    <strong>{'Pending' if task_dict['status'] == 0 else 'In Progress' if task_dict['status'] == 1 else 'Completed'}</strong>
+                </div>
+                <div class="info-item full-width">
+                    <span>Description</span>
+                    <strong>{task_dict['description'] or 'No description provided'}</strong>
+                </div>
+            </div>
 
-        <p class="footer">
-            Regards,<br>
-            <strong>Maintenance Team</strong><br>
-            <em>This is an automated email. Please do not reply to this message.</em>
-        </p>
+            <div class="actions">
+                <a style="color: #fff;" href="https://yourdomain.com/task/{task_dict['task_id']}/start" class="button start-btn">Start Task</a>
+                <a style="color: #fff;" href="https://yourdomain.com/task/{task_dict['task_id']}/complete" class="button complete-btn">Complete Task</a>
+            </div>
+        </div>
+        <div class="footer">
+            This is an automated message. Please do not reply.<br>
+            © 2025 Maintenance Team
+        </div>
     </div>
 </body>
 </html>
 """
+
 
         try:
             send_mail(
