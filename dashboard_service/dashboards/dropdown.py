@@ -158,8 +158,7 @@ class DesignationByUserType(APIView):
     def post(self, request):
         data = json.loads(request.body)
         user_type_id = data.get("user_type_id")
-        if user_type_id not in [1, 2]:
-            return JsonResponse({"error": "Invalid user_type_id"}, status=400)
+        
         with connection.cursor() as cursor:
             cursor.execute(
                 """
