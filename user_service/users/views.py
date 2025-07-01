@@ -16,7 +16,7 @@ class RegisterUser(APIView):
     def post(self, request):
         try:
             data = request.data
-            
+
             required_fields = [
                 "username",
                 "usertype",
@@ -67,11 +67,10 @@ class LoginUser(APIView):
 
             if not username or not password:
                 return Response(
-                    {"error": "Invalid credentials"},
+                    {"error": "Username and Password Required"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            logger.info(username)
             result = get_user_by_credentials(username, password)
             if not result:
                 return Response(
@@ -84,10 +83,10 @@ class LoginUser(APIView):
             logger.info(user_id, hashed_password)
             refresh = RefreshToken.for_user(user)
             userData, baseURL, moduleList = find_URL_by_user(user_id)
-            
+
             if not userData or not baseURL or not moduleList:
                 return Response(
-                    {"error": "User data or URL not found"},
+                    {"error": "User data not found"},
                     status=status.HTTP_404_NOT_FOUND,
                 )
 
