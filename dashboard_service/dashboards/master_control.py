@@ -73,13 +73,6 @@ class DesignationView(APIView):
         designation_name = data.get("designation_name")
         user_type_id = data.get("user_type_id")
         is_active = data.get("is_active")
-        if isinstance(is_active, str):
-            if is_active.strip() == "":
-             is_active = True   
-            else:
-             is_active = is_active.lower() in ["true", "1", "t", "yes"]
-        elif is_active in [None]:
-             is_active = True 
         created_by = data.get("created_by")
 
         if not designation_name or created_by is None:
@@ -90,7 +83,7 @@ class DesignationView(APIView):
         try:
             with connection.cursor() as cursor:
                 if designation_id:
-                    cursor.execute("SELECT 1 FROM department_mst WHERE department_id=%s",[designation_id])
+                    cursor.execute("SELECT 1 FROM designation_mst WHERE designation_id=%s",[designation_id])
                     if cursor.fetchone():
                         cursor.execute("""
                              UPDATE designation_mst

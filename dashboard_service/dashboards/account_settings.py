@@ -95,8 +95,6 @@ class AccountDetailView(APIView):
         user_id = data.get("id")
         username = data.get("username")
         gender = data.get("gender")
-        isactive = data.get("isactive")
-        usertype = data.get("usertype")
         designation = data.get("designation")
         state = data.get("state")
         address = data.get("address")
@@ -115,8 +113,6 @@ class AccountDetailView(APIView):
                 UPDATE users_mst
                 SET username = %s,
                 gender = %s,
-                isactive = %s,
-                usertype = %s,
                 designation = %s,
                 state = %s,
                 address = %s,
@@ -132,8 +128,6 @@ class AccountDetailView(APIView):
                 [
                     username,
                     gender,
-                    isactive,
-                    usertype,
                     designation,
                     state,
                     address,
@@ -151,12 +145,11 @@ class AccountDetailView(APIView):
                 cursor.execute(
                     """
                     SELECT
-                        u.id, u.username, u.gender, u.isactive, u.usertype, u.designation,
+                        u.id, u.username, u.gender, u.designation,
                         u.state, u.address, u.employment_type, u.email,
                         u.contact, u.line, u.employee_id, u.plant, u.department
                     FROM users_mst u
                     INNER JOIN gender_mst gm ON u.gender = gm.gender_id
-                    INNER JOIN user_type ut ON u.usertype = ut.id
                     INNER JOIN designation_mst dm ON u.designation = dm.designation_id
                     INNER JOIN state_mst sm ON u.state = sm.state_id
                     INNER JOIN employment_mst em ON u.employment_type = em.employment_id
@@ -178,8 +171,6 @@ class AccountDetailView(APIView):
             "id",
             "username",
             "gender",
-            "isactive",
-            "usertype",
             "designation",
             "state",
             "address",
