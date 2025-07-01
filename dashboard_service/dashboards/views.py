@@ -156,12 +156,22 @@ class UserCreateView(APIView):
                     )
                     userid = cursor.fetchone()[0]
 
+                    # cursor.execute(
+                    #     """
+                    #     INSERT INTO user_url_access (user_id, url_id, read, edit)
+                    #     SELECT %s, id, TRUE, FALSE FROM base_url_master
+                    #     """,
+                    #     [userid],
+                    # )
+
                     cursor.execute(
                         """
-                        INSERT INTO user_url_access (user_id, url_id, read, edit)
-                        SELECT %s, id, TRUE, FALSE FROM base_url_master
-                        """,
-                        [userid],
+                    INSERT INTO user_url_access(user_id, url_id, read, edit)
+                    SELECT %s, ub.url_id, TRUE, TRUE
+                    FROM user_base_url_mapping ub
+                    WHERE ub.usertype = %s
+                    """,
+                        [userid, data["usertype"]],
                     )
 
                     return JsonResponse(
