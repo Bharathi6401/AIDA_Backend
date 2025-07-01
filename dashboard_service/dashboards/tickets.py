@@ -1,5 +1,5 @@
 from rest_framework.views import APIView
-from rest_framework.response import Response
+from django.http import JsonResponse
 from django.db import connection
 from datetime import datetime
 from django.utils import timezone
@@ -29,7 +29,7 @@ class RaiseTicketView(APIView):
             )
             row = cursor.fetchone()
             if not row:
-                return Response({"error": "Asset not found"}, status=400)
+                return JsonResponse({"error": "Asset not found"}, status=400)
             asset_master_id = row[0]
 
             cursor.execute(
@@ -45,7 +45,7 @@ class RaiseTicketView(APIView):
             )
             shift = cursor.fetchone()
             if not shift:
-                return Response(
+                return JsonResponse(
                     {
                         "error": "No active shift found",
                         "current_time": str(current_time),
@@ -63,7 +63,7 @@ class RaiseTicketView(APIView):
             )
             user = cursor.fetchone()
             if not user:
-                return Response(
+                return JsonResponse(
                     {
                         "error": "No shift in-charge assigned for this asset",
                         "shift_id": shift_id,
@@ -119,7 +119,7 @@ class RaiseTicketView(APIView):
 
             task_data = cursor.fetchone()
             if not task_data:
-                return Response({"error": "Task creation failed"}, status=500)
+                return JsonResponse({"error": "Task creation failed"}, status=500)
 
             columns = [
                 "task_id",
@@ -336,7 +336,7 @@ class RaiseTicketView(APIView):
             )
         except Exception as e:
             print("Email sending failed:", e)
-            return Response(
+            return JsonResponse(
                 {
                     "error": "Ticket created, but failed to send email",
                     "details": str(e),
@@ -344,4 +344,35 @@ class RaiseTicketView(APIView):
                 status=500,
             )
 
-        return Response({"success": True, "task": task_dict})
+        return JsonResponse({"success": True, "task": task_dict})
+
+
+
+
+
+
+class StartTaskAPIView(APIView):
+    def post(self, request):
+        task_id = request.data.get("task_id")
+        if not task_id:
+            return JsonResponse({"error": "Task ID is missing"}, status=400)
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT status FROM task_board WHERE task_id = %s", [task_id])
+                row = cursor.fetchone()
+                if not row:
+                    return JsonResponse({"error": "Task not found"}, status=404)
+                current_status = row[0]
+                if current_status == 1:
+                    return JsonResponse({"message": "Task is already in progress"}, status=200)
+                elif current_status == 2:
+                    return JsonResponse({"message": "Task is already completed"}, status=200)
+                cursor.execute(
+                    "UPDATE task_board SET status = 1 WHERE task_id = %s", [task_id]
+                )
+            return JsonResponse({"message": f"Task {task_id} started successfully"}, status=200)
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=500)
+
+
+

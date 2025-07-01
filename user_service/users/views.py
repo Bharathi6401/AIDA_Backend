@@ -70,7 +70,7 @@ class LoginUser(APIView):
                     {"error": "Invalid credentials"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-
+           
             logger.info(username)
             result = get_user_by_credentials(username, password)
             if not result:
@@ -79,7 +79,13 @@ class LoginUser(APIView):
                     status=status.HTTP_401_UNAUTHORIZED,
                 )
 
-            user_id, hashed_password = result
+            user_id, hashed_password, isactive = result
+            if not isactive:
+                return Response(
+                    {"error": "User not active"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            
             user = RawSQLUser(user_id, hashed_password)
             logger.info(user_id, hashed_password)
             refresh = RefreshToken.for_user(user)
@@ -114,6 +120,7 @@ class LoginUser(APIView):
             return Response(
                 {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
 
 
 class RefreshTokenGenerate(APIView):

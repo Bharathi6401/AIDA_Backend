@@ -15,12 +15,14 @@ class GetOtpView(APIView):
         if not email:
             return JsonResponse({"message": "Email is required"}, status=status.HTTP_400_BAD_REQUEST)
 
-        
         with connection.cursor() as cursor:
-            cursor.execute("SELECT email FROM users_mst WHERE email = %s", [email])
+            cursor.execute("SELECT email, isactive FROM users_mst WHERE email = %s", [email])
             row = cursor.fetchone()
             if not row:
                 return JsonResponse({"message": "Email not registered"}, status=status.HTTP_404_NOT_FOUND)
+            
+            if not row[1]:
+                return JsonResponse({"message":"user is not active"},status=status.HTTP_403_FORBIDDEN)
 
         otp = random.randint(1000, 9999)
 
@@ -100,13 +102,7 @@ class VerifyOtpView(APIView):
         if str(cached_otp)!= str(otp):
             return JsonResponse({"message":"Invalid OTP"},status=status.HTTP_400_BAD_REQUEST)
         
-
-
         cache.set(f"otp_verified_{email}",True,timeout=300)
-       
-
-
-
         return JsonResponse({"message":"OTP Verified.You can reset the password"},status=status.HTTP_200_OK)
     
 

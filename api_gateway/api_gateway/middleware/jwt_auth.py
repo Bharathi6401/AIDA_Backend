@@ -22,6 +22,7 @@ class JWTAuthMiddleware:
             "/api/dashboards/check/getotp",
             "/api/dashboards/check/verifyotp",
             "/api/dashboards/check/updatepassword",
+            
         ]
 
     def __call__(self, request):

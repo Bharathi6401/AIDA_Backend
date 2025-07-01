@@ -72,6 +72,7 @@ urlpatterns = [
     path('getotp', GetOtpView.as_view(), name='get-otp'),
     path('verifyotp',VerifyOtpView.as_view(),name="verify_otp"),
     path('updatepassword', UpdatePasswordView.as_view(), name='update-password'),
+    path("starttask",StartTaskAPIView.as_view(),name="start_task"),
 
 
 
