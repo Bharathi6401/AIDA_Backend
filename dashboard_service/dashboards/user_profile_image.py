@@ -93,6 +93,12 @@ class UserProfileImageUploadView(APIView):
                 return JsonResponse(
                     {"error": "user_id and profile_image are required"}, status=400
                 )
+            
+            max_size = 1 * 1024 * 1024  
+            if image_file.size > max_size:
+                return JsonResponse(
+                    {"error": "File size too large. Contact admin."}, status=400
+                )
 
             with connection.cursor() as cursor:
                 cursor.execute(

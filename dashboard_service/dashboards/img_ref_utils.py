@@ -26,13 +26,13 @@ def insert_image_filemanager(image_info):
         return cursor.fetchone()[0]
 
 
-def insert_image_reference(img_id, description, isactive):
+def insert_image_reference(img_id, description, isactive, key):
     with connection.cursor() as cursor:
         cursor.execute(
             """
             INSERT INTO image_reference (
-                img_id, description, isactive, created_at
-            ) VALUES (%s, %s, %s, %s)
+                img_id, description, isactive,created_at, key
+            ) VALUES (%s, %s, %s, %s,%s)
             """,
-            [img_id, description, isactive, timezone.now()],
+            [img_id, description, isactive, timezone.now(),key],
         )
