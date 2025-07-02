@@ -131,6 +131,14 @@ class ModelMasterUploadView(APIView):
             pdf_file = request.FILES.get("pdf_file")
             logger.info(request.FILES)
 
+            if pdf_file and pdf_file.size > 50 * 1024 * 1024:
+                return JsonResponse(
+                    {
+                        "message": "File is too large, contact to admin.",
+                    },
+                    status=400,
+                )
+
             if id:
                 if not pdf_file:
                     return JsonResponse(
@@ -207,21 +215,29 @@ class ModelMasterUploadView(APIView):
 
             if pdf_file:
                 file_info = self.save_file(pdf_file, asset_db_id, machine_name)
+
                 with connection.cursor() as cursor:
                     cursor.execute(
+                        "SELECT COALESCE(MAX(version), 0) FROM file_manager WHERE asset_id = %s",
+                        [asset_db_id],
+                    )
+                    current_max_version = cursor.fetchone()[0]
+                    new_version = current_max_version + 1
+
+                    cursor.execute(
                         """
-                        INSERT INTO file_manager (asset_id, file_name, file_type, file_path, file_size)
-                        VALUES (%s, %s, %s, %s, %s)
-                        """,
+            INSERT INTO file_manager (asset_id, file_name, file_type, file_path, file_size, version)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            """,
                         [
                             asset_db_id,
                             file_info["filename"],
                             file_info["filetype"],
                             file_info["filepath"],
                             file_info["file_size"],
+                            new_version,
                         ],
                     )
-
             if id:
                 return JsonResponse(
                     {"status": "success", "message": "Model updated successfully."}
