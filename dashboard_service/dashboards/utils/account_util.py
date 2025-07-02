@@ -1,0 +1,82 @@
+from django.db import connection
+
+
+def get_user_details(user_id):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT
+                u.id, 
+                u.username, 
+                u.gender, 
+                gm.gender,
+                u.isactive, 
+                u.usertype, 
+                ut.user_type,
+                u.designation, 
+                dm.designation_name,
+                u.state, 
+                sm.state_name,
+                u.address, 
+                u.employment_type, 
+                em.employment_type,
+                u.email,
+                u.contact, 
+                u.line, 
+                lm.line_name,
+                u.employee_id, 
+                u.plant, 
+                pm.plant_name,
+                u.department,
+                dmt.department_name
+            FROM users_mst u
+            INNER JOIN gender_mst gm ON u.gender = gm.gender_id
+            INNER JOIN user_type ut ON u.usertype = ut.id
+            INNER JOIN designation_mst dm ON u.designation = dm.designation_id
+            INNER JOIN state_mst sm ON u.state = sm.state_id
+            INNER JOIN employment_mst em ON u.employment_type = em.employment_id
+            INNER JOIN line_mst lm ON u.line = lm.line_id
+            INNER JOIN plant_mst pm ON u.plant = pm.plant_id
+            INNER JOIN department_mst dmt ON u.department = dmt.department_id
+            WHERE u.id = %s
+            """,
+            [user_id],
+        )
+        return cursor.fetchone()
+
+
+def update_user_details(user_data):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            UPDATE users_mst
+            SET username = %s,
+                gender = %s,
+                designation = %s,
+                state = %s,
+                address = %s,
+                employment_type = %s,
+                email = %s,
+                contact = %s,
+                line = %s,
+                employee_id = %s,
+                plant = %s,
+                department = %s
+            WHERE id = %s
+            """,
+            [
+                user_data["username"],
+                user_data["gender"],
+                user_data["designation"],
+                user_data["state"],
+                user_data["address"],
+                user_data["employment_type"],
+                user_data["email"],
+                user_data["contact"],
+                user_data["line"],
+                user_data["employee_id"],
+                user_data["plant"],
+                user_data["department"],
+                user_data["id"],
+            ],
+        )

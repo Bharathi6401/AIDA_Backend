@@ -1,5 +1,6 @@
 from django.db import connection
-
+import os
+from django.conf import settings
 
 def get_machine_pdf_versions():
     with connection.cursor() as cursor:
@@ -46,3 +47,28 @@ def get_machine_pdf_versions():
             }
         )
     return result
+
+
+def get_pdf_file_by_id(pdf_id):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT file_path, file_name, file_type
+            FROM file_manager
+            WHERE id = %s
+            """,
+            [pdf_id],
+        )
+        row = cursor.fetchone()
+
+    if not row:
+        return None
+
+    file_path, file_name, file_type = row
+    full_path = os.path.join(settings.MEDIA_ROOT, file_path)
+
+    return {
+        "file_path": full_path,
+        "file_name": file_name,
+        "file_type": file_type or "application/octet-stream"
+    }

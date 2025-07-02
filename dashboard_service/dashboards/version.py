@@ -1,6 +1,6 @@
 from django.http import JsonResponse, Http404, FileResponse
 from rest_framework.views import APIView
-from dashboards.version_utils import get_machine_pdf_versions
+from dashboards.utils.version_utils import *
 from django.db import connection
 from django.conf import settings
 import os
@@ -25,32 +25,20 @@ class FileView(APIView):
             if not pdf_id:
                 return JsonResponse({"error": "Missing pdf_id"}, status=400)
 
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    """
-                    SELECT file_path, file_name, file_type
-                    FROM file_manager
-                    WHERE id = %s
-                    """,
-                    [pdf_id],
-                )
-                row = cursor.fetchone()
+            file_data = get_pdf_file_by_id(pdf_id)
 
-            if not row:
-                return JsonResponse({"error": "File not found"}, status=404)
+            if not file_data:
+                return JsonResponse({"error": "File not found"}, status=401)
 
-            file_path, file_name, file_type = row
-            full_path = os.path.join(settings.MEDIA_ROOT, file_path)
+            full_path = file_data["file_path"]
 
             if not os.path.exists(full_path):
                 raise Http404("File not found")
 
-            content_type = file_type if file_type else "application/octet-stream"
-
             file = open(full_path, "rb")
-            response = FileResponse(file, content_type=content_type)
+            response = FileResponse(file, content_type=file_data["file_type"])
 
-            safe_filename = file_name.replace('"', "")
+            safe_filename = file_data["file_name"].replace('"', "")
             response["Content-Disposition"] = f'attachment; filename="{safe_filename}"'
             response["X-Filename"] = safe_filename
             response["Access-Control-Expose-Headers"] = (

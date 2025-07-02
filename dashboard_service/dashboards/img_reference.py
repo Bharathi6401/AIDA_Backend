@@ -7,75 +7,9 @@ import os
 from django.db import connection
 from datetime import datetime
 import logging
-from .img_ref_utils import insert_image_filemanager, insert_image_reference
+from dashboards.utils.img_ref_utils import *
 
 logger = logging.getLogger(__name__)
-
-# logger = logging.getLogger(__name__)
-
-# class ImageUploadView(APIView):
-#     parser_classes = [MultiPartParser, FormParser]
-
-#     def save_image(self, image_file):
-#         if not image_file:
-#             return None
-
-#         date_folder = timezone.now().strftime("%d%m%Y")
-#         upload_dir = os.path.join(settings.MEDIA_ROOT, 'images', date_folder)
-#         os.makedirs(upload_dir, exist_ok=True)
-
-#         filename = image_file.name
-#         file_path = os.path.join(upload_dir, filename)
-
-#         with open(file_path, "wb+") as destination:
-#             for chunk in image_file.chunks():
-#                 destination.write(chunk)
-
-#         relative_path = f"images/{date_folder}/{filename}"
-#         return {
-#             "image_name": filename,
-#             "file_path": relative_path,
-#             "file_type": image_file.content_type,
-#         }
-
-#     def post(self, request):
-#         try:
-#             image_file = request.FILES.get("image_file")
-#             isactive = request.data.get("isactive", "true").lower() == "true"
-
-#             if not image_file:
-#                 return JsonResponse({"error": "No image file provided"}, status=400)
-
-#             image_info = self.save_image(image_file)
-#             uploaded_at = timezone.now()
-#             created_at = timezone.now()
-
-#             with connection.cursor() as cursor:
-#                 cursor.execute(
-#                     """
-#                     INSERT INTO img_filemanager (image_name, image_file_path, uploaded_at, filetype, isactive, created_at)
-#                     VALUES (%s, %s, %s, %s, %s, %s)
-#                     """,
-#                     [
-#                         image_info["image_name"],
-#                         image_info["file_path"],
-#                         uploaded_at,
-#                         image_info["file_type"],
-#                         isactive,
-#                         created_at,
-#                     ],
-#                 )
-
-#             return JsonResponse({"status": "success", "message": "Image uploaded successfully."})
-#         except Exception as e:
-#             logger.exception("Error uploading image")
-#             return JsonResponse({"status": "error", "message": str(e)}, status=500)
-
-
-
-
-
-
 
 class ImageView(APIView):
     def post(self, request):
@@ -119,12 +53,6 @@ class ImageView(APIView):
         except Exception as e:
             logger.exception("Error retrieving image")
             return JsonResponse({"error": str(e)}, status=500)
-
-
-
-
-
-
 
 logger = logging.getLogger(__name__)
 
