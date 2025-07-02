@@ -22,7 +22,6 @@ class DepartmentCreateView(APIView):
         department_name = request.data.get('department_name')
         is_active = request.data.get('is_active')
 
-        # If not explicitly provided, default is_active to True
         if is_active is None:
             is_active = True
 
@@ -30,14 +29,14 @@ class DepartmentCreateView(APIView):
             return JsonResponse({"error": "Department name is required"}, status=400)
 
         with connection.cursor() as cursor:
-            if id:  # Update logic
+            if id:  
                 cursor.execute("""
                     UPDATE department_mst
                     SET department_name = %s, is_active = %s
                     WHERE department_id = %s
                 """, [department_name, is_active, id])
                 return JsonResponse({"message": "Department updated successfully"}, status=200)
-            else:  # Insert logic
+            else:  
                 cursor.execute("""
                     INSERT INTO department_mst (department_name, is_active, created_at)
                     VALUES (%s, %s, NOW())
