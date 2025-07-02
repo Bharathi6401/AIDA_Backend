@@ -35,6 +35,7 @@ from .user_profile_image import *
 from .reset_password import *
 from .configuration import *
 from .maitanence_dashboard import *
+from .img_reference import *
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
@@ -73,6 +74,12 @@ urlpatterns = [
     path('verifyotp',VerifyOtpView.as_view(),name="verify_otp"),
     path('updatepassword', UpdatePasswordView.as_view(), name='update-password'),
     path("starttask",StartTaskAPIView.as_view(),name="start_task"),
+
+
+
+    #key refernce page
+    path('uploadimage', ImageUploadView.as_view(), name='upload-image'),
+    path("imageview", ImageView.as_view(), name="imageview"),
 
 
 

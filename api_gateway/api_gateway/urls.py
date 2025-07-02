@@ -54,7 +54,7 @@ def forward_request(service_name: str, path: str, request):
         path = path[4:]
 
     try:
-        # Preserve critical headers like content-length and content-type
+        
         headers = {k: v for k, v in request.headers.items() if k.lower() != "host"}
 
         session = get_retry_session()
