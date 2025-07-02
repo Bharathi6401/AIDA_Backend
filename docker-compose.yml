@@ -22,10 +22,10 @@ services:
       - redis
     restart: always
 
-  dashboard-service:
-    build: ./dashboard_service 
+  smart-maintenance:
+    build: ./smart_maintenance
     volumes:
-      - ./dashboard_service:/app
+      - ./smart_maintenance:/app
       - ~/AIDA_Documents/uploads:/home/uploads
     working_dir: /app
     command: python manage.py runserver 0.0.0.0:8000
