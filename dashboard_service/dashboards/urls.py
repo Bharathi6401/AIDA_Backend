@@ -71,10 +71,11 @@ urlpatterns = [
     path("asset_shift_insert", MachineShiftInsertView.as_view(), name="file_insert"),
     path("asset_shift_update/<int:id>",MachineShiftInsertView.as_view(),name="file_update",),
     path("ticket", RaiseTicketView.as_view(), name="ticketsraise"),
+    path("starttask",StartTaskAPIView.as_view(),name="start_task"),
     path('getotp', GetOtpView.as_view(), name='get-otp'),
     path('verifyotp',VerifyOtpView.as_view(),name="verify_otp"),
     path('updatepassword', UpdatePasswordView.as_view(), name='update-password'),
-    path("starttask",StartTaskAPIView.as_view(),name="start_task"),
+    
 
     path("version", MachinePDFVersionView.as_view(), name='MachinePDFVersionView'),
     path("pdf_file", FileView.as_view(), name="FileView"),

@@ -1,11 +1,19 @@
+# user_profile_image.py
+
 from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser
 from django.http import JsonResponse, Http404, FileResponse
 from django.utils import timezone
 from django.conf import settings
-from django.db import connection
 import os
 import logging
+from .user_profile_utils import *
+
+from .user_profile_utils import (
+    get_user_profile_image,
+    deactivate_existing_images,
+    insert_user_image,
+)
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
@@ -19,16 +27,7 @@ class UserProfileImage(APIView):
             if not user_id:
                 return JsonResponse({"error": "Missing user_id"}, status=400)
 
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    """
-                    SELECT file_path, file_name, file_type 
-                    FROM user_image_manager 
-                    WHERE user_id = %s AND isactive = TRUE
-                    """,
-                    [user_id],
-                )
-                row = cursor.fetchone()
+            row = get_user_profile_image(user_id)
 
             if not row:
                 return JsonResponse({"error": "File not found"}, status=404)
@@ -38,47 +37,21 @@ class UserProfileImage(APIView):
 
             if not os.path.exists(full_path):
                 raise Http404("File not found")
-            content_type = file_type if file_type else "application/octet-stream"
+
+            content_type = file_type or "application/octet-stream"
             file = open(full_path, "rb")
             response = FileResponse(file, content_type=content_type)
 
             safe_filename = file_name.replace('"', "")
             response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
-
             response["X-Filename"] = safe_filename
-            response["Access-Control-Expose-Headers"] = (
-                "Content-Disposition, X-Filename"
-            )
+            response["Access-Control-Expose-Headers"] = "Content-Disposition, X-Filename"
 
             return response
 
         except Exception as e:
             logger.error(f"Error retrieving file: {str(e)}")
             return JsonResponse({"error": str(e)}, status=500)
-
-        # try:
-        #     with connection.cursor() as cursor:
-        #         cursor.execute(
-        #             """
-        #             SELECT id, file_path
-        #             FROM user_image_manager
-        #             WHERE user_id = %s AND isactive = TRUE
-        #             ORDER BY uploaded_at DESC
-        #             LIMIT 1
-        #             """,
-        #             [user_id],
-        #         )
-        #         row = cursor.fetchone()
-
-        #     if not row:
-        #         return JsonResponse(
-        #             {"message": "No active profile image found"}, status=404
-        #         )
-
-        #     return JsonResponse({"id": row[0], "file_path": row[1]}, status=200)
-
-        # except Exception as e:
-        #     return JsonResponse({"error": str(e)}, status=500)
 
 
 class UserProfileImageUploadView(APIView):
@@ -93,23 +66,17 @@ class UserProfileImageUploadView(APIView):
                 return JsonResponse(
                     {"error": "user_id and profile_image are required"}, status=400
                 )
-            
-            max_size = 1 * 1024 * 1024  
+
+            max_size = 1 * 1024 * 1024  # 1MB
             if image_file.size > max_size:
                 return JsonResponse(
                     {"error": "File size too large. Contact admin."}, status=400
                 )
 
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "UPDATE user_image_manager SET isactive = FALSE WHERE user_id = %s",
-                    [user_id],
-                )
+            deactivate_existing_images(user_id)
 
             today_folder = timezone.now().strftime("%d%m%Y")
-            upload_path = os.path.join(
-                settings.MEDIA_ROOT, "user_images", today_folder, str(user_id)
-            )
+            upload_path = os.path.join(settings.MEDIA_ROOT, "user_images", today_folder, str(user_id))
             os.makedirs(upload_path, exist_ok=True)
 
             filename = image_file.name
@@ -121,24 +88,16 @@ class UserProfileImageUploadView(APIView):
 
             public_path = f"user_images/{today_folder}/{user_id}/{filename}"
 
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    """
-                    INSERT INTO user_image_manager (user_id, file_name, file_path, file_size, file_type)
-                    VALUES (%s, %s, %s, %s, %s)
-                    """,
-                    [
-                        user_id,
-                        filename,
-                        public_path,
-                        image_file.size,
-                        image_file.content_type,
-                    ],
-                )
-
-            return JsonResponse(
-                {"message": "Profile image uploaded successfully."}, status=201
+            insert_user_image(
+                user_id=user_id,
+                filename=filename,
+                public_path=public_path,
+                size=image_file.size,
+                content_type=image_file.content_type,
             )
 
+            return JsonResponse({"message": "Profile image uploaded successfully."}, status=201)
+
         except Exception as e:
+            logger.error(f"Error uploading file: {str(e)}")
             return JsonResponse({"error": str(e)}, status=500)

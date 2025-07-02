@@ -1,0 +1,109 @@
+
+
+from django.db import connection
+
+def get_model_master_data():
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT 
+                mm.*, 
+                fm.file_name AS pdf_file_name,
+                fm.file_path AS pdf_file_path
+            FROM model_master mm
+            LEFT JOIN file_manager fm ON mm.id = fm.asset_id
+            WHERE fm.isactive = TRUE
+        """)
+        columns = [col[0] for col in cursor.description]
+        rows = cursor.fetchall()
+    return [dict(zip(columns, row)) for row in rows]
+
+
+def get_file_by_asset_id(asset_id):
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT file_path, file_name, file_type
+            FROM file_manager
+            WHERE asset_id = %s AND isactive = TRUE
+        """, [asset_id])
+        return cursor.fetchone()
+
+
+def update_model_master(data, id):
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            UPDATE model_master SET
+                oem = %s, oem_contact = %s,
+                amc_start_date = %s, amc_end_date = %s, renewal_date = %s,
+                oem_visit_date = %s, warranty_renewal_date = %s,
+                model_plant = %s, model_line = %s,
+                location = %s, status = %s
+            WHERE id = %s
+        """, [
+            data["oem"],
+            data["oem_contact"],
+            data["amc_start_date"],
+            data["amc_end_date"],
+            data["renewal_date"],
+            data["oem_visit_date"],
+            data["warranty_renewal_date"],
+            data["model_plant"],
+            data["model_line"],
+            data["location"],
+            data["status"],
+            id,
+        ])
+
+
+def insert_model_master(data):
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            INSERT INTO model_master (
+                model_id, machine_name, oem, oem_contact,
+                amc_start_date, amc_end_date, renewal_date,
+                oem_visit_date, warranty_renewal_date,
+                model_plant, model_line,
+                location, status
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING id
+        """, [
+            data["model_id"],
+            data["machine_name"],
+            data["oem"],
+            data["oem_contact"],
+            data["amc_start_date"],
+            data["amc_end_date"],
+            data["renewal_date"],
+            data["oem_visit_date"],
+            data["warranty_renewal_date"],
+            data["model_plant"],
+            data["model_line"],
+            data["location"],
+            data["status"],
+        ])
+        return cursor.fetchone()[0]
+
+
+def deactivate_old_files(asset_id):
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE file_manager SET isactive = FALSE WHERE asset_id = %s", [asset_id])
+
+
+def get_max_version_for_asset(asset_id):
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT COALESCE(MAX(version), 0) FROM file_manager WHERE asset_id = %s", [asset_id])
+        return cursor.fetchone()[0]
+
+
+def insert_file_record(asset_id, file_info, version):
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            INSERT INTO file_manager (asset_id, file_name, file_type, file_path, file_size, version)
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """, [
+            asset_id,
+            file_info["filename"],
+            file_info["filetype"],
+            file_info["filepath"],
+            file_info["file_size"],
+            version,
+        ])
