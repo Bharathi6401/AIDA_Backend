@@ -35,6 +35,7 @@ from .user_profile_image import *
 from .reset_password import *
 from .configuration import *
 from .maitanence_dashboard import *
+from  .version import *
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
@@ -73,6 +74,7 @@ urlpatterns = [
     path('verifyotp',VerifyOtpView.as_view(),name="verify_otp"),
     path('updatepassword', UpdatePasswordView.as_view(), name='update-password'),
     path("starttask",StartTaskAPIView.as_view(),name="start_task"),
+    path("version", MachinePDFVersionView.as_view(), name='MachinePDFVersionView'),
 
 
 
@@ -104,7 +106,7 @@ urlpatterns = [
     path("change_password", ChangePasswordView.as_view(), name="change-password"),
     path("upload_profile_image",UserProfileImageUploadView.as_view(),name="upload_profile",),
     path("get_profile_image", UserProfileImage.as_view(), name="get_profile"),
-    path("get_account_detail", AccountRetrieveView.as_view(), name="get_account_detail")
+    path("get_account_detail", AccountRetrieveView.as_view(), name="get_account_detail"),
 
     
     # path("get_profile_image", UserProfileImage.as_view(), name="get_profile_image"),
