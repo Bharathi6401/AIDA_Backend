@@ -5,6 +5,24 @@ from datetime import datetime
 from django.utils import timezone
 from django.core.mail import send_mail
 from django.conf import settings
+from django.http import JsonResponse
+
+
+class StartTaskAPIView(APIView):
+    def post(self, request):
+        task_id = request.data.get("task_id")
+
+        if not task_id:
+            return JsonResponse({"error": "Task ID is missing"}, status=400)
+
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "UPDATE task_board SET status = 1 WHERE task_id = %s", [task_id]
+                )
+            return JsonResponse({"message": f"Task {task_id} started successfully"})
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=500)
 
 
 class RaiseTicketView(APIView):
