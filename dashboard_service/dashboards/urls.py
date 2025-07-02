@@ -74,12 +74,15 @@ urlpatterns = [
     path('verifyotp',VerifyOtpView.as_view(),name="verify_otp"),
     path('updatepassword', UpdatePasswordView.as_view(), name='update-password'),
     path("starttask",StartTaskAPIView.as_view(),name="start_task"),
+<<<<<<< Updated upstream
 
 
 
     #key refernce page
     path('uploadimage', ImageUploadView.as_view(), name='upload-image'),
     path("imageview", ImageView.as_view(), name="imageview"),
+=======
+>>>>>>> Stashed changes
 
 
 
