@@ -92,7 +92,6 @@
 from django.db import connection,DatabaseError
 from rest_framework.views import APIView
 from django.http import JsonResponse
-import json
 from django.utils import timezone
 
 

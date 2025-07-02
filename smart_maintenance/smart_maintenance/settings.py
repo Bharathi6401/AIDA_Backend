@@ -38,7 +38,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    "dashboards",
+    "maintenance",
     "rest_framework",
     "rest_framework_simplejwt",
     "ninja",
@@ -54,7 +54,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
-ROOT_URLCONF = "dashboard_service.urls"
+ROOT_URLCONF = "smart_maintenance.urls"
 
 TEMPLATES = [
     {
@@ -71,7 +71,7 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = "dashboard_service.wsgi.application"
+WSGI_APPLICATION = "smart_maintenance.wsgi.application"
 
 DATABASES = {
     "default": {

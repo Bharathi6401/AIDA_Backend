@@ -19,9 +19,9 @@ class JWTAuthMiddleware:
             "/api/health/",
             "/admin/",
             "/docs/",
-            "/api/dashboards/check/getotp",
-            "/api/dashboards/check/verifyotp",
-            "/api/dashboards/check/updatepassword",
+            "/api/maintenance/check/getotp",
+            "/api/maintenance/check/verifyotp",
+            "/api/maintenance/check/updatepassword",
             
         ]
 

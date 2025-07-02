@@ -97,8 +97,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 MICROSERVICES = {
     "USER_SERVICE": os.getenv("USER_SERVICE_URL", "http://user-service:8000"),
-    "dashboard-service": os.getenv(
-        "DASHBOARD_SERVICE_URL", "http://dashboard-service:8000"
+    "smart_maintenance": os.getenv(
+        "SMART_MAINTENANCE_URL", "http://smart_maintenance:8000"
     ),
 }
 

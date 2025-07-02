@@ -2,7 +2,7 @@
 
 from rest_framework.views import APIView
 from django.http import JsonResponse
-from dashboards.utils.taskboard_util import *
+from maintenance.utils.taskboard_util import *
 import json
 
 

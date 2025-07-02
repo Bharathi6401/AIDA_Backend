@@ -1,6 +1,6 @@
 from rest_framework.views import APIView
 from django.http import JsonResponse
-from dashboards.utils.account_util import *
+from maintenance.utils.account_util import *
 
 
 class AccountRetrieveView(APIView):

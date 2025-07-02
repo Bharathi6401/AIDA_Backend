@@ -1,7 +1,7 @@
 from rest_framework.views import APIView
 from django.http import JsonResponse
 from django.db import transaction
-from dashboards.utils.asset_shift_utils import *
+from maintenance.utils.asset_shift_utils import *
 
 
 class MachineUserShiftView(APIView):

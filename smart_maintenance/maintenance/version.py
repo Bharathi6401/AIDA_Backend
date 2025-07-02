@@ -1,6 +1,6 @@
 from django.http import JsonResponse, Http404, FileResponse
 from rest_framework.views import APIView
-from dashboards.utils.version_utils import *
+from maintenance.utils.version_utils import *
 from django.db import connection
 from django.conf import settings
 import os

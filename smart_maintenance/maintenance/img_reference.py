@@ -7,7 +7,7 @@ import os
 from django.db import connection
 from datetime import datetime
 import logging
-from dashboards.utils.img_ref_utils import *
+from maintenance.utils.img_ref_utils import *
 
 
 

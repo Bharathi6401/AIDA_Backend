@@ -1,6 +1,6 @@
 from rest_framework.views import APIView
 from django.http import JsonResponse
-from dashboards.utils.change_password_util import *
+from maintenance.utils.change_password_util import *
 
 
 class ChangePasswordView(APIView):
