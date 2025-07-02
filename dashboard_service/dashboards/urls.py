@@ -78,6 +78,7 @@ urlpatterns = [
     #key refernce page
     path('uploadimage', ImageUploadView.as_view(), name='upload-image'),
     path("imageview", ImageView.as_view(), name="imageview"),
+    path('keys',GetKeys.as_view(),name='keys'),
 
 
 
