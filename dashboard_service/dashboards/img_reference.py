@@ -9,7 +9,7 @@ from datetime import datetime
 import logging
 from dashboards.utils.img_ref_utils import *
 
-logger = logging.getLogger(__name__)
+
 
 class ImageView(APIView):
     def post(self, request):
@@ -84,9 +84,13 @@ class ImageUploadView(APIView):
 
     def post(self, request):
         try:
+            key=request.data.get("key")
             image_file = request.FILES.get("image")
             description = request.data.get("description", "")
             isactive = request.data.get("isactive", "true").lower() == "true"
+            
+            if not key:
+             return JsonResponse({"error": "Key is required"}, status=400)
 
             if not image_file:
                 return JsonResponse({"error": "No image file provided"}, status=400)
@@ -98,10 +102,21 @@ class ImageUploadView(APIView):
             image_info = self.save_image_file(image_file)
 
             img_id = insert_image_filemanager(image_info)
-            insert_image_reference(img_id, description, isactive)
+            insert_image_reference(img_id, description, isactive,key)
 
             return JsonResponse({"status": "Image uploaded successfully", "img_id": img_id}, status=201)
 
         except Exception as e:
             logger.exception("Error uploading image")
             return JsonResponse({"error": str(e)}, status=500)
+
+
+
+class GetKeys(APIView):
+    def get(self,request):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT id, key,description FROM public.image_reference ")
+            columns=[col[0] for col in cursor.description]
+            rows=cursor.fetchall()
+        data=[dict(zip(columns,row)) for row in rows]
+        return JsonResponse(data,safe=False)

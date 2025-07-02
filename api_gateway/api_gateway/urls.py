@@ -5,6 +5,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 import os
+import io
 
 api = NinjaAPI()
 
@@ -68,20 +69,28 @@ def forward_request(service_name: str, path: str, request):
         }
 
         if method in ["POST", "PUT", "PATCH"]:
-            request_kwargs["data"] = request.META["wsgi.input"]
+            content_type = request.headers.get("Content-Type", "").lower()
+
+            if "application/json" in content_type:
+                request_kwargs["data"] = request.body
+            else:
+                request_kwargs["data"] = request.META["wsgi.input"]
 
         response = session.request(**request_kwargs)
 
         content_type = response.headers.get("content-type", "").lower()
 
-        if any(ft in content_type for ft in [
-            "application/pdf",
-            "application/octet-stream",
-            "application/msword",
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "image/",
-            "application/zip",
-        ]):
+        if any(
+            ft in content_type
+            for ft in [
+                "application/pdf",
+                "application/octet-stream",
+                "application/msword",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "image/",
+                "application/zip",
+            ]
+        ):
             django_response = HttpResponse(
                 response.raw.read(),
                 content_type=content_type,
@@ -97,16 +106,19 @@ def forward_request(service_name: str, path: str, request):
             return django_response
 
         elif "application/json" in content_type:
-            return JsonResponse(response.json(), status=response.status_code, safe=False)
+            return JsonResponse(
+                response.json(), status=response.status_code, safe=False
+            )
 
         else:
-            return JsonResponse({"content": response.text}, status=response.status_code, safe=False)
+            return JsonResponse(
+                {"content": response.text}, status=response.status_code, safe=False
+            )
 
     except requests.exceptions.Timeout:
         return JsonResponse({"error": "Service timeout"}, status=504)
     except requests.exceptions.RequestException as e:
         return JsonResponse({"error": f"Service unavailable: {str(e)}"}, status=503)
-
 
 
 urlpatterns = [
