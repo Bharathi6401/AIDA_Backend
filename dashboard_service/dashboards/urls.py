@@ -87,7 +87,6 @@ urlpatterns = [
     path("imageview", ImageView.as_view(), name="imageview"),
 
 
-
     #maintanence dashboard
     path("summary",DashboardSummary.as_view(),name="summary"),
 
