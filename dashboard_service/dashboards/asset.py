@@ -8,7 +8,7 @@ from django.conf import settings
 from datetime import datetime
 import logging
 import os
-from .asset_utils import *
+from dashboards.utils.asset_utils import *
 
 
 logger = logging.getLogger(__name__)

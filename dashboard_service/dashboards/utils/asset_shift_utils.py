@@ -1,14 +1,16 @@
+# machine_shift_util.py
 from django.db import connection
 
-def fetch_shift_names():
+
+def get_shift_names():
     with connection.cursor() as cursor:
         cursor.execute("SELECT shift_name FROM shift_mst ORDER BY id")
         return [row[0] for row in cursor.fetchall()]
 
-def fetch_machine_user_shift_data():
+
+def get_machine_user_shift_data():
     with connection.cursor() as cursor:
-        cursor.execute(
-            """
+        cursor.execute("""
             SELECT 
                 mm.id AS id,
                 mm.model_id AS machineid,
@@ -21,18 +23,20 @@ def fetch_machine_user_shift_data():
             LEFT JOIN asset_shift_incharge asa ON asa.asset_master_id = mm.id
             LEFT JOIN shift_mst sm ON asa.shift_id = sm.id
             LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
-            """
-        )
+        """)
         rows = cursor.fetchall()
         columns = [col[0] for col in cursor.description]
         return rows, columns
 
+
 def get_shift_id_by_name(shift_name):
     with connection.cursor() as cursor:
         cursor.execute("SELECT id FROM shift_mst WHERE shift_name = %s", [shift_name])
-        return cursor.fetchone()
+        result = cursor.fetchone()
+        return result[0] if result else None
 
-def get_existing_asset_shift(machine_id, shift_id):
+
+def get_existing_assignment(machine_id, shift_id):
     with connection.cursor() as cursor:
         cursor.execute(
             """
@@ -41,9 +45,11 @@ def get_existing_asset_shift(machine_id, shift_id):
             """,
             [machine_id, shift_id]
         )
-        return cursor.fetchone()
+        result = cursor.fetchone()
+        return result[0] if result else None
 
-def update_asset_shift(asi_id, user_id):
+
+def update_shift_assignment(assignment_id, user_id):
     with connection.cursor() as cursor:
         cursor.execute(
             """
@@ -51,10 +57,11 @@ def update_asset_shift(asi_id, user_id):
             SET user_master_id = %s 
             WHERE id = %s
             """,
-            [user_id, asi_id]
+            [user_id, assignment_id]
         )
 
-def insert_asset_shift(machine_id, shift_id, user_id):
+
+def insert_shift_assignment(machine_id, shift_id, user_id):
     with connection.cursor() as cursor:
         cursor.execute(
             """

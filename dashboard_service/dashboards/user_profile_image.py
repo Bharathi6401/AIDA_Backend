@@ -1,5 +1,3 @@
-# user_profile_image.py
-
 from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser
 from django.http import JsonResponse, Http404, FileResponse
@@ -7,13 +5,7 @@ from django.utils import timezone
 from django.conf import settings
 import os
 import logging
-from .user_profile_utils import *
-
-from .user_profile_utils import (
-    get_user_profile_image,
-    deactivate_existing_images,
-    insert_user_image,
-)
+from dashboards.utils.user_profile_utils import *
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)

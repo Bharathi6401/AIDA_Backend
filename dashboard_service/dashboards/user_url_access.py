@@ -1,5 +1,3 @@
-# user_url_access.py
-
 from rest_framework.views import APIView
 from django.http import JsonResponse
 from dashboards.utils.user_url_util import *
