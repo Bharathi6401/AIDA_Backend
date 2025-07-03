@@ -75,6 +75,7 @@ urlpatterns = [
     path('getotp', GetOtpView.as_view(), name='get-otp'),
     path('verifyotp',VerifyOtpView.as_view(),name="verify_otp"),
     path('updatepassword', UpdatePasswordView.as_view(), name='update-password'),
+    path('linebyplant',lineByPlant.as_view(),name="linebyplant"),
     
 
     path("version", MachinePDFVersionView.as_view(), name='MachinePDFVersionView'),
