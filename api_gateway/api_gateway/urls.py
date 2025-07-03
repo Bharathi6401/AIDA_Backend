@@ -54,7 +54,13 @@ def forward_request(service_name: str, path: str, request):
         path = path[4:]
 
     try:
-        headers = {k: v for k, v in request.headers.items() if k.lower() != "host"}
+        headers = {
+            k: v
+            for k, v in request.headers.items()
+            if k.lower() not in ["host", "x-auth-token"]
+        }
+        if hasattr(request, "user_info"):
+            headers["Authorization"] = f"Bearer {request.user_info['original_token']}"
         session = get_retry_session()
 
         method = request.method.upper()

@@ -66,7 +66,7 @@ class lineDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT line_id, line_name FROM line_mst WHERE is_active = true ORDER BY line_name ASC"
+                "SELECT line_id, line_name,plant FROM line_mst WHERE is_active = true ORDER BY line_name ASC"
             )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
@@ -198,4 +198,40 @@ class CommonMasterView(APIView):
         return JsonResponse(data, safe=False)
 
 
+class lineByPlant(APIView):
+    def post(self,request):
+        data=json.loads(request.body)
+        plant=data.get("plant")
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """ 
+                SELECT line_id,line_name FROM line_mst WHERE plant=%s AND is_active=true   
+                """,
+                [plant],
+            )
+            columns=[col[0] for col in cursor.description]
+            rows=cursor.fetchall()
+        result=[dict(zip(columns,row))for row in rows]
+        return JsonResponse(result,safe=False)
+
+           
+class UsersByLineView(APIView):
+    def post(self, request):
+        line_id = request.data.get("line")
+
+        if not line_id:
+            return JsonResponse({"error": "Line is required"}, status=400)
+
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT id, username, email, designation
+                FROM users_mst
+                WHERE line = %s
+                ORDER BY username ASC
+            """, [line_id])
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+
+        users = [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(users, safe=False)
 

@@ -342,9 +342,12 @@ class LineView(APIView):
         elif is_active in [None]:
              is_active = True 
         created_by = data.get("created_by")
+        plant=data.get("plant")
 
-        if not line_name or created_by is [None, '']:
+        if not line_name or created_by in [None, '']:
             return JsonResponse({"status": "error","message": "Missing required fields"}, status=400)
+        if not plant:
+            return JsonResponse({"status": "error", "message": "Plant is required"}, status=400)
 
         updated_at = timezone.now()
 
@@ -352,15 +355,16 @@ class LineView(APIView):
             with connection.cursor() as cursor:
                 if line_id:
                     
-                    cursor.execute("SELECT 1 FROM line_mst WHERE line_id = %s", [line_id])
+                    cursor.execute("SELECT 1 FROM line_mst WHERE line_id = %s" , [line_id])
                     if cursor.fetchone():
                         cursor.execute("""
                             UPDATE line_mst
                             SET line_name = %s,
                                 is_active = %s,
-                                updated_at = %s
-                            WHERE line_id = %s
-                        """, [line_name, is_active, updated_at, line_id])
+                                updated_at = %s,
+                                plant=%s
+                            WHERE line_id = %s 
+                        """, [line_name, is_active, updated_at, plant,line_id])
 
                         return JsonResponse({"status": "success","message": "Line updated"}, status=200)
                     else:
@@ -369,10 +373,10 @@ class LineView(APIView):
                     
                     created_at = timezone.now()
                     cursor.execute("""
-                        INSERT INTO line_mst (line_name, is_active, created_by, updated_at, created_at)
-                        VALUES (%s, %s, %s, %s, %s)
+                        INSERT INTO line_mst (line_name, is_active, created_by, updated_at, created_at,plant)
+                        VALUES (%s, %s, %s, %s, %s,%s)
                         RETURNING line_id
-                    """, [line_name, is_active, created_by, updated_at, created_at])
+                    """, [line_name, is_active, created_by, updated_at, created_at,plant])
                     new_id = cursor.fetchone()[0]
 
                     return JsonResponse({

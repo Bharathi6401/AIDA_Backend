@@ -37,6 +37,7 @@ from .configuration import *
 from .maitanence_dashboard import *
 from  .version import *
 from .img_reference import *
+from .user_activity_log import *
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
@@ -75,11 +76,13 @@ urlpatterns = [
     path('getotp', GetOtpView.as_view(), name='get-otp'),
     path('verifyotp',VerifyOtpView.as_view(),name="verify_otp"),
     path('updatepassword', UpdatePasswordView.as_view(), name='update-password'),
-    
+    path('linebyplant',lineByPlant.as_view(),name="linebyplant"),
+    path('userbyline',UsersByLineView.as_view(),name="userbyline"),
+     path('user_activity_log',userActivityLog.as_view(),name="user_activity_log"),
 
     path("version", MachinePDFVersionView.as_view(), name='MachinePDFVersionView'),
     path("pdf_file", FileView.as_view(), name="FileView"),
-
+ 
 
 
 
