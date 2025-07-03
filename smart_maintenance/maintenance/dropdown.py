@@ -215,4 +215,23 @@ class lineByPlant(APIView):
         return JsonResponse(result,safe=False)
 
            
+class UsersByLineView(APIView):
+    def post(self, request):
+        line_id = request.data.get("line")
+
+        if not line_id:
+            return JsonResponse({"error": "Line is required"}, status=400)
+
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT id, username, email, designation
+                FROM users_mst
+                WHERE line = %s
+                ORDER BY username ASC
+            """, [line_id])
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+
+        users = [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(users, safe=False)
 
