@@ -28,8 +28,14 @@ def get_file_by_asset_id(asset_id):
         return cursor.fetchone()
 
 
-def update_model_master(data, id):
+def update_model_master(data, id, logger_user="System", logger_user_id=None):
     with connection.cursor() as cursor:
+
+        cursor.execute("SELECT * FROM model_master WHERE id = %s", [id])
+        current_row = cursor.fetchone()
+        columns = [col[0] for col in cursor.description]
+        current_data = dict(zip(columns, current_row))
+
         cursor.execute("""
             UPDATE model_master SET
                 oem = %s, oem_contact = %s,
@@ -52,6 +58,23 @@ def update_model_master(data, id):
             data["status"],
             id,
         ])
+
+        changes = []
+        for field in data:
+            old = str(current_data.get(field))
+            new = str(data[field])
+            if old != new:
+                changes.append(f'{field} from "{old}" to "{new}"')
+
+        activity = (
+            f'Model {data["machine_name"]} updated by {logger_user}: '
+            + ("; ".join(changes) if changes else "No changes detected")
+        )
+
+        cursor.execute("""
+            INSERT INTO user_activity_log (user_id, activity, updated_at)
+            VALUES (%s, %s, NOW())
+        """, [logger_user_id, activity])
 
 
 def insert_model_master(data):

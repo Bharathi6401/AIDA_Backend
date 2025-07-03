@@ -48,6 +48,14 @@ class RegisterUser(APIView):
                     )
 
                 user_id = insert_new_user(cursor, data)
+
+                activity = f"User {data.get('username')} registered"
+                updated_at = datetime.now()
+
+                cursor.execute("""
+                    INSERT INTO user_activity_log (user_id, activity, updated_at)
+                    VALUES (%s, %s, %s)
+                """, [user_id, activity, updated_at])
             return Response(
                 {"status": True, "user_id": user_id}, status=status.HTTP_201_CREATED
             )
@@ -83,7 +91,7 @@ class LoginUser(APIView):
                     {"error": "User not active"},
                     status=status.HTTP_403_FORBIDDEN,
                 )
-            
+
             user = RawSQLUser(user_id, hashed_password)
             logger.info(user_id, hashed_password)
             refresh = RefreshToken.for_user(user)
@@ -101,6 +109,17 @@ class LoginUser(APIView):
                     {"error": "Failed to save refresh token"},
                     status=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 )
+            
+            activity = f"User {username} logged in"
+            updated_at = datetime.now()
+
+            with connection.cursor() as cursor:
+                cursor.execute("""
+            INSERT INTO user_activity_log(user_id, activity)
+            VALUES(%s, %s)
+
+""", [user_id, activity])
+                
 
             return Response(
                 {
@@ -118,7 +137,6 @@ class LoginUser(APIView):
             return Response(
                 {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
-
 
 
 class RefreshTokenGenerate(APIView):

@@ -100,15 +100,18 @@ class ModelMasterUploadView(APIView):
             pdf_file = request.FILES.get("pdf_file")
             if pdf_file and pdf_file.size > 50 * 1024 * 1024:
                 return JsonResponse({"message": "File is too large, contact admin."}, status=400)
+            
+            logger_user = getattr(request.user, "username", "System")
+            logger_user_id = getattr(request.user, "id", None)
 
             if id:
                 if not pdf_file:
                     return JsonResponse({"status": "error", "message": "PDF file is required for update."}, status=400)
-                update_model_master(parsed_data, id)
+                update_model_master(parsed_data, id, logger_user=logger_user, logger_user_id=logger_user_id)
                 deactivate_old_files(id)
                 asset_db_id = id
             else:
-                asset_db_id = insert_model_master(parsed_data)
+                asset_db_id = insert_model_master(parsed_data , logger_user=logger_user, logger_user_id=logger_user_id)
 
             if pdf_file:
                 file_info = self.save_file(pdf_file, asset_db_id, parsed_data["machine_name"])
