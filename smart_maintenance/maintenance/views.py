@@ -20,8 +20,32 @@ class UserCreateView(APIView):
         except json.JSONDecodeError:
             return JsonResponse({"error": "Invalid JSON format"}, status=400)
 
+        
+        line = data.get("line")
+        plant = data.get("plant")
+
+        if not line or not plant:
+            return JsonResponse(
+                {"error": "Both line and plant must be provided."},
+                status=400
+            )
+
         try:
+
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT 1 FROM line_mst
+                    WHERE line_id = %s AND plant = %s
+                """, [line, plant])
+                if not cursor.fetchone():
+                    return JsonResponse(
+                        {"error": "Selected line does not belong to the selected plant."},
+                        status=400
+                    )
+
+            
             response, status_code = upsert_user(data, user_id=pk)
             return JsonResponse(response, status=status_code)
+
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
