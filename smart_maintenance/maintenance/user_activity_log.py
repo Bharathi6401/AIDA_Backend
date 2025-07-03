@@ -1,17 +1,15 @@
 from django.db import connection
 from rest_framework.views import APIView
 from django.http import JsonResponse
-from datetime import datetime
 import json
 
 
 class userActivityLog(APIView):
-      
     def post(self, request):
         data = json.loads(request.body)
         user_id = data.get("user_id")
-        fromDate =   data.get("fromDate")
-        toDate =  data.get("toDate")
+        fromDate = data.get("fromDate")
+        toDate = data.get("toDate")
 
         with connection.cursor() as cursor:
             cursor.execute(
@@ -30,6 +28,5 @@ class userActivityLog(APIView):
             )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
-
         data = [dict(zip(columns, row)) for row in rows]
         return JsonResponse(data, safe=False)
