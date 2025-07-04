@@ -54,12 +54,26 @@ class Plant(APIView):
 class Line(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("SELECT line_id, line_name,is_active FROM line_mst ORDER BY line_id ASC")
+            cursor.execute("""
+                SELECT 
+                    l.line_id, 
+                    l.line_name,
+                    l.is_active,
+                    l.plant,
+                    p.plant_name
+                FROM 
+                    line_mst l
+                INNER JOIN 
+                    plant_mst p ON l.plant = p.plant_id
+                ORDER BY 
+                    l.line_id ASC
+            """)
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
 
         data = [dict(zip(columns, row)) for row in rows]
         return JsonResponse(data, safe=False)
+
     
 class Shift(APIView):
     def get(self,request):

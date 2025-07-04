@@ -94,10 +94,11 @@ class ImageUploadView(APIView):
 
             if not image_file:
                 return JsonResponse({"error": "No image file provided"}, status=400)
-            
-            max_size = 1 * 1024 * 1024  
-            if image_file.size > max_size:
+
+
+            if image_file.size > settings.MAX_IMAGE_SIZE:
              return JsonResponse({"error": "File size too large. Contact admin."}, status=400)
+
 
             image_info = self.save_image_file(image_file)
 

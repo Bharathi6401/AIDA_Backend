@@ -222,6 +222,7 @@ class lineByPlant(APIView):
 class UsersByLineView(APIView):
     def post(self, request):
         line_id = request.data.get("line")
+        dept=request.data.get("dept")
 
         if not line_id:
             return JsonResponse({"error": "Line is required"}, status=400)
@@ -230,9 +231,9 @@ class UsersByLineView(APIView):
             cursor.execute("""
                 SELECT id, username, email, designation
                 FROM users_mst
-                WHERE line = %s
+                WHERE line = %s AND department=%s
                 ORDER BY username ASC
-            """, [line_id])
+            """, [line_id,dept])
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
 
