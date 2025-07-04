@@ -98,7 +98,9 @@ class ModelMasterUploadView(APIView):
             }
 
             pdf_file = request.FILES.get("pdf_file")
-            if pdf_file and pdf_file.size > 50 * 1024 * 1024:
+
+            
+            if pdf_file.size>settings.MAX_MANUAL_SIZE:
                 return JsonResponse({"message": "File is too large, contact admin."}, status=400)
             
             logger_user = getattr(request.user, "username", "System")

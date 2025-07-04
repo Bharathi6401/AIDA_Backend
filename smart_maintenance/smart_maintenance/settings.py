@@ -7,6 +7,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv("SECRET_KEY", "SKYRICH-USER-PLATFORM")
 
+
+
+MAX_IMAGE_SIZE=int(os.getenv("MAX_IMAGE_SIZE"))
+MAX_MANUAL_SIZE=int(os.getenv("MAX_MANUAL_SIZE"))
+
 DEBUG = os.getenv("DEBUG", "True") == "True"
 
 MEDIA_URL = "/skyrich_platform/"
