@@ -49,14 +49,14 @@ def get_user_by_credentials(username, password):
 
     with connection.cursor() as cursor:
         cursor.execute(
-            "SELECT id, password, isactive FROM users_mst WHERE username = %s",
+            "SELECT id, password, isactive, usertype FROM users_mst WHERE username = %s",
             [username],
         )
         user = cursor.fetchone()
         if user:
-            user_id, hashed_password, isactive= user
+            user_id, hashed_password, isactive, usertype= user
             if verify_password(password, hashed_password):
-                return user_id, hashed_password, isactive
+                return user_id, hashed_password, isactive, usertype
     return None
 
 

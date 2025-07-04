@@ -17,7 +17,7 @@ Including another URLconf
 
 from django.urls import path
 from . import views
-from .views import UserListView, UserCreateView
+from .views import *
 from .asset import *
 from django.conf import settings
 from django.conf.urls.static import static
@@ -42,7 +42,6 @@ from .user_activity_log import *
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
     path("insertuser", UserCreateView.as_view()),
-    path("updateuser/<int:pk>", UserCreateView.as_view()),
     path("getmodel", ModelMasterView.as_view(), name="assets-list"),
     path("uploadmodel", ModelMasterUploadView.as_view(), name="upload-model"),
     path("updatemodel", ModelMasterUploadView.as_view(), name="update-model"),
@@ -121,7 +120,8 @@ urlpatterns = [
     path("upload_profile_image",UserProfileImageUploadView.as_view(),name="upload_profile",),
     path("get_profile_image", UserProfileImage.as_view(), name="get_profile"),
     path("get_account_detail", AccountRetrieveView.as_view(), name="get_account_detail"),
-
+    path("filter-user", FilterUserView.as_view(), name="FilterUserView"),
+    
     
     # path("get_profile_image", UserProfileImage.as_view(), name="get_profile_image"),
 ]

@@ -37,7 +37,9 @@ class UserProfileImage(APIView):
             safe_filename = file_name.replace('"', "")
             response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
             response["X-Filename"] = safe_filename
-            response["Access-Control-Expose-Headers"] = "Content-Disposition, X-Filename"
+            response["Access-Control-Expose-Headers"] = (
+                "Content-Disposition, X-Filename"
+            )
 
             return response
 
@@ -51,6 +53,7 @@ class UserProfileImageUploadView(APIView):
 
     def post(self, request):
         try:
+            logger.info(request.user_info)
             user_id = request.data.get("user_id")
             image_file = request.FILES.get("profile_image")
 
@@ -68,7 +71,9 @@ class UserProfileImageUploadView(APIView):
             deactivate_existing_images(user_id)
 
             today_folder = timezone.now().strftime("%d%m%Y")
-            upload_path = os.path.join(settings.MEDIA_ROOT, "user_images", today_folder, str(user_id))
+            upload_path = os.path.join(
+                settings.MEDIA_ROOT, "user_images", today_folder, str(user_id)
+            )
             os.makedirs(upload_path, exist_ok=True)
 
             filename = image_file.name
@@ -88,7 +93,9 @@ class UserProfileImageUploadView(APIView):
                 content_type=image_file.content_type,
             )
 
-            return JsonResponse({"message": "Profile image uploaded successfully."}, status=201)
+            return JsonResponse(
+                {"message": "Profile image uploaded successfully."}, status=201
+            )
 
         except Exception as e:
             logger.error(f"Error uploading file: {str(e)}")
