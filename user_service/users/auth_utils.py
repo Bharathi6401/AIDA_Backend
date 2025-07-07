@@ -48,18 +48,24 @@ def get_password_by_id(user_id):
 def get_user_by_credentials(email_or_id, password):
     with connection.cursor() as cursor:
         # Check if the input is an email or employee_id, and query accordingly
-        if '@' in email_or_id:  # If it's an email address
-            cursor.execute("""
+        if "@" in email_or_id:  # If it's an email address
+            cursor.execute(
+                """
                 SELECT id, password, isactive, usertype, username
                 FROM users_mst
                 WHERE email = %s
-            """, [email_or_id])
+            """,
+                [email_or_id],
+            )
         else:  # If it's employee_id
-            cursor.execute("""
+            cursor.execute(
+                """
                 SELECT id, password, isactive, usertype, username
                 FROM users_mst
                 WHERE employee_id = %s
-            """, [email_or_id])
+            """,
+                [email_or_id],
+            )
 
         user = cursor.fetchone()
         if user:
@@ -67,7 +73,6 @@ def get_user_by_credentials(email_or_id, password):
             if verify_password(password, hashed_password):
                 return user_id, hashed_password, isactive, usertype, username
     return None
-
 
 
 def get_backup_refreshToken(user_id, refresh):
@@ -143,15 +148,15 @@ def find_URL_by_user(user_id):
             """
             SELECT BL.id, BL.base_url, BL.url_name
             FROM base_url_master AS BL
-            INNER JOIN user_base_url_mapping AS UBUM ON BL.id = UBUM.url_id
-            WHERE UBUM.userType = %s
+            INNER JOIN user_url_access AS UUA ON BL.id = UUA.url_id
+            WHERE UUA.user_id = %s and UUA.read = true
             ORDER BY BL.id ASC
             """,
-            [userData["usertype"]],
+            [user_id],
         )
         baseURL = dictfetchall(cursor)
 
-        moduleList = get_modules_with_urls(userData["usertype"])
+        moduleList = get_modules_with_urls(user_id)
 
         if baseURL:
             return userData, baseURL, moduleList
@@ -163,31 +168,34 @@ def get_modules_with_urls(user_id):
     with connection.cursor() as cursor:
         cursor.execute(
             """
+            SELECT json_agg(
+                json_build_object(
+                    'module_id', m.id,
+                    'module_name', m.module_name,
+                    'is_active', m.is_active,
+                    'children', COALESCE(u.children, '[]'::json)
+                )
+            ) AS result
+            FROM module_master m
+            LEFT JOIN LATERAL (
                 SELECT json_agg(
                     json_build_object(
-                        'module_id', m.id,
-                        'module_name', m.module_name,
-                        'is_active', m.is_active,
-                        'children', COALESCE(u.children, '[]'::json)
+                        'id', b.id,
+                        'base_url', b.base_url,
+                        'url_name', b.url_name,
+                        'is_active', b.is_active,
+                        'read', ua.read,
+                        'edit', ua.edit
                     )
-                    ) AS result
-                    FROM module_master m
-                    LEFT JOIN LATERAL (
-                        SELECT json_agg(
-                            json_build_object(
-                                'id', b.id,
-                                'base_url', b.base_url,
-                                'url_name', b.url_name,
-                                'is_active', b.is_active
-                            )
-                        ) AS children
-                        FROM base_url_master b
-                        JOIN user_base_url_mapping a ON a.url_id = b.id
-                        WHERE b.module_id = m.id
-                        AND a.usertype = %s
-                        AND b.base_url != '/account-setting'
-                    ) u ON true;
-                """,
+                ) AS children
+                FROM base_url_master b
+                JOIN user_url_access ua ON ua.url_id = b.id
+                WHERE b.module_id = m.id
+                AND ua.user_id = %s 
+                AND ua.read = true
+                AND b.base_url != '/account-setting'
+            ) u ON true;
+            """,
             [user_id],
         )
         row = cursor.fetchone()
@@ -195,13 +203,15 @@ def get_modules_with_urls(user_id):
 
 
 def check_user_exists(cursor, email, employee_id):
-    cursor.execute("""
+    cursor.execute(
+        """
         SELECT username, email, employee_id FROM users_mst 
         WHERE email = %s OR employee_id = %s
-    """, [email, employee_id])
+    """,
+        [email, employee_id],
+    )
 
     return cursor.fetchone()
-
 
 
 def insert_new_user(cursor, data):
