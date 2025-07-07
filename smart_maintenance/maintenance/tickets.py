@@ -4,13 +4,21 @@ from django.utils import timezone
 from django.core.mail import send_mail
 from django.conf import settings
 from maintenance.utils.tickets_utils import *
-
-
+from django.http import JsonResponse, FileResponse, Http404
+import logging
+from rest_framework.parsers import MultiPartParser, FormParser
+from django.core.files.storage import default_storage
+from django.conf import settings
+import os
 
 class RaiseTicketView(APIView):
+    parser_classes = [MultiPartParser, FormParser]
+
     def post(self, request):
         data = request.data
         machine_id = data.get("machine_id")
+        description = data.get("description")
+        uploaded_image = request.FILES.get("image")
 
         now = timezone.localtime()
         current_time = now.time()
@@ -31,7 +39,46 @@ class RaiseTicketView(APIView):
             return JsonResponse({"error": "No shift in-charge assigned for this asset"}, status=400)
         assigned_to = user[0]
 
-        task_id = insert_task(asset_master_id, assigned_to, current_date)
+        image_id = None
+        if uploaded_image:
+            try:
+
+                folder_name = "task_images"
+                date_folder = timezone.now().strftime("%d%m%Y")
+                upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, date_folder)
+                os.makedirs(upload_dir, exist_ok=True)
+
+                filename = uploaded_image.name
+                filepath = os.path.join(upload_dir, filename)
+
+                with open(filepath, 'wb+') as dest:
+                    for chunk in uploaded_image.chunks():
+                        dest.write(chunk)
+
+                rel_path = os.path.relpath(filepath, settings.MEDIA_ROOT)
+
+                with connection.cursor() as cursor:
+                    cursor.execute("""
+                        INSERT INTO public.task_img_file 
+                        (image_name, image_file_path, uploaded_at, filetype, file_size, isactive, created_at)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        RETURNING id;
+                    """, (
+                        filename,
+                        rel_path,
+                        now,
+                        uploaded_image.content_type,
+                        uploaded_image.size,
+                        True,
+                        now
+                    ))
+                    image_id = cursor.fetchone()[0]
+                    print("Image inserted with ID:", image_id)
+            except Exception as e:
+                print("Image insert error:", str(e))
+
+        task_id = insert_task(asset_master_id, assigned_to, current_date, description, image_id)
+        print("Uploaded file:", uploaded_image)
 
         task_data = get_task_details(task_id)
         if not task_data:
@@ -66,6 +113,8 @@ class RaiseTicketView(APIView):
         return JsonResponse({"success": True, "task": task_dict})
 
 
+
+
 class StartTaskAPIView(APIView):
     def post(self, request):
         task_id = request.data.get("task_id")
@@ -84,3 +133,51 @@ class StartTaskAPIView(APIView):
 
         update_task_status(task_id, 1)
         return JsonResponse({"message": f"Task {task_id} started successfully"}, status=200)
+
+
+
+
+class TaskImageView(APIView):
+    def post(self, request):
+        try:
+            image_id = request.data.get("id") 
+
+            if not image_id:
+                return JsonResponse({"error": "Missing image ID"}, status=400)
+
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT image_file_path, image_name, filetype 
+                    FROM task_img_file
+                    WHERE id = %s AND isactive = TRUE
+                    """,
+                    [image_id],
+                )
+                row = cursor.fetchone()
+
+            if not row:
+                return JsonResponse({"error": "File not found in database"}, status=404)
+
+            file_path, file_name, file_type = row
+            full_path = os.path.join(settings.MEDIA_ROOT, file_path)
+
+            if not os.path.exists(full_path):
+                raise Http404("File not found on disk")
+
+            file = open(full_path, "rb")
+            content_type = file_type if file_type else "application/octet-stream"
+            response = FileResponse(file, content_type=content_type)
+
+            safe_filename = file_name.replace('"', '')
+            response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
+            response["X-Filename"] = safe_filename
+            response["Access-Control-Expose-Headers"] = "Content-Disposition, X-Filename"
+
+            return response
+
+        except Exception as e:
+            logger.exception("Error retrieving image")
+            return JsonResponse({"error": str(e)}, status=500)
+
+logger = logging.getLogger(__name__)
