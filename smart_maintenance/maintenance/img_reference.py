@@ -57,59 +57,59 @@ class ImageView(APIView):
 logger = logging.getLogger(__name__)
 
 
-class ImageUploadView(APIView):
-    parser_classes = [MultiPartParser, FormParser]
+# class ImageUploadView(APIView):
+#     parser_classes = [MultiPartParser, FormParser]
 
-    def save_image_file(self, file):
-        date_folder = timezone.now().strftime("%d%m%Y")
-        upload_dir = os.path.join(settings.MEDIA_ROOT, "images", date_folder)
-        os.makedirs(upload_dir, exist_ok=True)
+#     def save_image_file(self, file):
+#         date_folder = timezone.now().strftime("%d%m%Y")
+#         upload_dir = os.path.join(settings.MEDIA_ROOT, "images", date_folder)
+#         os.makedirs(upload_dir, exist_ok=True)
 
-        filename = file.name
-        file_path = os.path.join(upload_dir, filename)
+#         filename = file.name
+#         file_path = os.path.join(upload_dir, filename)
 
-        with open(file_path, "wb+") as destination:
-            for chunk in file.chunks():
-                destination.write(chunk)
+#         with open(file_path, "wb+") as destination:
+#             for chunk in file.chunks():
+#                 destination.write(chunk)
 
-        relative_path = os.path.join("images", date_folder, filename)
+#         relative_path = os.path.join("images", date_folder, filename)
 
-        return {
-            "image_name": filename,
-            "file_path": relative_path,
-            "file_type": file.content_type,
-            "file_size": file.size,
-            "uploaded_at": timezone.now(),
-        }
+#         return {
+#             "image_name": filename,
+#             "file_path": relative_path,
+#             "file_type": file.content_type,
+#             "file_size": file.size,
+#             "uploaded_at": timezone.now(),
+#         }
 
-    def post(self, request):
-        try:
-            key=request.data.get("key")
-            image_file = request.FILES.get("image")
-            description = request.data.get("description", "")
-            isactive = request.data.get("isactive", "true").lower() == "true"
+#     def post(self, request):
+#         try:
+#             key=request.data.get("key")
+#             image_file = request.FILES.get("image")
+#             description = request.data.get("description", "")
+#             isactive = request.data.get("isactive", "true").lower() == "true"
             
-            if not key:
-             return JsonResponse({"error": "Key is required"}, status=400)
+#             if not key:
+#              return JsonResponse({"error": "Key is required"}, status=400)
 
-            if not image_file:
-                return JsonResponse({"error": "No image file provided"}, status=400)
-
-
-            if image_file.size > settings.MAX_IMAGE_SIZE:
-             return JsonResponse({"error": "File size too large. Contact admin."}, status=400)
+#             if not image_file:
+#                 return JsonResponse({"error": "No image file provided"}, status=400)
 
 
-            image_info = self.save_image_file(image_file)
+#             if image_file.size > settings.MAX_IMAGE_SIZE:
+#              return JsonResponse({"error": "File size too large. Contact admin."}, status=400)
 
-            img_id = insert_image_filemanager(image_info)
-            insert_image_reference(img_id, description, isactive,key)
 
-            return JsonResponse({"status": "Image uploaded successfully", "img_id": img_id}, status=201)
+#             image_info = self.save_image_file(image_file)
 
-        except Exception as e:
-            logger.exception("Error uploading image")
-            return JsonResponse({"error": str(e)}, status=500)
+#             img_id = insert_image_filemanager(image_info)
+#             insert_image_reference(img_id, description, isactive,key)
+
+#             return JsonResponse({"status": "Image uploaded successfully", "img_id": img_id}, status=201)
+
+#         except Exception as e:
+#             logger.exception("Error uploading image")
+#             return JsonResponse({"error": str(e)}, status=500)
 
 
 
@@ -121,3 +121,121 @@ class GetKeys(APIView):
             rows=cursor.fetchall()
         data=[dict(zip(columns,row)) for row in rows]
         return JsonResponse(data,safe=False)
+
+
+
+class FileUploadView(APIView):
+    parser_classes = [MultiPartParser, FormParser]
+
+    def save_uploaded_file(self, file, folder_name):
+        date_folder = timezone.now().strftime("%d%m%Y")
+        upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, date_folder)
+        os.makedirs(upload_dir, exist_ok=True)
+
+        filename = file.name
+        file_path = os.path.join(upload_dir, filename)
+
+        with open(file_path, "wb+") as destination:
+            for chunk in file.chunks():
+                destination.write(chunk)
+
+        relative_path = os.path.join(folder_name, date_folder, filename)
+
+        return {
+            "image_name": filename,
+            "file_path": relative_path,
+            "file_type": file.content_type,
+            "file_size": file.size,
+            "uploaded_at": timezone.now(),
+        }
+
+
+
+class ImageUploadView(APIView):
+    parser_classes = [MultiPartParser, FormParser]
+
+    def save_uploaded_file(self, file, folder_name):
+        date_folder = timezone.now().strftime("%d%m%Y")
+        upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, date_folder)
+        os.makedirs(upload_dir, exist_ok=True)
+
+        filename = file.name
+        file_path = os.path.join(upload_dir, filename)
+
+        with open(file_path, "wb+") as destination:
+            for chunk in file.chunks():
+                destination.write(chunk)
+
+        relative_path = os.path.join(folder_name, date_folder, filename)
+
+        return {
+            "image_name": filename,
+            "file_path": relative_path,
+            "file_type": file.content_type,
+            "file_size": file.size,
+            "uploaded_at": timezone.now(),
+        }
+
+    def post(self, request):
+        try:
+            key = request.data.get("key")
+            description = request.data.get("description", "")
+            isactive = request.data.get("isactive", "true").lower() == "true"
+            files = request.FILES.getlist("files")
+            machine_id = request.data.get("machine_id")
+            dept_id = request.data.get("dept_id")
+
+            if not all([key, machine_id, dept_id]):
+                return JsonResponse({"error": "key, machine_id, and dept_id are required"}, status=400)
+
+            if not files:
+                return JsonResponse({"error": "No files provided"}, status=400)
+
+            uploaded = []
+
+            for uploaded_file in files:
+                file_type = uploaded_file.content_type.lower()
+                allowed_types = ["image/jpeg", "image/png", "application/pdf"]
+
+                if file_type not in allowed_types:
+                    continue  # skip unsupported files
+
+                # Determine folder and size limit
+                if file_type == "application/pdf":
+                    folder = "pdf"
+                    max_size = settings.MAX_MANUAL_SIZE
+                else:
+                    folder = "images"
+                    max_size = settings.MAX_IMAGE_SIZE
+
+                if uploaded_file.size > max_size:
+                    continue  # skip oversized files
+
+                file_info = self.save_uploaded_file(uploaded_file, folder)
+                img_id = insert_image_filemanager(file_info)
+                insert_image_reference(img_id, description, isactive, key,machine_id,dept_id)
+
+
+
+                uploaded.append({
+                    "filename": uploaded_file.name,
+                    "img_id": img_id,
+                    "machine_id":machine_id,
+                    "dept_id":dept_id,
+                    "type": file_type,
+                    "path": file_info["file_path"]
+                })
+
+            return JsonResponse({"status": "Files uploaded", "uploaded": uploaded}, status=201)
+
+        except Exception as e:
+            logger.exception("Upload failed")
+            return JsonResponse({"error": str(e)}, status=500)
+
+
+    
+class GetFiles(APIView):
+    def get(self, request):
+        flat_data = get_all_image_references()
+        grouped_data = group_image_references(flat_data)
+        return JsonResponse(grouped_data, safe=False)

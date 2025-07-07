@@ -89,6 +89,7 @@ urlpatterns = [
     path('uploadimage', ImageUploadView.as_view(), name='upload-image'),
     path("imageview", ImageView.as_view(), name="imageview"),
     path('keys',GetKeys.as_view(),name='keys'),
+    path("getfiles",GetFiles.as_view(),name='getfiles'),
 
 
     #maintanence dashboard
