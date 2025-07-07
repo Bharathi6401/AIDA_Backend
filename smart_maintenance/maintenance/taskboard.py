@@ -13,6 +13,14 @@ class TaskBoardView(APIView):
             return JsonResponse(data, safe=False)
         except Exception as e:
             return JsonResponse({"status": "error", "message": str(e)}, status=500)
+        
+class TaskDescAssign(APIView):
+    def get(self, request):
+        try:
+            data = get_desc_assignat()
+            return JsonResponse(data, safe=False)
+        except Exception as e:
+            return  JsonResponse({"status": "error", "message": str(e)}, status=500)
 
 
 class TaskInsert(APIView):

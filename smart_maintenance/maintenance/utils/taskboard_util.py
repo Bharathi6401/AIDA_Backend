@@ -8,7 +8,8 @@ local_tz = pytz.timezone("Asia/Kolkata")
 
 def get_all_tasks():
     with connection.cursor() as cursor:
-        cursor.execute("""
+        cursor.execute(
+            """
             SELECT 
                 tb.task_id,
                 mm.id AS asset_master_id,
@@ -27,7 +28,26 @@ def get_all_tasks():
             INNER JOIN users_mst u ON tb.assigned_to=u.id
             INNER JOIN model_master mm ON tb.asset_master_id=mm.id
             WHERE tb.is_active = true
-        """)
+        """
+        )
+        columns = [col[0] for col in cursor.description]
+        return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+
+def get_desc_assignat():
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT
+            tb.task_id,
+            u.id as assigned_to_id, 
+            u.username AS assigned_to,
+            description
+            from task_board tb
+            INNER JOIN users_mst u ON tb.assigned_to = u.id
+            WHERE is_active = true
+"""
+        )
         columns = [col[0] for col in cursor.description]
         return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
@@ -48,21 +68,25 @@ def update_task_schedule(data):
         schedulevalue = schedule_dt.strftime("%d-%m-%Y %H:%M:%S")
 
     with connection.cursor() as cursor:
-        cursor.execute("""
+        cursor.execute(
+            """
             UPDATE task_board
             SET assigned_to = %s,
                 assigned_at = %s,
                 description = %s,
                 is_scheduled = %s
             WHERE task_id = %s
-        """, [assigned_to, schedulevalue, description, is_scheduled, task_id])
+        """,
+            [assigned_to, schedulevalue, description, is_scheduled, task_id],
+        )
 
     return {"message": "Scheduled task updated with status transitions"}
 
 
 def get_tasks_by_technician(technician_id):
     with connection.cursor() as cursor:
-        cursor.execute("""
+        cursor.execute(
+            """
             SELECT 
                 task_id,
                 asset_master_id,
@@ -75,7 +99,9 @@ def get_tasks_by_technician(technician_id):
                 status
             FROM task_board
             WHERE assigned_to = %s
-        """, [technician_id])
+        """,
+            [technician_id],
+        )
 
         columns = [col[0] for col in cursor.description]
         return [dict(zip(columns, row)) for row in cursor.fetchall()]

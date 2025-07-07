@@ -122,6 +122,9 @@ urlpatterns = [
     path("get_profile_image", UserProfileImage.as_view(), name="get_profile"),
     path("get_account_detail", AccountRetrieveView.as_view(), name="get_account_detail"),
     path("filter-user", FilterUserView.as_view(), name="FilterUserView"),
+    path("get-task-assignat-desc", TaskDescAssign.as_view(), name="get-task-assignat-desc"),
+
+    
     
     
     # path("get_profile_image", UserProfileImage.as_view(), name="get_profile_image"),
