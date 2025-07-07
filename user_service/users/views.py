@@ -102,6 +102,8 @@ class LoginUser(APIView):
 
             user = RawSQLUser(user_id, hashed_password)
             refresh = RefreshToken.for_user(user)
+
+            refresh["username"] = username
            
             userData, baseURL, moduleList = find_URL_by_user(user_id)
 

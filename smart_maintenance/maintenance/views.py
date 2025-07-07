@@ -24,6 +24,12 @@ class UserCreateView(APIView):
         except json.JSONDecodeError:
             return JsonResponse({"error": "Invalid JSON format"}, status=400)
 
+        # Get current user from headers
+        user_id = request.META.get("HTTP_X_USER_ID")
+        username = request.META.get("HTTP_X_USERNAME")
+
+        logger.info(f"User {user_id} ({username}) is performing user upsert")
+
         line = data.get("line")
         plant = data.get("plant")
 
@@ -44,25 +50,27 @@ class UserCreateView(APIView):
                         {"error": "Selected line does not belong to the selected plant."},
                         status=400
                     )
-            user_id = data.get("id")
 
-            response, status_code = upsert_user(data, user_id=user_id)
+            target_user_id = data.get("id")
+
+            response, status_code = upsert_user(data, user_id=target_user_id, current_user={"id": user_id, "username": username})
             return JsonResponse(response, status=status_code)
 
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
 
 
+
 class FilterUserView(APIView):
     def post(self, request):
         try:
-            filters = request.data  # expecting JSON object with optional keys
+            filters = request.data
 
-            plant = filters.get("plant", [])  # list
-            line = filters.get("line", [])  # list
-            usertype = filters.get("usertype", [])  # list
-            isactive = filters.get("isactive", [])  # list of true/false
-            department = filters.get("department", [])  # list
+            plant = filters.get("plant", [])
+            line = filters.get("line", [])
+            usertype = filters.get("usertype", [])
+            isactive = filters.get("isactive", [])
+            department = filters.get("department", [])
 
             query = "SELECT * FROM users_mst WHERE 1=1"
             params = []

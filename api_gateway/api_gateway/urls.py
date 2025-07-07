@@ -9,16 +9,13 @@ import io
 
 api = NinjaAPI()
 
-
 def health_check(request):
     return JsonResponse({"status": "healthy", "service": "API-GATEWAY"})
-
 
 SERVICE_MAPPING = {
     "users": os.getenv("USER_SERVICE_URL", "http://user-service:8000"),
     "maintenance": os.getenv("SMART_MAINTENANCE_URL", "http://smart_maintenance:8000"),
 }
-
 
 def get_retry_session(
     retries=3, backoff_factor=0.5, status_forcelist=(500, 502, 503, 504), session=None
@@ -37,13 +34,11 @@ def get_retry_session(
     session.mount("https://", adapter)
     return session
 
-
 @api.api_operation(
     ["GET", "POST", "PUT", "PATCH", "DELETE"], "/{service_name}/{path:path}"
 )
 def api_router(request, service_name: str, path: str):
     return forward_request(service_name, path, request)
-
 
 def forward_request(service_name: str, path: str, request):
     if service_name not in SERVICE_MAPPING:
@@ -59,12 +54,18 @@ def forward_request(service_name: str, path: str, request):
             for k, v in request.headers.items()
             if k.lower() not in ["host", "x-auth-token"]
         }
+
         if hasattr(request, "user_info"):
-            headers["Authorization"] = f"Bearer {request.user_info['original_token']}"
+            user_info = request.user_info
+            headers["Authorization"] = f"Bearer {user_info['original_token']}"
+            headers["X-User-ID"] = str(user_info.get("user_id", ""))
+            headers["X-Username"] = user_info.get("username", "")
+            headers["X-User-Roles"] = ",".join(user_info.get("roles", []))
+            headers["X-Request-From-Gateway"] = "true"
+
         session = get_retry_session()
 
         method = request.method.upper()
-
         request_kwargs = {
             "method": method,
             "url": f"{service_url}/{path}",
@@ -76,7 +77,6 @@ def forward_request(service_name: str, path: str, request):
 
         if method in ["POST", "PUT", "PATCH"]:
             content_type = request.headers.get("Content-Type", "").lower()
-
             if "application/json" in content_type:
                 request_kwargs["data"] = request.body
             else:
@@ -85,7 +85,6 @@ def forward_request(service_name: str, path: str, request):
         response = session.request(**request_kwargs)
 
         content_type = response.headers.get("content-type", "").lower()
-
         if any(
             ft in content_type
             for ft in [
@@ -125,7 +124,6 @@ def forward_request(service_name: str, path: str, request):
         return JsonResponse({"error": "Service timeout"}, status=504)
     except requests.exceptions.RequestException as e:
         return JsonResponse({"error": f"Service unavailable: {str(e)}"}, status=503)
-
 
 urlpatterns = [
     path("api/", api.urls),
