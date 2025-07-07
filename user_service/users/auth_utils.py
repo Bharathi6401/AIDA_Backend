@@ -45,19 +45,29 @@ def get_password_by_id(user_id):
         return cursor.fetchone()
 
 
-def get_user_by_credentials(username, password):
-
+def get_user_by_credentials(email_or_id, password):
     with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT id, password, isactive, usertype FROM users_mst WHERE username = %s",
-            [username],
-        )
+        # Check if the input is an email or employee_id, and query accordingly
+        if '@' in email_or_id:  # If it's an email address
+            cursor.execute("""
+                SELECT id, password, isactive, usertype, username
+                FROM users_mst
+                WHERE email = %s
+            """, [email_or_id])
+        else:  # If it's employee_id
+            cursor.execute("""
+                SELECT id, password, isactive, usertype, username
+                FROM users_mst
+                WHERE employee_id = %s
+            """, [email_or_id])
+
         user = cursor.fetchone()
         if user:
-            user_id, hashed_password, isactive, usertype= user
+            user_id, hashed_password, isactive, usertype, username = user
             if verify_password(password, hashed_password):
-                return user_id, hashed_password, isactive, usertype
+                return user_id, hashed_password, isactive, usertype, username
     return None
+
 
 
 def get_backup_refreshToken(user_id, refresh):
@@ -184,15 +194,14 @@ def get_modules_with_urls(user_id):
     return row[0]
 
 
-def check_user_exists(cursor, username, email):
-    cursor.execute(
-        """
-        SELECT 1 FROM users_mst 
-        WHERE username = %s OR email = %s
-        """,
-        [username, email],
-    )
-    return cursor.fetchone() is not None
+def check_user_exists(cursor, email, employee_id):
+    cursor.execute("""
+        SELECT username, email, employee_id FROM users_mst 
+        WHERE email = %s OR employee_id = %s
+    """, [email, employee_id])
+
+    return cursor.fetchone()
+
 
 
 def insert_new_user(cursor, data):

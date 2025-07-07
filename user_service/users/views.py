@@ -41,11 +41,19 @@ class RegisterUser(APIView):
             with connection.cursor() as cursor:
                 cursor.execute("SET search_path TO public")
 
-                if check_user_exists(cursor, data.get("username"), data.get("email")):
-                    return Response(
-                        {"error": "User already exists"},
-                        status=status.HTTP_409_CONFLICT,
-                    )
+                existing_user = check_user_exists(cursor, data.get("email"), data.get("employee_id"))
+                if existing_user:
+                    _, existing_email, existing_emp_id = existing_user
+                    if existing_email == data.get("email"):
+                        return Response(
+                            {"error": "Email already exists"},
+                            status=status.HTTP_409_CONFLICT,
+                        )
+                    if existing_emp_id == data.get("employee_id"):
+                        return Response(
+                            {"error": "Employee ID already exists"},
+                            status=status.HTTP_409_CONFLICT,
+                        )
 
                 user_id = insert_new_user(cursor, data)
 
@@ -70,24 +78,24 @@ class LoginUser(APIView):
     def post(self, request):
         try:
             data = request.data
-            username = data.get("username")
+            email_or_id = data.get("email_or_id")
             password = data.get("password")
 
-            if not username or not password:
+            if not email_or_id or not password:
                 return Response(
-                    {"error": "Username and Password Required"},
+                    {"error": "Email/Employee ID and Password Required"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            result = get_user_by_credentials(username, password)
+            
+            result = get_user_by_credentials(email_or_id, password)
             if not result:
                 return Response(
                     {"error": "Invalid credentials"},
                     status=status.HTTP_401_UNAUTHORIZED,
                 )
-            
 
+            user_id, hashed_password, isactive, usertype, username = result
 
-            user_id, hashed_password, isactive, usertype = result
             if not isactive:
                 return Response(
                     {"error": "User not active"},
@@ -104,7 +112,7 @@ class LoginUser(APIView):
             refresh = RefreshToken.for_user(user)
 
             refresh["username"] = username
-           
+
             userData, baseURL, moduleList = find_URL_by_user(user_id)
 
             if not userData or not baseURL or not moduleList:
@@ -119,17 +127,15 @@ class LoginUser(APIView):
                     {"error": "Failed to save refresh token"},
                     status=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 )
-            
+
             activity = f"User {username} logged in"
             updated_at = datetime.now()
 
             with connection.cursor() as cursor:
                 cursor.execute("""
-            INSERT INTO user_activity_log(user_id, activity)
-            VALUES(%s, %s)
-
-""", [user_id, activity])
-                
+                    INSERT INTO user_activity_log(user_id, activity)
+                    VALUES(%s, %s)
+                """, [user_id, activity])
 
             return Response(
                 {
