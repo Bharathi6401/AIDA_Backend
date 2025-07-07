@@ -107,12 +107,10 @@ def upsert_user(data, user_id=None, current_user=None):
             new_user_id = cursor.fetchone()[0]
 
             
-
             cursor.execute("""
-                INSERT INTO user_url_access(user_id, url_id, read, edit)
-                SELECT %s, ub.url_id, TRUE, TRUE
-                FROM user_base_url_mapping ub
-                WHERE ub.usertype = %s
-            """, [new_user_id, data["usertype"]])
+                INSERT INTO user_url_access (user_id, url_id, read, edit)
+                SELECT %s, id, FALSE, FALSE FROM base_url_master
+            """, [new_user_id])
+
 
             return {"message": "User inserted successfully"}, 201
