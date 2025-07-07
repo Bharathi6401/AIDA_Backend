@@ -36,23 +36,24 @@ def get_shift_incharge(shift_id, asset_master_id):
         return cursor.fetchone()
 
 
-def insert_task(asset_master_id, assigned_to, current_date):
+def insert_task(asset_master_id, assigned_to, current_date, description=None, image_id=None):
     assigned_at = timezone.now().isoformat()
     with connection.cursor() as cursor:
         cursor.execute(
             """
             INSERT INTO task_board 
-            (asset_master_id, assigned_to, assigned_at, description, is_active, is_scheduled, date, status, maintanence_type)
-            VALUES (%s, %s, %s, NULL, TRUE, FALSE, %s, 0, 1)
+            (asset_master_id, assigned_to, assigned_at, description, is_active, is_scheduled, date, status, maintanence_type, image)
+            VALUES (%s, %s, %s, %s, TRUE, FALSE, %s, 0, 1, %s)
             RETURNING task_id
             """,
-            [asset_master_id, assigned_to,assigned_at, current_date],
+            [asset_master_id, assigned_to, assigned_at, description, current_date, image_id],
         )
         row = cursor.fetchone()
         if row:
             return row[0]
         else:
             raise Exception("Failed to insert task or no task_id returned")
+
 
 
 
@@ -99,3 +100,5 @@ def get_task_status(task_id):
 def update_task_status(task_id, new_status):
     with connection.cursor() as cursor:
         cursor.execute("UPDATE task_board SET status = %s WHERE task_id = %s", [new_status, task_id])
+
+

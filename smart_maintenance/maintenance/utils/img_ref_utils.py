@@ -1,4 +1,4 @@
-# img_ref_utils.py
+
 
 from django.utils import timezone
 from django.db import connection
@@ -39,7 +39,6 @@ def insert_image_reference(img_id, description, isactive, key,machine_id,dept_id
 
 
 
-# utils/img_reference_utils.py
 
 def get_all_image_references():
     from django.db import connection
