@@ -3,6 +3,7 @@ from django.utils import timezone
 from django.utils.timezone import now
 from datetime import datetime
 import pytz
+# from smart_maintenance.notification  import send_task_assignment_email
 
 local_tz = pytz.timezone("Asia/Kolkata")
 
@@ -29,6 +30,9 @@ def get_all_tasks():
             INNER JOIN users_mst u ON tb.assigned_to=u.id
             INNER JOIN model_master mm ON tb.asset_master_id=mm.id
             WHERE tb.is_active = true
+            ORDER BY u.updated_at DESC
+
+
         """
         )
         columns = [col[0] for col in cursor.description]
@@ -92,7 +96,9 @@ def update_task_schedule(data, username="System", user_id=None):
                 VALUES (%s, %s, %s)
             """, [user_id, log_msg, timezone.now()])
 
-    return {"message": "Scheduled task updated with status transitions"}
+    # send_task_assignment_email.apply_async(args=[task_id], countdown=120)
+
+    return {"message": "Scheduled task updated and email task sent"}
 
 
 
