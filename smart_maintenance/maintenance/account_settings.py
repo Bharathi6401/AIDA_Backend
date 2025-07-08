@@ -1,6 +1,12 @@
 from rest_framework.views import APIView
 from django.http import JsonResponse
 from maintenance.utils.account_util import *
+import logging
+
+
+
+logger = logging.getLogger(__name__)
+
 
 
 class AccountRetrieveView(APIView):
@@ -26,6 +32,11 @@ class AccountRetrieveView(APIView):
 class AccountDetailView(APIView):
     def post(self, request):
         user_data = request.data
+
+        modifier_id = request.META.get("HTTP_X_USER_ID")
+        modifier_name = request.META.get("HTTP_X_USERNAME", "Unknown")
+        logger.info(f"User {modifier_id} ({modifier_name}) is updating user ID {user_data.get('id')}")
+
         required_fields = [
             "id", "username", "gender", "designation", "state", "address",
             "employment_type", "email", "contact", "line", "employee_id", "plant", "department"
@@ -33,8 +44,36 @@ class AccountDetailView(APIView):
         missing = [field for field in required_fields if field not in user_data]
         if missing:
             return JsonResponse({"error": f"Missing fields: {', '.join(missing)}"}, status=400)
+        
+
+
+        user_id=user_data["id"]
+        old_data=get_existing_user_data(user_id)
+        if not old_data:
+            return JsonResponse({"error":"user not found"},status=400)
+        
+
+        changed_fields=[]
+        for key in [   "username", "gender", "designation", "state", "address",
+            "employment_type", "email", "contact", "line",
+            "employee_id", "plant", "department"
+        ]:
+            old_val=str(old_data.get(key)) if old_data.get(key) is not None else "Null"
+            new_val=str(user_data.get(key)) if user_data.get(key) is not None else "Null"
+            if old_val != new_val:
+                  changed_fields.append(
+                    f"user {modifier_name} changed {key} from '{old_val}' to '{new_val}'"
+                )
+                
+
 
         update_user_details(user_data)
+        if changed_fields:
+            activity_message="; ".join(changed_fields)
+            print("Detected changes:", activity_message)
+            log_user_activity(user_id,activity_message)
+
+
 
         row = get_user_details(user_data["id"])
         if not row:

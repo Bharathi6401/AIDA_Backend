@@ -1,4 +1,6 @@
 from django.db import connection
+from datetime import datetime
+
 
 
 def get_user_details(user_id):
@@ -80,3 +82,25 @@ def update_user_details(user_data):
                 user_data["id"],
             ],
         )
+
+
+def get_existing_user_data(user_id):
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT *FROM users_mst WHERE id=%s",[user_id])
+        row=cursor.fetchone()
+        if not row:
+            return None
+        columns=[col[0]for col in cursor.description]
+        return dict(zip(columns,row))
+  
+
+
+def log_user_activity(user_id, activity,):
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                INSERT INTO user_activity_log (user_id, activity, updated_at)
+                VALUES (%s, %s, %s)
+            """, [user_id, activity, datetime.now()])
+    except Exception as e:
+        print("LOGGING ERROR:", e)

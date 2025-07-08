@@ -91,6 +91,17 @@ class RaiseTicketView(APIView):
         ]
         task_dict = dict(zip(columns, task_data))
 
+        user_id=request.META.get("HTTP_X_USER_ID")
+        username=request.META.get("HTTP_X_USERNAME","unknown")
+
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT machine_name FROM model_master WHERE id=%s",[machine_id]) 
+            result=cursor.fetchone()
+            machine_name=result[0] if result else f"ID:{machine_id}"
+
+        log_msg=f"{username} raised the ticket for the machine {machine_name}"
+        user_log_activity(user_id,log_msg)
+
         email_row = get_user_email(task_dict["assigned_to_id"])
         if email_row:
             assigned_email = email_row[0]

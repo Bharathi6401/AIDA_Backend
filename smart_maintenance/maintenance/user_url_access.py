@@ -28,6 +28,14 @@ class UserURLAccessView(APIView):
                     "edit": edit,
                 })
 
+            
+            performed_by = request.META.get("HTTP_X_USERNAME", "unknown")
+            performed_by_id = request.META.get("HTTP_X_USER_ID")
+            target_username = get_username_by_id(user_id)  
+
+            log_msg = f"{performed_by} updated URL access for {target_username}"
+            user_log_activity(performed_by_id, log_msg)
+
             return JsonResponse({"user_id": user_id, "access": access_response}, status=200)
 
         except Exception as e:

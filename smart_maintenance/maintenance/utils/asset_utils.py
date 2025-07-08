@@ -77,7 +77,7 @@ def update_model_master(data, id, logger_user="System", logger_user_id=None):
         """, [logger_user_id, activity])
 
 
-def insert_model_master(data):
+def insert_model_master(data, logger_user="System", logger_user_id=None):
     with connection.cursor() as cursor:
         cursor.execute("""
             INSERT INTO model_master (
@@ -103,7 +103,16 @@ def insert_model_master(data):
             data["location"],
             data["status"],
         ])
-        return cursor.fetchone()[0]
+        inserted_id = cursor.fetchone()[0]
+
+        
+        activity = f'Model {data["machine_name"]} created by {logger_user}'
+        cursor.execute("""
+            INSERT INTO user_activity_log (user_id, activity, updated_at)
+            VALUES (%s, %s, NOW())
+        """, [logger_user_id, activity])
+
+        return inserted_id
 
 
 def deactivate_old_files(asset_id):

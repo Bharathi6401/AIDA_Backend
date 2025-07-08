@@ -14,10 +14,14 @@ from maintenance.utils.img_ref_utils import *
 class ImageView(APIView):
     def post(self, request):
         try:
-            image_id = request.data.get("id") 
+            image_id = request.data.get("id")
 
-            if not image_id:
-                return JsonResponse({"error": "Missing image ID"}, status=400)
+            try:
+                image_id = int(image_id)
+                if image_id <= 0:
+                    raise ValueError
+            except (ValueError, TypeError):
+                return JsonResponse({"error": "Invalid or missing image ID"}, status=400)
 
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -209,13 +213,16 @@ class ImageUploadView(APIView):
                     max_size = settings.MAX_IMAGE_SIZE
 
                 if uploaded_file.size > max_size:
-                    continue  # skip oversized files
+                    continue  
 
                 file_info = self.save_uploaded_file(uploaded_file, folder)
                 img_id = insert_image_filemanager(file_info)
                 insert_image_reference(img_id, description, isactive, key,machine_id,dept_id)
 
-
+                username=request.META.get("HTTP_X_USERNAME","unknown")
+                user_id=request.META.get("HTTP_X_USER_ID")
+                log_msg=f"{username} uploaded '{uploaded_file.name}' to machine ID-{machine_id},department ID-{dept_id} with key-'{key}'"
+                log_user_actitvity(user_id,log_msg)
 
                 uploaded.append({
                     "filename": uploaded_file.name,

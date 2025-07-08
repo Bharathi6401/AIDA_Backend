@@ -1,4 +1,5 @@
 from django.db import connection
+from django.utils.timezone import now
 
 
 def upsert_user_url_access(user_id, access_list):
@@ -48,3 +49,23 @@ def fetch_user_url_access(user_id):
             [user_id],
         )
         return cursor.fetchall()
+
+
+
+
+def user_log_activity(user_id, activity):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO user_activity_log (user_id, activity, updated_at)
+            VALUES (%s, %s, %s)
+            """,
+            [user_id, activity, now()]
+        )
+
+def get_username_by_id(user_id):
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT username FROM users_mst WHERE id = %s", [user_id])
+        result = cursor.fetchone()
+        return result[0] if result else "Unknown User"
+

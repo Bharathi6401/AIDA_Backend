@@ -86,56 +86,57 @@
 
 
 
-
-
-
 from django.db import connection,DatabaseError
 from rest_framework.views import APIView
 from django.http import JsonResponse
 from django.utils import timezone
+from maintenance.utils.master_control_util import *
 
 
 class DepartmentView(APIView):
-    def post(self,request):
-        data=request.data
+    def post(self, request):
+        data = request.data
 
-
-        department_id=data.get("department_id")
-        department_name=data.get("department_name")
+        department_id = data.get("department_id")
+        department_name = data.get("department_name")
         is_active = data.get("is_active")
         if isinstance(is_active, str):
             if is_active.strip() == "":
-             is_active = True   
+                is_active = True
             else:
-             is_active = is_active.lower() in ["true", "1", "t", "yes"]
+                is_active = is_active.lower() in ["true", "1", "t", "yes"]
         elif is_active in [None]:
-             is_active = True 
-        created_by=data.get("created_by")
+            is_active = True
+        created_by = data.get("created_by")
+
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
 
         if not department_name or created_by is None:
-            return JsonResponse({"status":"error","message":"Missing required fields",},status=400)
-        
-        updated_at=timezone.now()
+            return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
+
+        updated_at = timezone.now()
 
         try:
             with connection.cursor() as cursor:
                 if department_id:
-                    cursor.execute("SELECT 1 FROM department_mst WHERE department_id=%s",[department_id])
-                    if cursor.fetchone():
+                    cursor.execute("SELECT department_name FROM department_mst WHERE department_id=%s", [department_id])
+                    result = cursor.fetchone()
+                    if result:
+                        old_dept_name = result[0]
                         cursor.execute("""
                             UPDATE department_mst
-                                       SET department_name=%s,
-                                           is_active=%s,
-                                           updated_at=%s
-                                        WHERE department_id=%s""",
-                                       [department_name, is_active, updated_at, department_id]
-                                       )
-                        return JsonResponse({"status":"success","message":"Department updated",},status=200)
+                            SET department_name=%s,
+                                is_active=%s,
+                                updated_at=%s
+                            WHERE department_id=%s
+                        """, [department_name, is_active, updated_at, department_id])
+                        log_msg = f"{username} updated department from '{old_dept_name}' to '{department_name}'"
+                        user_activity_log(user_id, log_msg)
+                        return JsonResponse({"status": "success", "message": "Department updated"}, status=200)
                     else:
-                        return JsonResponse({
-                            "status": "error", "message": "Department ID not found",}, status=404)
+                        return JsonResponse({"status": "error", "message": "Department ID not found"}, status=404)
                 else:
-                    
                     created_at = timezone.now()
                     cursor.execute("""
                         INSERT INTO department_mst (department_name, is_active, created_at, created_by, updated_at)
@@ -143,17 +144,20 @@ class DepartmentView(APIView):
                         RETURNING department_id
                     """, [department_name, is_active, created_at, created_by, updated_at])
                     new_id = cursor.fetchone()[0]
-
-                    return JsonResponse({
-                        "status": "success",
-                        "message": "Department inserted successfully",}, status=201)
+                    log_msg = f"{username} created new department '{department_name}'"
+                    user_activity_log(user_id, log_msg)
+                    return JsonResponse({"status": "success", "message": "Department inserted successfully"}, status=201)
 
         except DatabaseError as e:
-            return JsonResponse({"status": "error","message": "Database error","data": str(e)}, status=500)
+            return JsonResponse({"status": "error", "message": "Database error", "data": str(e)}, status=500)
 
         except Exception as e:
-            return JsonResponse({
-                "status": "error","message": "Unexpected error","data": str(e)}, status=500)
+            return JsonResponse({"status": "error", "message": "Unexpected error", "data": str(e)}, status=500)
+
+
+
+
+
 
 class DesignationView(APIView):
     def post(self,request):
@@ -165,6 +169,9 @@ class DesignationView(APIView):
         is_active = data.get("is_active")
         created_by = data.get("created_by")
 
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
+
         if not designation_name or created_by is None:
             return JsonResponse({"status":"error","message":"Missing required fields",},status=400)
         
@@ -173,8 +180,10 @@ class DesignationView(APIView):
         try:
             with connection.cursor() as cursor:
                 if designation_id:
-                    cursor.execute("SELECT 1 FROM designation_mst WHERE designation_id=%s",[designation_id])
-                    if cursor.fetchone():
+                    cursor.execute("SELECT designation_name FROM designation_mst WHERE designation_id=%s",[designation_id])
+                    result=cursor.fetchone()
+                    if result:
+                        old_designation=result[0]
                         cursor.execute("""
                              UPDATE designation_mst
                             SET designation_name = %s,
@@ -183,6 +192,8 @@ class DesignationView(APIView):
                                 updated_at = %s
                             WHERE designation_id = %s
                         """, [designation_name, is_active, user_type_id, updated_at, designation_id])
+                        log_msg=f"{username} updated designation from '{old_designation}' to '{designation_name}'"
+                        user_activity_log(user_id,log_msg)
                         return JsonResponse({"status": "success","message": "Designation updated"}, status=200)
                     else:
                         return JsonResponse({
@@ -197,6 +208,8 @@ class DesignationView(APIView):
                         RETURNING designation_id
                     """, [designation_name, is_active, user_type_id, created_by, created_at, updated_at])
                     new_id = cursor.fetchone()[0]
+                    log_msg=f"{username} created new designation'{designation_name}'"
+                    user_activity_log(user_id,log_msg)
 
 
                     return JsonResponse({
@@ -226,6 +239,10 @@ class EmploymentView(APIView):
              is_active = True 
         created_by = data.get("created_by")
 
+        
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
+
         if not employment_type or created_by is None:
             return JsonResponse({
                 "status": "error","message": "Missing required fields"}, status=400)
@@ -235,10 +252,10 @@ class EmploymentView(APIView):
         try:
             with connection.cursor() as cursor:
                 if employment_id:
-                    
-                    cursor.execute("SELECT 1 FROM employment_mst WHERE employment_id = %s", [employment_id])
-                    if cursor.fetchone():
-                        
+                    cursor.execute("SELECT employment_type FROM employment_mst WHERE employment_id = %s", [employment_id])
+                    result=cursor.fetchone()
+                    if result:
+                        old_employment=result[0] 
                         cursor.execute("""
                             UPDATE employment_mst
                             SET employment_type = %s,
@@ -246,7 +263,8 @@ class EmploymentView(APIView):
                                 updated_at = %s
                             WHERE employment_id = %s
                         """, [employment_type, is_active, updated_at, employment_id])
-
+                        log_msg=f"{username} updated {old_employment} to {employment_type}"
+                        user_activity_log(user_id,log_msg)
                         return JsonResponse({
                             "status": "success","message": "Employment updated"}, status=200)
                     else:
@@ -261,7 +279,8 @@ class EmploymentView(APIView):
                         RETURNING employment_id
                     """, [employment_type, is_active, created_at, created_by, updated_at])
                     new_id = cursor.fetchone()[0]
-
+                    log_msg=f"{username} created new employment_type {employment_type}"
+                    user_activity_log(user_id,log_msg)
                     return JsonResponse({ "status": "success","message": "Employment inserted successfully",}, status=201)
 
         except DatabaseError as e:
@@ -343,6 +362,8 @@ class LineView(APIView):
              is_active = True 
         created_by = data.get("created_by")
         plant=data.get("plant")
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
 
         if not line_name or created_by in [None, '']:
             return JsonResponse({"status": "error","message": "Missing required fields"}, status=400)
@@ -354,9 +375,10 @@ class LineView(APIView):
         try:
             with connection.cursor() as cursor:
                 if line_id:
-                    
-                    cursor.execute("SELECT 1 FROM line_mst WHERE line_id = %s" , [line_id])
-                    if cursor.fetchone():
+                    cursor.execute("SELECT line_name FROM line_mst WHERE line_id = %s" , [line_id])
+                    result=cursor.fetchone()
+                    if result:
+                        old_line=result[0]
                         cursor.execute("""
                             UPDATE line_mst
                             SET line_name = %s,
@@ -365,7 +387,8 @@ class LineView(APIView):
                                 plant=%s
                             WHERE line_id = %s 
                         """, [line_name, is_active, updated_at, plant,line_id])
-
+                        log_msg = f"{username} updated line from '{old_line}' to '{line_name}'"
+                        user_activity_log(user_id, log_msg)
                         return JsonResponse({"status": "success","message": "Line updated"}, status=200)
                     else:
                         return JsonResponse({"status": "error","message": "Line ID not found"}, status=404)
@@ -378,7 +401,8 @@ class LineView(APIView):
                         RETURNING line_id
                     """, [line_name, is_active, created_by, updated_at, created_at,plant])
                     new_id = cursor.fetchone()[0]
-
+                    log_msg = f"{username} created new line'{line_name}'"
+                    user_activity_log(user_id, log_msg)
                     return JsonResponse({
                         "status": "success","message": "Line inserted successfully",}, status=201)
 
@@ -404,6 +428,9 @@ class MaintenanceTypeView(APIView):
         elif is_active in [None]:
              is_active = True 
         created_by = data.get("created_by")
+        
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
 
         if not service_name or created_by is None:
             return JsonResponse({"status": "error","message": "Missing required fields"}, status=400)
@@ -413,8 +440,10 @@ class MaintenanceTypeView(APIView):
         try:
             with connection.cursor() as cursor:
                 if service_id:
-                    cursor.execute("SELECT 1 FROM maintanence_type_mst WHERE service_id = %s", [service_id])
-                    if cursor.fetchone():
+                    cursor.execute("SELECT service_name FROM maintanence_type_mst WHERE service_id = %s", [service_id])
+                    result=cursor.fetchone()
+                    if result:
+                        old_main_type=result[0]
                         cursor.execute("""
                             UPDATE maintanence_type_mst
                             SET service_name = %s,
@@ -422,7 +451,8 @@ class MaintenanceTypeView(APIView):
                                 updated_at = %s
                             WHERE service_id = %s
                         """, [service_name, is_active, updated_at, service_id])
-
+                        log_msg = f"{username} updated service type from '{old_main_type}' to '{service_name}'"
+                        user_activity_log(user_id, log_msg)
                         return JsonResponse({"status": "success","message": "Service updated" }, status=200)
                     else:
                         return JsonResponse({ "status": "error", "message": "Service ID not found"}, status=404)
@@ -435,7 +465,8 @@ class MaintenanceTypeView(APIView):
                         RETURNING service_id
                     """, [service_name, is_active, created_by, updated_at, created_at])
                     new_id = cursor.fetchone()[0]
-
+                    log_msg = f"{username} created new  service type '{service_name}'"
+                    user_activity_log(user_id, log_msg)
                     return JsonResponse({"status": "success","message": "Service inserted successfully",}, status=201)
 
         except DatabaseError as e:
@@ -462,6 +493,10 @@ class ModuleMasterView(APIView):
              is_active = True 
 
         created_by = data.get("created_by")
+        
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
+
 
         if not module_name or created_by is None:
             return JsonResponse({
@@ -474,8 +509,10 @@ class ModuleMasterView(APIView):
         try:
             with connection.cursor() as cursor:
                 if module_id:
-                    cursor.execute("SELECT 1 FROM module_master WHERE id = %s", [module_id])
-                    if cursor.fetchone():
+                    cursor.execute("SELECT module_name FROM module_master WHERE id = %s", [module_id])
+                    result=cursor.fetchone()
+                    if result:
+                        old_module=result[0]
                         cursor.execute("""
                             UPDATE module_master
                             SET module_name = %s,
@@ -483,6 +520,8 @@ class ModuleMasterView(APIView):
                                 updated_at = %s
                             WHERE id = %s
                         """, [module_name, is_active, updated_at, module_id])
+                        log_msg = f"{username} updated module from '{old_module}' to '{module_name}'"
+                        user_activity_log(user_id, log_msg)
                         return JsonResponse({
                             "status": "success",
                             "message": "Module updated"
@@ -501,6 +540,8 @@ class ModuleMasterView(APIView):
                         RETURNING id
                     """, [module_name, is_active, created_by, created_at, updated_at])
                     new_id = cursor.fetchone()[0]
+                    log_msg = f"{username} created new module '{module_name}'"
+                    user_activity_log(user_id, log_msg)
 
                     return JsonResponse({
                         "status": "success",
@@ -533,6 +574,9 @@ class ShiftMasterView(APIView):
         created_by = data.get("created_by")
         is_active=data.get("is_active",True)
 
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
+
         if not all([shift_name, start_time, end_time, created_by]):
             return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
 
@@ -541,14 +585,19 @@ class ShiftMasterView(APIView):
         try:
             with connection.cursor() as cursor:
                 if shift_id:
-                    cursor.execute("SELECT 1 FROM shift_mst WHERE id = %s", [shift_id])
-                    if cursor.fetchone():
+                    cursor.execute("SELECT shift_name FROM shift_mst WHERE id = %s", [shift_id])
+                    result=cursor.fetchone()
+                    if result:
+                        old_shift=result[0]
                         cursor.execute("""
                             UPDATE shift_mst
                             SET shift_name = %s, start_time = %s, end_time = %s,is_active=%s,updated_at = %s
                             WHERE id = %s
                         """, [shift_name, start_time, end_time,is_active, updated_at, shift_id])
+                        log_msg = f"{username} updated shift from '{old_shift}' to '{shift_name}'"
+                        user_activity_log(user_id, log_msg)
                         return JsonResponse({"status": "success", "message": "Shift updated"}, status=200)
+                    
                     else:
                         return JsonResponse({"status": "error", "message": "Shift ID not found"}, status=404)
                 else:
@@ -558,7 +607,10 @@ class ShiftMasterView(APIView):
                         VALUES (%s, %s, %s, %s, %s, %s,%s)
                         RETURNING id
                     """, [shift_name, start_time, end_time,is_active, created_by, created_at, updated_at])
+
                     new_id = cursor.fetchone()[0]
+                    log_msg = f"{username} created new shift'{shift_name}'"
+                    user_activity_log(user_id, log_msg)
                     return JsonResponse({"status": "success", "message": "Shift inserted"}, status=201)
 
         except Exception as e:
@@ -583,6 +635,9 @@ class PlantMasterView(APIView):
 
 
         created_by = data.get("created_by")
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
+
 
         if not plant_name or created_by is None:
             return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
@@ -592,13 +647,17 @@ class PlantMasterView(APIView):
         try:
             with connection.cursor() as cursor:
                 if plant_id:
-                    cursor.execute("SELECT 1 FROM plant_mst WHERE plant_id = %s", [plant_id])
-                    if cursor.fetchone():
+                    cursor.execute("SELECT plant_name FROM plant_mst WHERE plant_id = %s", [plant_id])
+                    result=cursor.fetchone()
+                    if result:
+                        old_plant=result[0]
                         cursor.execute("""
                             UPDATE plant_mst
                             SET plant_name = %s, is_active = %s, updated_at = %s
                             WHERE plant_id = %s
                         """, [plant_name, is_active, updated_at, plant_id])
+                        log_msg = f"{username} updated plant from '{old_plant}' to '{plant_name}'"
+                        user_activity_log(user_id, log_msg)
                         return JsonResponse({"status": "success", "message": "Plant updated"}, status=200)
                     else:
                         return JsonResponse({"status": "error", "message": "Plant ID not found"}, status=404)
@@ -610,6 +669,8 @@ class PlantMasterView(APIView):
                         RETURNING plant_id
                     """, [plant_name, is_active, created_by, created_at, updated_at])
                     new_id = cursor.fetchone()[0]
+                    log_msg = f"{username} created new plant'{plant_name}'"
+                    user_activity_log(user_id, log_msg)
                     return JsonResponse({"status": "success", "message": "Plant inserted"}, status=201)
 
         except Exception as e:
@@ -634,6 +695,8 @@ class BaseUrlMasterView(APIView):
              is_active = True 
         module_id = data.get("module_id")
         created_by = data.get("created_by")
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
 
         if not all([base_url, url_name, module_id, created_by]):
             return JsonResponse({
@@ -647,8 +710,10 @@ class BaseUrlMasterView(APIView):
             with connection.cursor() as cursor:
                 if base_id:
                    
-                    cursor.execute("SELECT 1 FROM base_url_master WHERE id = %s", [base_id])
-                    if cursor.fetchone():
+                    cursor.execute("SELECT base_url FROM base_url_master WHERE id = %s", [base_id])
+                    result=cursor.fetchone()
+                    if result:
+                        old_baseurl=result[0]
                         cursor.execute("""
                             UPDATE base_url_master
                             SET base_url = %s,
@@ -658,6 +723,8 @@ class BaseUrlMasterView(APIView):
                                 updated_at = %s
                             WHERE id = %s
                         """, [base_url, url_name, is_active, module_id, now, base_id])
+                        log_msg = f"{username} updated baseURL from '{old_baseurl}' to '{base_url}'"
+                        user_activity_log(user_id, log_msg)
                         return JsonResponse({
                             "status": "success",
                             "message": "Base URL updated"
@@ -676,6 +743,8 @@ class BaseUrlMasterView(APIView):
                         RETURNING id
                     """, [base_url, url_name, is_active, module_id, created_by, now, now])
                     new_id = cursor.fetchone()[0]
+                    log_msg = f"{username} created new base_url '{base_url}'"
+                    user_activity_log(user_id, log_msg)
 
                     return JsonResponse({
                         "status": "success",

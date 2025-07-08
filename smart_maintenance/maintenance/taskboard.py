@@ -27,7 +27,9 @@ class TaskInsert(APIView):
     def post(self, request):
         try:
             data = json.loads(request.body)
-            result = update_task_schedule(data)
+            user_id=request.META.get("HTTP_X_USER_ID")
+            username=request.META.get("HTTP_X_USERNAME","unknown")
+            result = update_task_schedule(data,username=username,user_id=user_id)
             return JsonResponse(result)
         except Exception as e:
             return JsonResponse({"status": "error", "message": str(e)}, status=500)

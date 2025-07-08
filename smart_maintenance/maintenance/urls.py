@@ -24,7 +24,6 @@ from django.conf.urls.static import static
 from .taskboard import *
 from .dropdown import *
 from .report import *
-from .department import *
 from .master_control import *
 from .asset_shift_incharge import *
 from .user_url_access import *
