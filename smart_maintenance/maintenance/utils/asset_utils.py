@@ -12,6 +12,7 @@ def get_model_master_data():
             FROM model_master mm
             LEFT JOIN file_manager fm ON mm.id = fm.asset_id
             WHERE fm.isactive = TRUE
+            ORDER BY mm.updated_at DESC
         """)
         columns = [col[0] for col in cursor.description]
         rows = cursor.fetchall()

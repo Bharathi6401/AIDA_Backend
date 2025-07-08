@@ -47,6 +47,7 @@ def fetch_all_users():
             LEFT JOIN plant_mst up ON u.plant = up.plant_id
             LEFT JOIN line_mst li ON u.line = li.line_id
             LEFT JOIN department_mst dm ON u.department = dm.department_id
+            ORDER BY u.updated_at DESC
         """)
         return dictfetchall(cursor)
 
