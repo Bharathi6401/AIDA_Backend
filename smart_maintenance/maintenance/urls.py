@@ -37,6 +37,7 @@ from .maitanence_dashboard import *
 from  .version import *
 from .img_reference import *
 from .user_activity_log import *
+from .inventory import*
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
@@ -68,7 +69,7 @@ urlpatterns = [
     path("filepath", FilePathView.as_view(), name="filepath"),
     path("asset_shift_incharge",MachineUserShiftView.as_view(),name="MachineUserShiftView",),
     path("asset_shift_insert", MachineShiftInsertView.as_view(), name="file_insert"),
-    path("asset_shift_update/<int:id>",MachineShiftInsertView.as_view(),name="file_update",),
+    path("asset_shift_update",MachineShiftInsertView.as_view(),name="file_update",),
     path("ticket", RaiseTicketView.as_view(), name="ticketsraise"),
     path("starttask",StartTaskAPIView.as_view(),name="start_task"),
     path("taskimage",TaskImageView.as_view(),name='TaskImageView'),
@@ -124,8 +125,8 @@ urlpatterns = [
     path("filter-user", FilterUserView.as_view(), name="FilterUserView"),
     path("get-task-assignat-desc", TaskDescAssign.as_view(), name="get-task-assignat-desc"),
 
+    #inventory
+    path("inventory",InventoryView.as_view(),name="inventory"),
+    path("inventory/",InventoryAction.as_view(),name="inventoryaction"),
     
-    
-    
-    # path("get_profile_image", UserProfileImage.as_view(), name="get_profile_image"),
 ]

@@ -197,7 +197,7 @@ class DesignationView(APIView):
                         return JsonResponse({"status": "success","message": "Designation updated"}, status=200)
                     else:
                         return JsonResponse({
-                            "status": "error", "message": "Designation ID not found",}, status=404)
+                            "status": "error", "message": "Designation ID not found"}, status=404)
                 else:
                     
                     created_at = timezone.now()
@@ -765,3 +765,12 @@ class BaseUrlMasterView(APIView):
                 "message": "Unexpected error",
                 "details": str(e)
             }, status=500)
+
+
+
+
+
+
+
+                 
+                
