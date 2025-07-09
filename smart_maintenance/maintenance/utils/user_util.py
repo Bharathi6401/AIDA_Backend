@@ -124,9 +124,13 @@ def upsert_user(data, user_id=None, current_user=None):
 
             
             cursor.execute("""
-                INSERT INTO user_url_access (user_id, url_id, read, edit)
-                SELECT %s, id, FALSE, FALSE FROM base_url_master
+                    INSERT INTO user_url_access (user_id, url_id, read, edit)
+                    SELECT %s, id,
+                    CASE WHEN id = 10 THEN TRUE ELSE FALSE END AS read,
+                    CASE WHEN id = 10 THEN TRUE ELSE FALSE END AS edit
+                    FROM base_url_master
             """, [new_user_id])
+
 
 
             return {"message": "User inserted successfully"}, 201

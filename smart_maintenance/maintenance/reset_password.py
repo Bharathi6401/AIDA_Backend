@@ -5,6 +5,7 @@ from django.contrib.auth.hashers import make_password
 from django.core.mail import send_mail
 from django.db import connection
 from django.core.cache import cache
+from django.utils.timezone import now
 import random
 
 
@@ -124,6 +125,11 @@ class UpdatePasswordView(APIView):
         
         hashed_pw=make_password(new_password)
 
+        user_id=request.META.get("HTTP_X_USER_ID")
+        username=request.META.get("HTTP_X_USERNAME","unknown")
+        log_msg=f"{username} reset the password successfully"
+        log_user_activity(user_id,log_msg)
+
 
         with connection.cursor() as cursor:
             cursor.execute("""
@@ -137,3 +143,10 @@ class UpdatePasswordView(APIView):
 
 
         return JsonResponse({"message":"Password updated successfully"},status=status.HTTP_200_OK)
+    
+
+
+def log_user_activity(user_id,activity):
+    with connection.cursor() as cursor:
+        cursor.execute("""INSERT INTO user_activity_log(user_id,activity,updated_at) VALUES(%s,%s,%s) """,[user_id,activity,now()])
+

@@ -1,5 +1,6 @@
 from django.db import connection
 from django.utils import timezone
+from django.utils.timezone import now
 
 
 def get_asset_master_id(machine_id):
@@ -102,3 +103,6 @@ def update_task_status(task_id, new_status):
         cursor.execute("UPDATE task_board SET status = %s WHERE task_id = %s", [new_status, task_id])
 
 
+def user_log_activity(user_id,activity):
+    with connection.cursor() as cursor:
+        cursor.execute("""INSERT INTO user_activity_log(user_id,activity,updated_at)VALUES(%s,%s,%s) """,[user_id,activity,now()])

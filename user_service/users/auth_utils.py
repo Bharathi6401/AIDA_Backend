@@ -104,7 +104,7 @@ def find_by_token(refresh_token):
 def find_location_by_id(id):
     with connection.cursor() as cursor:
         cursor.execute(
-            "SELECT * FROM location_mst WHERE id = %s",
+            "SELECT * FROM state_mst WHERE id = %s",
             [id],
         )
         result = cursor.fetchone()
@@ -116,7 +116,7 @@ def find_location_by_id(id):
 def get_location_list():
     with connection.cursor() as cursor:
         cursor.execute(
-            "SELECT * FROM location_mst",
+            "SELECT * FROM state_mst",
         )
         result = dictfetchall(cursor)
         if result:

@@ -47,32 +47,48 @@ class MachineUserShiftView(APIView):
         return JsonResponse(final_result, safe=False)
 
 
+ 
+
+
 class MachineShiftInsertView(APIView):
     def post(self, request):
         data = request.data
+        current_user_id = request.META.get("HTTP_X_USER_ID")
+        current_username = request.META.get("HTTP_X_USERNAME", "Unknown")
+
         try:
             with transaction.atomic():
                 for item in data:
-                    machine_id = item.get("id")
+                    machine_id = item.get("machine_id")
                     child_entries = item.get("child", [])
+
+                    
+                    if not is_valid_machine_id(machine_id):
+                        return JsonResponse({"error": f"Invalid machine_id: {machine_id}"}, status=400)
 
                     for child in child_entries:
                         shift_number = child.get("shift")
-                        user_id = child.get("username")  # expecting ID in "username" field
+                        user_id = child.get("username")
 
                         if not (machine_id and shift_number and user_id):
                             continue
 
-                        shift_id = get_shift_id_by_name(f"Shift {shift_number}")
+                        shift_id = get_shift_id_by_name(shift_number)
                         if not shift_id:
                             continue
 
                         existing_id = get_existing_assignment(machine_id, shift_id)
                         if existing_id:
                             update_shift_assignment(existing_id, user_id)
+                            action = "updated"
                         else:
                             insert_shift_assignment(machine_id, shift_id, user_id)
+                            action = "assigned"
+
+                        message = f"{current_username} {action} user ID {user_id} to shift {shift_number} on machine ID {machine_id}"
+                        log_user_activity(current_user_id, message)
 
             return JsonResponse({"message": "Data inserted/updated successfully."}, status=200)
+
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=400)

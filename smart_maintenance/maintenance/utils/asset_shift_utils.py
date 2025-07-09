@@ -1,5 +1,9 @@
 # machine_shift_util.py
 from django.db import connection
+from django.utils.timezone import now
+from django.http import JsonResponse
+
+
 
 
 def get_shift_names():
@@ -29,9 +33,9 @@ def get_machine_user_shift_data():
         return rows, columns
 
 
-def get_shift_id_by_name(shift_name):
+def get_shift_id_by_name(id):
     with connection.cursor() as cursor:
-        cursor.execute("SELECT id FROM shift_mst WHERE shift_name = %s", [shift_name])
+        cursor.execute("SELECT id FROM shift_mst WHERE id = %s", [id])
         result = cursor.fetchone()
         return result[0] if result else None
 
@@ -70,3 +74,22 @@ def insert_shift_assignment(machine_id, shift_id, user_id):
             """,
             [machine_id, shift_id, user_id]
         )
+
+
+
+def log_user_activity(user_id, activity):
+    try:
+        
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                INSERT INTO user_activity_log (user_id, activity, updated_at)
+                VALUES (%s, %s, %s)
+            """, [user_id, activity, now()])
+    except Exception as e:
+         return JsonResponse({"error": str(e)}, status=400)
+
+
+def is_valid_machine_id(machine_id):
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT 1 FROM model_master WHERE id = %s", [machine_id])
+        return cursor.fetchone() is not None

@@ -104,10 +104,11 @@ class ModelMasterUploadView(APIView):
                 return JsonResponse({"message": "File is too large, contact admin."}, status=400)
             
             logger.info(request.user.id)
-            
-            logger_user = getattr(request.user, "username", "System")
-            logger_user_id = getattr(request.user, "id", None)
-            
+
+            logger_user_id = request.META.get("HTTP_X_USER_ID")
+            logger_user = request.META.get("HTTP_X_USERNAME", "System")
+
+
 
             if id:
                 if not pdf_file:

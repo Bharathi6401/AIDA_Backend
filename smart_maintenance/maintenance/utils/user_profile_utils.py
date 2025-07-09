@@ -1,5 +1,6 @@
 
 from django.db import connection
+from django.utils.timezone import now
 
 
 def get_user_profile_image(user_id):
@@ -32,3 +33,8 @@ def insert_user_image(user_id, filename, public_path, size, content_type):
             """,
             [user_id, filename, public_path, size, content_type],
         )
+
+
+def user_log_activity(user_id,activity):
+    with connection.cursor() as cursor:
+        cursor.execute("""INSERT INTO user_activity_log(user_id,activity,updated_at)VALUES(%s,%s,%s) """,[user_id,activity,now()])

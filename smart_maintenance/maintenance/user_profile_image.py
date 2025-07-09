@@ -53,7 +53,6 @@ class UserProfileImageUploadView(APIView):
 
     def post(self, request):
         try:
-            logger.info(request.user_info)
             user_id = request.data.get("user_id")
             image_file = request.FILES.get("profile_image")
 
@@ -62,7 +61,7 @@ class UserProfileImageUploadView(APIView):
                     {"error": "user_id and profile_image are required"}, status=400
                 )
 
-            max_size = 1 * 1024 * 1024  # 1MB
+            max_size =  settings.MAX_IMAGE_SIZE
             if image_file.size > max_size:
                 return JsonResponse(
                     {"error": "File size too large. Contact admin."}, status=400
@@ -92,6 +91,11 @@ class UserProfileImageUploadView(APIView):
                 size=image_file.size,
                 content_type=image_file.content_type,
             )
+
+            username=request.META.get("HTTP_X_USERNAME","unknown")
+            user_id=request.META.get("HTTP_X_USER_ID")
+            log_msg=f"{username} updated profile"
+            user_log_activity(user_id,log_msg)
 
             return JsonResponse(
                 {"message": "Profile image uploaded successfully."}, status=201

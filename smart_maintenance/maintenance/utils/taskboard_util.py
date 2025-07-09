@@ -1,5 +1,6 @@
 from django.db import connection
 from django.utils import timezone
+from django.utils.timezone import now
 from datetime import datetime
 import pytz
 # from smart_maintenance.tasks import send_task_assignment_email
@@ -56,9 +57,9 @@ def get_desc_assignat():
         return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
 
-def update_task_schedule(data):
+def update_task_schedule(data, username="System", user_id=None):
     is_scheduled = data.get("is_scheduled")
-    assigned_to = data.get("assigned_to")
+    assigned_to = data.get("assigned_to")  # this is user ID
     description = data.get("description")
     task_id = data.get("taskid")
     scheduleDate = data.get("date")
@@ -66,28 +67,41 @@ def update_task_schedule(data):
     if is_scheduled:
         schedule_dt = datetime.strptime(scheduleDate, "%Y-%m-%dT%H:%M:%S.%fZ")
         schedule_dt = schedule_dt.replace(tzinfo=pytz.UTC).astimezone(local_tz)
-        schedulevalue = schedule_dt.strftime("%d-%m-%Y %H:%M:%S")
     else:
         schedule_dt = timezone.localtime(timezone.now(), timezone=local_tz)
-        schedulevalue = schedule_dt.strftime("%d-%m-%Y %H:%M:%S")
+
+    schedulevalue = schedule_dt.strftime("%d-%m-%Y %H:%M:%S")
+
 
     with connection.cursor() as cursor:
-        cursor.execute(
-            """
+        cursor.execute("SELECT username FROM users_mst WHERE id = %s", [assigned_to])
+        row = cursor.fetchone()
+        assigned_to_name = row[0] if row else f"user_id:{assigned_to}"
+
+
+        cursor.execute("""
             UPDATE task_board
             SET assigned_to = %s,
                 assigned_at = %s,
                 description = %s,
                 is_scheduled = %s
             WHERE task_id = %s
-        """,
-            [assigned_to, schedulevalue, description, is_scheduled, task_id],
-        )
+        """, [assigned_to, schedulevalue, description, is_scheduled, task_id])
+
+
+        if user_id:
+            log_msg = f"{username} updated task ID {task_id}, assigned to '{assigned_to_name}', scheduled at {schedulevalue}"
+            cursor.execute("""
+                INSERT INTO user_activity_log (user_id, activity, updated_at)
+                VALUES (%s, %s, %s)
+            """, [user_id, log_msg, timezone.now()])
 
     # send_task_assignment_email.apply_async(
     #     args=[assigned_to, description], countdown=20
     # )
     return {"message": "Scheduled task updated and email task sent"}
+
+
 
 
 def get_tasks_by_technician(technician_id):
@@ -112,3 +126,5 @@ def get_tasks_by_technician(technician_id):
 
         columns = [col[0] for col in cursor.description]
         return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+

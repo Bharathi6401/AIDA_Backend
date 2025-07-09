@@ -1,7 +1,8 @@
 
-
 from django.utils import timezone
+from django.utils.timezone import now
 from django.db import connection
+
 
 
 def insert_image_filemanager(image_info):
@@ -47,6 +48,7 @@ def get_all_image_references():
         cursor.execute("""
             SELECT 
                 mm.id AS machine_id,
+                mm.model_id,
                 mm.machine_name,
                 dm.department_id AS dept_id,
                 dm.department_name AS dept_name,
@@ -75,6 +77,7 @@ def group_image_references(flat_data):
         if key not in grouped_data:
             grouped_data[key] = {
                 "machine_id": item["machine_id"],
+                "model_id": item["model_id"],
                 "machine_name": item["machine_name"],
                 "dept_id": item["dept_id"],
                 "dept_name": item["dept_name"],
@@ -91,3 +94,6 @@ def group_image_references(flat_data):
 
     return list(grouped_data.values())
 
+def log_user_actitvity(user_id,activity):
+    with connection.cursor() as cursor:
+        cursor.execute(""" INSERT INTO user_activity_log(user_id,activity,updated_at) VALUES (%s,%s,%s)""",[user_id,activity,now()])

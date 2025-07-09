@@ -59,7 +59,7 @@ class plantDropDown(APIView):
 class plantLocationDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("SELECT id, city FROM location_mst ORDER BY city ASC")
+            cursor.execute("SELECT state_id, state_name FROM state_mst ORDER BY state_name ASC")
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
         data = [dict(zip(columns, row)) for row in rows]
@@ -127,7 +127,7 @@ class UserInfoDropDown(APIView):
 class MachineInfoDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("SELECT id, machine_name FROM public.model_master")
+            cursor.execute("SELECT id, model_id,machine_name FROM public.model_master")
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
         data = [dict(zip(columns, row)) for row in rows]
@@ -217,6 +217,36 @@ class lineByPlant(APIView):
             rows=cursor.fetchall()
         result=[dict(zip(columns,row))for row in rows]
         return JsonResponse(result,safe=False)
+    
+    def put(self, request):
+        data = json.loads(request.body)
+        plant = data.get("plant", [])
+        #  line = data.get("line", [])
+
+        if not plant:
+         return JsonResponse([], safe=False)
+
+        query = "SELECT line_id, line_name FROM line_mst WHERE is_active = true"
+        params = []
+
+        if plant:
+            query += f" AND plant IN ({','.join(['%s'] * len(plant))})"
+            params.extend(plant)
+
+        # if line:
+        #     query += f" AND line_id IN ({','.join(['%s'] * len(line))})"
+        #     params.extend(line)
+
+        with connection.cursor() as cursor:
+            cursor.execute(query, params)
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+
+        result = [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(result, safe=False)
+
+    
+    
 
            
 class UsersByLineView(APIView):

@@ -28,6 +28,9 @@ class ChangePasswordView(APIView):
                 return JsonResponse({"error": "New password and confirm password do not match"}, status=400)
 
             update_user_password(user_id, new_password)
+            
+            current_username = request.META.get("HTTP_X_USERNAME", "Unknown")
+            log_user_activity(user_id, f"{current_username} changed password")
 
             return JsonResponse({"message": "Password changed successfully"}, status=200)
 
