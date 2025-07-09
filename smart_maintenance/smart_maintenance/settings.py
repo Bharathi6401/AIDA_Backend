@@ -20,9 +20,6 @@ MEDIA_ROOT = os.getenv("DJANGO_MEDIA_ROOT", "/home/uploads")
 DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("DATA_UPLOAD_MAX_MEMORY_SIZE", 52428800))
 FILE_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("FILE_UPLOAD_MAX_MEMORY_SIZE", 52428800))
 
-SECRET_KEY = os.getenv("SECRET_KEY", "SKYRICH-USER-PLATFORM")
-
-DEBUG = True
 
 ALLOWED_HOSTS = ["*"]
 
@@ -43,6 +40,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "smart_maintenance",
     "maintenance",
     "rest_framework",
     "rest_framework_simplejwt",
@@ -129,3 +127,24 @@ STATIC_URL = "static/"
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+CELERY_BROKER_URL = "redis://redis:6379/0"
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_TIMEZONE = "UTC"
+
+CELERY_TASK_ROUTES = {
+    'smart_maintenance.tasks.process_pending_task_emails': {
+        'queue': 'maintenance',
+    },
+}
+
+
+CELERY_BEAT_SCHEDULE = {
+    'process_pending_task_emails': {
+        'task': 'smart_maintenance.tasks.process_pending_task_emails',
+        'schedule': 30.0,
+        'options': {'queue': 'maintenance'}
+    }
+}
+

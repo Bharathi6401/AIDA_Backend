@@ -2,7 +2,7 @@ from django.db import connection
 from django.utils import timezone
 from datetime import datetime
 import pytz
-# from smart_maintenance.notification  import send_task_assignment_email
+# from smart_maintenance.tasks import send_task_assignment_email
 
 local_tz = pytz.timezone("Asia/Kolkata")
 
@@ -84,8 +84,9 @@ def update_task_schedule(data):
             [assigned_to, schedulevalue, description, is_scheduled, task_id],
         )
 
-    # send_task_assignment_email.apply_async(args=[task_id], countdown=120)
-
+    # send_task_assignment_email.apply_async(
+    #     args=[assigned_to, description], countdown=20
+    # )
     return {"message": "Scheduled task updated and email task sent"}
 
 

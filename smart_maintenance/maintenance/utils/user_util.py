@@ -56,6 +56,21 @@ def upsert_user(data, user_id=None, current_user=None):
     password = hash_password("User@123")
 
     with connection.cursor() as cursor:
+
+        cursor.execute("""
+            SELECT id FROM users_mst
+            WHERE email = %s AND (%s IS NULL OR id != %s)
+        """, [data["email"], user_id, user_id])
+        if cursor.fetchone():
+            return {"error": "Email already exists."}, 400
+
+        cursor.execute("""
+            SELECT id FROM users_mst
+            WHERE employee_id = %s AND (%s IS NULL OR id != %s)
+        """, [data["employee_id"], user_id, user_id])
+        if cursor.fetchone():
+            return {"error": "Employee ID already exists."}, 400
+        
         if user_id:
 
             cursor.execute("""
