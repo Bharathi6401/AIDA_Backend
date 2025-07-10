@@ -4,17 +4,21 @@ from django.utils.timezone import now
 from django.http import JsonResponse
 
 
+def dictfetchall(cursor):
+    columns = [col[0] for col in cursor.description]
+    return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
 
 def get_shift_names():
     with connection.cursor() as cursor:
-        cursor.execute("SELECT shift_name FROM shift_mst ORDER BY id")
-        return [row[0] for row in cursor.fetchall()]
+        cursor.execute("SELECT id,shift_name FROM shift_mst ORDER BY id")
+        return dictfetchall(cursor)
 
 
 def get_machine_user_shift_data():
     with connection.cursor() as cursor:
-        cursor.execute("""
+        cursor.execute(
+            """
             SELECT 
                 mm.id AS id,
                 mm.model_id AS machineid,
@@ -27,7 +31,8 @@ def get_machine_user_shift_data():
             LEFT JOIN asset_shift_incharge asa ON asa.asset_master_id = mm.id
             LEFT JOIN shift_mst sm ON asa.shift_id = sm.id
             LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
-        """)
+        """
+        )
         rows = cursor.fetchall()
         columns = [col[0] for col in cursor.description]
         return rows, columns
@@ -47,7 +52,7 @@ def get_existing_assignment(machine_id, shift_id):
             SELECT id FROM asset_shift_incharge 
             WHERE asset_master_id = %s AND shift_id = %s
             """,
-            [machine_id, shift_id]
+            [machine_id, shift_id],
         )
         result = cursor.fetchone()
         return result[0] if result else None
@@ -61,7 +66,7 @@ def update_shift_assignment(assignment_id, user_id):
             SET user_master_id = %s 
             WHERE id = %s
             """,
-            [user_id, assignment_id]
+            [user_id, assignment_id],
         )
 
 
@@ -72,21 +77,23 @@ def insert_shift_assignment(machine_id, shift_id, user_id):
             INSERT INTO asset_shift_incharge (asset_master_id, shift_id, user_master_id)
             VALUES (%s, %s, %s)
             """,
-            [machine_id, shift_id, user_id]
+            [machine_id, shift_id, user_id],
         )
-
 
 
 def log_user_activity(user_id, activity):
     try:
-        
+
         with connection.cursor() as cursor:
-            cursor.execute("""
+            cursor.execute(
+                """
                 INSERT INTO user_activity_log (user_id, activity, updated_at)
                 VALUES (%s, %s, %s)
-            """, [user_id, activity, now()])
+            """,
+                [user_id, activity, now()],
+            )
     except Exception as e:
-         return JsonResponse({"error": str(e)}, status=400)
+        return JsonResponse({"error": str(e)}, status=400)
 
 
 def is_valid_machine_id(machine_id):

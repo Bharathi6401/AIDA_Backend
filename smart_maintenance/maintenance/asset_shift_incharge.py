@@ -2,11 +2,16 @@ from rest_framework.views import APIView
 from django.http import JsonResponse
 from django.db import transaction
 from maintenance.utils.asset_shift_utils import *
+import logging
+
+logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.DEBUG)
 
 
 class MachineUserShiftView(APIView):
     def get(self, request):
         shift_names = get_shift_names()
+        logger.info(shift_names)
         rows, columns = get_machine_user_shift_data()
 
         machines = {}
@@ -24,31 +29,32 @@ class MachineUserShiftView(APIView):
                 }
 
             if record["shift"]:
-                machines[machine_id]["child"].append({
-                    "shiftId": record["shiftid"],
-                    "shift": record["shift"],
-                    "userId": record["userid"],
-                    "username": record["username"],
-                })
+                machines[machine_id]["child"].append(
+                    {
+                        "shiftId": record["shiftid"],
+                        "shift": record["shift"],
+                        "userId": record["userid"],
+                        "username": record["username"],
+                    }
+                )
 
         final_result = []
         for machine in machines.values():
             existing_shifts = {c["shift"] for c in machine["child"]}
             for shift in shift_names:
-                if shift not in existing_shifts:
-                    machine["child"].append({
-                        "shiftID":shift["id"],
-                        "shift": shift["name"],
-                        "userId": None,
-                        "username": None
-                    })
-            machine["child"].sort(key=lambda x: x["shift"])
+                if shift["shift_name"] not in existing_shifts:
+                    machine["child"].append(
+                        {
+                            "shiftId": shift["id"],
+                            "shift": shift["shift_name"],
+                            "userId": None,
+                            "username": None,
+                        }
+                    )
+            machine["child"].sort(key=lambda x: x["shiftId"])
             final_result.append(machine)
 
         return JsonResponse(final_result, safe=False)
-
-
- 
 
 
 class MachineShiftInsertView(APIView):
@@ -63,19 +69,17 @@ class MachineShiftInsertView(APIView):
                     machine_id = item.get("machine_id")
                     child_entries = item.get("child", [])
 
-                    
                     if not is_valid_machine_id(machine_id):
-                        return JsonResponse({"error": f"Invalid machine_id: {machine_id}"}, status=400)
+                        return JsonResponse(
+                            {"error": f"Invalid machine_id: {machine_id}"}, status=400
+                        )
 
                     for child in child_entries:
                         shift_number = child.get("shift")
+                        shift_id = child.get("shiftId")
                         user_id = child.get("username")
 
                         if not (machine_id and shift_number and user_id):
-                            continue
-
-                        shift_id = get_shift_id_by_name(shift_number)
-                        if not shift_id:
                             continue
 
                         existing_id = get_existing_assignment(machine_id, shift_id)
@@ -89,7 +93,9 @@ class MachineShiftInsertView(APIView):
                         message = f"{current_username} {action} user ID {user_id} to shift {shift_number} on machine ID {machine_id}"
                         log_user_activity(current_user_id, message)
 
-            return JsonResponse({"message": "Data inserted/updated successfully."}, status=200)
+            return JsonResponse(
+                {"message": "Data inserted/updated successfully."}, status=200
+            )
 
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=400)
