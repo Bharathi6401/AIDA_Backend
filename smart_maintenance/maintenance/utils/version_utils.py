@@ -21,7 +21,7 @@ def get_machine_pdf_versions():
                             'uploaded_at', fm.uploaded_at,
                             'version', fm.version
                         )
-                        ORDER BY fm.version ASC
+                        ORDER BY fm.uploaded_at DESC
                     ) FILTER (WHERE fm.id IS NOT NULL),
                     '[]'
                 ) AS pdf_files

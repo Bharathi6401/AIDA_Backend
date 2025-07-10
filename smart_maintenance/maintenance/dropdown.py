@@ -1,4 +1,4 @@
-# views.py
+
 
 from django.db import connection
 from rest_framework.views import APIView
