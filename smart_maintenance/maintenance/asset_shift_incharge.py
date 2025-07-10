@@ -37,7 +37,8 @@ class MachineUserShiftView(APIView):
             for shift in shift_names:
                 if shift not in existing_shifts:
                     machine["child"].append({
-                        "shift": shift,
+                        "shiftID":shift["id"],
+                        "shift": shift["name"],
                         "userId": None,
                         "username": None
                     })

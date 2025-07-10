@@ -18,7 +18,7 @@ class RaiseTicketView(APIView):
         data = request.data
         machine_id = data.get("machine_id")
         description = data.get("description")
-        uploaded_image = request.FILES.get("image")
+        uploaded_images = request.FILES.getlist("image")  # Multiple files
 
         now = timezone.localtime()
         current_time = now.time()
@@ -39,46 +39,51 @@ class RaiseTicketView(APIView):
             return JsonResponse({"error": "No shift in-charge assigned for this asset"}, status=400)
         assigned_to = user[0]
 
-        image_id = None
-        if uploaded_image:
-            try:
+        image_ids = []
 
-                folder_name = "task_images"
-                date_folder = timezone.now().strftime("%d%m%Y")
-                upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, date_folder)
-                os.makedirs(upload_dir, exist_ok=True)
+        if uploaded_images:
+            for img in uploaded_images:
+                try:
+                    folder_name = "task_images"
+                    date_folder = now.strftime("%d%m%Y")
+                    upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, date_folder)
+                    os.makedirs(upload_dir, exist_ok=True)
 
-                filename = uploaded_image.name
-                filepath = os.path.join(upload_dir, filename)
+                    filename = img.name
+                    filepath = os.path.join(upload_dir, filename)
 
-                with open(filepath, 'wb+') as dest:
-                    for chunk in uploaded_image.chunks():
-                        dest.write(chunk)
+                    with open(filepath, 'wb+') as dest:
+                        for chunk in img.chunks():
+                            dest.write(chunk)
 
-                rel_path = os.path.relpath(filepath, settings.MEDIA_ROOT)
+                    rel_path = os.path.relpath(filepath, settings.MEDIA_ROOT)
 
-                with connection.cursor() as cursor:
-                    cursor.execute("""
-                        INSERT INTO public.task_img_file 
-                        (image_name, image_file_path, uploaded_at, filetype, file_size, isactive, created_at)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s)
-                        RETURNING id;
-                    """, (
-                        filename,
-                        rel_path,
-                        now,
-                        uploaded_image.content_type,
-                        uploaded_image.size,
-                        True,
-                        now
-                    ))
-                    image_id = cursor.fetchone()[0]
-                    print("Image inserted with ID:", image_id)
-            except Exception as e:
-                print("Image insert error:", str(e))
+                    with connection.cursor() as cursor:
+                        cursor.execute("""
+                            INSERT INTO public.task_img_file 
+                            (image_name, image_file_path, uploaded_at, filetype, file_size, isactive, created_at, machine_id)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                            RETURNING id;
+                        """, (
+                            filename,
+                            rel_path,
+                            now,
+                            img.content_type,
+                            img.size,
+                            True,
+                            now,
+                            asset_master_id
+                        ))
+                        image_id = cursor.fetchone()[0]
+                        image_ids.append(image_id)
+                        print("Image inserted with ID:", image_id)
+                except Exception as e:
+                    print("Image insert error:", str(e))
 
-        task_id = insert_task(asset_master_id, assigned_to, current_date, description, image_id)
-        print("Uploaded file:", uploaded_image)
+        first_image_id = image_ids[0] if image_ids else None
+
+        task_id = insert_task(asset_master_id, assigned_to, current_date, description, first_image_id)
+        print("Uploaded files count:", len(uploaded_images))
 
         task_data = get_task_details(task_id)
         if not task_data:
@@ -91,16 +96,16 @@ class RaiseTicketView(APIView):
         ]
         task_dict = dict(zip(columns, task_data))
 
-        user_id=request.META.get("HTTP_X_USER_ID")
-        username=request.META.get("HTTP_X_USERNAME","unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
 
         with connection.cursor() as cursor:
-            cursor.execute("SELECT machine_name FROM model_master WHERE id=%s",[machine_id]) 
-            result=cursor.fetchone()
-            machine_name=result[0] if result else f"ID:{machine_id}"
+            cursor.execute("SELECT machine_name FROM model_master WHERE id=%s", [machine_id]) 
+            result = cursor.fetchone()
+            machine_name = result[0] if result else f"ID:{machine_id}"
 
-        log_msg=f"{username} raised the ticket for the machine {machine_name}"
-        user_log_activity(user_id,log_msg)
+        log_msg = f"{username} raised the ticket for the machine {machine_name}"
+        user_log_activity(user_id, log_msg)
 
         email_row = get_user_email(task_dict["assigned_to_id"])
         if email_row:
@@ -122,6 +127,7 @@ class RaiseTicketView(APIView):
             return JsonResponse({"error": "Task created, but failed to send email", "details": str(e)}, status=500)
 
         return JsonResponse({"success": True, "task": task_dict})
+
 
 
 
