@@ -150,8 +150,6 @@ class UpdatePasswordView(APIView):
 
 
 def log_user_activity(user_id,activity):
-        if not user_id:
-         raise ValueError("user_id cannot be null")
         with connection.cursor() as cursor:
          cursor.execute("""INSERT INTO user_activity_log(user_id,activity,updated_at) VALUES(%s,%s,%s) """,[user_id,activity,now()])
 
