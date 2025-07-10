@@ -6,13 +6,29 @@ from django.utils import timezone
 
 
 class InventoryView(APIView):
-    def get(self,request):
+    def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("""SELECT id, machine_id, part_id, part_name FROM inventory_mst""")
-            columns=[col[0] for col in cursor.description]
-            rows=cursor.fetchall()
-        data=[dict(zip(columns,row))for row in rows]   
-        return JsonResponse(data,safe=False) 
+            cursor.execute("""
+                SELECT 
+                    im.id, 
+                    im.machine_id,
+                    mm.machine_name, 
+                    im.part_id, 
+                    im.part_name, 
+                    im.department,
+                    d.department_name,
+                    im.count_no, 
+                    im.is_active 
+                FROM inventory_mst im
+                INNER JOIN department_mst d ON im.department = d.department_id
+                INNER JOIN model_master mm ON im.machine_id = mm.id
+            """)
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+
+        data = [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(data, safe=False)
+
     
 class InventoryAction(APIView):
     def post(self,request):
@@ -22,12 +38,14 @@ class InventoryAction(APIView):
         part_id=data.get("part_id")
         part_name=data.get("part_name")
         is_active=data.get("is_active")
+        department=data.get("department")
+        count_no=data.get("count_no")
 
 
         username=request.META.get("HTTP_X_USERNAME","unknown")
         user_id=request.META.get("HTTP_X_USER_ID")
 
-        if not part_name or machine_id is None:
+        if not part_name :
             return JsonResponse({"status":"error","message":"Missing required fields"})
         
         created_at=timezone.now()
@@ -47,9 +65,11 @@ class InventoryAction(APIView):
                                 part_name=%s,
                                 is_active=%s,
                                 created_at=%s,
-                                updated_at=%s
+                                updated_at=%s,
+                                department=%s,
+                                count_no=%s
                             WHERE id=%s
-                        """,[machine_id,part_id,part_name,is_active,created_at,updated_at,id])
+                        """,[machine_id,part_id,part_name,is_active,created_at,updated_at,department,count_no,id])
                         log_msg=f"{username} updated Inventory from '{old_part}' to '{part_name}'"
                         user_log_activity(user_id,log_msg)
                         return JsonResponse({"status":"success","message":"Inventory Updated"},status=200)
@@ -59,10 +79,10 @@ class InventoryAction(APIView):
                     created_at=timezone.now()
                     cursor.execute("""
                            INSERT INTO inventory_mst
-                            (machine_id,part_id,part_name,is_active,created_at,updated_at)
-                            VALUES(%s,%s,%s,%s,%s,%s)
+                            (machine_id,part_id,part_name,is_active,created_at,updated_at,department,count_no)
+                            VALUES(%s,%s,%s,%s,%s,%s,%s,%s)
                             RETURNING id
-                    """,[machine_id,part_id,part_name,is_active,created_at,updated_at])
+                    """,[machine_id,part_id,part_name,is_active,created_at,updated_at,department,count_no])
                     new_id=cursor.fetchone()[0]
                     log_msg=f"{username} created new Inventory'{part_name}'"
                     user_log_activity(user_id,log_msg)

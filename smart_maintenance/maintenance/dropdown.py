@@ -269,4 +269,33 @@ class UsersByLineView(APIView):
 
         users = [dict(zip(columns, row)) for row in rows]
         return JsonResponse(users, safe=False)
+    
+
+    def put(self,request):
+        line=request.data.get("line")
+
+        if not line:
+            return JsonResponse([], safe=False)
+        
+        # if not isinstance(line, list):
+        #     line = [line]
+        
+        query="SELECT id, username FROM users_mst WHERE isactive = true"
+        params=[]
+
+        if line:
+            query+=f" AND line IN ({','.join(['%s']*len(line))})"
+            params.extend(line)
+
+        with connection.cursor() as cursor:
+            cursor.execute(query,params)
+            columns=[col[0] for col in cursor.description]
+            rows=cursor.fetchall()
+        
+        result=[dict(zip(columns,row)) for row in rows]
+        return JsonResponse(result, safe=False)
+
+        
+
+
 
