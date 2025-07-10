@@ -10,6 +10,7 @@ from rest_framework.parsers import MultiPartParser, FormParser
 from django.core.files.storage import default_storage
 from django.conf import settings
 import os
+from smart_maintenance.tasks import send_task_followup_email
 
 class RaiseTicketView(APIView):
     parser_classes = [MultiPartParser, FormParser]
@@ -121,10 +122,26 @@ class RaiseTicketView(APIView):
         <p><a href='https://yourdomain.com/task/{task_dict['task_id']}/start'>Start Task</a></p>
         </body></html>"""
 
+        manager_email = "rathnamajay3@gmail.com"
+
         try:
             send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [assigned_email], html_message=html_message)
+
+            manager_subject = f"Task {task_dict['task_id']} Assigned to {task_dict['assigned_to']}"
+            manager_message = f"A new task has been assigned to {task_dict['assigned_to']} (ID: {task_dict['task_id']})."
+            send_mail(manager_subject, manager_message, settings.DEFAULT_FROM_EMAIL, [manager_email])
+
+  
+            send_task_followup_email.apply_async(
+                args=[task_dict['task_id'], task_dict['assigned_to'], manager_email],
+                countdown=60  # Delay for 1 minute
+            )
+
         except Exception as e:
-            return JsonResponse({"error": "Task created, but failed to send email", "details": str(e)}, status=500)
+            return JsonResponse({
+                "error": "Task created, but email sending failed",
+                "details": str(e)
+            }, status=500)
 
         return JsonResponse({"success": True, "task": task_dict})
 

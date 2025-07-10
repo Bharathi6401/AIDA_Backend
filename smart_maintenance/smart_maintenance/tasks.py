@@ -1,92 +1,111 @@
-# from celery import shared_task
-# from django.core.mail import send_mail
-# from django.conf import settings
-# from django.db import connection
-# import logging
+from celery import shared_task
+from django.core.mail import send_mail
+from django.conf import settings
+from django.db import connection
+import logging
 
-# logger = logging.getLogger(__name__)
-
-# @shared_task
-# def send_task_assignment_email(assigned_to_id, task_description):
-#     logger.info(f"📧 Preparing email to user ID {assigned_to_id}")
-#     try:
-#         with connection.cursor() as cursor:
-#             cursor.execute("SELECT email FROM users_mst WHERE id = %s", [assigned_to_id])
-#             row = cursor.fetchone()
-
-#         if row:
-#             user_email = row[0]
-#             subject = "New Task Assigned"
-#             message = f"You have been assigned a new task.\n\nDescription: {task_description}"
-#             try:
-#                 send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [user_email], fail_silently=False)
-#                 logger.info(f"✅ Email sent to {user_email} for task: {task_description}")
-#             except Exception as email_err:
-#                 logger.error(f"❌ Failed to send email to {user_email}: {email_err}")
-#         else:
-#             logger.warning(f"⚠️ No user found with ID {assigned_to_id}")
-#     except Exception as db_err:
-#         logger.error(f"❌ Error fetching user email for ID {assigned_to_id}: {db_err}")
-
-# @shared_task
-# def process_pending_task_emails():
-#     logger.info("🚀 Starting process_pending_task_emails")
-
-#     try:
-#         with connection.cursor() as cursor:
-#             cursor.execute("""
-#                 SELECT task_id, assigned_to, description
-#                 FROM task_board
-#                 WHERE assigned_to IS NOT NULL 
-#                   AND assigned_at IS NOT NULL 
-#                   AND assigned_at <= NOW() - INTERVAL '30 seconds'
-#                   AND status = 1
-#             """)
-#             rows = cursor.fetchall()
-#         logger.info(f"📋 Found {len(rows)} tasks eligible for email")
-
-#         for task_id, assigned_to_id, description in rows:
-#             send_task_assignment_email.delay(assigned_to_id, description)
-
-#             try:
-#                 with connection.cursor() as cursor:
-#                     cursor.execute(
-#                         "UPDATE task_board SET status = 2 WHERE task_id = %s", [task_id]
-#                     )
-#                 logger.info(f"✅ Marked task {task_id} as status 2")
-#             except Exception as update_err:
-#                 logger.error(f"❌ Failed to update status for task {task_id}: {update_err}")
-#     except Exception as fetch_err:
-#         logger.error(f"❌ Failed to fetch pending task emails: {fetch_err}")
-
-
-
-
-
-
+logger = logging.getLogger(__name__)
 
 from celery import shared_task
 from django.core.mail import send_mail
 from django.conf import settings
 from django.db import connection
+import logging
+
+logger = logging.getLogger(__name__)
 
 @shared_task
-def send_task_assignment_email(assigned_to_id, task_description):
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT email FROM users_mst WHERE id = %s", [assigned_to_id]
-        )
-        row = cursor.fetchone()
+def send_task_assignment_email(user_id, task_id):
+    try:
+        with connection.cursor() as cursor:
+            # Get email and username of the user
+            cursor.execute("SELECT email, username FROM users_mst WHERE id = %s", [user_id])
+            result = cursor.fetchone()
+            if not result:
+                logger.warning(f"⚠️ No user found for user_id: {user_id}")
+                return
+            recipient_email, username = result
 
-    if row:
-        user_email = row[0]
-        subject = "New Task Assigned"
-        message = f"You have been assigned a new task.\n\nDescription: {task_description}"
-        send_mail(
-            subject,
-            message,
-            settings.DEFAULT_FROM_EMAIL,
-            [user_email],
-            fail_silently=False,
-        )
+            # Get maintenance_type, description, and asset_master_id
+            cursor.execute("""
+                SELECT maintanence_type, description, asset_master_id
+                FROM task_board
+                WHERE task_id = %s
+            """, [task_id])
+            task_info = cursor.fetchone()
+            if not task_info:
+                logger.warning(f"⚠️ No task found for task_id: {task_id}")
+                return
 
+            maintenance_type, description, asset_master_id = task_info
+
+            # Get machine_name and model_id from model_master
+            cursor.execute("""
+                SELECT machine_name, model_id
+                FROM model_master
+                WHERE id = %s
+            """, [asset_master_id])
+            model_info = cursor.fetchone()
+            if model_info:
+                machine_name, model_id = model_info
+            else:
+                machine_name, model_id = "Unknown", "Unknown"
+
+            # Determine the subject and message
+            if maintenance_type == 1:
+                subject = "🚨 Breakdown Task Assigned"
+                task_type_text = "Breakdown task"
+            elif maintenance_type == 2:
+                subject = "🛠 Regular Maintenance Task Assigned"
+                task_type_text = "Regular Maintenance task"
+            else:
+                subject = "🔔 Task Assigned"
+                task_type_text = "General task"
+
+            message = f"""
+Hello {username},
+
+You have been assigned a {task_type_text}.
+
+📝 Task Description:
+{description}
+
+🧾 Machine Details:
+• Machine Name: {machine_name}
+• Model ID: {model_id}
+
+Please attend to it as soon as possible.
+
+Regards,
+Smart Maintenance System
+"""
+
+            send_mail(
+                subject=subject,
+                message=message.strip(),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[recipient_email],
+                fail_silently=False,
+            )
+            logger.info(f"✅ Email sent to {recipient_email}")
+
+    except Exception as e:
+        logger.error(f"❌ Error sending email: {str(e)}")
+
+
+@shared_task
+def send_task_followup_email(task_id, username, manager_email):
+    from maintenance.utils.tickets_utils import get_task_status
+
+    try:
+        row = get_task_status(task_id)
+        if not row:
+            return
+
+        status = row[0]
+        if status == 0:
+            subject = f"Task {task_id} NOT started by {username}"
+            message = f"Reminder: {username} has not started the assigned task {task_id} after 1 minute."
+            send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [manager_email])
+    except Exception as e:
+        print("Error in send_task_followup_email:", str(e))

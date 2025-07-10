@@ -96,9 +96,12 @@ def update_task_schedule(data, username="System", user_id=None):
                 VALUES (%s, %s, %s)
             """, [user_id, log_msg, timezone.now()])
 
-    send_task_assignment_email.apply_async(
-        args=[assigned_to, description], countdown=20
-    )
+        if assigned_to and task_id:
+            send_task_assignment_email.apply_async(
+                args=[assigned_to, task_id],
+                countdown=10 
+            )
+
     return {"message": "Scheduled task updated and email task sent"}
 
 
