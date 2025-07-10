@@ -111,7 +111,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = "en-us"
 
-TIME_ZONE = "UTC"
+TIME_ZONE = "Asia/Kolkata"
 
 USE_I18N = True
 
@@ -131,20 +131,13 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 CELERY_BROKER_URL = "redis://redis:6379/0"
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
-CELERY_TIMEZONE = "UTC"
-
-CELERY_TASK_ROUTES = {
-    'smart_maintenance.tasks.process_pending_task_emails': {
-        'queue': 'maintenance',
-    },
-}
+CELERY_TIMEZONE = "Asia/Kolkata"
 
 
 CELERY_BEAT_SCHEDULE = {
-    'process_pending_task_emails': {
-        'task': 'smart_maintenance.tasks.process_pending_task_emails',
+    'send_task_assignment_email': {
+        'task': 'smart_maintenance.tasks.send_task_assignment_email',
         'schedule': 30.0,
-        'options': {'queue': 'maintenance'}
     }
 }
 
