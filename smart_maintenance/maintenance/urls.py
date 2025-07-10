@@ -38,6 +38,8 @@ from  .version import *
 from .img_reference import *
 from .user_activity_log import *
 from .inventory import*
+from .report_filter import * 
+from .asset_master_filter import *
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
@@ -128,5 +130,12 @@ urlpatterns = [
     #inventory
     path("inventory",InventoryView.as_view(),name="inventory"),
     path("inventory/",InventoryAction.as_view(),name="inventoryaction"),
+
+    #filter_report
+    
+    path('reportfilter',ReportFilterView.as_view(),name='reportfilter'),
+
+    # asset_master_filter
+    path('linebymachine',LinebyMachine.as_view(),name="linebymachine"),
     
 ]
