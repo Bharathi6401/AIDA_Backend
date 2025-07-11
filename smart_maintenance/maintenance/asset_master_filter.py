@@ -11,11 +11,11 @@ class LinebyMachine(APIView):
 
             if not line:
                 return JsonResponse([],safe=False)
-            query="SELECT id, model_id, machine_name FROM model_master "
+            query="SELECT id, model_id, machine_name,department, department_name FROM model_master mm INNER JOIN department_mst dm  ON dm.department_id=mm.department" 
             params=[]
 
             if line:
-                query+=f" AND model_line IN ({','.join(['%s']*len(line))})"
+                query+=f" WHERE mm.model_line IN  ({','.join(['%s']*len(line))})"
                 params.extend(line)
             
             with connection.cursor() as cursor:

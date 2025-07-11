@@ -136,6 +136,6 @@ urlpatterns = [
     path('reportfilter',ReportFilterView.as_view(),name='reportfilter'),
 
     # asset_master_filter
-    path('linebymachine',LinebyMachine.as_view(),name="linebymachine"),
+    path('machinebyline',LinebyMachine.as_view(),name="linebymachine"),
     
 ]

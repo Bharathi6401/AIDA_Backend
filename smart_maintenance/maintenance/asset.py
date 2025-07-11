@@ -95,6 +95,7 @@ class ModelMasterUploadView(APIView):
                 "model_line": data.get("model_line"),
                 "location": data.get("location"),
                 "status": data.get("status", "true").lower() == "true",
+                "department":data.get("department")
             }
 
             pdf_file = request.FILES.get("pdf_file")
