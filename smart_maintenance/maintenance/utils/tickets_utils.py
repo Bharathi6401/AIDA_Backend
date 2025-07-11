@@ -98,9 +98,29 @@ def get_task_status(task_id):
         return cursor.fetchone()
 
 
+from django.utils.timezone import now
+
 def update_task_status(task_id, new_status):
     with connection.cursor() as cursor:
-        cursor.execute("UPDATE task_board SET status = %s WHERE task_id = %s", [new_status, task_id])
+        if new_status == 1:
+            cursor.execute("""
+                UPDATE task_board 
+                SET status = %s, approved_at = %s 
+                WHERE task_id = %s
+            """, [new_status, now(), task_id])
+        elif new_status == 2:
+            cursor.execute("""
+                UPDATE task_board 
+                SET status = %s, completed_at = %s 
+                WHERE task_id = %s
+            """, [new_status, now(), task_id])
+        else:
+            cursor.execute("""
+                UPDATE task_board 
+                SET status = %s 
+                WHERE task_id = %s
+            """, [new_status, task_id])
+
 
 
 def user_log_activity(user_id,activity):
