@@ -16,7 +16,7 @@ def get_active_shift(current_time):
             SELECT id FROM shift_mst
             WHERE (
                 (start_time < end_time AND %s BETWEEN start_time AND end_time)
-                OR
+                OR  
                 (start_time > end_time AND (%s >= start_time OR %s <= end_time))
             )
             """,
@@ -84,6 +84,19 @@ def get_task_details(task_id):
             [task_id],
         )
         return cursor.fetchone()
+
+
+
+def get_user_email_from_task(task_id):
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT u.email
+            FROM task_board t
+            JOIN users_mst u ON t.assigned_to = u.username
+            WHERE t.task_id = %s
+        """, [task_id])
+        return cursor.fetchone()
+
 
 
 def get_user_email(user_id):
