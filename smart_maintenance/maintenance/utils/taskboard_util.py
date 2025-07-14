@@ -4,6 +4,8 @@ from django.utils.timezone import now
 from datetime import datetime
 import pytz
 from smart_maintenance.tasks import send_task_assignment_email
+from django.core.mail import send_mail
+from django.conf import settings
 
 local_tz = pytz.timezone("Asia/Kolkata")
 
@@ -59,7 +61,7 @@ def get_desc_assignat():
 
 def update_task_schedule(data, username="System", user_id=None):
     is_scheduled = data.get("is_scheduled")
-    assigned_to = data.get("assigned_to")  # this is user ID
+    assigned_to = data.get("assigned_to")  
     description = data.get("description")
     task_id = data.get("taskid")
     scheduleDate = data.get("date")
@@ -72,12 +74,11 @@ def update_task_schedule(data, username="System", user_id=None):
 
     schedulevalue = schedule_dt.strftime("%d-%m-%Y %H:%M:%S")
 
-
     with connection.cursor() as cursor:
-        cursor.execute("SELECT username FROM users_mst WHERE id = %s", [assigned_to])
+        cursor.execute("SELECT username, email FROM users_mst WHERE id = %s", [assigned_to])
         row = cursor.fetchone()
         assigned_to_name = row[0] if row else f"user_id:{assigned_to}"
-
+        assigned_email = row[1] if row else None
 
         cursor.execute("""
             UPDATE task_board
@@ -87,7 +88,6 @@ def update_task_schedule(data, username="System", user_id=None):
                 is_scheduled = %s
             WHERE task_id = %s
         """, [assigned_to, schedulevalue, description, is_scheduled, task_id])
-
 
         if user_id:
             log_msg = f"{username} updated task ID {task_id}, assigned to '{assigned_to_name}', scheduled at {schedulevalue}"
@@ -99,10 +99,24 @@ def update_task_schedule(data, username="System", user_id=None):
         if assigned_to and task_id:
             send_task_assignment_email.apply_async(
                 args=[assigned_to, task_id],
-                countdown=10 
+                countdown=10
             )
 
-    return {"message": "Scheduled task updated and email task sent"}
+        try:
+            manager_email = "rathnamajay3@gmail.com" 
+            manager_subject = f"Task {task_id} Rescheduled"
+            manager_message = (
+                f"Task ID {task_id} has been updated.\n\n"
+                f"Assigned to: {assigned_to_name} (User ID: {assigned_to})\n"
+                f"Scheduled at: {schedulevalue}\n"
+                f"Description: {description}"
+            )
+            send_mail(manager_subject, manager_message, settings.DEFAULT_FROM_EMAIL, [manager_email])
+        except Exception as e:
+            print("⚠️ Failed to send manager email:", str(e))
+
+    return {"message": "Scheduled task updated and emails sent"}
+
 
 
 
