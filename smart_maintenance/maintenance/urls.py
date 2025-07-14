@@ -63,8 +63,7 @@ urlpatterns = [
     path("technician", technicianDropDown.as_view(), name="technician"),
     path("reason", ReasonDropDown.as_view(), name="reason"),
     path("shifts", ShiftDropDown.as_view(), name="shift"),
-    path("user_report", UserInfoView.as_view(), name="user_report"),
-    path("machine_report", MachineInfoView.as_view(), name="machine_report"),
+    path("machine_user_report", CombinedReportView.as_view(), name="machine_user_report"),
     path("user_info", UserInfoDropDown.as_view(), name="user_info"),
     path("machine_info", MachineInfoDropDown.as_view(), name="machine_info"),
     path("commonmaster",CommonMasterView.as_view(),name="common_master"),
@@ -136,6 +135,11 @@ urlpatterns = [
     path('reportfilter',ReportFilterView.as_view(),name='reportfilter'),
 
     # asset_master_filter
-    path('linebymachine',LinebyMachine.as_view(),name="linebymachine"),
+    path('machinebyline',LinebyMachine.as_view(),name="linebymachine"),
+    
+    
+    
+    # path("user_report", UserInfoView.as_view(), name="user_report"),
+    # path("machine_report", MachineInfoView.as_view(), name="machine_report"),
     
 ]

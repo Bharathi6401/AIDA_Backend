@@ -1,5 +1,3 @@
-# asset.py
-
 from django.http import JsonResponse, FileResponse, Http404
 from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -95,6 +93,7 @@ class ModelMasterUploadView(APIView):
                 "model_line": data.get("model_line"),
                 "location": data.get("location"),
                 "status": data.get("status", "true").lower() == "true",
+                "department":data.get("department")
             }
 
             pdf_file = request.FILES.get("pdf_file")
@@ -105,7 +104,7 @@ class ModelMasterUploadView(APIView):
             
             logger.info(request.user.id)
 
-            logger_user_id = request.META.get("HTTP_X_USER_ID")
+            logger_user_id = request.META.get("HTTP_X_USER_ID") 
             logger_user = request.META.get("HTTP_X_USERNAME", "System")
 
 

@@ -1,121 +1,121 @@
-from django.db import connection
-from datetime import datetime
+# from django.db import connection
+# from datetime import datetime
 
 
-def fetch_machine_info(machine_ids, reasons, start_date_str, end_date_str):
-    query = """
-        SELECT 
-            mm.id AS machine_id,
-            mm.machine_name,
-            tb.assigned_at AS date_of_service,
-            mt.service_id AS reason,
-            tb.status,
-            tb.assigned_to,
-            tb.description,
-            tb.completed_at,
-            tb.approved_at   
-        FROM task_board tb
-        INNER JOIN model_master mm ON tb.asset_master_id = mm.id
-        INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-    """
-    params = []
+# def fetch_machine_info(machine_ids, reasons, start_date_str, end_date_str):
+#     query = """
+#         SELECT 
+#             mm.id AS machine_id,
+#             mm.machine_name,
+#             tb.assigned_at AS date_of_service,
+#             mt.service_id AS reason,
+#             tb.status,
+#             tb.assigned_to,
+#             tb.description,
+#             tb.completed_at,
+#             tb.approved_at   
+#         FROM task_board tb
+#         INNER JOIN model_master mm ON tb.asset_master_id = mm.id
+#         INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+#     """
+#     params = []
 
-    filters = []
+#     filters = []
 
-    if machine_ids:
-        placeholders = ",".join(["%s"] * len(machine_ids))
-        filters.append(f"mm.id IN ({placeholders})")
-        params.extend(machine_ids)
+#     if machine_ids:
+#         placeholders = ",".join(["%s"] * len(machine_ids))
+#         filters.append(f"mm.id IN ({placeholders})")
+#         params.extend(machine_ids)
 
-    if reasons:
-        placeholders = ",".join(["%s"] * len(reasons))
-        filters.append(f"mt.service_id IN ({placeholders})")
-        params.extend(reasons)
+#     if reasons:
+#         placeholders = ",".join(["%s"] * len(reasons))
+#         filters.append(f"mt.service_id IN ({placeholders})")
+#         params.extend(reasons)
 
-    if start_date_str and end_date_str:
-        start_date = datetime.strptime(start_date_str, "%d/%m/%Y").date()
-        end_date = datetime.strptime(end_date_str, "%d/%m/%Y").date()
-        filters.append("tb.date BETWEEN %s AND %s")
-        params.extend([start_date, end_date])
+#     if start_date_str and end_date_str:
+#         start_date = datetime.strptime(start_date_str, "%d/%m/%Y").date()
+#         end_date = datetime.strptime(end_date_str, "%d/%m/%Y").date()
+#         filters.append("tb.date BETWEEN %s AND %s")
+#         params.extend([start_date, end_date])
 
-    if filters:
-        query += " WHERE " + " AND ".join(filters)
+#     if filters:
+#         query += " WHERE " + " AND ".join(filters)
 
-    with connection.cursor() as cursor:
-        cursor.execute(query, params)
-        rows = cursor.fetchall()
+#     with connection.cursor() as cursor:
+#         cursor.execute(query, params)
+#         rows = cursor.fetchall()
 
-    result = [
-        {
-            "machine_id": row[0],
-            "machine_name": row[1],
-            "date_of_service": row[2].strftime("%d/%m/%Y") if row[2] else None,
-            "reason": row[3],
-            "status": row[4],
-            "assigned_to": row[5],
-            "description": row[6],
-        }
-        for row in rows
-    ]
+#     result = [
+#         {
+#             "machine_id": row[0],
+#             "machine_name": row[1],
+#             "date_of_service": row[2].strftime("%d/%m/%Y") if row[2] else None,
+#             "reason": row[3],
+#             "status": row[4],
+#             "assigned_to": row[5],
+#             "description": row[6],
+#         }
+#         for row in rows
+#     ]
 
-    return result
+#     return result
 
 
-def fetch_user_info(user_ids, reasons, start_date_str, end_date_str):
-    query = """
-        SELECT
-            tb.assigned_to,
-            mm.machine_name AS machine,
-            tb.assigned_at,
-            tb.status,
-            mm.id AS machine_id,
-            mt.service_id AS reason,
-            tb.completed_at,
-            tb.approved_at 
-        FROM task_board tb
-        INNER JOIN users_mst um ON tb.assigned_to = um.id
-        INNER JOIN model_master mm ON tb.asset_master_id = mm.id 
-        INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-    """
-    params = []
+# def fetch_user_info(user_ids, reasons, start_date_str, end_date_str):
+#     query = """
+#         SELECT
+#             tb.assigned_to,
+#             mm.machine_name AS machine,
+#             tb.assigned_at,
+#             tb.status,
+#             mm.id AS machine_id,
+#             mt.service_id AS reason,
+#             tb.completed_at,
+#             tb.approved_at 
+#         FROM task_board tb
+#         INNER JOIN users_mst um ON tb.assigned_to = um.id
+#         INNER JOIN model_master mm ON tb.asset_master_id = mm.id 
+#         INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+#     """
+#     params = []
 
-    filters = []
+#     filters = []
 
-    if user_ids:
-        placeholders = ",".join(["%s"] * len(user_ids))
-        filters.append(f"um.id IN ({placeholders})")
-        params.extend(user_ids)
+#     if user_ids:
+#         placeholders = ",".join(["%s"] * len(user_ids))
+#         filters.append(f"um.id IN ({placeholders})")
+#         params.extend(user_ids)
 
-    if reasons:
-        placeholders = ",".join(["%s"] * len(reasons))
-        filters.append(f"mt.service_id IN ({placeholders})")
-        params.extend(reasons)
+#     if reasons:
+#         placeholders = ",".join(["%s"] * len(reasons))
+#         filters.append(f"mt.service_id IN ({placeholders})")
+#         params.extend(reasons)
 
-    if start_date_str and end_date_str:
-        start_date = datetime.strptime(start_date_str, "%d/%m/%Y").date()
-        end_date = datetime.strptime(end_date_str, "%d/%m/%Y").date()
-        filters.append("tb.date BETWEEN %s AND %s")
-        params.extend([start_date, end_date])
+#     if start_date_str and end_date_str:
+#         start_date = datetime.strptime(start_date_str, "%d/%m/%Y").date()
+#         end_date = datetime.strptime(end_date_str, "%d/%m/%Y").date()
+#         filters.append("tb.date BETWEEN %s AND %s")
+#         params.extend([start_date, end_date])
 
-    if filters:
-        query += " WHERE " + " AND ".join(filters)
+#     if filters:
+#         query += " WHERE " + " AND ".join(filters)
 
-    with connection.cursor() as cursor:
-        cursor.execute(query, params)
-        rows = cursor.fetchall()
+#     with connection.cursor() as cursor:
+#         cursor.execute(query, params)
+#         rows = cursor.fetchall()
 
-    result = [
-        {
-            "assigned_to": row[0],
-            "machine": row[1],
-            "assigned_at": row[2],
-            "status": row[3],
-            "machine_id": row[4],
-            "reason": row[5],
-            "completed_at": row[6],
-            "approved_at": row[7]
-        }
-        for row in rows
-    ]
+#     result = [
+#         {
+#             "assigned_to": row[0],
+#             "machine": row[1],
+#             "assigned_at": row[2],
+#             "status": row[3],
+#             "machine_id": row[4],
+#             "reason": row[5],
+#             "completed_at": row[6],
+#             "approved_at": row[7]
+#         }
+#         for row in rows
+#     ]
 
-    return result
+#     return result
