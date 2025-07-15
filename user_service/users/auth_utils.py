@@ -185,7 +185,8 @@ def get_modules_with_urls(user_id):
                         'url_name', b.url_name,
                         'is_active', b.is_active,
                         'read', ua.read,
-                        'edit', ua.edit
+                        'edit', ua.edit,
+                        'join', b.header
                     )
                 ) AS children
                 FROM base_url_master b

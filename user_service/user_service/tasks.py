@@ -12,7 +12,7 @@ def delete_expired_refresh_tokens():
             cursor.execute(
                 """
                 DELETE FROM refresh_tokens
-                WHERE created_at < NOW() - INTERVAL '1 hour'
+                WHERE created_at < NOW() - INTERVAL '2 hour'
                 """
             )
         logger.info("Expired refresh tokens deleted successfully.")
