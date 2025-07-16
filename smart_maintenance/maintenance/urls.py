@@ -41,6 +41,10 @@ from .inventory import*
 from .report_filter import * 
 from .asset_master_filter import *
 
+from maintenance.mobile_app.task_by_user import *
+
+
+
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
     path("insertuser", UserCreateView.as_view()),
@@ -142,5 +146,11 @@ urlpatterns = [
     
     # path("user_report", UserInfoView.as_view(), name="user_report"),
     # path("machine_report", MachineInfoView.as_view(), name="machine_report"),
+
+
+
+    # Mobile Views or App
+    path('task_by_user', UserTaskView.as_view(),name="task_by_user"),
+
     
 ]
