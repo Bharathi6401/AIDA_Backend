@@ -10,22 +10,16 @@ class UserTasksByAssignee(APIView):
             data = get_user_tasks_by_assignee(user_id)
             return JsonResponse(data, safe=False)
         except Exception as e:
-            return JsonResponse({"status": "error", "message": str(e)}, status=500)
-        
-        
-        
-        
-        
+            return JsonResponse({"status": "error", "message": str(e)}, status=500)        
+            
 class LoginUserTasksBreakdown(APIView):
     def post(self, request):
         try:
-            data = json.loads(request.body)
-            user_id = data.get("user_id")
-
+            user_id = request.META.get("HTTP_X_USER_ID")
             if not user_id:
-                return JsonResponse({"status": "error", "message": "Missing user_id in request body"}, status=400)
-            
-            tasks = get_tasks_by_user(user_id)
-            return JsonResponse(tasks, safe=False)
+                return JsonResponse({"status": "error", "message": "Missing X-USER-ID header"}, status=400)
+
+            data = get_breakdown_tasks_by_user(user_id)
+            return JsonResponse(data, safe=False)
         except Exception as e:
             return JsonResponse({"status": "error", "message": str(e)}, status=500)
