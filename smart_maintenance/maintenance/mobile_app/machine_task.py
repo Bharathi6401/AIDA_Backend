@@ -5,10 +5,9 @@ import json
 
 
 class MachineTaskApi(APIView):
-    def post(self, request):
+    def get(self, request):
         try:
-            machine_id = request.data.get('machine_id')
-            data = get_machine_task(machine_id)
+            data = get_machine_task()
             return JsonResponse(data, safe=False)
         except Exception as e:
             return JsonResponse({"status": "error", "message": str(e)}, status=500)

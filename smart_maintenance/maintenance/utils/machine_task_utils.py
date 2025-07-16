@@ -2,7 +2,7 @@ from django.db import connection
 
 
 
-def get_machine_task(machine_id):
+def get_machine_task():
     with connection.cursor() as cursor:
         cursor.execute(
             """
@@ -22,9 +22,8 @@ def get_machine_task(machine_id):
             INNER JOIN model_master mm on tb.asset_master_id = mm.id
             INNER JOIN users_mst um on tb.assigned_to = um.id
             INNER JOIN maintanence_type_mst mt on tb.maintanence_type = mt.service_id
-            WHERE asset_master_id = %s
             """,
-            [machine_id]
+            
         )
         columns = [col[0] for col in cursor.description]
         tasks = [
