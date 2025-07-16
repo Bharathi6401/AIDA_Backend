@@ -1,3 +1,4 @@
+from venv import logger
 from django.http import JsonResponse
 from rest_framework.views import APIView
 from rest_framework import status
@@ -92,7 +93,7 @@ class VerifyOtpView(APIView):
     def post(self,request):
         email=request.data.get("email")
         otp=request.data.get("otp")
-
+        logger.info(request.data)
         if not email or not otp:
             return JsonResponse({"message":"Email and OTP are required"},status=status.HTTP_400_BAD_REQUEST)
         

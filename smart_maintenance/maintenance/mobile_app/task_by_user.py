@@ -40,3 +40,21 @@ class UserTasksByAssignee(APIView):
             return JsonResponse(data, safe=False)
         except Exception as e:
             return JsonResponse({"status": "error", "message": str(e)}, status=500)
+        
+        
+        
+        
+        
+class LoginUserTasksBreakdown(APIView):
+    def post(self, request):
+        try:
+            data = json.loads(request.body)
+            user_id = data.get("user_id")
+
+            if not user_id:
+                return JsonResponse({"status": "error", "message": "Missing user_id in request body"}, status=400)
+            
+            tasks = get_tasks_by_user(user_id)
+            return JsonResponse(tasks, safe=False)
+        except Exception as e:
+            return JsonResponse({"status": "error", "message": str(e)}, status=500)
