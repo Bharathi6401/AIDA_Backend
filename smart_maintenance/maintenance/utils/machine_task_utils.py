@@ -22,6 +22,7 @@ def get_machine_task(machine_id):
             description,
             um.username,
             tb.status,
+            tb.task_id,
             date,
             assigned_at
             FROM task_board tb
