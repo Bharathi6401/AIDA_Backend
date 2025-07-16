@@ -40,7 +40,7 @@ from .user_activity_log import *
 from .inventory import*
 from .report_filter import * 
 from .asset_master_filter import *
-
+from maintenance.mobile_app.machine_task import *
 from maintenance.mobile_app.task_by_user import *
 
 
@@ -151,6 +151,7 @@ urlpatterns = [
 
     # Mobile Views or App
     path('task_by_user', UserTaskView.as_view(),name="task_by_user"),
+    path('machine_task/', MachineTaskApi.as_view(),name="machine_task"),
 
     
 ]
