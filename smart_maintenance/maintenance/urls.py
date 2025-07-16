@@ -34,15 +34,14 @@ from .user_profile_image import *
 from .reset_password import *
 from .configuration import *
 from .maitanence_dashboard import *
-from  .version import *
+from .version import *
 from .img_reference import *
 from .user_activity_log import *
-from .inventory import*
-from .report_filter import * 
+from .inventory import *
+from .report_filter import *
 from .asset_master_filter import *
 from maintenance.mobile_app.machine_task import *
 from maintenance.mobile_app.task_by_user import *
-
 
 
 urlpatterns = [
@@ -52,64 +51,68 @@ urlpatterns = [
     path("uploadmodel", ModelMasterUploadView.as_view(), name="upload-model"),
     path("updatemodel", ModelMasterUploadView.as_view(), name="update-model"),
     path("tasks", TaskBoardView.as_view(), name="get-task"),
-    path("tasks/<int:technician_id>",TasksByTechnician.as_view(),name="task_by_technician",),
+    path(
+        "tasks/<int:technician_id>",
+        TasksByTechnician.as_view(),
+        name="task_by_technician",
+    ),
     path("task_insert", TaskInsert.as_view(), name="task-insert"),
     path("usertype", userTypeDropDown.as_view(), name="user-type"),
     path("designation", DesignationByUserType.as_view(), name="designation"),
-    path("getdesignation",designationDropDown.as_view(),name="getdesignation"),
+    path("getdesignation", designationDropDown.as_view(), name="getdesignation"),
     path("emptype", employmentDropDown.as_view(), name="employment"),
     path("plant", plantDropDown.as_view(), name="plant"),
     path("plant_location", plantLocationDropDown.as_view(), name="plant_location"),
     path("line", lineDropDown.as_view(), name="line"),
-    path('department',DepartmentGetView.as_view(),name='department'),
+    path("department", DepartmentGetView.as_view(), name="department"),
     path("gender", genderDropDown.as_view(), name="gender"),
     path("state", stateDropDown.as_view(), name="state"),
     path("technician", technicianDropDown.as_view(), name="technician"),
     path("reason", ReasonDropDown.as_view(), name="reason"),
     path("shifts", ShiftDropDown.as_view(), name="shift"),
-    path("machine_user_report", CombinedReportView.as_view(), name="machine_user_report"),
+    path(
+        "machine_user_report", CombinedReportView.as_view(), name="machine_user_report"
+    ),
     path("user_info", UserInfoDropDown.as_view(), name="user_info"),
     path("machine_info", MachineInfoDropDown.as_view(), name="machine_info"),
-    path("commonmaster",CommonMasterView.as_view(),name="common_master"),
+    path("commonmaster", CommonMasterView.as_view(), name="common_master"),
     path("filepath", FilePathView.as_view(), name="filepath"),
-    path("asset_shift_incharge",MachineUserShiftView.as_view(),name="MachineUserShiftView",),
+    path(
+        "asset_shift_incharge",
+        MachineUserShiftView.as_view(),
+        name="MachineUserShiftView",
+    ),
     path("asset_shift_insert", MachineShiftInsertView.as_view(), name="file_insert"),
-    path("asset_shift_update",MachineShiftInsertView.as_view(),name="file_update",),
+    path(
+        "asset_shift_update",
+        MachineShiftInsertView.as_view(),
+        name="file_update",
+    ),
     path("ticket", RaiseTicketView.as_view(), name="ticketsraise"),
-    path("starttask",StartTaskAPIView.as_view(),name="start_task"),
-    path("taskimage",TaskImageView.as_view(),name='TaskImageView'),
-    path('getotp', GetOtpView.as_view(), name='get-otp'),
-    path('verifyotp',VerifyOtpView.as_view(),name="verify_otp"),
-    path('updatepassword', UpdatePasswordView.as_view(), name='update-password'),
-    path('linebyplant',lineByPlant.as_view(),name="linebyplant"),
-    path('userbyline',UsersByLineView.as_view(),name="userbyline"),
-     path('user_activity_log',userActivityLog.as_view(),name="user_activity_log"),
-
-    path("version", MachinePDFVersionView.as_view(), name='MachinePDFVersionView'),
+    path("starttask", StartTaskAPIView.as_view(), name="start_task"),
+    path("taskimage", TaskImageView.as_view(), name="TaskImageView"),
+    path("getotp", GetOtpView.as_view(), name="get-otp"),
+    path("verifyotp", VerifyOtpView.as_view(), name="verify_otp"),
+    path("updatepassword", UpdatePasswordView.as_view(), name="update-password"),
+    path("linebyplant", lineByPlant.as_view(), name="linebyplant"),
+    path("userbyline", UsersByLineView.as_view(), name="userbyline"),
+    path("user_activity_log", userActivityLog.as_view(), name="user_activity_log"),
+    path("version", MachinePDFVersionView.as_view(), name="MachinePDFVersionView"),
     path("pdf_file", FileView.as_view(), name="FileView"),
- 
-
-
-
-    #key refernce page
-    path('uploadimage', ImageUploadView.as_view(), name='upload-image'),
+    # key refernce page
+    path("uploadimage", ImageUploadView.as_view(), name="upload-image"),
     path("imageview", ImageView.as_view(), name="imageview"),
-    path('keys',GetKeys.as_view(),name='keys'),
-    path("getfiles",GetFiles.as_view(),name='getfiles'),
-
-
-    #maintanence dashboard
-    path("summary",DashboardSummary.as_view(),name="summary"),
-
-    #config
+    path("keys", GetKeys.as_view(), name="keys"),
+    path("getfiles", GetFiles.as_view(), name="getfiles"),
+    # maintanence dashboard
+    path("summary", DashboardSummary.as_view(), name="summary"),
+    # config
     path("department_conf", Department.as_view(), name="department"),
     path("designation_conf", Designation.as_view(), name="designation"),
     path("line_conf", Line.as_view(), name="line"),
     path("shift_conf", Shift.as_view(), name="shift"),
     path("plant_conf", Plant.as_view(), name="plant"),
     path("employment_conf", Employment.as_view(), name="employment"),
-    
-
     # URLs for master tables insert and update
     path("department/", DepartmentView.as_view(), name="department"),
     path("designation/", DesignationView.as_view(), name="designation"),
@@ -124,26 +127,29 @@ urlpatterns = [
     path("userurl/", UserURLAccessView.as_view(), name="UserURLAccessView"),
     path("account_settings", AccountDetailView.as_view(), name="AccountDetailView"),
     path("change_password", ChangePasswordView.as_view(), name="change-password"),
-    path("upload_profile_image",UserProfileImageUploadView.as_view(),name="upload_profile",),
+    path(
+        "upload_profile_image",
+        UserProfileImageUploadView.as_view(),
+        name="upload_profile",
+    ),
     path("get_profile_image", UserProfileImage.as_view(), name="get_profile"),
-    path("get_account_detail", AccountRetrieveView.as_view(), name="get_account_detail"),
+    path(
+        "get_account_detail", AccountRetrieveView.as_view(), name="get_account_detail"
+    ),
     path("filter-user", FilterUserView.as_view(), name="FilterUserView"),
-    path("get-task-assignat-desc", TaskDescAssign.as_view(), name="get-task-assignat-desc"),
-
-    #inventory
-    path("inventory",InventoryView.as_view(),name="inventory"),
-    path("inventory/",InventoryAction.as_view(),name="inventoryaction"),
-
-    #filter_report
-    
-    path('reportfilter',ReportFilterView.as_view(),name='reportfilter'),
-
+    path(
+        "get-task-assignat-desc",
+        TaskDescAssign.as_view(),
+        name="get-task-assignat-desc",
+    ),
+    # inventory
+    path("inventory", InventoryView.as_view(), name="inventory"),
+    path("inventory/", InventoryAction.as_view(), name="inventoryaction"),
+    # filter_report
+    path("reportfilter", ReportFilterView.as_view(), name="reportfilter"),
     # asset_master_filter
-    path('machinebyline',LinebyMachine.as_view(),name="linebymachine"),
-    path('machine-filter',MachineFilter.as_view(),name="machine-filter"),
-    
-    
-    
+    path("machinebyline", LinebyMachine.as_view(), name="linebymachine"),
+    path("machine-filter", MachineFilter.as_view(), name="machine-filter"),
     # path("user_report", UserInfoView.as_view(), name="user_report"),
     # path("machine_report", MachineInfoView.as_view(), name="machine_report"),
 
@@ -151,7 +157,9 @@ urlpatterns = [
 
     # Mobile Views or App
     path('task_by_user', UserTasksByAssignee.as_view(),name="task_by_user"),
-    path('machine_task/', MachineTaskApi.as_view(),name="machine_task"),
-
+    path('machine_task', MachineTaskApi.as_view(),name="machine_task"),
+    path("task_by_breakdown", LoginUserTasksBreakdown.as_view(), name="task_by_breakdown"),
     
+    
+
 ]

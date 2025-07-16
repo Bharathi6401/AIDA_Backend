@@ -128,3 +128,37 @@ def get_user_tasks_by_assignee(user_id):
         )
         columns = [col[0] for col in cursor.description]
         return [dict(zip(columns, row)) for row in cursor.fetchall()]
+    
+    
+def get_tasks_by_user(user_id):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT 
+                tb.task_id,
+                mm.id AS asset_master_id,
+                u.username AS assigned_to,
+                u.id AS assigned_to_id,
+                assigned_at,
+                description,
+                tb.is_active,
+                is_scheduled,
+                mt.service_name AS maintanence_type,
+                mm.machine_name,
+                date,
+                tb.status
+            FROM task_board tb
+            INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+            INNER JOIN users_mst u ON tb.assigned_to = u.id
+            INNER JOIN model_master mm ON tb.asset_master_id = mm.id
+            WHERE tb.assigned_to = %s 
+              AND tb.is_active = true 
+              AND mt.service_name = 'Breakdown'
+            ORDER BY tb.assigned_at DESC
+            """,
+            [user_id]
+        )
+        columns = [col[0] for col in cursor.description]
+        return [dict(zip(columns, row)) for row in cursor.fetchall()]
+    
+    
