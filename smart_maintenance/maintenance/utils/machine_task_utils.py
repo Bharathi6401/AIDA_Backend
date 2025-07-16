@@ -15,15 +15,19 @@ def get_machine_task(machine_id):
             """
             SELECT 
             asset_master_id AS machine_id,
-            assigned_to,
-            assigned_at,
-            description,
-            date,
+            mm.model_id,
             mm.machine_name,
-            um.username
+            mt.service_name,
+            assigned_to,
+            description,
+            um.username,
+            tb.status,
+            date,
+            assigned_at
             FROM task_board tb
             INNER JOIN model_master mm on tb.asset_master_id = mm.id
             INNER JOIN users_mst um on tb.assigned_to = um.id
+            INNER JOIN maintanence_type_mst mt on tb.maintanence_type = mt.service_id
             WHERE asset_master_id = %s
             """,
             [machine_id]
