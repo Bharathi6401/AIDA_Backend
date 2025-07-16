@@ -1,11 +1,4 @@
 from django.db import connection
-from django.utils import timezone
-from django.utils.timezone import now
-from datetime import datetime
-import pytz
-from smart_maintenance.tasks import send_task_assignment_email
-from django.core.mail import send_mail
-from django.conf import settings
 
 
 
