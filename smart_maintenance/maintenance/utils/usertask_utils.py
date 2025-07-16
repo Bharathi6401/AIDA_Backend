@@ -116,24 +116,15 @@ def modify_user_task_schedule(data, username="System", user_id=None):
     return {"message": "Scheduled task updated and emails sent"}
 
 
-def get_user_tasks_by_assignee(assignee_id):
+def get_user_tasks_by_assignee(user_id):
     with connection.cursor() as cursor:
         cursor.execute(
             """
-            SELECT 
-                task_id,
-                asset_master_id,
-                assigned_at,
-                description,
-                is_active,
-                is_scheduled,
-                maintanence_type,
-                date,
-                status
+            SELECT *
             FROM task_board
             WHERE assigned_to = %s
             """,
-            [assignee_id],
+            [user_id],
         )
         columns = [col[0] for col in cursor.description]
         return [dict(zip(columns, row)) for row in cursor.fetchall()]

@@ -150,7 +150,7 @@ urlpatterns = [
 
 
     # Mobile Views or App
-    path('task_by_user', UserTaskView.as_view(),name="task_by_user"),
+    path('task_by_user', UserTasksByAssignee.as_view(),name="task_by_user"),
     path('machine_task/', MachineTaskApi.as_view(),name="machine_task"),
 
     
