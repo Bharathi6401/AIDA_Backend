@@ -5,8 +5,15 @@ def get_user_tasks_by_assignee(user_id):
     with connection.cursor() as cursor:
         cursor.execute(
             """
-            SELECT *
-            FROM task_board
+            SELECT 
+            tb.*,
+            mm.machine_name,
+            um.username,
+            mt.service_name
+            FROM task_board tb
+            INNER JOIN model_master mm on tb.asset_master_id = mm.id
+            INNER JOIN users_mst um on tb.assigned_to = um.id
+            INNER JOIN maintanence_type_mst mt on tb.maintanence_type = mt.service_id
             WHERE assigned_to = %s
             """,
             [user_id],
