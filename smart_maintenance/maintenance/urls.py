@@ -157,11 +157,17 @@ urlpatterns = [
 
 
     # Mobile Views or App
-    path('task_by_user', UserTasksByAssignee.as_view(),name="task_by_user"),
-    path('machine_task', MachineTaskApi.as_view(),name="machine_task"),
+    path('task_by_user', UserTasksByAssignee.as_view(),name="task_by_user"),  
     path("task_by_breakdown", LoginUserTasksBreakdown.as_view(), name="task_by_breakdown"),
     path("all-user-activity-log", AllUserActivityLogApi.as_view(), name="all_user_activity_log"),
     
     
+    path("completed_pending_task_count", LoginUserTaskSummaryCounts.as_view(), name="completed_task_count"),
+  
+  
+  
+  
+    path('machine_task', MachineTaskApi.as_view(),name="machine_task"),
+    path('total_machine_count', TotalMachineCountView.as_view(),name="total_machine_count"),
 
 ]
