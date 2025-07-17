@@ -62,7 +62,7 @@ class AccountDetailView(APIView):
             new_val=str(user_data.get(key)) if user_data.get(key) is not None else "Null"
             if old_val != new_val:
                   changed_fields.append(
-                    f"user {modifier_name} changed {key} from '{old_val}' to '{new_val}'"
+                    f" {modifier_name} changed {key} from '{old_val}' to '{new_val}'"
                 )
                 
 
