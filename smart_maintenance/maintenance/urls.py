@@ -43,6 +43,7 @@ from .asset_master_filter import *
 from maintenance.mobile_app.machine_task import *
 from maintenance.mobile_app.task_by_user import *
 from maintenance.mobile_app.all_user_logs import *
+from maintenance.mobile_app.user_task_summary import *
 
 
 urlpatterns = [
@@ -169,5 +170,6 @@ urlpatterns = [
   
     path('machine_task', MachineTaskApi.as_view(),name="machine_task"),
     path('total_machine_count', TotalMachineCountView.as_view(),name="total_machine_count"),
+    path('user-task-summary', UserTaskSummary.as_view(),name="user_task_summary"),
 
 ]
