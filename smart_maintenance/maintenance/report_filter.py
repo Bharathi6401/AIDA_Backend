@@ -1,44 +1,31 @@
 from rest_framework.views import APIView
 from django.http import JsonResponse
-from django.db import connection
-
+from maintenance.utils.report_utils import *
 
 
 class ReportFilterView(APIView):
     def post(self, request):
         try:
-            filters = request.data
+            data = request.data
 
-            user = filters.get("user", [])
-            machine = filters.get("machine", [])
+            status = data.get("Status", [])
+            print(status)
+            reasons = data.get("Reason", [])
+            plants = data.get("Plant", [])
+            lines = data.get("Line", [])
+            users = data.get("User", [])
+            machines = data.get("Machine", [])
 
-            query = """
-                SELECT 
-                    u.id AS user_id, 
-                    u.username, 
-                    m.id AS machine_id, 
-                    m.machine_name 
-                FROM users_mst u
-                LEFT JOIN model_master m ON u.department = m.model_line
-                WHERE 1=1
-            """
-            params = []
+            status_ids = [s["id"] for s in status] if status else []
+            print(status_ids)
+            reason_ids = [r["id"] for r in reasons] if reasons else []
+            plant_ids = [p["id"] for p in plants] if plants else []
+            line_ids = [l["id"] for l in lines] if lines else []
+            user_ids = [u["id"] for u in users] if users else []
+            machine_ids = [m["id"] for m in machines] if machines else []
 
-            if user:
-                query += f" AND u.id IN ({','.join(['%s'] * len(user))})"
-                params.extend(user)
-
-            if machine:
-                query += f" AND m.id IN ({','.join(['%s'] * len(machine))})"
-                params.extend(machine)
-
-            with connection.cursor() as cursor:
-                cursor.execute(query, params)
-                columns = [col[0] for col in cursor.description]
-                rows = cursor.fetchall()
-
-            result = [dict(zip(columns, row)) for row in rows]
-            return JsonResponse(result, safe=False, status=200)
-
+            result = get_report_filter_data(status_ids, reason_ids, plant_ids, line_ids, user_ids, machine_ids)
+            
+            return JsonResponse(result, safe=False)
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)

@@ -148,14 +148,15 @@ urlpatterns = [
     # inventory
     path("inventory", InventoryView.as_view(), name="inventory"),
     path("inventory/", InventoryAction.as_view(), name="inventoryaction"),
-    # filter_report
-    path("reportfilter", ReportFilterView.as_view(), name="reportfilter"),
+   
     # asset_master_filter
     path("machinebyline", LinebyMachine.as_view(), name="linebymachine"),
     path("machine-filter", MachineFilter.as_view(), name="machine-filter"),
     # path("user_report", UserInfoView.as_view(), name="user_report"),
     # path("machine_report", MachineInfoView.as_view(), name="machine_report"),
 
+    # filter_report
+    path("report-filter", ReportFilterView.as_view(), name="reportfilter"),
 
 
     # Mobile Views or App
