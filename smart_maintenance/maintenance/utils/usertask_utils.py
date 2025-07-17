@@ -20,8 +20,8 @@ def get_user_tasks_by_assignee(user_id):
         )
         columns = [col[0] for col in cursor.description]
         return [dict(zip(columns, row)) for row in cursor.fetchall()]
-    
-    
+
+
 def get_breakdown_tasks_by_user(user_id):
     with connection.cursor() as cursor:
         cursor.execute(
@@ -49,7 +49,27 @@ def get_breakdown_tasks_by_user(user_id):
               AND mt.service_name = 'Breakdown'
             ORDER BY tb.assigned_at DESC
             """,
-            [user_id]
+            [user_id],
         )
         columns = [col[0] for col in cursor.description]
-        return [dict(zip(columns, row)) for row in cursor.fetchall()]   
+        return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+
+def get_user_task_summary_counts(user_id):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT
+                SUM(CASE WHEN tb.status = 2 THEN 1 ELSE 0 END) AS completed,
+                SUM(CASE WHEN tb.status IN (0, 1) THEN 1 ELSE 0 END) AS pending_regular_maintanence
+            FROM task_board tb
+            WHERE tb.assigned_to = %s
+              AND tb.is_active = true
+            """,
+            [user_id]
+        )
+        row = cursor.fetchone()
+        return {
+            "completed": row[0] or 0,
+            "pending_regular_maintanence": row[1] or 0
+        }

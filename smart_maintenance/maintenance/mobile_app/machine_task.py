@@ -12,5 +12,11 @@ class MachineTaskApi(APIView):
         except Exception as e:
             return JsonResponse({"status": "error", "message": str(e)}, status=500)
         
-
+class TotalMachineCountView(APIView):
+    def get(self, request):
+        try:
+            data = get_total_machine_count()
+            return JsonResponse(data)
+        except Exception as e:
+            return JsonResponse({"status": "error", "message": str(e)}, status=500)
 

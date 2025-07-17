@@ -31,3 +31,17 @@ def get_machine_task():
             for row in cursor.fetchall()
         ]
     return tasks
+
+def get_total_machine_count():
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT COUNT(DISTINCT tb.asset_master_id)
+            FROM task_board tb
+            WHERE tb.is_active = true
+            """
+        )
+        row = cursor.fetchone()
+        return {
+            "total_machine_count": row[0] or 0
+        }
