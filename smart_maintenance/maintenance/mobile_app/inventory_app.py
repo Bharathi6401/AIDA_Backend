@@ -13,13 +13,13 @@ class InvView(APIView):
                     id, 
                     part_id, 
                     part_name, 
-                    count_no, 
+                    count_no
                 FROM inventory_mst
             """)
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
 
         data = [dict(zip(columns, row)) for row in rows]
-        return JsonResponse({"items": data}, safe=False)
+        return JsonResponse(data, safe=False)
 
     
