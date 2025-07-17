@@ -42,6 +42,7 @@ from .report_filter import *
 from .asset_master_filter import *
 from maintenance.mobile_app.machine_task import *
 from maintenance.mobile_app.task_by_user import *
+from maintenance.mobile_app.all_user_logs import *
 
 
 urlpatterns = [
@@ -159,6 +160,7 @@ urlpatterns = [
     path('task_by_user', UserTasksByAssignee.as_view(),name="task_by_user"),
     path('machine_task', MachineTaskApi.as_view(),name="machine_task"),
     path("task_by_breakdown", LoginUserTasksBreakdown.as_view(), name="task_by_breakdown"),
+    path("all-user-activity-log", AllUserActivityLogApi.as_view(), name="all_user_activity_log"),
     
     
 
