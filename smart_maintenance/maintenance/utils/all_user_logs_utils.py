@@ -7,8 +7,9 @@ def get_user_activity_logs():
     with connection.cursor() as cursor:
         cursor.execute(
             """
-            SELECT *
-            FROM user_activity_log
+            SELECT ul.id, ul.user_id,um.username, ul.activity, ul.updated_at
+            FROM user_activity_log ul 
+            INNER JOIN users_mst um ON ul.user_id=um.id
             ORDER BY updated_at DESC
             """
         )
