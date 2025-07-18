@@ -176,5 +176,5 @@ urlpatterns = [
     path('user-task-summary', UserTaskSummary.as_view(),name="user_task_summary"),
 
 
-    path('profile_image', UserProfileImage.as_view(),name="profile_image"),
+    path('profile_image', ProfileImageGetApi.as_view(),name="profile_image"),
 ]
