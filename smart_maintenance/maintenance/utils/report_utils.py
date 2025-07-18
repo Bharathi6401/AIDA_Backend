@@ -6,11 +6,13 @@ def get_report_filter_data(status, reason, plants, lines, users, machines):
     query = """
         SELECT 
         tb.status,
-        mm.id,
+        tb.task_id,
+        mm.id as machine_pk,
         mm.model_id as model_number,
         mm.machine_name, 
         tb.date as date_of_service,
         tb.description,
+        tb.assigned_at,
         mt.service_name as reason,
         mm.model_plant,
         mm.model_line,
