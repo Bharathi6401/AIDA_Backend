@@ -3,12 +3,12 @@ from django.http import FileResponse, JsonResponse, Http404
 from django.conf import settings
 import os
 import logging
-from maintenance.utils.user_profile_utils import *
+from maintenance.utils.get_profile_img_utils import *
 
 logger = logging.getLogger(__name__)
 
 
-class UserProfileImage(APIView):
+class ProfileImageGetApi(APIView):
     def get(self, request):
         try:
             user_id = request.META.get("HTTP_X_USER_ID")
@@ -16,7 +16,7 @@ class UserProfileImage(APIView):
             if not user_id:
                 return JsonResponse({"error": "Missing user information"}, status=400)
 
-            row = get_user_profile_image(user_id)
+            row = get_user_profile_image_getapi(user_id)
 
             if not row:
                 return JsonResponse({"error": "Profile image not found"}, status=404)
