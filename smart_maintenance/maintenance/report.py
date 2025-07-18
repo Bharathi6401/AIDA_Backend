@@ -54,6 +54,7 @@ class CombinedReportView(APIView):
                    SELECT  
                     t.asset_master_id AS machine_id,
                     am.machine_name,
+                    am.model_id AS model_number,
                     t.date AS date_of_service,
                     t.maintanence_type AS reason,
                     t.status,
