@@ -17,6 +17,7 @@ def get_all_tasks():
             SELECT 
                 tb.task_id,
                 mm.id AS asset_master_id,
+                mm.model_id AS model_id,
                 u.username AS assigned_to,
                 u.id as assigned_to_id,
                 assigned_at,
