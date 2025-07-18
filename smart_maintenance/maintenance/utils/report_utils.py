@@ -4,13 +4,29 @@ from datetime import datetime
 
 def get_report_filter_data(status, reason, plants, lines, users, machines):
     query = """
-        SELECT tb.*, mm.machine_name, mm.model_id
+        SELECT 
+        tb.status,
+        mm.id,
+        mm.model_id as machine_model_number,
+        mm.machine_name, 
+        tb.description,
+        mt.service_name as reason,
+        mm.model_plant,
+        mm.model_line,
+        pm.plant_name,
+        lm.line_name,
+        us.id as user_id,
+        us.username
         FROM task_board tb 
+        LEFT JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
         LEFT JOIN model_master mm ON tb.asset_master_id = mm.id
+        LEFT JOIN plant_mst pm ON mm.model_plant = pm.plant_id
+        LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
+        LEFT JOIN users_mst us ON tb.assigned_to = us.id
         WHERE 1=1
     """
     params = []
-
+    print(lines)
     if status:
         if len(status) == 1:
             query += " AND tb.status = %s"
@@ -30,29 +46,41 @@ def get_report_filter_data(status, reason, plants, lines, users, machines):
             params.extend(reason)
 
     if plants:
-        if len(reason) == 1:
+        if len(plants) == 1:
             query += " AND mm.model_plant = %s"
-            params.append(reason[0])
+            params.append(plants[0])
         else:
-            placeholders = ','.join(['%s'] * len(reason))
+            placeholders = ','.join(['%s'] * len(plants))
             query += f" AND mm.model_plant IN ({placeholders})"
-            params.extend(reason)
+            params.extend(plants)
         
 
     if lines:
-        placeholders = ','.join(['%s'] * len(lines))
-        query += f" AND line_id IN ({placeholders})"
-        params.extend(lines)
+        if len(lines) == 1:
+            query += " AND mm.model_line = %s"
+            params.append(lines[0])
+        else:
+            placeholders = ','.join(['%s'] * len(lines))
+            query += f" AND mm.model_line IN ({placeholders})"
+            params.extend(lines)
 
     if users:
-        placeholders = ','.join(['%s'] * len(users))
-        query += f" AND assigned_to IN ({placeholders})"
-        params.extend(users)
-
+        if len(users) == 1:
+            query += " AND tb.assigned_to = %s"
+            params.append(users[0])
+        else:
+            placeholders = ','.join(['%s'] * len(users))
+            query += f" AND tb.assigned_to IN ({placeholders})"
+            params.extend(users)
+            
     if machines:
-        placeholders = ','.join(['%s'] * len(machines))
-        query += f" AND machine_id IN ({placeholders})"
-        params.extend(machines)
+        if len(machines) == 1:
+            query += " AND tb.asset_master_id = %s"
+            params.append(machines[0])
+        else:
+            placeholders = ','.join(['%s'] * len(machines))
+            query += f" AND tb.asset_master_id IN ({placeholders})"
+            params.extend(machines)
 
     with connection.cursor() as cursor:
         cursor.execute(query, params)
