@@ -11,6 +11,8 @@ def get_machine_pdf_versions():
                 mm.machine_name,
                 mm.model_id,
                 mm.model_plant,
+                pm.plant_name,
+                lm.line_name,
                 mm.model_line,
                 mm.status,
                 COALESCE(
@@ -27,7 +29,9 @@ def get_machine_pdf_versions():
                 ) AS pdf_files
             FROM model_master mm
             LEFT JOIN file_manager fm ON fm.asset_id = mm.id
-            GROUP BY mm.id, mm.machine_name, mm.model_id, mm.model_plant, mm.model_line, mm.status
+            LEFT JOIN plant_mst pm ON mm.model_plant = pm.plant_id
+            LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
+            GROUP BY mm.id, mm.machine_name, mm.model_id, mm.model_plant, pm.plant_name, mm.model_line, lm.line_name, mm.status
             ORDER BY mm.machine_name
         """
         )
@@ -37,14 +41,16 @@ def get_machine_pdf_versions():
     for row in rows:
         result.append(
             {
-                "id": row[0],
-                "machine_name": row[1],
-                "model_id": row[2],
-                "plant": row[3],
-                "line": row[4],
-                "status": row[5],
-                "pdf_files": row[6],
-            }
+            "id": row[0],
+            "machine_name": row[1],
+            "model_id": row[2],
+            "plant_id": row[3],
+            "plant_name": row[4],
+            "line_name": row[5],
+            "line_id": row[6],
+            "status": row[7],
+            "pdf_files": row[8],
+        }
         )
     return result
 
