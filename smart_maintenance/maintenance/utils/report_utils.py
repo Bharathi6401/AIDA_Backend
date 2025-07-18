@@ -26,7 +26,7 @@ def get_report_filter_data(status, reason, plants, lines, users, machines):
         WHERE 1=1
     """
     params = []
-    print(lines)
+
     if status:
         if len(status) == 1:
             query += " AND tb.status = %s"
@@ -53,7 +53,6 @@ def get_report_filter_data(status, reason, plants, lines, users, machines):
             placeholders = ','.join(['%s'] * len(plants))
             query += f" AND mm.model_plant IN ({placeholders})"
             params.extend(plants)
-        
 
     if lines:
         if len(lines) == 1:

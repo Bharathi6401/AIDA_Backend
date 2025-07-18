@@ -9,7 +9,6 @@ class ReportFilterView(APIView):
             data = request.data
 
             status = data.get("Status", [])
-            print(status)
             reasons = data.get("Reason", [])
             plants = data.get("Plant", [])
             lines = data.get("Line", [])
@@ -17,7 +16,6 @@ class ReportFilterView(APIView):
             machines = data.get("Machine", [])
 
             status_ids = [s["id"] for s in status] if status else []
-            print(status_ids)
             reason_ids = [r["id"] for r in reasons] if reasons else []
             plant_ids = [p["id"] for p in plants] if plants else []
             line_ids = [l["id"] for l in lines] if lines else []
