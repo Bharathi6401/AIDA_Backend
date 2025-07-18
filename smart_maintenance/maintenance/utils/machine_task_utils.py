@@ -36,7 +36,7 @@ def get_total_machine_count():
     with connection.cursor() as cursor:
         cursor.execute(
             """
-            SELECT COUNT(DISTINCT tb.asset_master_id)
+            SELECT COUNT(*)
             FROM task_board tb
             WHERE tb.is_active = true
             """
