@@ -172,7 +172,7 @@ urlpatterns = [
   
   
     path('machine_task', MachineTaskApi.as_view(),name="machine_task"),
-    path('total_machine_count', TotalMachineCountView.as_view(),name="total_machine_count"),
+    path('total_machine_count', TotalTaskCountView.as_view(),name="total_machine_count"),
     path('user-task-summary', UserTaskSummary.as_view(),name="user_task_summary"),
 
 
