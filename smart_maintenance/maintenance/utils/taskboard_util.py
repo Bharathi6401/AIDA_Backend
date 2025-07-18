@@ -17,7 +17,7 @@ def get_all_tasks():
             SELECT 
                 tb.task_id,
                 mm.id AS asset_master_id,
-                mm.model_id AS model_id,
+                mm.model_id AS model_number,
                 u.username AS assigned_to,
                 u.id as assigned_to_id,
                 assigned_at,
@@ -26,7 +26,7 @@ def get_all_tasks():
                 is_scheduled,
                 mt.service_name AS maintanence_type,
                 mm.machine_name,
-                date,
+                date as date_of_service,
                 tb.status
             FROM task_board tb
             INNER JOIN maintanence_type_mst mt ON tb.maintanence_type=mt.service_id
