@@ -7,8 +7,9 @@ def get_report_filter_data(status, reason, plants, lines, users, machines):
         SELECT 
         tb.status,
         mm.id,
-        mm.model_id as machine_model_number,
+        mm.model_id as model_number,
         mm.machine_name, 
+        tb.date as date_of_service,
         tb.description,
         mt.service_name as reason,
         mm.model_plant,
@@ -16,7 +17,7 @@ def get_report_filter_data(status, reason, plants, lines, users, machines):
         pm.plant_name,
         lm.line_name,
         us.id as user_id,
-        us.username
+        us.username as assigned_to
         FROM task_board tb 
         LEFT JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
         LEFT JOIN model_master mm ON tb.asset_master_id = mm.id
