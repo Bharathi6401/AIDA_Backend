@@ -45,7 +45,7 @@ from maintenance.mobile_app.task_by_user import *
 from maintenance.mobile_app.all_user_logs import *
 from maintenance.mobile_app.user_task_summary import *
 from maintenance.mobile_app.inventory_app import *
-
+from maintenance.mobile_app.profile_image import *
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
@@ -175,4 +175,6 @@ urlpatterns = [
     path('total_machine_count', TotalMachineCountView.as_view(),name="total_machine_count"),
     path('user-task-summary', UserTaskSummary.as_view(),name="user_task_summary"),
 
+
+    path('profile_image', UserProfileImage.as_view(),name="profile_image"),
 ]
