@@ -82,7 +82,7 @@ class FilterUserView(APIView):
             usertype = extract_ids(filters.get("Type"))
             isactive = extract_ids(filters.get("Status"))
             department = extract_ids(filters.get("Department"))
-            username=extract_ids(filters.get("username"))
+            username=extract_ids(filters.get("User"))
 
             query = ("""
                 SELECT 
