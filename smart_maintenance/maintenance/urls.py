@@ -40,6 +40,7 @@ from .user_activity_log import *
 from .inventory import *
 from .report_filter import *
 from .asset_master_filter import *
+from .taskboard_filter import *
 from maintenance.mobile_app.machine_task import *
 from maintenance.mobile_app.task_by_user import *
 from maintenance.mobile_app.all_user_logs import *
@@ -63,7 +64,7 @@ urlpatterns = [
     path("usertype", userTypeDropDown.as_view(), name="user-type"),
     path("designation", DesignationByUserType.as_view(), name="designation"),
     path("getdesignation", designationDropDown.as_view(), name="getdesignation"),
-    path("emptype", employmentDropDown.as_view(), name="employment"),
+    path("emptype", employmentDropDown.as_view(), name="emptype"),
     path("plant", plantDropDown.as_view(), name="plant"),
     path("plant_location", plantLocationDropDown.as_view(), name="plant_location"),
     path("line", lineDropDown.as_view(), name="line"),
@@ -164,7 +165,7 @@ urlpatterns = [
     path("task_by_breakdown", LoginUserTasksBreakdown.as_view(), name="task_by_breakdown"),
     path("all-user-activity-log", AllUserActivityLogApi.as_view(), name="all_user_activity_log"),
     path("inventory-app", InvView.as_view(), name="inventory_app"),
-    
+    path("task_by_filter", TaskBoardFilterView.as_view(), name="task_by_filter"),
     
     path("completed_pending_task_count", LoginUserTaskSummaryCounts.as_view(), name="completed_task_count"),
   
