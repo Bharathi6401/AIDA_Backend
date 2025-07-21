@@ -140,7 +140,7 @@ class FilterUserView(APIView):
                 params.extend(department)
 
             if username:
-                query+=f"AND u.username IN ({','.join(['%s']* len(username))})"
+                query+=f"AND u.id IN ({','.join(['%s']* len(username))})"
                 params.extend(username)
 
             query += " ORDER BY u.updated_at DESC"
