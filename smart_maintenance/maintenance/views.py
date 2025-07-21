@@ -82,6 +82,7 @@ class FilterUserView(APIView):
             usertype = extract_ids(filters.get("Type"))
             isactive = extract_ids(filters.get("Status"))
             department = extract_ids(filters.get("Department"))
+            username=extract_ids(filters.get("username"))
 
             query = ("""
                 SELECT 
@@ -137,6 +138,10 @@ class FilterUserView(APIView):
             if department:
                 query += f" AND u.department IN ({','.join(['%s'] * len(department))})"
                 params.extend(department)
+
+            if username:
+                query+=f"AND u.username IN ({','.join(['%s']* len(username))})"
+                params.extend(username)
 
             query += " ORDER BY u.updated_at DESC"
 
