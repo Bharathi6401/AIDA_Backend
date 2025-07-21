@@ -23,8 +23,8 @@ class MachineUserShiftView(APIView):
             if machine_id not in machines:
                 machines[machine_id] = {
                     "id": record["id"],
-                    "machineid": record["machineid"],
-                    "machine": record["machine"],
+                    "model_id": record["model_id"],
+                    "machine_name": record["machine_name"],
                     "child": [],
                 }
 

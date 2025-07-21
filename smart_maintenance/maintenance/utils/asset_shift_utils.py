@@ -21,8 +21,8 @@ def get_machine_user_shift_data():
             """
             SELECT 
                 mm.id AS id,
-                mm.model_id AS machineid,
-                mm.machine_name AS machine,
+                mm.model_id,
+                mm.machine_name,
                 sm.id AS shiftid,
                 sm.shift_name AS shift,
                 um.id AS userid,
