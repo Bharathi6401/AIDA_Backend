@@ -51,7 +51,7 @@ class MachineFilter(APIView):
             query = ("""
                 SELECT 
                     mm.id, mm.model_id, mm.machine_name, mm.department,
-                    dm.department_name, mm.status, mm.model_plant, mm.model_line,
+                    dm.department_name, mm.status, mm.model_plant, mm.model_line,mm.oem, mm.oem_contact,
                     up.plant_name, li.line_name
                 FROM model_master mm
                 LEFT JOIN plant_mst up ON mm.model_plant = up.plant_id
