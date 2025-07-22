@@ -24,7 +24,7 @@ def get_all_tasks():
                 description,
                 tb.is_active,
                 is_scheduled,
-                mt.service_name AS maintanence_type,
+                mt.service_name AS reason,
                 mm.machine_name,
                 date as date_of_service,
                 tb.status
