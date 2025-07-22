@@ -14,6 +14,19 @@ class ReportFilterView(APIView):
             lines = data.get("Line", [])
             users = data.get("User", [])
             machines = data.get("Machine", [])
+            date_filters = data.get("date", [])
+
+
+            from_date = None
+            to_date = None
+
+            for date_filter in date_filters:
+                if date_filter.get("id") == "fromDate":
+                    from_date = datetime.strptime(date_filter.get("fromDate"), "%d/%m/%Y").date()
+                elif date_filter.get("id") == "toDate":
+                    to_date = datetime.strptime(date_filter.get("toDate"), "%d/%m/%Y").date()
+
+            
 
             status_ids = [s["id"] for s in status] if status else []
             reason_ids = [r["id"] for r in reasons] if reasons else []
@@ -22,7 +35,8 @@ class ReportFilterView(APIView):
             user_ids = [u["id"] for u in users] if users else []
             machine_ids = [m["id"] for m in machines] if machines else []
 
-            result = get_report_filter_data(status_ids, reason_ids, plant_ids, line_ids, user_ids, machine_ids)
+            result = get_report_filter_data(status_ids, reason_ids, plant_ids, line_ids, user_ids, machine_ids, from_date=from_date,
+                to_date=to_date)
             
             return JsonResponse(result, safe=False)
         except Exception as e:

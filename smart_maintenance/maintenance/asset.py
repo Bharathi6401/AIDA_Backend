@@ -66,6 +66,7 @@ class ModelMasterUploadView(APIView):
                 destination.write(chunk)
 
         return {
+            
             "filename": file.name,
             "filetype": file.content_type,
             "filepath": f"{date_folder}/{str(asset_id)}/{name}/{filename}",

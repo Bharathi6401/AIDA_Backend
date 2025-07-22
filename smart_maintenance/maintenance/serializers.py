@@ -1,7 +1,15 @@
 from rest_framework import serializers
-from .models import DashboardData
+from .models import *
 
-class DashboardDataSerializer(serializers.ModelSerializer):
+# class DashboardDataSerializer(serializers.ModelSerializer):
+#     class Meta:
+#         model = DashboardData
+#         fields = '__all__'
+
+
+
+
+class CommonMstSerializer(serializers.ModelSerializer):
     class Meta:
-        model = DashboardData
+        model = CommonMst
         fields = '__all__'

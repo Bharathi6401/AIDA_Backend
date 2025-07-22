@@ -22,11 +22,16 @@ class UserCreateView(APIView):
         try:
             data = json.loads(request.body.decode("utf-8"))
         except json.JSONDecodeError:
+            logger.error("Invalid JSON format in request body", exc_info=True)
             return JsonResponse({"error": "Invalid JSON format"}, status=400)
 
         # Get current user from headers
         user_id = request.META.get("HTTP_X_USER_ID")
         username = request.META.get("HTTP_X_USERNAME")
+
+        if not user_id or not username:
+            logger.warning("Missing authentication headers: HTTP_X_USER_ID or HTTP_X_USERNAME")
+            return JsonResponse({"error": "Missing required authentication headers."}, status=401)
 
         logger.info(f"User {user_id} ({username}) is performing user upsert")
 
@@ -34,6 +39,7 @@ class UserCreateView(APIView):
         plant = data.get("plant")
 
         if not line or not plant:
+            logger.warning(f"Missing 'line' or 'plant' in request payload by user {user_id}")
             return JsonResponse(
                 {"error": "Both line and plant must be provided."},
                 status=400
@@ -46,6 +52,7 @@ class UserCreateView(APIView):
                     WHERE line_id = %s AND plant = %s
                 """, [line, plant])
                 if not cursor.fetchone():
+                    logger.info(f"Validation failed: Line {line} does not belong to Plant {plant}")
                     return JsonResponse(
                         {"error": "Selected line does not belong to the selected plant."},
                         status=400
@@ -155,3 +162,93 @@ class FilterUserView(APIView):
 
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
+        
+
+
+from .models import *
+from .serializers import *
+from datetime import timedelta, date
+from django.utils import timezone
+import calendar
+
+
+class CommonMstListView(APIView):
+    def get(self, request):
+        records = CommonMst.objects.all()
+        serializer = CommonMstSerializer(records, many=True)
+        return JsonResponse({"data":serializer.data})
+
+
+
+# maintenance dashboard
+class MaintenanceDashboard(APIView):
+    def get(self, request):
+        try:
+            date = request.query_params.get('date')
+
+            total_users = UsersMst.objects.filter(isactive=True).count()
+            total_machines = ModelMaster.objects.all().count()
+            breakdown_machines = TaskBoard.objects.filter(maintanence_type__service_name='Breakdown', is_active=True).count()
+            regular_maintenance_machines = TaskBoard.objects.filter(maintanence_type__service_name='Regular Maintenance', is_active=True).count()
+            
+            
+            today = timezone.now().date()
+            current_month_start = today.replace(day=1)
+            last_day = calendar.monthrange(today.year, today.month)[1]
+            current_month_end = today.replace(day=last_day)
+            print(today,'today')
+            print(current_month_start,'current_month_start')
+            print(last_day,'last_day')
+            print(current_month_end,'current_month_end')
+
+            weekly_data = []
+            week_start = current_month_start
+            week_number = 1
+
+            while week_start <= current_month_end:
+                week_end = week_start + timedelta(days=6)
+                if week_end > current_month_end:
+                    week_end = current_month_end
+
+                weekly_breakdowns = TaskBoard.objects.filter(
+                    maintanence_type__service_name='Breakdown',
+                    date__range=[week_start, week_end],
+                    is_active=True
+                ).count()
+
+                weekly_regular_maintenance = TaskBoard.objects.filter(
+                    maintanence_type__service_name='Regular Maintenance',
+                    date__range=[week_start, week_end],
+                    is_active=True
+                ).count()
+
+                weekly_data.append({
+                    "week_number": week_number,
+                    "week_start": week_start,
+                    "week_end": week_end,
+                    "breakdown_machines": weekly_breakdowns,
+                    "regular_maintenance_machines": weekly_regular_maintenance
+                })
+                week_number += 1
+                week_start = week_end + timedelta(days=1)
+            
+            
+            if date:
+                pass
+            
+
+
+            data = {
+                "total_users": total_users,
+                "total_machines": total_machines,
+                "breakdown_machines": breakdown_machines,
+                "regular_maintenance_machines": regular_maintenance_machines,
+                "weekly_maintenance_report": weekly_data,
+            }
+            return JsonResponse(data, status=200)
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=500)
+
+
+
+

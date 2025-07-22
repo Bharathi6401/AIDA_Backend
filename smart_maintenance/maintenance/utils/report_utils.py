@@ -2,7 +2,7 @@ from django.db import connection
 from datetime import datetime
 
 
-def get_report_filter_data(status, reason, plants, lines, users, machines):
+def get_report_filter_data(status, reason, plants, lines, users, machines, from_date=None, to_date=None):
     query = """
         SELECT 
         tb.status,
@@ -83,6 +83,10 @@ def get_report_filter_data(status, reason, plants, lines, users, machines):
             placeholders = ','.join(['%s'] * len(machines))
             query += f" AND tb.asset_master_id IN ({placeholders})"
             params.extend(machines)
+            
+    if from_date and to_date:
+        query += " AND tb.date BETWEEN %s AND %s"
+        params.extend([from_date, to_date])
 
     with connection.cursor() as cursor:
         cursor.execute(query, params)

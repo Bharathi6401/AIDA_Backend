@@ -178,4 +178,9 @@ urlpatterns = [
 
 
     path('profile_image', ProfileImageGetApi.as_view(),name="profile_image"),
+
+
+
+    path('sample', CommonMstListView.as_view(), name="sample"),
+    path('maintenance-dashboard', MaintenanceDashboard.as_view(), name="maintenance_dashboard")
 ]
