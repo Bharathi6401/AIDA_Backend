@@ -24,7 +24,6 @@ class RegisterUser(APIView):
                 "gender",
                 "state",
                 "address",
-                "employee_id",
                 "employment_type",
                 "plant",
                 "plant_location",

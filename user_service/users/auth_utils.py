@@ -11,6 +11,25 @@ import logging
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
 
+def generate_employee_id(cursor):
+    cursor.execute("""
+        SELECT employee_id FROM users_mst
+        WHERE employee_id ~ '^E[0-9]{4}$'
+        ORDER BY employee_id DESC
+        LIMIT 1
+    """)
+    row = cursor.fetchone()
+
+    if row:
+        last_id = row[0]  # Example: 'E0099'
+        numeric_part = int(last_id[1:])
+        new_numeric = numeric_part + 1
+    else:
+        new_numeric = 1
+
+    return f"E{new_numeric:04d}"  # Always keeps it 4 digits: E0001, E0010, E0100 etc.
+
+
 
 def dictfetchone(cursor):
     row = cursor.fetchone()
@@ -143,6 +162,8 @@ def find_URL_by_user(user_id):
 
         if not userData:
             return None
+        
+        usertype=userData.get("usertype")
 
         cursor.execute(
             """
@@ -156,7 +177,7 @@ def find_URL_by_user(user_id):
         )
         baseURL = dictfetchall(cursor)
 
-        moduleList = get_modules_with_urls(user_id)
+        moduleList = get_modules_with_urls(user_id,usertype)
 
         if baseURL:
             return userData, baseURL, moduleList
@@ -164,7 +185,7 @@ def find_URL_by_user(user_id):
             return None
 
 
-def get_modules_with_urls(user_id):
+def get_modules_with_urls(user_id,usertype):
     with connection.cursor() as cursor:
         cursor.execute(
             """
@@ -195,9 +216,11 @@ def get_modules_with_urls(user_id):
                 AND ua.user_id = %s 
                 AND ua.read = true
                 AND b.base_url != '/account-setting'
-            ) u ON true;
+            ) u ON true
+            WHERE m.is_active = true
+              AND (%s = 1 OR m.module_name != 'Settings')
             """,
-            [user_id],
+            [user_id, usertype],
         )
         row = cursor.fetchone()
     return row[0]
@@ -219,6 +242,8 @@ def insert_new_user(cursor, data):
     hashedPassword = hash_password("User@123")
     departId = 1
     logger.info(hashedPassword)
+    employee_id = generate_employee_id(cursor)
+    
     cursor.execute(
         """
     INSERT INTO users_mst (
@@ -237,7 +262,7 @@ def insert_new_user(cursor, data):
             data.get("designation"),
             data.get("state"),
             data.get("address"),
-            data.get("employee_id"),
+            employee_id,
             data.get("employment_type"),
             data.get("plant"),
             data.get("plant_location"),

@@ -2,6 +2,8 @@ from django.db import connection
 from django.contrib.auth.hashers import make_password
 from django.utils import timezone
 
+import re
+
 import logging
 
 logger = logging.getLogger(__name__)
@@ -14,6 +16,25 @@ def dictfetchall(cursor):
 
 def hash_password(password: str) -> str:
     return make_password(password)
+
+
+
+
+def generate_employee_id(cursor):
+    cursor.execute("SELECT employee_id FROM users_mst WHERE employee_id IS NOT NULL")
+    rows = cursor.fetchall()
+
+    max_number = 0
+    for row in rows:
+        emp_id = row[0]
+        match = re.match(r"E(\d+)", emp_id)
+        if match:
+            num = int(match.group(1))
+            max_number = max(max_number, num)
+
+    new_number = max_number + 1
+    return f"E{new_number:04d}" 
+
 
 
 def fetch_all_users():
@@ -87,7 +108,6 @@ def upsert_user(data, user_id=None, current_user=None):
                     email = %s,
                     contact = %s,
                     line = %s,
-                    employee_id = %s,
                     plant = %s,
                     password = %s,
                     department = %s
@@ -97,7 +117,7 @@ def upsert_user(data, user_id=None, current_user=None):
                 data["usertype"], data["designation"], data["state"],
                 data["address"], data["employment_type"], data["plant_location"],
                 data["email"], data["contact"], data["line"],
-                data["employee_id"], data["plant"], password,
+                 data["plant"], password,
                 data["department"], user_id
             ])
 
@@ -105,6 +125,8 @@ def upsert_user(data, user_id=None, current_user=None):
 
 
         else:
+            employee_id = generate_employee_id(cursor)  
+
             cursor.execute("""
                 INSERT INTO users_mst (
                     username, gender, isactive, usertype, designation, state, address,
@@ -117,7 +139,7 @@ def upsert_user(data, user_id=None, current_user=None):
                 data["usertype"], data["designation"], data["state"],
                 data["address"], data["employment_type"], data["plant_location"],
                 data["email"], data["contact"], data["line"],
-                data["employee_id"], data["plant"], password,
+                employee_id, data["plant"], password,
                 data["department"]
             ])
             new_user_id = cursor.fetchone()[0]
