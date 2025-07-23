@@ -3,6 +3,7 @@ from django.utils import timezone
 from django.utils.timezone import now
 
 
+
 def get_asset_master_id(machine_id):
     with connection.cursor() as cursor:
         cursor.execute("SELECT id FROM model_master WHERE id = %s", [machine_id])
@@ -111,14 +112,14 @@ def get_task_status(task_id):
         return cursor.fetchone()
 
 
-from django.utils.timezone import now
+
 
 def update_task_status(task_id, new_status):
     with connection.cursor() as cursor:
         if new_status == 1:
             cursor.execute("""
                 UPDATE task_board 
-                SET status = %s, approved_at = %s 
+                SET status = %s, started_at = %s 
                 WHERE task_id = %s
             """, [new_status, now(), task_id])
         elif new_status == 2:
