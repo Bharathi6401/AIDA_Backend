@@ -3,6 +3,8 @@ from django.http import JsonResponse
 from maintenance.utils.user_util  import  *
 import json
 import logging
+from django.db.models import Sum, F, ExpressionWrapper, DurationField, Avg
+
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
@@ -171,6 +173,8 @@ from datetime import timedelta, date
 from django.utils import timezone
 import calendar
 from django.db.models import Q
+from django.db.models.functions import TruncMonth
+import datetime
 
 
 
@@ -183,26 +187,40 @@ class CommonMstListView(APIView):
 
 
 # maintenance dashboard
+
 class MaintenanceDashboard(APIView):
+
+    @staticmethod
+    def format_duration(td):
+        """Convert timedelta to HH:MM:SS format."""
+        if isinstance(td, timedelta):
+            total_seconds = int(td.total_seconds())
+            hours = total_seconds // 3600
+            minutes = (total_seconds % 3600) // 60
+            seconds = total_seconds % 60
+            return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+        return "00:00:00"
+
     def get(self, request):
         try:
-            date = request.query_params.get('date')
 
             total_users = UsersMst.objects.filter(isactive=True).count()
             total_machines = ModelMaster.objects.all().count()
-            breakdown_machines = TaskBoard.objects.filter(Q(maintanence_type__service_name__iexact='breakdown'), is_active=True).count()
-            regular_maintenance_machines = TaskBoard.objects.filter(Q(maintanence_type__service_name__iexact='regular maintenance'), is_active=True).count()
-            
-            
+            breakdown_machines = TaskBoard.objects.filter(
+                Q(maintanence_type__service_name__iexact='breakdown'),
+                is_active=True
+            ).count()
+            regular_maintenance_machines = TaskBoard.objects.filter(
+                Q(maintanence_type__service_name__iexact='regular maintenance'),
+                is_active=True
+            ).count()
+
             today = timezone.now().date()
             current_month_start = today.replace(day=1)
             last_day = calendar.monthrange(today.year, today.month)[1]
             current_month_end = today.replace(day=last_day)
-            print(today,'today')
-            print(current_month_start,'current_month_start')
-            print(last_day,'last_day')
-            print(current_month_end,'current_month_end')
 
+            # weekly data
             weekly_data = []
             week_start = current_month_start
             week_number = 1
@@ -213,13 +231,13 @@ class MaintenanceDashboard(APIView):
                     week_end = current_month_end
 
                 weekly_breakdowns = TaskBoard.objects.filter(
-                    maintanence_type__service_name='Breakdown',
+                    maintanence_type__service_name__iexact='breakdown',
                     date__range=[week_start, week_end],
                     is_active=True
                 ).count()
 
                 weekly_regular_maintenance = TaskBoard.objects.filter(
-                    maintanence_type__service_name='Regular Maintenance',
+                    maintanence_type__service_name__iexact='regular maintenance',
                     date__range=[week_start, week_end],
                     is_active=True
                 ).count()
@@ -229,15 +247,76 @@ class MaintenanceDashboard(APIView):
                     "week_start": week_start,
                     "week_end": week_end,
                     "breakdown_machines": weekly_breakdowns,
-                    "regular_maintenance_machines": weekly_regular_maintenance
+                    "regular_maintenance_machines": weekly_regular_maintenance,
                 })
                 week_number += 1
                 week_start = week_end + timedelta(days=1)
-            
-            
-            if date:
-                pass
-            
+
+            # top 3 machines
+            top_3_machines_raw = (
+                TaskBoard.objects
+                .filter(
+                    maintanence_type__service_name__iexact="breakdown",
+                    started_at__isnull=False,
+                    completed_at__isnull=False
+                )
+                .annotate(
+                    duration=ExpressionWrapper(
+                        F("completed_at") - F("started_at"),
+                        output_field=DurationField()
+                    )
+                )
+                .values("asset_master__model_id", "asset_master__machine_name")
+                .annotate(total_breakdown=Sum("duration"))
+                .order_by("total_breakdown")[:3]
+            )
+
+            top_3_machines = []
+            for machine in top_3_machines_raw:
+                top_3_machines.append({
+                    "asset_master__model_id": machine["asset_master__model_id"],
+                    "asset_master__machine_name": machine["asset_master__machine_name"],
+                    "total_breakdown": self.format_duration(machine["total_breakdown"])
+                })
+
+            # mttr (reasult = completed_at - started_at , result/total_machine)
+            year = today.year
+            def get_mttr_map(service_name):
+                qs = (
+                    TaskBoard.objects.filter(
+                        maintanence_type__service_name__iexact=service_name,
+                        started_at__isnull=False,
+                        completed_at__isnull=False,
+                        completed_at__year=year
+                    )
+                    .annotate(
+                        month=TruncMonth('completed_at'),
+                        repair_duration=ExpressionWrapper(
+                            F('completed_at') - F('started_at'),
+                            output_field=DurationField()
+                        )
+                    )
+                    .values('month')
+                    .annotate(mttr=Avg('repair_duration'))
+                    .order_by('month')
+                )
+                return {
+                    item['month'].month: self.format_duration(item['mttr'])
+                    for item in qs
+                }
+
+            breakdown_mttr_map = get_mttr_map('breakdown')
+            regular_mttr_map = get_mttr_map('regular maintenance')
+
+            mttr_result = []
+            for m in range(1, 13):
+                month_name = datetime.date(year, m, 1).strftime('%B %Y')
+                mttr_result.append({
+                    "month": month_name,
+                    "breakdown_mttr": breakdown_mttr_map.get(m, "00:00:00"),
+                    "regular_maintenance_mttr": regular_mttr_map.get(m, "00:00:00"),
+                })
+
 
 
             data = {
@@ -246,11 +325,54 @@ class MaintenanceDashboard(APIView):
                 "total_breakdown_machines": breakdown_machines,
                 "total_regular_maintenance_machines": regular_maintenance_machines,
                 "weekly_maintenance_report": weekly_data,
+                "top_3_machines_least_breakdown_time": top_3_machines,
+                "mttr_value": mttr_result,
             }
+
             return JsonResponse(data, status=200)
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
 
+import random
+from datetime import timedelta
+from django.utils.timezone import now
+def create_dummy_breakdown_tasks(request):
+    try:
+        asset_ids = [171, 162, 172, 174, 177]
+        user_ids = [83, 93, 92, 90]
+        maint_type = MaintanenceTypeMst.objects.get(service_id=1)  
 
+        created_by = UsersMst.objects.get(id=83)  
 
+        for _ in range(50):
+            asset = ModelMaster.objects.get(id=random.choice(asset_ids))
+            user = UsersMst.objects.get(id=random.choice(user_ids))
+            status = random.choice([0, 1, 2])
+
+            task = TaskBoard(
+                asset_master=asset,
+                assigned_to=user,
+                maintanence_type=maint_type,
+                status=status,
+                is_active=True,
+                is_scheduled=False,
+                created_by=created_by,
+                date=now().date(),
+                description="Dummy breakdown task",
+                created_at=now(),
+                updated_at=now()
+            )
+
+            if status in [1, 2]:
+                task.started_at = now() - timedelta(hours=random.randint(1, 8))
+
+            if status == 2:
+                task.completed_at = task.started_at + timedelta(hours=random.randint(1, 4))
+
+            task.save()
+
+        return JsonResponse({"message": "50 dummy breakdown tasks created successfully."}, status=201)
+    
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
 

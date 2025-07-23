@@ -235,6 +235,7 @@ class TaskBoard(models.Model):
     date = models.DateField(null=True, blank=True)
     status = models.IntegerField(default=0)
     approved_at = models.DateTimeField(null=True, blank=True)
+    started_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(UsersMst, on_delete=models.CASCADE, related_name='task_created_by', db_column='created_by')
     image = models.ForeignKey('TaskImgFile', on_delete=models.CASCADE, db_column='image', null=True, blank=True)
