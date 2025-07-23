@@ -170,6 +170,8 @@ from .serializers import *
 from datetime import timedelta, date
 from django.utils import timezone
 import calendar
+from django.db.models import Q
+
 
 
 class CommonMstListView(APIView):
@@ -188,8 +190,8 @@ class MaintenanceDashboard(APIView):
 
             total_users = UsersMst.objects.filter(isactive=True).count()
             total_machines = ModelMaster.objects.all().count()
-            breakdown_machines = TaskBoard.objects.filter(maintanence_type__service_name='Breakdown', is_active=True).count()
-            regular_maintenance_machines = TaskBoard.objects.filter(maintanence_type__service_name='Regular Maintenance', is_active=True).count()
+            breakdown_machines = TaskBoard.objects.filter(Q(maintanence_type__service_name__iexact='breakdown'), is_active=True).count()
+            regular_maintenance_machines = TaskBoard.objects.filter(Q(maintanence_type__service_name__iexact='regular maintenance'), is_active=True).count()
             
             
             today = timezone.now().date()
@@ -239,10 +241,10 @@ class MaintenanceDashboard(APIView):
 
 
             data = {
-                "total_users": total_users,
+                "total_employees": total_users,
                 "total_machines": total_machines,
-                "breakdown_machines": breakdown_machines,
-                "regular_maintenance_machines": regular_maintenance_machines,
+                "total_breakdown_machines": breakdown_machines,
+                "total_regular_maintenance_machines": regular_maintenance_machines,
                 "weekly_maintenance_report": weekly_data,
             }
             return JsonResponse(data, status=200)
