@@ -5,9 +5,19 @@ import json
 import logging
 from django.db.models import Sum, F, ExpressionWrapper, DurationField, Avg
 from maintenance.utils.maintenance_dashboard_utils import  *
+from .models import *
+from .serializers import *
+from datetime import timedelta, date
+from django.utils import timezone
+import calendar
+from django.db.models import Q
+from django.db.models.functions import TruncMonth
+import datetime
+
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
+
 
 
 class UserListView(APIView):
@@ -16,6 +26,7 @@ class UserListView(APIView):
             users = fetch_all_users()
             return JsonResponse(users, safe=False, status=200)
         except Exception as e:
+            logger.error(f"Error in UserListView API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
 
 
@@ -34,8 +45,6 @@ class UserCreateView(APIView):
         if not user_id or not username:
             logger.warning("Missing authentication headers: HTTP_X_USER_ID or HTTP_X_USERNAME")
             return JsonResponse({"error": "Missing required authentication headers."}, status=401)
-
-        logger.info(f"User {user_id} ({username}) is performing user upsert")
 
         line = data.get("line")
         plant = data.get("plant")
@@ -66,6 +75,7 @@ class UserCreateView(APIView):
             return JsonResponse(response, status=status_code)
 
         except Exception as e:
+            logger.error(f"Error in UserCreateView API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
 
 
@@ -163,34 +173,12 @@ class FilterUserView(APIView):
             return JsonResponse(result, safe=False, status=200)
 
         except Exception as e:
+            logger.error(f"Error in FilterUserView API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
         
 
-
-from .models import *
-from .serializers import *
-from datetime import timedelta, date
-from django.utils import timezone
-import calendar
-from django.db.models import Q
-from django.db.models.functions import TruncMonth
-import datetime
-
-
-
-class CommonMstListView(APIView):
-    def get(self, request):
-        records = CommonMst.objects.all()
-        serializer = CommonMstSerializer(records, many=True)
-        return JsonResponse({"data":serializer.data})
-
-
-
-
-
 # maintenance dashboard
 class MaintenanceDashboard(APIView):
-
     def get(self, request):
         try:
             total_users = UsersMst.objects.filter(isactive=True).count()
@@ -308,47 +296,3 @@ class MaintenanceDashboard(APIView):
         except Exception as e:
             logger.error(f"Error in MaintenanceDashboard API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
-
-import random
-from datetime import timedelta
-from django.utils.timezone import now
-def create_dummy_breakdown_tasks(request):
-    try:
-        asset_ids = [171, 162, 172, 174, 177]
-        user_ids = [83, 93, 92, 90]
-        maint_type = MaintanenceTypeMst.objects.get(service_id=1)  
-
-        created_by = UsersMst.objects.get(id=83)  
-
-        for _ in range(50):
-            asset = ModelMaster.objects.get(id=random.choice(asset_ids))
-            user = UsersMst.objects.get(id=random.choice(user_ids))
-            status = random.choice([0, 1, 2])
-
-            task = TaskBoard(
-                asset_master=asset,
-                assigned_to=user,
-                maintanence_type=maint_type,
-                status=status,
-                is_active=True,
-                is_scheduled=False,
-                created_by=created_by,
-                date=now().date(),
-                description="Dummy breakdown task",
-                created_at=now(),
-                updated_at=now()
-            )
-
-            if status in [1, 2]:
-                task.started_at = now() - timedelta(hours=random.randint(1, 8))
-
-            if status == 2:
-                task.completed_at = task.started_at + timedelta(hours=random.randint(1, 4))
-
-            task.save()
-
-        return JsonResponse({"message": "50 dummy breakdown tasks created successfully."}, status=201)
-    
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
-

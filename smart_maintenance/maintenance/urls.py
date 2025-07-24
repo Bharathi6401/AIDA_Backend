@@ -181,7 +181,5 @@ urlpatterns = [
 
 
 
-    path('sample', CommonMstListView.as_view(), name="sample"),
     path('maintenance-dashboard', MaintenanceDashboard.as_view(), name="maintenance_dashboard"),
-    path('create-dummy-breakdowns/', create_dummy_breakdown_tasks),
 ]
