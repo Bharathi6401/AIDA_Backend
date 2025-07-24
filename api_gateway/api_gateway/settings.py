@@ -100,6 +100,7 @@ MICROSERVICES = {
     "smart_maintenance": os.getenv(
         "SMART_MAINTENANCE_URL", "http://smart_maintenance:8000"
     ),
+    "UTILITY_SERVICE": os.getenv("UTILITY_SERVICE_URL", "http://ems:8000"),
 }
 
 LOGGING = {
