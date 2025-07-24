@@ -32,6 +32,7 @@ class RegisterUser(APIView):
                 "line",
             ]
             if not all(field in data for field in required_fields):
+                logger.warning("Missing required fields in request data")
                 return Response(
                     {"error": "Missing required fields"},
                     status=status.HTTP_400_BAD_REQUEST,
@@ -44,11 +45,13 @@ class RegisterUser(APIView):
                 if existing_user:
                     _, existing_email, existing_emp_id = existing_user
                     if existing_email == data.get("email"):
+                        logger.warning("Email already exists: %s", data.get("email"))
                         return Response(
                             {"error": "Email already exists"},
                             status=status.HTTP_409_CONFLICT,
                         )
                     if existing_emp_id == data.get("employee_id"):
+                        logger.warning("Employee ID already exists: %s", data.get("employee_id"))
                         return Response(
                             {"error": "Employee ID already exists"},
                             status=status.HTTP_409_CONFLICT,
@@ -68,6 +71,7 @@ class RegisterUser(APIView):
             )
 
         except Exception as e:
+            logger.error("Error in RegisterUser API: %s", str(e), exc_info=True)
             return Response(
                 {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
@@ -81,6 +85,7 @@ class LoginUser(APIView):
             password = data.get("password")
 
             if not email_or_id or not password:
+                logger.warning("Login failed: Missing email_or_id or password")
                 return Response(
                     {"error": "Email/Employee ID and Password Required"},
                     status=status.HTTP_400_BAD_REQUEST,
@@ -88,6 +93,7 @@ class LoginUser(APIView):
             
             result = get_user_by_credentials(email_or_id, password)
             if not result:
+                logger.warning(f"Login failed: Invalid credentials for {email_or_id}")
                 return Response(
                     {"error": "Invalid credentials"},
                     status=status.HTTP_401_UNAUTHORIZED,
@@ -96,12 +102,14 @@ class LoginUser(APIView):
             user_id, hashed_password, isactive, usertype, username = result
 
             if not isactive:
+                logger.warning(f"Login failed: Inactive user {username}")
                 return Response(
                     {"error": "User not active"},
                     status=status.HTTP_403_FORBIDDEN,
                 )
             
             if usertype == 3:
+                logger.warning(f"Login blocked: User {username} with usertype=3")
                 return Response(
                     {"error": "Login not allowed for this user type"},
                     status=status.HTTP_403_FORBIDDEN,
@@ -115,6 +123,7 @@ class LoginUser(APIView):
             userData, baseURL, moduleList = find_URL_by_user(user_id)
 
             if not userData or not baseURL or not moduleList:
+                logger.error(f"Login failed: Incomplete user data for {username}")
                 return Response(
                     {"error": "User data not found"},
                     status=status.HTTP_404_NOT_FOUND,
@@ -122,6 +131,7 @@ class LoginUser(APIView):
 
             token_backed_up = get_backup_refreshToken(user_id, str(refresh))
             if not token_backed_up:
+                logger.error(f"Login failed: Token backup failed for {username}")
                 return Response(
                     {"error": "Failed to save refresh token"},
                     status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -149,6 +159,7 @@ class LoginUser(APIView):
             )
 
         except Exception as e:
+            logger.error(f"Error in LoginUser API: {str(e)}", exc_info=True)
             return Response(
                 {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
@@ -161,6 +172,7 @@ class RefreshTokenGenerate(APIView):
             refresh_token = data.get("refreshToken")
 
             if not refresh_token:
+                logger.warning("Refresh token not provided in the request.")
                 return Response(
                     {"error": "Refresh Token required."},
                     status=status.HTTP_400_BAD_REQUEST,
@@ -168,6 +180,7 @@ class RefreshTokenGenerate(APIView):
 
             result = find_by_token(refresh_token)
             if not result:
+                logger.warning("Invalid or expired refresh token: %s", refresh_token)
                 return Response(
                     {"error": "Refresh Token not found."},
                     status=status.HTTP_401_UNAUTHORIZED,
@@ -192,6 +205,7 @@ class RefreshTokenGenerate(APIView):
             )
 
         except Exception as e:
+            logger.error("Error in RefreshTokenGenerate API: %s", str(e), exc_info=True)
             return Response(
                 {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
@@ -204,7 +218,16 @@ class LocationList(APIView):
             location_id = data.get("locationID")
 
             result = find_location_by_id(location_id)
+
+            if not location_id:
+                logger.warning("locationID not provided in POST request.")
+                return Response(
+                    {"error": "locationID is required."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            
             if not result:
+                logger.warning("Location ID not found: %s", location_id)
                 return Response(
                     {"error": "Location id not found."},
                     status=status.HTTP_404_NOT_FOUND,
@@ -215,6 +238,7 @@ class LocationList(APIView):
             )
 
         except Exception as e:
+            logger.error("Error in LocationList POST: %s", str(e), exc_info=True)
             return Response(
                 {"error": str(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -224,6 +248,7 @@ class LocationList(APIView):
         try:
             result = get_location_list()
             if not result:
+                logger.warning("Location list not found.")
                 return Response(
                     {"error": "Location list not found."},
                     status=status.HTTP_404_NOT_FOUND,
@@ -234,6 +259,7 @@ class LocationList(APIView):
             )
 
         except Exception as e:
+            logger.error("Error in LocationList GET: %s", str(e), exc_info=True)
             return Response(
                 {"error": str(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
