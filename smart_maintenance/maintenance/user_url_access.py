@@ -35,8 +35,11 @@ class UserURLAccessView(APIView):
 
             log_msg = f"{performed_by} updated URL access for {target_username}"
             user_log_activity(performed_by_id, log_msg)
+            user_type_id, user_type_name = get_user_type_info(user_id)
 
-            return JsonResponse({"user_id": user_id, "access": access_response}, status=200)
+
+            return JsonResponse({"user_id": user_id, "user_type_id": user_type_id,
+                "user_type_name": user_type_name,"access": access_response}, status=200)
 
         except Exception as e:
             return JsonResponse({"status": "error", "message": str(e)}, status=500)
