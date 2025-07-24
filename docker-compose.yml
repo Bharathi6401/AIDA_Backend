@@ -11,6 +11,7 @@ services:
     volumes:
       - ./user_service:/app
       - ~/AIDA_Documents/uploads:/home/uploads
+      - ~/AIDA_Documents/logs/user_service:/app_logs/user_service
     working_dir: /app
     command: python manage.py runserver 0.0.0.0:8000
     ports:
@@ -28,6 +29,7 @@ services:
     volumes:
       - ./smart_maintenance:/app
       - ~/AIDA_Documents/uploads:/home/uploads
+      - ~/AIDA_Documents/logs/smart_maintenance:/app_logs/smart_maintenance
     working_dir: /app
     command: python manage.py runserver 0.0.0.0:8000
     ports:
@@ -44,6 +46,7 @@ services:
     build: ./api_gateway
     volumes:
       - ./api_gateway:/app
+      - ~/AIDA_Documents/logs/api_gateway:/app_logs/api_gateway 
     working_dir: /app
     command: python manage.py runserver 0.0.0.0:8000
     ports:
@@ -52,6 +55,24 @@ services:
       - .env
     depends_on:
       - user-service
+    restart: always
+  
+  utility:
+    build: ./utility
+    volumes:
+      - ./utility:/app
+      - ~/AIDA_Documents/uploads:/home/uploads
+      - ~/AIDA_Documents/logs/utility:/logs/utility
+    working_dir: /app
+    command: python manage.py runserver 0.0.0.0:8000
+    ports:
+      - "8003:8000"
+    env_file:
+      - .env
+    expose:
+      - "8000"
+    depends_on:
+      - redis
     restart: always
 
   celery:

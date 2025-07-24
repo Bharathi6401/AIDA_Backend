@@ -1,5 +1,12 @@
 import os
 from pathlib import Path
+import logging
+import logging.handlers
+import time
+import pytz
+from datetime import datetime
+import os
+
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.getenv("DJANGO_MEDIA_ROOT", "/home/uploads")
@@ -100,20 +107,55 @@ MICROSERVICES = {
     "smart_maintenance": os.getenv(
         "SMART_MAINTENANCE_URL", "http://smart_maintenance:8000"
     ),
+    "UTILITY_SERVICE": os.getenv("UTILITY_SERVICE_URL", "http://ems:8000"),
 }
 
+# logging configuration
+PROJECT_NAME = 'api_gateway'  
+ROOT_LOG_DIR = f'/app_logs/{PROJECT_NAME}'  
+
+os.makedirs(ROOT_LOG_DIR, exist_ok=True) 
+
+LOG_FILENAME = os.path.join(ROOT_LOG_DIR, f"{PROJECT_NAME}.log")
+
+class ISTFormatter(logging.Formatter):
+    """Custom formatter that converts timestamps to IST"""
+    converter = lambda *args: datetime.now(pytz.timezone('Asia/Kolkata')).timetuple()
+    
+    def formatTime(self, record, datefmt=None):
+        ct = self.converter(record.created)
+        if datefmt:
+            return time.strftime(datefmt, ct)
+        return time.strftime("%Y-%m-%d %H:%M:%S", ct)
+    
 LOGGING = {
-    "version": 1,
-    "disable_existing_loggers": False,
-    "handlers": {
-        "console": {
-            "class": "logging.StreamHandler",
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {
+        'daily_file': {
+            'level': 'DEBUG',
+            'class': 'logging.handlers.TimedRotatingFileHandler',
+            'filename': os.path.join(ROOT_LOG_DIR, f'{PROJECT_NAME}.log'),
+            'when': 'midnight',
+            'interval': 1,
+            'backupCount': 10000,  
+            'formatter': 'ist_verbose',
+            'encoding': 'utf-8',
+            'utc': False, 
         },
     },
-    "loggers": {
-        "": {
-            "handlers": ["console"],
-            "level": "DEBUG",
+    'formatters': {
+        'ist_verbose': {
+            '()': ISTFormatter,
+            'format': '[{asctime}] {levelname} {name} - {message}',
+            'style': '{',
+            'datefmt': '%Y-%m-%d %H:%M:%S %Z', 
         },
+    },
+    'root': {
+        'handlers': ['daily_file'],
+        'level': 'DEBUG',
     },
 }
+
+

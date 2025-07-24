@@ -6,10 +6,20 @@ import logging
 from django.db.models import Sum, F, ExpressionWrapper, DurationField, Avg
 import os
 from django.http import FileResponse
+from maintenance.utils.maintenance_dashboard_utils import  *
+from .models import *
+from .serializers import *
+from datetime import timedelta, date
+from django.utils import timezone
+import calendar
+from django.db.models import Q
+from django.db.models.functions import TruncMonth
+import datetime
 
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
+
 
 
 class UserListView(APIView):
@@ -18,6 +28,7 @@ class UserListView(APIView):
             users = fetch_all_users()
             return JsonResponse(users, safe=False, status=200)
         except Exception as e:
+            logger.error(f"Error in UserListView API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
 
 
@@ -165,47 +176,14 @@ class FilterUserView(APIView):
             return JsonResponse(result, safe=False, status=200)
 
         except Exception as e:
+            logger.error(f"Error in FilterUserView API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
         
 
-
-from .models import *
-from .serializers import *
-from datetime import timedelta, date
-from django.utils import timezone
-import calendar
-from django.db.models import Q
-from django.db.models.functions import TruncMonth
-import datetime
-
-
-
-class CommonMstListView(APIView):
-    def get(self, request):
-        records = CommonMst.objects.all()
-        serializer = CommonMstSerializer(records, many=True)
-        return JsonResponse({"data":serializer.data})
-
-
-
 # maintenance dashboard
-
 class MaintenanceDashboard(APIView):
-
-    @staticmethod
-    def format_duration(td):
-        """Convert timedelta to HH:MM:SS format."""
-        if isinstance(td, timedelta):
-            total_seconds = int(td.total_seconds())
-            hours = total_seconds // 3600
-            minutes = (total_seconds % 3600) // 60
-            seconds = total_seconds % 60
-            return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
-        return "00:00:00"
-
     def get(self, request):
         try:
-
             total_users = UsersMst.objects.filter(isactive=True).count()
             total_machines = ModelMaster.objects.all().count()
             breakdown_machines = TaskBoard.objects.filter(
@@ -278,37 +256,13 @@ class MaintenanceDashboard(APIView):
                 top_3_machines.append({
                     "asset_master__model_id": machine["asset_master__model_id"],
                     "asset_master__machine_name": machine["asset_master__machine_name"],
-                    "total_breakdown": self.format_duration(machine["total_breakdown"])
+                    "total_breakdown": format_duration(machine["total_breakdown"])
                 })
 
-            # mttr (reasult = completed_at - started_at , result/total_machine)
             year = today.year
-            def get_mttr_map(service_name):
-                qs = (
-                    TaskBoard.objects.filter(
-                        maintanence_type__service_name__iexact=service_name,
-                        started_at__isnull=False,
-                        completed_at__isnull=False,
-                        completed_at__year=year
-                    )
-                    .annotate(
-                        month=TruncMonth('completed_at'),
-                        repair_duration=ExpressionWrapper(
-                            F('completed_at') - F('started_at'),
-                            output_field=DurationField()
-                        )
-                    )
-                    .values('month')
-                    .annotate(mttr=Avg('repair_duration'))
-                    .order_by('month')
-                )
-                return {
-                    item['month'].month: self.format_duration(item['mttr'])
-                    for item in qs
-                }
 
-            breakdown_mttr_map = get_mttr_map('breakdown')
-            regular_mttr_map = get_mttr_map('regular maintenance')
+            breakdown_mttr_map = get_mttr_map('breakdown', year)
+            regular_mttr_map = get_mttr_map('regular maintenance', year)
 
             mttr_result = []
             for m in range(1, 13):
@@ -319,7 +273,15 @@ class MaintenanceDashboard(APIView):
                     "regular_maintenance_mttr": regular_mttr_map.get(m, "00:00:00"),
                 })
 
+            mtbf_map = get_mtbf_map(year)
 
+            mtbf_result = []
+            for m in range(1, 13):
+                month_name = datetime.date(year, m, 1).strftime('%B %Y')
+                mtbf_result.append({
+                    "month": month_name,
+                    "breakdown_mtbf": mtbf_map.get(m, "00:00:00")
+                })
 
             data = {
                 "total_employees": total_users,
@@ -329,10 +291,13 @@ class MaintenanceDashboard(APIView):
                 "weekly_maintenance_report": weekly_data,
                 "top_3_machines_least_breakdown_time": top_3_machines,
                 "mttr_value": mttr_result,
+                "mtbf_value": mtbf_result,
             }
 
             return JsonResponse(data, status=200)
+
         except Exception as e:
+            logger.error(f"Error in MaintenanceDashboard API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
 
 import random
