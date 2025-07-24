@@ -22,7 +22,7 @@ class JWTAuthMiddleware:
             "/api/maintenance/upsert-item/getotp",
             "/api/maintenance/upsert-item/verifyotp",
             "/api/maintenance/upsert-item/updatepassword",
-            
+            "/api/utility/utility_dashboard/insert-iot-data",
         ]
 
     def __call__(self, request):
