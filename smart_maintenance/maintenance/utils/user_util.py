@@ -1,6 +1,10 @@
 from django.db import connection
 from django.contrib.auth.hashers import make_password
 from django.utils import timezone
+from django.core.mail import send_mail
+from django.conf import settings
+from datetime import datetime
+import uuid
 
 import re
 
@@ -58,7 +62,8 @@ def fetch_all_users():
                 li.line_name AS line, 
                 u.employee_id,
                 up.plant_name AS  plant,
-                dm.department_id AS department
+                dm.department_id AS department,
+                dm.department_name
             FROM 
                 users_mst u
             LEFT JOIN user_type ut ON u.usertype = ut.id
@@ -73,7 +78,7 @@ def fetch_all_users():
         return dictfetchall(cursor)
 
 
-def upsert_user(data, user_id=None, current_user=None):
+def upsert_user(data, user_id=None, current_user=None, files=None, save_file=None):
     password = hash_password("User@123")
 
     with connection.cursor() as cursor:
@@ -93,7 +98,6 @@ def upsert_user(data, user_id=None, current_user=None):
             return {"error": "Employee ID already exists."}, 400
         
         if user_id:
-
             cursor.execute("""
                 UPDATE users_mst SET
                     username = %s,
@@ -110,19 +114,47 @@ def upsert_user(data, user_id=None, current_user=None):
                     line = %s,
                     plant = %s,
                     password = %s,
-                    department = %s
+                    department = %s,
+                    dob = %s,
+                    blood_group = %s
                 WHERE id = %s
             """, [
                 data["username"], data["gender"], data["isactive"],
                 data["usertype"], data["designation"], data["state"],
                 data["address"], data["employment_type"], data["plant_location"],
                 data["email"], data["contact"], data["line"],
-                 data["plant"], password,
-                data["department"], user_id
+                data["plant"], password,
+                data["department"], data["dob"], data["blood_group"], user_id
             ])
 
-            return {"message": "User updated successfully"}, 200
 
+            if files:
+                for file_key, file in files.items():
+                    file_metadata = save_file(file, user_id, file_key)
+                    if file_metadata:
+                        cursor.execute("""
+                            UPDATE public.user_document_mst
+                            SET isactive = FALSE
+                            WHERE user_id = %s AND name = %s
+                        """, [user_id, file_key])
+
+                        # Insert new document
+                        cursor.execute("""
+                            INSERT INTO public.user_document_mst 
+                            (user_id, name, file_name, file_path, file_size, file_type, uploaded_at, isactive)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        """, [
+                            user_id,
+                            file_key,
+                            file_metadata["filename"],
+                            file_metadata["filepath"],
+                            file_metadata["file_size"],
+                            file_metadata["filetype"],
+                            datetime.now(),
+                            True
+                        ])
+
+            return {"message": "User updated successfully"}, 200
 
         else:
             employee_id = generate_employee_id(cursor)  
@@ -131,8 +163,8 @@ def upsert_user(data, user_id=None, current_user=None):
                 INSERT INTO users_mst (
                     username, gender, isactive, usertype, designation, state, address,
                     employment_type, plant_location, email, contact, line,
-                    employee_id, plant, password, department
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    employee_id, plant, password, department, dob, blood_group
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
             """, [
                 data["username"], data["gender"], data["isactive"],
@@ -140,19 +172,189 @@ def upsert_user(data, user_id=None, current_user=None):
                 data["address"], data["employment_type"], data["plant_location"],
                 data["email"], data["contact"], data["line"],
                 employee_id, data["plant"], password,
-                data["department"]
+                data["department"], data["dob"], data["blood_group"]
             ])
             new_user_id = cursor.fetchone()[0]
 
-            
             cursor.execute("""
-                    INSERT INTO user_url_access (user_id, url_id, read, edit)
-                    SELECT %s, id,
-                    CASE WHEN id = 10 THEN TRUE ELSE FALSE END AS read,
-                    CASE WHEN id = 10 THEN TRUE ELSE FALSE END AS edit
-                    FROM base_url_master
+                INSERT INTO user_url_access (user_id, url_id, read, edit)
+                SELECT %s, id,
+                CASE WHEN id = 10 THEN TRUE ELSE FALSE END AS read,
+                CASE WHEN id = 10 THEN TRUE ELSE FALSE END AS edit
+                FROM base_url_master
             """, [new_user_id])
 
+            try:
+                send_mail(
+                    subject="Your acoount details",
+                    message=f"""Hi {data['username']},
+                          Your account has been created successfully! Here are your user details:
+                        Username: {data['username']}
+                        Email: {data['email']}
+                        Password: {password}
+                        Employee ID: {employee_id} 
+                        Please login and change your password.
 
+                         Thank you.
+                           """, 
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[data["email"]],
+                    fail_silently=False
+                )
+            except Exception as e:
+                logger.error(f"Failed to send email to user: {e}")
+
+            if files:
+                for file_key, file in files.items():
+                    file_metadata = save_file(file, new_user_id, file_key)
+                    if file_metadata:
+                        # Mark old documents of this type inactive
+                        cursor.execute("""
+                            UPDATE public.user_document_mst
+                            SET isactive = FALSE
+                            WHERE user_id = %s AND name = %s
+                        """, [new_user_id, file_key])
+
+                        # Insert new document
+                        cursor.execute("""
+                            INSERT INTO public.user_document_mst 
+                            (user_id, name, file_name, file_path, file_size, file_type, uploaded_at, isactive)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        """, [
+                            new_user_id,
+                            file_key,
+                            file_metadata["filename"],
+                            file_metadata["filepath"],
+                            file_metadata["file_size"],
+                            file_metadata["filetype"],
+                            datetime.now(),
+                            True
+                        ])
 
             return {"message": "User inserted successfully"}, 201
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# from datetime import datetime
+# import uuid
+
+# def upsert_user(data, user_id=None, current_user=None, files=None, save_file=None):
+#     # Hash password if provided, else use a default password or require it from `data`
+#     password = hash_password(data.get("password", "default_password"))
+
+#     with connection.cursor() as cursor:
+#         # Check for duplicate email (if updating or inserting)
+#         cursor.execute("""SELECT id FROM users_mst WHERE email = %s AND (%s IS NULL OR id != %s)""", [data["email"], user_id, user_id])
+#         if cursor.fetchone():
+#             return {"error": "Email already exists."}, 400
+
+#         # Check for duplicate employee ID (if updating or inserting)
+#         cursor.execute("""SELECT id FROM users_mst WHERE employee_id = %s AND (%s IS NULL OR id != %s)""", [data["employee_id"], user_id, user_id])
+#         if cursor.fetchone():
+#             return {"error": "Employee ID already exists."}, 400
+        
+#         # Start a transaction
+#         try:
+#             if user_id:
+#                 # Update existing user
+#                 cursor.execute("""
+#                     UPDATE users_mst SET
+#                         username = %s,
+#                         gender = %s,
+#                         isactive = %s,
+#                         usertype = %s,
+#                         designation = %s,
+#                         state = %s,
+#                         address = %s,
+#                         employment_type = %s,
+#                         plant_location = %s,
+#                         email = %s,
+#                         contact = %s,
+#                         line = %s,
+#                         plant = %s,
+#                         password = %s,
+#                         department = %s,
+#                         dob = %s,
+#                         blood_group = %s
+#                     WHERE id = %s
+#                 """, [
+#                     data["username"], data["gender"], data["isactive"], data["usertype"], data["designation"],
+#                     data["state"], data["address"], data["employment_type"], data["plant_location"], data["email"],
+#                     data["contact"], data["line"], data["plant"], password, data["department"], data["dob"],
+#                     data["blood_group"], user_id
+#                 ])
+#                 message = "User updated successfully"
+#             else:
+#                 # Insert new user (generate employee ID)
+#                 employee_id = generate_employee_id(cursor)
+#                 cursor.execute("""
+#                     INSERT INTO users_mst (
+#                         username, gender, isactive, usertype, designation, state, address,
+#                         employment_type, plant_location, email, contact, line,
+#                         employee_id, plant, password, department, dob, blood_group
+#                     ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+#                     RETURNING id
+#                 """, [
+#                     data["username"], data["gender"], data["isactive"], data["usertype"], data["designation"],
+#                     data["state"], data["address"], data["employment_type"], data["plant_location"], data["email"],
+#                     data["contact"], data["line"], employee_id, data["plant"], password, data["department"],
+#                     data["dob"], data["blood_group"]
+#                 ])
+#                 new_user_id = cursor.fetchone()[0]
+#                 message = "User inserted successfully"
+
+
+#             if files:
+#                 for file_key, file in files.items():
+#                     file_metadata = save_file(file, new_user_id if not user_id else user_id, file_key)
+#                     if file_metadata:
+#                         cursor.execute("""
+#                             INSERT INTO public.user_document_mst (user_id, name, file_name, file_path, file_size, file_type, uploaded_at, isactive)
+#                             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+#                         """, [
+#                             new_user_id if not user_id else user_id,
+#                             file_key,  # Using the file key (field name) as the name
+#                             file_metadata["filename"],
+#                             file_metadata["filepath"],
+#                             file_metadata["file_size"],
+#                             file_metadata["filetype"],
+#                             datetime.now(),
+#                             True
+#                         ])
+
+#             connection.commit()
+#             return {"message": message}, 200 if user_id else 201
+
+#         except Exception as e:
+#             connection.rollback()  # Rollback in case of any error
+#             logger.error(f"Error in upsert_user: {e}", exc_info=True)
+#             return {"error": "An error occurred while processing the request."}, 500

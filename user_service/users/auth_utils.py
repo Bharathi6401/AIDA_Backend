@@ -7,6 +7,8 @@ from datetime import datetime
 from django.core.files.storage import default_storage
 from django.core.files.base import ContentFile
 import logging
+from django.core.mail import send_mail
+from django.conf import settings
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
@@ -239,6 +241,7 @@ def check_user_exists(cursor, email, employee_id):
 
 
 def insert_new_user(cursor, data):
+    raw_password="User@123"
     hashedPassword = hash_password("User@123")
     departId = 1
     logger.info(hashedPassword)
@@ -273,4 +276,21 @@ def insert_new_user(cursor, data):
     )
 
     user_id = cursor.fetchone()[0]
+    try:
+                send_mail(subject="Your acoount details",
+                          message=f"""Hi {data['username']},
+                          Your account has been created successfully! Here are your user details:
+                        Username: {data['username']}
+                        Email: {data['email']}
+                        Password: {raw_password}
+                        Employee ID: {employee_id} 
+                        Please login and change your password.
+
+                         Thank you.
+                           """, from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[data["email"]],
+                    fail_silently=False
+                )
+    except Exception as e:
+                logger.error(f"Failed to send email to user: {e}")
     return user_id

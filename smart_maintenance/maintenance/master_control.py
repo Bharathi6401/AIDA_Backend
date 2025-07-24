@@ -768,9 +768,73 @@ class BaseUrlMasterView(APIView):
 
 
 
+class FaultView(APIView):
+    def post(self, request):
+        data = request.data
 
+        fault_id = data.get("fault_id") 
+        fault_name = data.get("fault_name")
+        is_active = data.get("is_active")
 
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
 
+        if not fault_name:
+            return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
 
-                 
-                
+        now = timezone.now()
+
+        try:
+            with connection.cursor() as cursor:
+                if fault_id:
+                    cursor.execute("SELECT fault_name FROM fault_mst WHERE fault_id = %s", [fault_id])
+                    result = cursor.fetchone()
+
+                    if result:
+                        old_fault = result[0]
+                        cursor.execute("""
+                            UPDATE fault_mst
+                            SET fault_name = %s,
+                                is_active = %s,
+                                updated_on = %s
+                            WHERE fault_id = %s
+                        """, [fault_name, is_active, now, fault_id])
+
+                        log_msg = f"{username} updated fault from '{old_fault}' to '{fault_name}'"
+                        user_activity_log(user_id, log_msg)
+
+                        return JsonResponse({"status": "success", "message": "Fault updated"}, status=200)
+                    else:
+                        return JsonResponse({"status": "error", "message": "Fault ID not found"}, status=404)
+                else:
+
+                    cursor.execute("""
+                        INSERT INTO fault_mst (fault_name, is_active, created_on, updated_on)
+                        VALUES (%s, %s, %s, %s)
+                        RETURNING fault_id
+                    """, [fault_name, is_active, now, now])
+
+                    new_id = cursor.fetchone()[0]
+
+                    log_msg = f"{username} created new fault '{fault_name}'"
+                    user_activity_log(user_id, log_msg)
+
+                    return JsonResponse({
+                        "status": "success",
+                        "message": "Fault inserted successfully",
+                        "fault_id": new_id
+                    }, status=201)
+
+        except DatabaseError as e:
+            return JsonResponse({
+                "status": "error",
+                "message": "Database error",
+                "data": str(e)
+            }, status=500)
+
+        except Exception as e:
+            return JsonResponse({
+                "status": "error",
+                "message": "Unexpected error",
+                "data": str(e)
+            }, status=500)

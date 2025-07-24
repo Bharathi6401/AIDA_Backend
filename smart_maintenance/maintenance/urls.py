@@ -51,6 +51,8 @@ from maintenance.mobile_app.profile_image import *
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
     path("insertuser", UserCreateView.as_view()),
+    path("otherdoc",OtherDocumentView.as_view(),name="fileview"),
+    path("med_doc",MedDocView.as_view(),name="MedDocView"),
     path("getmodel", ModelMasterView.as_view(), name="assets-list"),
     path("uploadmodel", ModelMasterUploadView.as_view(), name="upload-model"),
     path("updatemodel", ModelMasterUploadView.as_view(), name="update-model"),
@@ -184,4 +186,9 @@ urlpatterns = [
     path('sample', CommonMstListView.as_view(), name="sample"),
     path('maintenance-dashboard', MaintenanceDashboard.as_view(), name="maintenance_dashboard"),
     path('create-dummy-breakdowns/', create_dummy_breakdown_tasks),
+
+    path('plantlinelocation',PlantLineLocation.as_view(),name="plant_line_location"),
+    path('fault/',FaultView.as_view(),name="fault/"),
+    path('fault',Fault.as_view(),name="fault"),
+
 ]
