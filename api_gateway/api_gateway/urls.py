@@ -9,13 +9,17 @@ import io
 
 api = NinjaAPI()
 
+
 def health_check(request):
     return JsonResponse({"status": "healthy", "service": "API-GATEWAY"})
+
 
 SERVICE_MAPPING = {
     "users": os.getenv("USER_SERVICE_URL", "http://user-service:8000"),
     "maintenance": os.getenv("SMART_MAINTENANCE_URL", "http://smart_maintenance:8000"),
+    "utility": os.getenv("UTILITY_SERVICE_URL", "http://utility:8000"),
 }
+
 
 def get_retry_session(
     retries=3, backoff_factor=0.5, status_forcelist=(500, 502, 503, 504), session=None
@@ -34,11 +38,13 @@ def get_retry_session(
     session.mount("https://", adapter)
     return session
 
+
 @api.api_operation(
     ["GET", "POST", "PUT", "PATCH", "DELETE"], "/{service_name}/{path:path}"
 )
 def api_router(request, service_name: str, path: str):
     return forward_request(service_name, path, request)
+
 
 def forward_request(service_name: str, path: str, request):
     if service_name not in SERVICE_MAPPING:
@@ -124,6 +130,7 @@ def forward_request(service_name: str, path: str, request):
         return JsonResponse({"error": "Service timeout"}, status=504)
     except requests.exceptions.RequestException as e:
         return JsonResponse({"error": f"Service unavailable: {str(e)}"}, status=503)
+
 
 urlpatterns = [
     path("api/", api.urls),
