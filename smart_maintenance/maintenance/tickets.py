@@ -17,31 +17,48 @@ class RaiseTicketView(APIView):
 
     def post(self, request):
         data = request.data
+
+        plant_id = data.get("plant_id")
+        line_id = data.get("line_id")
         machine_id = data.get("machine_id")
-        description = data.get("description")
-        uploaded_images = request.FILES.getlist("image")  # Multiple files
+        maintenance_type = data.get("maintenance_type")  # e.g., Breakdown / Regular
+        fault_id = data.get("fault_id")
+        fault_description = data.get("fault_description")
+        uploaded_images = request.FILES.getlist("image")
+
+        user_id = request.META.get("HTTP_X_USER_ID")
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+
+        # Validate
+        if not all([plant_id, line_id, machine_id, maintenance_type]):
+            return JsonResponse({"error": "Missing required fields"}, status=400)
+        if not fault_id and not fault_description:
+            return JsonResponse({"error": "Fault must be selected or described"}, status=400)
 
         now = timezone.localtime()
         current_time = now.time()
         current_date = now.date()
 
+        # Get asset master ID from machine
         asset = get_asset_master_id(machine_id)
         if not asset:
             return JsonResponse({"error": "Asset not found"}, status=400)
         asset_master_id = asset[0]
 
+        # Get active shift
         shift = get_active_shift(current_time)
         if not shift:
             return JsonResponse({"error": "No active shift found"}, status=400)
         shift_id = shift[0]
 
+        # Get assigned user (shift in-charge)
         user = get_shift_incharge(shift_id, asset_master_id)
         if not user:
             return JsonResponse({"error": "No shift in-charge assigned for this asset"}, status=400)
         assigned_to = user[0]
 
+        # Handle image upload
         image_ids = []
-
         if uploaded_images:
             for img in uploaded_images:
                 try:
@@ -77,69 +94,91 @@ class RaiseTicketView(APIView):
                         ))
                         image_id = cursor.fetchone()[0]
                         image_ids.append(image_id)
-                        print("Image inserted with ID:", image_id)
                 except Exception as e:
-                    print("Image insert error:", str(e))
+                    print("Image upload error:", str(e))
 
         first_image_id = image_ids[0] if image_ids else None
 
-        task_id = insert_task(asset_master_id, assigned_to, current_date, description, first_image_id)
-        print("Uploaded files count:", len(uploaded_images))
+        # Get fault description from DB if fault_id given
+        fault_text = fault_description
+        if not fault_text and fault_id:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT fault_name FROM fault_mst WHERE fault_id = %s", [fault_id])
+                result = cursor.fetchone()
+                fault_text = result[0] if result else "Unknown Fault"
 
+        # Insert task
+        task_id = insert_task(
+    asset_master_id=asset_master_id,
+    assigned_to=assigned_to,
+    description=fault_text,
+    current_date=current_date,
+    maintenance_type=maintenance_type,
+    image_id=first_image_id
+)
+
+
+
+
+        # Fetch created task
         task_data = get_task_details(task_id)
         if not task_data:
             return JsonResponse({"error": "Task creation failed"}, status=500)
 
         columns = [
-            "task_id", "asset_master_id", "assigned_to", "assigned_to_id",
-            "assigned_at", "description", "is_active", "is_scheduled",
-            "maintanence_type", "machine_name", "date", "status"
-        ]
+    "task_id", "asset_master_id", "assigned_to", "assigned_to_id",
+    "assigned_at", "description", "is_active", "is_scheduled",
+    "maintanence_type", "maintanence_id", "machine_name", "date", "status"
+]
+
         task_dict = dict(zip(columns, task_data))
 
-        user_id = request.META.get("HTTP_X_USER_ID")
-        username = request.META.get("HTTP_X_USERNAME", "unknown")
-
+        # Logging
         with connection.cursor() as cursor:
-            cursor.execute("SELECT machine_name FROM model_master WHERE id=%s", [machine_id]) 
+            cursor.execute("SELECT machine_name FROM model_master WHERE id=%s", [machine_id])
             result = cursor.fetchone()
             machine_name = result[0] if result else f"ID:{machine_id}"
 
-        log_msg = f"{username} raised the ticket for the machine {machine_name}"
+        log_msg = f"{username} raised a ticket for machine {machine_name}"
         user_log_activity(user_id, log_msg)
 
+        # Email notification
         email_row = get_user_email(task_dict["assigned_to_id"])
         if email_row:
             assigned_email = email_row[0]
         else:
             return JsonResponse({"error": "Email not found for assigned user"}, status=500)
 
-        subject = "New Maintenance Task Assigned"
-        message = f"Task ID: {task_dict['task_id']} has been assigned."
-        html_message = f"""<html><body><h2>Task Assigned</h2>
-        <p>Machine: {task_dict['machine_name']}</p>
-        <p>Task ID: {task_dict['task_id']}</p>
-        <p><a href='https://yourdomain.com/task/{task_dict['task_id']}/start'>Start Task</a></p>
-        </body></html>"""
-
-        manager_email = "rathnamajay3@gmail.com"
-
         try:
+            subject = "New Maintenance Task Assigned"
+            message = f"Task ID: {task_dict['task_id']} has been assigned."
+            html_message = f"""
+                <html><body>
+                <h2>Task Assigned</h2>
+                <p>Machine: {task_dict['machine_name']}</p>
+                <p>Task ID: {task_dict['task_id']}</p>
+                <p><a href='https://yourdomain.com/task/{task_dict['task_id']}/start'>Start Task</a></p>
+                </body></html>
+            """
+            manager_email = "rathnamajay3@gmail.com"
+
             send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [assigned_email], html_message=html_message)
+            send_mail(
+                f"Task {task_dict['task_id']} Assigned to {task_dict['assigned_to']}",
+                f"A new task has been assigned to {task_dict['assigned_to']} (ID: {task_dict['task_id']}).",
+                settings.DEFAULT_FROM_EMAIL,
+                [manager_email]
+            )
 
-            manager_subject = f"Task {task_dict['task_id']} Assigned to {task_dict['assigned_to']}"
-            manager_message = f"A new task has been assigned to {task_dict['assigned_to']} (ID: {task_dict['task_id']})."
-            send_mail(manager_subject, manager_message, settings.DEFAULT_FROM_EMAIL, [manager_email])
-
-  
+            # Schedule follow-up email
             send_task_followup_email.apply_async(
                 args=[task_dict['task_id'], task_dict['assigned_to'], manager_email],
-                countdown=60  # Delay for 1 minute
+                countdown=60
             )
 
         except Exception as e:
             return JsonResponse({
-                "error": "Task created, but email sending failed",
+                "error": "Task created, but email failed",
                 "details": str(e)
             }, status=500)
 
