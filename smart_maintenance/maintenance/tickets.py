@@ -103,7 +103,7 @@ class RaiseTicketView(APIView):
         fault_text = fault_description
         if not fault_text and fault_id:
             with connection.cursor() as cursor:
-                cursor.execute("SELECT fault_name FROM fault_mst WHERE fault_id = %s", [fault_id])
+                cursor.execute("SELECT fault_name FROM fault_description WHERE fault_id = %s", [fault_id])
                 result = cursor.fetchone()
                 fault_text = result[0] if result else "Unknown Fault"
 
@@ -182,7 +182,7 @@ class RaiseTicketView(APIView):
                 "details": str(e)
             }, status=500)
 
-        return JsonResponse({"success": True, "task": task_dict})
+        return JsonResponse({"success": True, "message": "Task updated successfully"})
 
 
 
