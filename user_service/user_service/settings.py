@@ -100,9 +100,11 @@ REST_FRAMEWORK = {
 PUBLIC_PATHS = [r"^/auth/", r"^/health/"]
 
 
+JWT_REFRESH_TOKEN_DAYS = int(os.getenv("JWT_REFRESH_TOKEN_DAYS",1))
+DISABLE_JWT_VALIDATION=int(os.getenv("DISABLE_JWT_VALIDATION",1))
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(hours=1),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
+    "ACCESS_TOKEN_LIFETIME": timedelta(hours=DISABLE_JWT_VALIDATION),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=JWT_REFRESH_TOKEN_DAYS),
     "ROTATE_REFRESH_TOKENS": True,
 }
 
