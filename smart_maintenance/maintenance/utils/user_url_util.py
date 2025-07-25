@@ -69,3 +69,15 @@ def get_username_by_id(user_id):
         result = cursor.fetchone()
         return result[0] if result else "Unknown User"
 
+def get_user_type_info(user_id):
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT ut.id, ut.user_type
+            FROM users_mst u
+            JOIN user_type ut ON u.usertype = ut.id
+            WHERE u.id = %s
+        """, [user_id])
+        row = cursor.fetchone()
+        if row:
+            return row[0], row[1]
+        return None, None
