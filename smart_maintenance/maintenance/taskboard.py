@@ -9,7 +9,19 @@ import json
 class TaskBoardView(APIView):
     def get(self, request):
         try:
-            data = get_all_tasks()
+            user_id=request.META.get("HTTP_X_USER_ID")
+            if not user_id:
+                return JsonResponse({"status": "error", "message": "Missing user ID"}, status=400)
+
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT usertype FROM users_mst WHERE id = %s", [user_id])
+                result = cursor.fetchone()
+                user_type = result[0] if result else None
+
+            if user_type == 2:  
+                data = get_all_tasks_for_user(user_id)
+            else:  
+                data = get_all_tasks()
             return JsonResponse(data, safe=False)
         except Exception as e:
             return JsonResponse({"status": "error", "message": str(e)}, status=500)

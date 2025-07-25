@@ -251,19 +251,25 @@ class lineByPlant(APIView):
            
 class UsersByLineView(APIView):
     def post(self, request):
-        line_id = request.data.get("line")
-        dept=request.data.get("dept")
+        line_ids = request.data.get("line")  
+        dept = request.data.get("dept")
+        print(line_ids)
+        print(dept)
 
-        if not line_id:
-            return JsonResponse({"error": "Line is required"}, status=400)
+        if not line_ids:
+            return JsonResponse({"error": "Line(s) are required"}, status=400)
 
+        if not isinstance(line_ids, list):
+            line_ids = [line_ids]  
+        print(line_ids,'111')
         with connection.cursor() as cursor:
             cursor.execute("""
-                SELECT id, username, email, designation
-                FROM users_mst
-                WHERE line = %s AND department=%s
-                ORDER BY username ASC
-            """, [line_id,dept])
+                SELECT u.id, u.username, u.email, u.designation
+                FROM users_mst u
+                INNER JOIN users_lines ul ON ul.user_id = u.id
+                WHERE ul.line_id = ANY(%s) AND u.department = %s
+                ORDER BY u.username ASC
+            """, [line_ids, dept])
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
 

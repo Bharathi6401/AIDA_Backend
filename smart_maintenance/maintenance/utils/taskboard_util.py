@@ -41,6 +41,54 @@ def get_all_tasks():
         columns = [col[0] for col in cursor.description]
         return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
+def get_all_tasks_for_user(user_id):
+    with connection.cursor() as cursor:
+        # Get user's assigned plant IDs
+        cursor.execute("""
+            SELECT plant_id FROM users_plants WHERE user_id = %s
+        """, [user_id])
+        user_plant_ids = [row[0] for row in cursor.fetchall()]
+
+        # Get user's assigned line IDs
+        cursor.execute("""
+            SELECT line_id FROM users_lines WHERE user_id = %s
+        """, [user_id])
+        user_line_ids = [row[0] for row in cursor.fetchall()]
+
+        # If user has no plants or lines assigned
+        if not user_plant_ids or not user_line_ids:
+            return []
+
+        # Query tasks for assigned plant and line IDs
+        cursor.execute("""
+            SELECT 
+                tb.task_id,
+                mm.id AS asset_master_id,
+                mm.model_id AS model_number,
+                u.username AS assigned_to,
+                u.id as assigned_to_id,
+                assigned_at,
+                description,
+                tb.is_active,
+                is_scheduled,
+                mt.service_name AS reason,
+                mm.machine_name,
+                date as date_of_service,
+                tb.status
+            FROM task_board tb
+            INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+            INNER JOIN users_mst u ON tb.assigned_to = u.id
+            INNER JOIN model_master mm ON tb.asset_master_id = mm.id
+            WHERE tb.is_active = true
+              AND mm.model_plant = ANY(%s)
+              AND mm.model_line = ANY(%s)
+            ORDER BY u.updated_at DESC
+        """, [user_plant_ids, user_line_ids])
+
+        columns = [col[0] for col in cursor.description]
+        return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+
 
 def get_desc_assignat():
     with connection.cursor() as cursor:
