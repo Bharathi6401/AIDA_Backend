@@ -125,7 +125,9 @@ class FilterUserView(APIView):
                     li.line_name AS line, 
                     u.employee_id,
                     up.plant_name AS plant,
-                    dm.department_id AS department
+                    dm.department_id AS department,
+                    dm.department_name AS department_name
+                     
                 FROM 
                     users_mst u
                 LEFT JOIN user_type ut ON u.usertype = ut.id
