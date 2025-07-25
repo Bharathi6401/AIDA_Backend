@@ -119,6 +119,8 @@ urlpatterns = [
     path("shift_conf", Shift.as_view(), name="shift"),
     path("plant_conf", Plant.as_view(), name="plant"),
     path("employment_conf", Employment.as_view(), name="employment"),
+    path('fault',Fault.as_view(),name="fault"),
+
     # URLs for master tables insert and update
     path("department/", DepartmentView.as_view(), name="department"),
     path("designation/", DesignationView.as_view(), name="designation"),
@@ -133,6 +135,7 @@ urlpatterns = [
     path("userurl/", UserURLAccessView.as_view(), name="UserURLAccessView"),
     path("account_settings", AccountDetailView.as_view(), name="AccountDetailView"),
     path("change_password", ChangePasswordView.as_view(), name="change-password"),
+    path('fault/',FaultView.as_view(),name="fault/"),
     path(
         "upload_profile_image",
         UserProfileImageUploadView.as_view(),
@@ -188,7 +191,6 @@ urlpatterns = [
     path('create-dummy-breakdowns/', create_dummy_breakdown_tasks),
 
     path('plantlinelocation',PlantLineLocation.as_view(),name="plant_line_location"),
-    path('fault/',FaultView.as_view(),name="fault/"),
-    path('fault',Fault.as_view(),name="fault"),
+    
 
 ]

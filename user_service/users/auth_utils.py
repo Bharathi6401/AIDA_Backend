@@ -68,8 +68,8 @@ def get_password_by_id(user_id):
 
 def get_user_by_credentials(email_or_id, password):
     with connection.cursor() as cursor:
-        # Check if the input is an email or employee_id, and query accordingly
-        if "@" in email_or_id:  # If it's an email address
+       
+        if "@" in email_or_id:  
             cursor.execute(
                 """
                 SELECT id, password, isactive, usertype, username
@@ -78,7 +78,7 @@ def get_user_by_credentials(email_or_id, password):
             """,
                 [email_or_id],
             )
-        else:  # If it's employee_id
+        else:  
             cursor.execute(
                 """
                 SELECT id, password, isactive, usertype, username
@@ -187,7 +187,47 @@ def find_URL_by_user(user_id):
             return None
 
 
-def get_modules_with_urls(user_id,usertype):
+# def get_modules_with_urls(user_id,usertype):
+#     with connection.cursor() as cursor:
+#         cursor.execute(
+#             """
+#             SELECT json_agg(
+#                 json_build_object(
+#                     'module_id', m.id,
+#                     'module_name', m.module_name,
+#                     'is_active', m.is_active,
+#                     'children', COALESCE(u.children, '[]'::json)
+#                 )
+#             ) AS result
+#             FROM module_master m
+#             LEFT JOIN LATERAL (
+#                 SELECT json_agg(
+#                     json_build_object(
+#                         'id', b.id,
+#                         'base_url', b.base_url,
+#                         'url_name', b.url_name,
+#                         'is_active', b.is_active,
+#                         'read', ua.read,
+#                         'edit', ua.edit,
+#                         'join', b.header
+#                     )
+#                 ) AS children
+#                 FROM base_url_master b
+#                 JOIN user_url_access ua ON ua.url_id = b.id
+#                 WHERE b.module_id = m.id
+#                 AND ua.user_id = %s 
+#                 AND ua.read = true
+#                 AND b.base_url != '/account-setting'
+#             ) u ON true
+#             WHERE m.is_active = true
+#               AND (%s = 1 OR m.module_name != 'Settings')
+#             """,
+#             [user_id, usertype],
+#         )
+#         row = cursor.fetchone()
+#     return row[0]
+
+def get_modules_with_urls(user_id, usertype):
     with connection.cursor() as cursor:
         cursor.execute(
             """
@@ -213,19 +253,20 @@ def get_modules_with_urls(user_id,usertype):
                     )
                 ) AS children
                 FROM base_url_master b
-                JOIN user_url_access ua ON ua.url_id = b.id
+                LEFT JOIN user_url_access ua 
+                    ON ua.url_id = b.id AND ua.user_id = %s
                 WHERE b.module_id = m.id
-                AND ua.user_id = %s 
-                AND ua.read = true
                 AND b.base_url != '/account-setting'
+                AND (%s = 1 OR (ua.read = true))
             ) u ON true
             WHERE m.is_active = true
-              AND (%s = 1 OR m.module_name != 'Settings')
+            AND (%s = 1 OR m.module_name != 'Settings')
             """,
-            [user_id, usertype],
+            [user_id, usertype, usertype],
         )
         row = cursor.fetchone()
     return row[0]
+
 
 
 def check_user_exists(cursor, email, employee_id):

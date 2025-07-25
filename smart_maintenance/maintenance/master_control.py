@@ -138,6 +138,16 @@ class DepartmentView(APIView):
                         return JsonResponse({"status": "error", "message": "Department ID not found"}, status=404)
                 else:
                     created_at = timezone.now()
+
+
+                    cursor.execute(""" 
+                          SELECT department_id FROM department_mst
+                          WHERE LOWER(department_name)=LOWER(%s)""",[department_name])
+                    duplicate=cursor.fetchone()
+
+                    if duplicate:
+                        return JsonResponse({"status":"error","message":f"Department '{department_name}' already exists"},status=409)
+
                     cursor.execute("""
                         INSERT INTO department_mst (department_name, is_active, created_at, created_by, updated_at)
                         VALUES (%s, %s, %s, %s, %s)
@@ -199,8 +209,16 @@ class DesignationView(APIView):
                         return JsonResponse({
                             "status": "error", "message": "Designation ID not found"}, status=404)
                 else:
-                    
                     created_at = timezone.now()
+                    cursor.execute(""" 
+                            SELECT designation_id FROM designation_mst
+                            WHERE LOWER(designation_name)=LOWER(%s)""",[designation_name])
+                    duplicate=cursor.fetchone()
+
+                    if duplicate:
+                        return JsonResponse({"status":"error","message":f"Designation '{designation_name}' already exists"},status=409)
+                    
+                    
                     cursor.execute("""
                         INSERT INTO designation_mst 
                         (designation_name, is_active, user_type_id, created_by, created_at, updated_at)
@@ -271,8 +289,17 @@ class EmploymentView(APIView):
                         return JsonResponse({
                             "status": "error","message": "Employment ID not found"}, status=404)
                 else:
-                    
                     created_at = timezone.now()
+
+                    cursor.execute(""" 
+                          SELECT employment_id FROM employment_mst WHERE LOWER(employment_type)=LOWER(%s)""",[employment_type])
+                    duplicate=cursor.fetchone()
+
+                    if duplicate:
+                        return JsonResponse({"status":"error","message":f"EmploymentType '{employment_type}'already exists"},status=409)
+                    
+                    
+                    
                     cursor.execute("""
                         INSERT INTO employment_mst (employment_type, is_active, created_at, created_by, updated_at)
                         VALUES (%s, %s, %s, %s, %s)
@@ -327,8 +354,16 @@ class GenderView(APIView):
                     else:
                         return JsonResponse({"status": "error","message": "Gender ID not found"}, status=404)
                 else:
-                    
+
                     created_at = timezone.now()
+                    cursor.execute("""SELECT gender_id FROM gender_mst WHERE LOWER(gender)=LOWER(%s)""",[gender])
+                    duplicate=cursor.fetchone()
+
+                    if duplicate:
+                        return JsonResponse({"status":"error","message":f"Gender '{gender}'already exists"},status=409)
+
+                    
+                    
                     cursor.execute("""
                         INSERT INTO gender_mst (gender, is_active, created_by, updated_at, created_at)
                         VALUES (%s, %s, %s, %s, %s)
@@ -393,8 +428,16 @@ class LineView(APIView):
                     else:
                         return JsonResponse({"status": "error","message": "Line ID not found"}, status=404)
                 else:
-                    
                     created_at = timezone.now()
+                    cursor.execute("""
+                      SELECT line_id FROM line_mst WHERE LOWER(line_name)=LOWER(%s)""",[line_name])
+                    duplicate=cursor.fetchone()
+
+                    if duplicate:
+                        return JsonResponse({"status":"error","message":f"Line '{line_name}'already exists"},status=409)
+
+                    
+                    
                     cursor.execute("""
                         INSERT INTO line_mst (line_name, is_active, created_by, updated_at, created_at,plant)
                         VALUES (%s, %s, %s, %s, %s,%s)
@@ -458,6 +501,13 @@ class MaintenanceTypeView(APIView):
                         return JsonResponse({ "status": "error", "message": "Service ID not found"}, status=404)
                 else:
                     created_at = timezone.now()
+                    cursor.execute("""
+                                   SELECT service_id FROM maintanence_type_mst WHERE LOWER(service_name)=LOWER(%s)""",[service_name])
+                    
+                    duplicate=cursor.fetchone()
+                    if duplicate:
+                        return JsonResponse({"status":"error","message":f"Maintenance '{service_name}'already exists"},status=409)
+
                     cursor.execute("""
                         INSERT INTO maintanence_type_mst (
                             service_name, is_active, created_by, updated_at, created_at
@@ -533,6 +583,15 @@ class ModuleMasterView(APIView):
                         }, status=404)
                 else:
                     created_at = timezone.now()
+
+                    cursor.execute("""
+                                   SELECT id FROM module_master WHERE LOWER(module_name)=LOWER(%s)""",[module_name])
+                    
+                    duplicate=cursor.fetchone()
+                    if duplicate:
+                        return JsonResponse({"status":"error","message":f"EmploymentType '{module_name}'already exists"},status=409)
+                    
+                    
                     cursor.execute("""
                         INSERT INTO module_master (
                             module_name, is_active, created_by, created_at, updated_at
@@ -602,6 +661,14 @@ class ShiftMasterView(APIView):
                         return JsonResponse({"status": "error", "message": "Shift ID not found"}, status=404)
                 else:
                     created_at = timezone.now()
+
+                    cursor.execute("""
+                                   SELECT id FROM shift_mst WHERE LOWER(shift_name)=LOWER(%s)""",[shift_name])
+                    
+                    duplicate=cursor.fetchone()
+                    if duplicate:
+                        return JsonResponse({"status":"error","message":f"Shift '{shift_name}'already exists"},status=409)
+
                     cursor.execute("""
                         INSERT INTO shift_mst (shift_name, start_time, end_time,is_active, created_by, created_at, updated_at)
                         VALUES (%s, %s, %s, %s, %s, %s,%s)
@@ -632,9 +699,8 @@ class PlantMasterView(APIView):
              is_active = is_active.lower() in ["true", "1", "t", "yes"]
         elif is_active in [None]:
              is_active = True 
-
-
         created_by = data.get("created_by")
+        state=data.get("state")
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
 
@@ -653,9 +719,9 @@ class PlantMasterView(APIView):
                         old_plant=result[0]
                         cursor.execute("""
                             UPDATE plant_mst
-                            SET plant_name = %s, is_active = %s, updated_at = %s
+                            SET plant_name = %s, is_active = %s, updated_at = %s, state=%s
                             WHERE plant_id = %s
-                        """, [plant_name, is_active, updated_at, plant_id])
+                        """, [plant_name, is_active, updated_at, state, plant_id])
                         log_msg = f"{username} updated plant from '{old_plant}' to '{plant_name}'"
                         user_activity_log(user_id, log_msg)
                         return JsonResponse({"status": "success", "message": "Plant updated"}, status=200)
@@ -664,10 +730,17 @@ class PlantMasterView(APIView):
                 else:
                     created_at = timezone.now()
                     cursor.execute("""
-                        INSERT INTO plant_mst (plant_name, is_active, created_by, created_at, updated_at)
-                        VALUES (%s, %s, %s, %s, %s)
+                                   SELECT plant_id FROM plant_mst WHERE LOWER(plant_name)=LOWER(%s)""",[plant_name])
+                    
+                    duplicate=cursor.fetchone()
+                    if duplicate:
+                        return JsonResponse({"status":"error","message":f"Plant '{plant_name}'already exists"},status=409)
+                    
+                    cursor.execute("""
+                        INSERT INTO plant_mst (plant_name, is_active, created_by, created_at, updated_at, state)
+                        VALUES (%s, %s, %s, %s, %s, %s)
                         RETURNING plant_id
-                    """, [plant_name, is_active, created_by, created_at, updated_at])
+                    """, [plant_name, is_active, created_by, created_at, updated_at, state])
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new plant'{plant_name}'"
                     user_activity_log(user_id, log_msg)
@@ -735,6 +808,13 @@ class BaseUrlMasterView(APIView):
                             "message": "ID not found"
                         }, status=404)
                 else:
+
+                    cursor.execute("""
+                                   SELECT id FROM base_url_master WHERE LOWER(base_url)=LOWER(%s)""",[base_url])
+                    
+                    duplicate=cursor.fetchone()
+                    if duplicate:
+                        return JsonResponse({"status":"error","message":f"Base URL '{base_url}'already exists"},status=409)
                     
                     cursor.execute("""
                         INSERT INTO base_url_master (
@@ -775,17 +855,26 @@ class FaultView(APIView):
         fault_id = data.get("fault_id") 
         fault_name = data.get("fault_name")
         is_active = data.get("is_active")
+        user_id = data.get("user_id")  
 
         username = request.META.get("HTTP_X_USERNAME", "unknown")
-        user_id = request.META.get("HTTP_X_USER_ID")
 
-        if not fault_name:
+        if not fault_name or not user_id:
             return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
 
         now = timezone.now()
 
         try:
             with connection.cursor() as cursor:
+                
+                cursor.execute("SELECT usertype FROM users_mst WHERE id = %s", [user_id])
+                usertype_result = cursor.fetchone()
+                if not usertype_result or usertype_result[0] != 2:
+                    return JsonResponse({
+                        "status": "error",
+                        "message": "Invalid user_id. Only employees (usertype 2) can be assigned to faults."
+                    }, status=403)
+
                 if fault_id:
                     cursor.execute("SELECT fault_name FROM fault_mst WHERE fault_id = %s", [fault_id])
                     result = cursor.fetchone()
@@ -807,12 +896,24 @@ class FaultView(APIView):
                     else:
                         return JsonResponse({"status": "error", "message": "Fault ID not found"}, status=404)
                 else:
-
+                    
                     cursor.execute("""
-                        INSERT INTO fault_mst (fault_name, is_active, created_on, updated_on)
-                        VALUES (%s, %s, %s, %s)
+                        SELECT fault_id FROM fault_mst WHERE LOWER(fault_name) = LOWER(%s)
+                    """, [fault_name])
+                    
+                    duplicate = cursor.fetchone()
+                    if duplicate:
+                        return JsonResponse({
+                            "status": "error",
+                            "message": f"Fault '{fault_name}' already exists"
+                        }, status=409)
+
+                    
+                    cursor.execute("""
+                        INSERT INTO fault_mst (fault_name, is_active, user_id, created_on, updated_on)
+                        VALUES (%s, %s, %s, %s, %s)
                         RETURNING fault_id
-                    """, [fault_name, is_active, now, now])
+                    """, [fault_name, is_active, user_id, now, now])
 
                     new_id = cursor.fetchone()[0]
 
