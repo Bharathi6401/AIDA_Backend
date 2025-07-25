@@ -125,7 +125,9 @@ class FilterUserView(APIView):
                     li.line_name AS line, 
                     u.employee_id,
                     up.plant_name AS plant,
-                    dm.department_id AS department
+                    dm.department_id AS department,
+                    dm.department_name AS department_name
+                     
                 FROM 
                     users_mst u
                 LEFT JOIN user_type ut ON u.usertype = ut.id
@@ -546,3 +548,18 @@ class PlantLineLocation(APIView):
 
         result = [dict(zip(columns, row)) for row in rows]
         return JsonResponse(result, safe=False)
+
+class BloodGroupApi(APIView):
+    def get(self, request):
+        try:
+            blood_group_objs = BloodGroup.objects.all()
+            serialize = BloodGroupSerializer(blood_group_objs, many=True)
+            return JsonResponse({"data":serialize.data}, status=200)
+
+        except Exception as e:
+            logger.error(f"Error in BloodGroup API: {str(e)}", exc_info=True)
+            return JsonResponse({"error": str(e)}, status=500)
+
+
+
+

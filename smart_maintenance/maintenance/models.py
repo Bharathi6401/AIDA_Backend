@@ -285,3 +285,16 @@ class AssetShiftIncharge(models.Model):
 
 
 
+class BloodGroup(models.Model):
+    blood_group_name = models.CharField(max_length=10)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(UsersMst,on_delete=models.CASCADE,related_name='created_bloodgroups',null=True,blank=True, db_column='created_by')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        managed = False
+        db_table = 'blood_group'
+
+    def __str__(self):
+        return self.blood_group_name
