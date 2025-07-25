@@ -44,11 +44,11 @@ class Employment(APIView):
 class Plant(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("""SELECT sm.state_id, sm.state_name,sm.is_active, sm.plant_id, pm.plant_name          
+            cursor.execute("""SELECT pm.plant_id, pm.plant_name, pm.is_active, pm.state, sm.state_name          
                            FROM 
-                           state_mst sm
+                           plant_mst pm
                            INNER JOIN
-                           plant_mst pm ON sm.plant_id=pm.plant_id
+                           state_mst sm ON pm.state=sm.state_id
                            ORDER BY plant_id ASC""")
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
@@ -94,7 +94,7 @@ class Shift(APIView):
 class Fault(APIView):
     def get(self,request):
         with connection.cursor()as cursor:
-            cursor.execute("SELECT fault_id, fault_name, is_active FROM public.fault_mst ORDER BY fault_id ASC")
+            cursor.execute("SELECT fm.fault_id, fm.fault_name, fm.is_active, fm.user_id, um.username FROM public.fault_mst fm INNER JOIN users_mst um ON fm.user_id=um.id ORDER BY fault_id ASC")
             columns=[col[0] for col in cursor.description]
             rows=cursor.fetchall()
         data=[dict(zip(columns,row)) for row in rows]
