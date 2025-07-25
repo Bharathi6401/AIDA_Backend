@@ -184,6 +184,7 @@ urlpatterns = [
 
 
     path('maintenance-dashboard', MaintenanceDashboard.as_view(), name="maintenance_dashboard"),
+    path('blood-group', BloodGroupApi.as_view(), name="blood_group"),
     path('create-dummy-breakdowns/', create_dummy_breakdown_tasks),
 
     path('plantlinelocation',PlantLineLocation.as_view(),name="plant_line_location"),

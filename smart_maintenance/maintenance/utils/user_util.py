@@ -63,7 +63,9 @@ def fetch_all_users():
                 u.employee_id,
                 up.plant_name AS  plant,
                 dm.department_id AS department,
-                dm.department_name
+                dm.department_name,
+                bg.id as blood_group_id,
+                bg.blood_group_name
             FROM 
                 users_mst u
             LEFT JOIN user_type ut ON u.usertype = ut.id
@@ -73,6 +75,7 @@ def fetch_all_users():
             LEFT JOIN plant_mst up ON u.plant = up.plant_id
             LEFT JOIN line_mst li ON u.line = li.line_id
             LEFT JOIN department_mst dm ON u.department = dm.department_id
+            INNER JOIN blood_group bg ON blood_group= bg.id
             ORDER BY u.updated_at DESC
         """)
         return dictfetchall(cursor)
