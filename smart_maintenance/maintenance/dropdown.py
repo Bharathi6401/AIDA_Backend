@@ -252,9 +252,9 @@ class lineByPlant(APIView):
 class UsersByLineView(APIView):
     def post(self, request):
         line_ids = request.data.get("line")  
-        # dept = request.data.get("dept")
+        dept = request.data.get("dept")
         print(line_ids)
-        
+        print(dept)
 
         if not line_ids:
             return JsonResponse({"error": "Line(s) are required"}, status=400)
@@ -267,9 +267,9 @@ class UsersByLineView(APIView):
                 SELECT u.id, u.username, u.email, u.designation
                 FROM users_mst u
                 INNER JOIN users_lines ul ON ul.user_id = u.id
-                WHERE ul.line_id = ANY(%s) 
+                WHERE ul.line_id = ANY(%s) AND u.department = %s
                 ORDER BY u.username ASC
-            """, [line_ids])
+            """, [line_ids, dept])
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
 
@@ -277,31 +277,32 @@ class UsersByLineView(APIView):
         return JsonResponse(users, safe=False)
     
 
-    def put(self,request):
-        line=request.data.get("line")
+    def put(self, request):
+        line = request.data.get("line")
 
         if not line:
             return JsonResponse([], safe=False)
-        
-        # if not isinstance(line, list):
-        #     line = [line]
-        
-        query="SELECT id, username FROM users_mst WHERE isactive = true"
-        params=[]
 
-        if line:
-            query+=f" AND line IN ({','.join(['%s']*len(line))})"
-            params.extend(line)
+        
+        if not isinstance(line, list):
+            line = [line]
+
+        query = """
+            SELECT u.id, u.username, email
+            FROM users_mst u 
+            INNER JOIN users_lines ul ON ul.user_id = u.id
+            INNER JOIN line_mst lm ON lm.line_id = ul.line_id
+            WHERE ul.line_id = ANY(%s)
+        """
 
         with connection.cursor() as cursor:
-            cursor.execute(query,params)
-            columns=[col[0] for col in cursor.description]
-            rows=cursor.fetchall()
-        
-        result=[dict(zip(columns,row)) for row in rows]
+            cursor.execute(query, [line])  
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+
+        result = [dict(zip(columns, row)) for row in rows]
         return JsonResponse(result, safe=False)
 
-        
 
 
 
