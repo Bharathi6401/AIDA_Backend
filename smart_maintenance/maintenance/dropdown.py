@@ -279,7 +279,7 @@ class UsersByLineView(APIView):
     
 
     def put(self, request):
-        line = request.data.get("line")
+        line = request.data.get("line",[])
 
         if not line:
             return JsonResponse([], safe=False)
