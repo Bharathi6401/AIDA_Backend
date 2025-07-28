@@ -159,7 +159,19 @@ def delete_by_refreshToken(id):
 
 def find_URL_by_user(user_id):
     with connection.cursor() as cursor:
-        cursor.execute("SELECT * FROM users_mst WHERE id = %s", [user_id])
+        cursor.execute("""SELECT 
+                u.*, 
+                up.plant_id,
+                ul.line_id,
+                lm.line_name, 
+                pm.plant_name
+            FROM users_mst u
+            LEFT JOIN users_lines ul ON u.id = ul.user_id
+            LEFT JOIN line_mst lm ON ul.line_id = lm.line_id
+            LEFT JOIN users_plants up ON u.id = up.user_id
+            LEFT JOIN plant_mst pm ON up.plant_id = pm.plant_id
+            WHERE u.id = %s
+        """, [user_id])
         userData = dictfetchone(cursor)
 
         if not userData:

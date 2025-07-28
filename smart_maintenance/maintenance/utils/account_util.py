@@ -24,10 +24,10 @@ def get_user_details(user_id):
                 em.employment_type,
                 u.email,
                 u.contact, 
-                u.line, 
+                lm.line_id, 
                 lm.line_name,
                 u.employee_id, 
-                u.plant, 
+                pm.plant_id, 
                 pm.plant_name,
                 u.department,
                 dmt.department_name
@@ -37,8 +37,10 @@ def get_user_details(user_id):
             INNER JOIN designation_mst dm ON u.designation = dm.designation_id
             INNER JOIN state_mst sm ON u.state = sm.state_id
             INNER JOIN employment_mst em ON u.employment_type = em.employment_id
-            INNER JOIN line_mst lm ON u.line = lm.line_id
-            INNER JOIN plant_mst pm ON u.plant = pm.plant_id
+            LEFT JOIN users_lines ul ON u.id = ul.user_id
+            LEFT JOIN line_mst lm ON ul.line_id = lm.line_id
+            LEFT JOIN users_plants up ON u.id = up.user_id
+            LEFT JOIN plant_mst pm ON up.plant_id = pm.plant_id
             INNER JOIN department_mst dmt ON u.department = dmt.department_id
             WHERE u.id = %s
             """,
