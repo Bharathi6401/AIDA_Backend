@@ -453,13 +453,13 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
             cursor.execute("""
                 UPDATE users_mst SET
                     username=%s, gender=%s, isactive=%s, usertype=%s, designation=%s,
-                    address=%s, employment_type=%s, plant_location=%s,
+                    address=%s, employment_type=%s,
                     email=%s, contact=%s, password=%s, department=%s, dob=%s, blood_group=%s
                 WHERE id = %s
             """, [
                 data["username"], data["gender"], data["isactive"],
                 data["usertype"], data["designation"],
-                data["address"], data["employment_type"], data["plant_location"],
+                data["address"], data["employment_type"], 
                 data["email"], data["contact"], password,
                 data["department"], data["dob"], data["blood_group"], user_id
             ])
@@ -503,14 +503,14 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
             cursor.execute("""
                 INSERT INTO users_mst (
                     username, gender, isactive, usertype, designation, address,
-                    employment_type, plant_location, email, contact,
+                    employment_type, email, contact,
                     employee_id, password, department, dob, blood_group
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
             """, [
                 data["username"], data["gender"], data["isactive"],
                 data["usertype"], data["designation"], data["address"],
-                data["employment_type"], data["plant_location"], data["email"], data["contact"],
+                data["employment_type"], data["email"], data["contact"],
                 employee_id, password, data["department"], data["dob"], data["blood_group"]
             ])
             new_user_id = cursor.fetchone()[0]

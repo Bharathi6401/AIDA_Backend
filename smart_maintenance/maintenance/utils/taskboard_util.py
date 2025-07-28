@@ -43,23 +43,21 @@ def get_all_tasks():
 
 def get_all_tasks_for_user(user_id):
     with connection.cursor() as cursor:
-        # Get user's assigned plant IDs
         cursor.execute("""
             SELECT plant_id FROM users_plants WHERE user_id = %s
         """, [user_id])
         user_plant_ids = [row[0] for row in cursor.fetchall()]
 
-        # Get user's assigned line IDs
         cursor.execute("""
             SELECT line_id FROM users_lines WHERE user_id = %s
         """, [user_id])
         user_line_ids = [row[0] for row in cursor.fetchall()]
 
-        # If user has no plants or lines assigned
+
         if not user_plant_ids or not user_line_ids:
             return []
 
-        # Query tasks for assigned plant and line IDs
+
         cursor.execute("""
             SELECT 
                 tb.task_id,

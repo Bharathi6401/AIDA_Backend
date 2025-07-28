@@ -280,13 +280,14 @@ class UsersByLineView(APIView):
 
     def put(self, request):
         line = request.data.get("line",[])
-
+ 
+        if not isinstance(line, list):
+            return JsonResponse(
+                {"error": "line must be a list of integers"},status=400)
+        
         if not line:
             return JsonResponse([], safe=False)
 
-        
-        if not isinstance(line, list):
-            line = [line]
 
         query = """
             SELECT u.id, u.username, email
