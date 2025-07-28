@@ -88,7 +88,7 @@ DATABASES = {
         'NAME': os.getenv("UTILITY_DB_NAME", "utility"),
         "USER": 'postgres',
         "PASSWORD": 'SkyrichGanapathy@13',
-        "HOST": '192.168.0.4',
+        "HOST": os.getenv("DB_HOST", "localhost"),
         "PORT": '5432',
     }
 }
