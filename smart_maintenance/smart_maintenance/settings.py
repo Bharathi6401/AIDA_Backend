@@ -154,40 +154,40 @@ class ISTFormatter(logging.Formatter):
 
 
 
-PROJECT_NAME = 'smart_maintenance' 
-ROOT_LOG_DIR = f'/app_logs/{PROJECT_NAME}' 
+# PROJECT_NAME = 'smart_maintenance' 
+# ROOT_LOG_DIR = f'/app_logs/{PROJECT_NAME}' 
 
-os.makedirs(ROOT_LOG_DIR, exist_ok=True) 
-LOG_FILENAME = os.path.join(ROOT_LOG_DIR, f"{PROJECT_NAME}.log")
+# os.makedirs(ROOT_LOG_DIR, exist_ok=True) 
+# LOG_FILENAME = os.path.join(ROOT_LOG_DIR, f"{PROJECT_NAME}.log")
 
-LOGGING = {
-    'version': 1,
-    'disable_existing_loggers': False,
-    'handlers': {
-        'daily_file': {
-            'level': 'DEBUG',
-            'class': 'logging.handlers.TimedRotatingFileHandler',
-            'filename': os.path.join(ROOT_LOG_DIR, f'{PROJECT_NAME}.log'),
-            'when': 'midnight',
-            'interval': 1,
-            'backupCount': 10000,  
-            'formatter': 'ist_verbose',
-            'encoding': 'utf-8',
-            'utc': False, 
-        },
-    },
-    'formatters': {
-        'ist_verbose': {
-            '()': ISTFormatter,
-            'format': '[{asctime}] {levelname} {name} - {message}',
-            'style': '{',
-            'datefmt': '%Y-%m-%d %H:%M:%S %Z', 
-        },
-    },
-    'root': {
-        'handlers': ['daily_file'],
-        'level': 'DEBUG',
-    },
-}
+# LOGGING = {
+#     'version': 1,
+#     'disable_existing_loggers': False,
+#     'handlers': {
+#         'daily_file': {
+#             'level': 'DEBUG',
+#             'class': 'logging.handlers.TimedRotatingFileHandler',
+#             'filename': os.path.join(ROOT_LOG_DIR, f'{PROJECT_NAME}.log'),
+#             'when': 'midnight',
+#             'interval': 1,
+#             'backupCount': 10000,  
+#             'formatter': 'ist_verbose',
+#             'encoding': 'utf-8',
+#             'utc': False, 
+#         },
+#     },
+#     'formatters': {
+#         'ist_verbose': {
+#             '()': ISTFormatter,
+#             'format': '[{asctime}] {levelname} {name} - {message}',
+#             'style': '{',
+#             'datefmt': '%Y-%m-%d %H:%M:%S %Z', 
+#         },
+#     },
+#     'root': {
+#         'handlers': ['daily_file'],
+#         'level': 'DEBUG',
+#     },
+# }
 
 

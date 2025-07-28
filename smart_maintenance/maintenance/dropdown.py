@@ -255,6 +255,7 @@ class UsersByLineView(APIView):
         dept = request.data.get("dept")
         print(line_ids)
         print(dept)
+        # print(dept)
 
         if not line_ids:
             return JsonResponse({"error": "Line(s) are required"}, status=400)

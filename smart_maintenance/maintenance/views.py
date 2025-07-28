@@ -536,7 +536,6 @@ class PlantLineLocation(APIView):
                     p.plant_name,
                     l.line_id,
                     l.line_name,
-                    p.state,
                     s.state_name,
                     s.country_id
                 FROM 
@@ -544,7 +543,7 @@ class PlantLineLocation(APIView):
                 JOIN 
                     public.line_mst l ON l.plant = p.plant_id
                 JOIN 
-                    public.state_mst s ON s.state_id = p.state
+                    public.state_mst s ON s.plant_id = p.plant_id
                 WHERE 
                     p.plant_id = ANY(%s) AND l.is_active = true AND s.is_active = true
                 """,

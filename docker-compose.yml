@@ -11,7 +11,7 @@ services:
     volumes:
       - ./user_service:/app
       - ~/AIDA_Documents/uploads:/home/uploads
-      - ~/AIDA_Documents/logs/user_service:/app_logs/user_service
+      # - ~/AIDA_Documents/logs/user_service:/app_logs/user_service
     working_dir: /app
     command: python manage.py runserver 0.0.0.0:8000
     ports:
@@ -29,7 +29,7 @@ services:
     volumes:
       - ./smart_maintenance:/app
       - ~/AIDA_Documents/uploads:/home/uploads
-      - ~/AIDA_Documents/logs/smart_maintenance:/app_logs/smart_maintenance
+      # - ~/AIDA_Documents/logs/smart_maintenance:/app_logs/smart_maintenance
     working_dir: /app
     command: python manage.py runserver 0.0.0.0:8000
     ports:
@@ -46,7 +46,7 @@ services:
     build: ./api_gateway
     volumes:
       - ./api_gateway:/app
-      - ~/AIDA_Documents/logs/api_gateway:/app_logs/api_gateway 
+      # - ~/AIDA_Documents/logs/api_gateway:/app_logs/api_gateway 
     working_dir: /app
     command: python manage.py runserver 0.0.0.0:8000
     ports:
@@ -62,7 +62,7 @@ services:
     volumes:
       - ./utility:/app
       - ~/AIDA_Documents/uploads:/home/uploads
-      - ~/AIDA_Documents/logs/utility:/logs/utility
+      # - ~/AIDA_Documents/logs/utility:/logs/utility
     working_dir: /app
     command: python manage.py runserver 0.0.0.0:8000
     ports:
