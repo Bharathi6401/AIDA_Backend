@@ -164,8 +164,9 @@ def find_URL_by_user(user_id):
 
         if not userData:
             return None
-        
+
         usertype=userData.get("usertype")
+
 
         cursor.execute(
             """
@@ -226,6 +227,7 @@ def find_URL_by_user(user_id):
 #         )
 #         row = cursor.fetchone()
 #     return row[0]
+
 
 def get_modules_with_urls(user_id, usertype):
     with connection.cursor() as cursor:

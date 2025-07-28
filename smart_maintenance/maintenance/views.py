@@ -107,48 +107,49 @@ class FilterUserView(APIView):
             username=extract_ids(filters.get("User"))
 
             query = ("""
-                SELECT 
-                    u.id, 
-                    u.username, 
-                    u.gender, 
-                    u.isactive, 
-                    ut.user_type AS usertype,
-                    ut.id AS userTypeId,
-                    ud.designation_name AS designation,
-                    ud.designation_id AS designationId,
-                    us.state_name AS state,  
-                    u.address, 
-                    ue.employment_type AS employment_type,
-                    u.plant_location, 
-                    u.email, 
-                    u.contact, 
-                    li.line_name AS line, 
-                    u.employee_id,
-                    up.plant_name AS plant,
-                    dm.department_id AS department,
-                    dm.department_name AS department_name
-                     
-                FROM 
-                    users_mst u
-                LEFT JOIN user_type ut ON u.usertype = ut.id
-                LEFT JOIN designation_mst ud ON u.designation = ud.designation_id
-                LEFT JOIN state_mst us ON u.state = us.state_id
-                LEFT JOIN employment_mst ue ON u.employment_type = ue.employment_id
-                LEFT JOIN plant_mst up ON u.plant = up.plant_id
-                LEFT JOIN line_mst li ON u.line = li.line_id
-                LEFT JOIN department_mst dm ON u.department = dm.department_id
-                WHERE 1=1
-                  AND li.plant = u.plant 
-            """)
+    SELECT 
+        u.id, 
+        u.username, 
+        u.gender, 
+        u.isactive, 
+        ut.user_type AS usertype,
+        ut.id AS userTypeId,
+        ud.designation_name AS designation,
+        ud.designation_id AS designationId,
+        us.state_name AS state,  
+        u.address, 
+        ue.employment_type AS employment_type,
+        u.plant_location, 
+        u.email, 
+        u.contact, 
+        li.line_name , 
+        u.employee_id,
+        pm.plant_name ,
+        dm.department_id AS department,
+        dm.department_name AS department_name
+    FROM 
+        users_mst u
+    LEFT JOIN user_type ut ON u.usertype = ut.id
+    LEFT JOIN designation_mst ud ON u.designation = ud.designation_id
+    LEFT JOIN state_mst us ON u.state = us.state_id
+    LEFT JOIN employment_mst ue ON u.employment_type = ue.employment_id
+    LEFT JOIN users_plants upl ON u.id = upl.user_id
+    LEFT JOIN plant_mst pm ON upl.plant_id = pm.plant_id
+    LEFT JOIN users_lines uli ON u.id = uli.user_id
+    LEFT JOIN line_mst li ON uli.line_id = li.line_id
+    LEFT JOIN department_mst dm ON u.department = dm.department_id
+    WHERE 1=1
+    
+""")
 
             params = []
 
             if plant:
-                query += f" AND u.plant IN ({','.join(['%s'] * len(plant))})"
+                query += f" AND upl.plant_id IN ({','.join(['%s'] * len(plant))})"
                 params.extend(plant)
 
             if line:
-                query += f" AND u.line IN ({','.join(['%s'] * len(line))})"
+                query += f" AND uli.line_id IN ({','.join(['%s'] * len(line))})"
                 params.extend(line)
 
             if usertype:
@@ -536,6 +537,7 @@ class PlantLineLocation(APIView):
                     p.plant_name,
                     l.line_id,
                     l.line_name,
+                    p.state,
                     s.state_name,
                     s.country_id
                 FROM 
@@ -543,7 +545,7 @@ class PlantLineLocation(APIView):
                 JOIN 
                     public.line_mst l ON l.plant = p.plant_id
                 JOIN 
-                    public.state_mst s ON s.plant_id = p.plant_id
+                    public.state_mst s ON s.state_id = p.state
                 WHERE 
                     p.plant_id = ANY(%s) AND l.is_active = true AND s.is_active = true
                 """,
