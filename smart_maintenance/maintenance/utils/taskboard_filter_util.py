@@ -88,3 +88,11 @@ def get_taskboard_filter_data(
         cursor.execute(query, params)
         columns = [col[0] for col in cursor.description]
         return [dict(zip(columns, row)) for row in cursor.fetchall()]
+    
+
+
+
+
+
+
+

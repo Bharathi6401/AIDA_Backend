@@ -120,8 +120,10 @@ class LoginUser(APIView):
 
             refresh["username"] = username
             
+            
 
             userData, baseURL, moduleList = find_URL_by_user(user_id)
+            
 
             if not userData or not baseURL or not moduleList:
                 logger.error(f"Login failed: Incomplete user data for {username}")
@@ -129,6 +131,14 @@ class LoginUser(APIView):
                     {"error": "User data not found"},
                     status=status.HTTP_404_NOT_FOUND,
                 )
+            refresh = RefreshToken.for_user(user)
+            refresh["username"] = username
+            refresh["usertype"] = usertype
+
+            
+            line_ids = userData.get("line_ids") or []
+            refresh["line_id"] = line_ids 
+
 
             token_backed_up = get_backup_refreshToken(user_id, str(refresh))
             if not token_backed_up:

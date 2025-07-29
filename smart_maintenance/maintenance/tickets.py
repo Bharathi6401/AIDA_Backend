@@ -21,7 +21,7 @@ class RaiseTicketView(APIView):
         plant_id = data.get("plant_id")
         line_id = data.get("line_id")
         machine_id = data.get("machine_id")
-        maintenance_type = data.get("maintenance_type")  # e.g., Breakdown / Regular
+        maintenance_type = data.get("maintenance_type") 
         fault_id = data.get("fault_id")
         fault_description = data.get("fault_description")
         uploaded_images = request.FILES.getlist("image")
@@ -29,7 +29,7 @@ class RaiseTicketView(APIView):
         user_id = request.META.get("HTTP_X_USER_ID")
         username = request.META.get("HTTP_X_USERNAME", "unknown")
 
-        # Validate
+   
         if not all([plant_id, line_id, machine_id, maintenance_type]):
             return JsonResponse({"error": "Missing required fields"}, status=400)
         if not fault_id and not fault_description:
@@ -39,25 +39,23 @@ class RaiseTicketView(APIView):
         current_time = now.time()
         current_date = now.date()
 
-        # Get asset master ID from machine
         asset = get_asset_master_id(machine_id)
         if not asset:
             return JsonResponse({"error": "Asset not found"}, status=400)
         asset_master_id = asset[0]
 
-        # Get active shift
+ 
         shift = get_active_shift(current_time)
         if not shift:
             return JsonResponse({"error": "No active shift found"}, status=400)
         shift_id = shift[0]
 
-        # Get assigned user (shift in-charge)
         user = get_shift_incharge(shift_id, asset_master_id)
         if not user:
             return JsonResponse({"error": "No shift in-charge assigned for this asset"}, status=400)
         assigned_to = user[0]
 
-        # Handle image upload
+
         image_ids = []
         if uploaded_images:
             for img in uploaded_images:
@@ -99,7 +97,7 @@ class RaiseTicketView(APIView):
 
         first_image_id = image_ids[0] if image_ids else None
 
-        # Get fault description from DB if fault_id given
+
         fault_text = fault_description
         if not fault_text and fault_id:
             with connection.cursor() as cursor:
@@ -107,7 +105,7 @@ class RaiseTicketView(APIView):
                 result = cursor.fetchone()
                 fault_text = result[0] if result else "Unknown Fault"
 
-        # Insert task
+
         task_id = insert_task(
     asset_master_id=asset_master_id,
     assigned_to=assigned_to,
@@ -117,10 +115,6 @@ class RaiseTicketView(APIView):
     image_id=first_image_id
 )
 
-
-
-
-        # Fetch created task
         task_data = get_task_details(task_id)
         if not task_data:
             return JsonResponse({"error": "Task creation failed"}, status=500)
@@ -133,7 +127,7 @@ class RaiseTicketView(APIView):
 
         task_dict = dict(zip(columns, task_data))
 
-        # Logging
+
         with connection.cursor() as cursor:
             cursor.execute("SELECT machine_name FROM model_master WHERE id=%s", [machine_id])
             result = cursor.fetchone()
@@ -142,7 +136,7 @@ class RaiseTicketView(APIView):
         log_msg = f"{username} raised a ticket for machine {machine_name}"
         user_log_activity(user_id, log_msg)
 
-        # Email notification
+
         email_row = get_user_email(task_dict["assigned_to_id"])
         if email_row:
             assigned_email = email_row[0]
@@ -170,7 +164,7 @@ class RaiseTicketView(APIView):
                 [manager_email]
             )
 
-            # Schedule follow-up email
+ 
             send_task_followup_email.apply_async(
                 args=[task_dict['task_id'], task_dict['assigned_to'], manager_email],
                 countdown=60

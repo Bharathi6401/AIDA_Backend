@@ -24,20 +24,31 @@ def hash_password(password: str) -> str:
 
 
 
+# def generate_employee_id(cursor):
+#     cursor.execute("SELECT employee_id FROM users_mst WHERE employee_id IS NOT NULL")
+#     rows = cursor.fetchall()
+
+#     max_number = 0
+#     for row in rows:
+#         emp_id = row[0]
+#         match = re.match(r"E(\d+)", emp_id)
+#         if match:
+#             num = int(match.group(1))
+#             max_number = max(max_number, num)
+
+#     new_number = max_number + 1
+#     return f"E{new_number:04d}" 
+
 def generate_employee_id(cursor):
-    cursor.execute("SELECT employee_id FROM users_mst WHERE employee_id IS NOT NULL")
-    rows = cursor.fetchall()
+    cursor.execute("""
+        SELECT COUNT(employee_id) 
+        FROM users_mst
+        WHERE employee_id IS NOT NULL
+    """)
+    count = cursor.fetchone()[0] or 0
+    new_number = count + 1
+    return f"E{new_number:04d}"
 
-    max_number = 0
-    for row in rows:
-        emp_id = row[0]
-        match = re.match(r"E(\d+)", emp_id)
-        if match:
-            num = int(match.group(1))
-            max_number = max(max_number, num)
-
-    new_number = max_number + 1
-    return f"E{new_number:04d}" 
 
 
 
@@ -437,17 +448,18 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
 
         cursor.execute("""
             SELECT id FROM users_mst
-            WHERE email = %s AND (%s IS NULL OR id != %s)
-        """, [data["email"], user_id, user_id])
+            WHERE email = %s AND id != %s
+        """, [data["email"],user_id])
         if cursor.fetchone():
-            return {"error": "Email already exists."}, 400
+            return {"error": "Email already exists."},400
+        
+        if "employee_id" in data:
+         cursor.execute("SELECT employee_id FROM users_mst WHERE id = %s", [user_id])
+         current_emp_id = cursor.fetchone()[0]
+         if data["employee_id"] != current_emp_id:
+          return {"error": "Employee ID cannot be changed once assigned."}, 400
 
-        cursor.execute("""
-            SELECT id FROM users_mst
-            WHERE employee_id = %s AND (%s IS NULL OR id != %s)
-        """, [data["employee_id"], user_id, user_id])
-        if cursor.fetchone():
-            return {"error": "Employee ID already exists."}, 400
+
 
         if user_id:
             cursor.execute("""

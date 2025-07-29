@@ -13,24 +13,38 @@ from django.conf import settings
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
 
+# def generate_employee_id(cursor):
+#     cursor.execute("""
+#         SELECT employee_id FROM users_mst
+#         WHERE employee_id ~ '^E[0-9]{4}$'
+#         ORDER BY employee_id DESC
+#         LIMIT 1
+#     """)
+#     row = cursor.fetchone()
+
+#     if row:
+#         last_id = row[0]  # Example: 'E0099'
+#         numeric_part = int(last_id[1:])
+#         new_numeric = numeric_part + 1
+#     else:
+#         new_numeric = 1
+
+#     return f"E{new_numeric:04d}"  # Always keeps it 4 digits: E0001, E0010, E0100 etc.
+
 def generate_employee_id(cursor):
+    # Count total employee IDs already assigned
     cursor.execute("""
-        SELECT employee_id FROM users_mst
-        WHERE employee_id ~ '^E[0-9]{4}$'
-        ORDER BY employee_id DESC
-        LIMIT 1
+        SELECT COUNT(employee_id) 
+        FROM users_mst
+        WHERE employee_id IS NOT NULL
     """)
-    row = cursor.fetchone()
+    count = cursor.fetchone()[0] or 0
 
-    if row:
-        last_id = row[0]  # Example: 'E0099'
-        numeric_part = int(last_id[1:])
-        new_numeric = numeric_part + 1
-    else:
-        new_numeric = 1
+    # New number = count + 1
+    new_number = count + 1
 
-    return f"E{new_numeric:04d}"  # Always keeps it 4 digits: E0001, E0010, E0100 etc.
-
+    # Format as E0001, E0010, etc.
+    return f"E{new_number:04d}"
 
 
 def dictfetchone(cursor):
@@ -159,40 +173,61 @@ def delete_by_refreshToken(id):
 
 def find_URL_by_user(user_id):
     with connection.cursor() as cursor:
-        cursor.execute("""SELECT 
+        cursor.execute("""
+            SELECT 
                 u.*, 
-                up.plant_id,
-                ul.line_id,
-                lm.line_name, 
-                pm.plant_name
+                COALESCE(array_agg(DISTINCT ul.line_id) FILTER (WHERE ul.line_id IS NOT NULL), '{}') AS line_ids,
+                COALESCE(array_agg(DISTINCT TRIM(lm.line_name)) FILTER (WHERE lm.line_name IS NOT NULL), '{}') AS line_names,
+                COALESCE(array_agg(DISTINCT up.plant_id) FILTER (WHERE up.plant_id IS NOT NULL), '{}') AS plant_ids,
+                COALESCE(array_agg(DISTINCT pm.plant_name) FILTER (WHERE pm.plant_name IS NOT NULL), '{}') AS plant_names
             FROM users_mst u
             LEFT JOIN users_lines ul ON u.id = ul.user_id
             LEFT JOIN line_mst lm ON ul.line_id = lm.line_id
             LEFT JOIN users_plants up ON u.id = up.user_id
             LEFT JOIN plant_mst pm ON up.plant_id = pm.plant_id
             WHERE u.id = %s
+            GROUP BY u.id
         """, [user_id])
-        userData = dictfetchone(cursor)
 
+
+        userData = dictfetchone(cursor)
         if not userData:
             return None
 
-        usertype=userData.get("usertype")
+        # Convert "{1,3}" to [1,3]
+        for key in ["line_ids", "plant_ids", "line_names", "plant_names"]:
+            arr = userData.get(key)
+            if arr is None:
+                userData[key] = None
+                continue
 
+            if isinstance(arr, str) and arr.startswith("{"):
+                arr = arr.strip("{}").split(",") if arr.strip("{}") else []
+                # Convert numeric IDs to integers
+                if key.endswith("_ids"):
+                    arr = [int(v) for v in arr if v]
 
-        cursor.execute(
-            """
+            # Now normalize: single → value, multi → list
+            if isinstance(arr, list):
+                if len(arr) == 0:
+                    userData[key] = None
+                elif len(arr) == 1:
+                    userData[key] = arr[0]
+                else:
+                    userData[key] = arr
+
+        # Get base URLs
+        cursor.execute("""
             SELECT BL.id, BL.base_url, BL.url_name
             FROM base_url_master AS BL
             INNER JOIN user_url_access AS UUA ON BL.id = UUA.url_id
-            WHERE UUA.user_id = %s and UUA.read = true
+            WHERE UUA.user_id = %s AND UUA.read = true
             ORDER BY BL.id ASC
-            """,
-            [user_id],
-        )
+        """, [user_id])
         baseURL = dictfetchall(cursor)
 
-        moduleList = get_modules_with_urls(user_id,usertype)
+        # Get module list
+        moduleList = get_modules_with_urls(user_id, userData.get("usertype"))
 
         if baseURL:
             return userData, baseURL, moduleList
@@ -349,3 +384,5 @@ def insert_new_user(cursor, data):
     except Exception as e:
                 logger.error(f"Failed to send email to user: {e}")
     return user_id
+
+
