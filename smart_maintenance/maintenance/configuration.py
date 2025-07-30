@@ -44,12 +44,29 @@ class Employment(APIView):
 class Plant(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("""SELECT pm.plant_id, pm.plant_name, pm.is_active, pm.state, sm.state_name          
+            cursor.execute("""SELECT 
+                              pm.plant_id, 
+                              pm.plant_name, 
+                              pm.is_active, 
+                              pm.state,  
+                              sm.state_name,
+                              pm.plant_type,
+                              pt.plant_type AS plant_type_name,
+                              pm.address,
+                              pm.pincode,
+                              pm.gst_number,
+                              pm.business_registration_number,
+                              pm.plant_manager,
+                              um.username AS manager_name
                            FROM 
-                           plant_mst pm
+                              plant_mst pm
                            INNER JOIN
-                           state_mst sm ON pm.state=sm.state_id
-                           ORDER BY plant_id ASC""")
+                              state_mst sm ON pm.state=sm.state_id
+                            INNER JOIN
+                             plant_type pt ON pm.plant_type=pt.id
+                            INNER JOIN 
+                             users_mst um ON pm.plant_manager=um.id
+                           ORDER BY pm.plant_id ASC""")
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
 
@@ -65,11 +82,15 @@ class Line(APIView):
                     l.line_name,
                     l.is_active,
                     l.plant,
-                    p.plant_name
+                    p.plant_name,
+                    l.line_supervisor,
+                    um.username AS line_Supervisor_Name
                 FROM 
                     line_mst l
                 INNER JOIN 
                     plant_mst p ON l.plant = p.plant_id
+                INNER JOIN
+                    users_mst um ON l.line_supervisor = um.id
                 ORDER BY 
                     l.line_id ASC
             """)
@@ -228,5 +249,11 @@ class Fault(APIView):
 
 
 
-
-
+class AllUser(APIView):
+    def get(self,request):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT id, username, employee_id FROM public.users_mst ORDER BY id ASC")
+            columns=[col[0] for col in cursor.description]
+            rows=cursor.fetchall()
+        data=[dict(zip(columns,row)) for row in rows]
+        return JsonResponse(data,safe=False)

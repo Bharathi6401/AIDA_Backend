@@ -1,0 +1,68 @@
+from rest_framework.views import APIView
+from django.http import JsonResponse
+from django.db import connection
+
+
+class InventoryFilter(APIView):
+    def post(self,request):
+        try:
+            filters=request.data
+
+            def extract_ids(value):
+                if isinstance(value,list):
+                    return[v["id"] for v in value if isinstance(v,dict)and "id" in v]
+                elif isinstance(value,dict) and "id" in value:
+                    return[value["id"]]
+                return[]
+            
+            plant=extract_ids(filters.get("Plant"))
+            line = extract_ids(filters.get("Line"))
+            machine = extract_ids(filters.get("Machine"))
+            is_active = extract_ids(filters.get("is_active"))
+            department = extract_ids(filters.get("Department"))
+
+            query=("""
+                     SELECT
+                      im.machine_id, mm.machine_name, im.is_active, im.department, im.part_id, im.part_name, im.count_no, dm.department_name, mm.model_line AS Model_line, mm.model_plant AS Model_plant 
+                      FROM inventory_mst im
+                      LEFT JOIN model_master mm ON im.machine_id=mm.id
+                      LEFT JOIN line_mst lm ON mm.model_line=lm.line_id
+                      LEFT JOIN plant_mst pm ON mm.model_plant=pm.plant_id
+                      LEFT JOIN department_mst dm ON im.department=dm.department_id
+                      WHERE 1=1
+                      """)
+            params=[]
+            if plant:
+                query += f" AND mm.model_plant IN ({','.join(['%s'] * len(plant))})"
+                params.extend(plant)
+
+            if line:
+                query += f" AND mm.model_line IN ({','.join(['%s'] * len(line))})"
+                params.extend(line)
+
+            if machine:
+                query += f" AND im.machine_id IN ({','.join(['%s'] * len(machine))})"
+                params.extend(machine)
+
+            if is_active:
+                query += f" AND im.is_active IN ({','.join(['%s'] * len(is_active))})"
+                params.extend(is_active)
+
+            if department:
+                query += f" AND im.department IN ({','.join(['%s'] * len(department))})"
+                params.extend(department)
+            
+
+            query+=" ORDER BY im.updated_at DESC"
+            with connection.cursor() as cursor:
+                cursor.execute(query, params)
+                columns = [col[0] for col in cursor.description]
+                rows = cursor.fetchall()
+
+            result = [dict(zip(columns, row)) for row in rows]
+            return JsonResponse(result, safe=False, status=200)
+
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=500)
+            
+                

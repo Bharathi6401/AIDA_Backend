@@ -41,6 +41,7 @@ from .inventory import *
 from .report_filter import *
 from .asset_master_filter import *
 from .taskboard_filter import *
+from .inventory_filter import *
 from maintenance.mobile_app.machine_task import *
 from maintenance.mobile_app.task_by_user import *
 from maintenance.mobile_app.all_user_logs import *
@@ -57,11 +58,7 @@ urlpatterns = [
     path("uploadmodel", ModelMasterUploadView.as_view(), name="upload-model"),
     path("updatemodel", ModelMasterUploadView.as_view(), name="update-model"),
     path("tasks", TaskBoardView.as_view(), name="get-task"),
-    path(
-        "tasks/<int:technician_id>",
-        TasksByTechnician.as_view(),
-        name="task_by_technician",
-    ),
+    path("tasks/<int:technician_id>",TasksByTechnician.as_view(),name="task_by_technician",),
     path("task_insert", TaskInsert.as_view(), name="task-insert"),
     path("usertype", userTypeDropDown.as_view(), name="user-type"),
     path("designation", DesignationByUserType.as_view(), name="designation"),
@@ -76,24 +73,14 @@ urlpatterns = [
     path("technician", technicianDropDown.as_view(), name="technician"),
     path("reason", ReasonDropDown.as_view(), name="reason"),
     path("shifts", ShiftDropDown.as_view(), name="shift"),
-    path(
-        "machine_user_report", CombinedReportView.as_view(), name="machine_user_report"
-    ),
+    path("machine_user_report", CombinedReportView.as_view(), name="machine_user_report"),
     path("user_info", UserInfoDropDown.as_view(), name="user_info"),
     path("machine_info", MachineInfoDropDown.as_view(), name="machine_info"),
     path("commonmaster", CommonMasterView.as_view(), name="common_master"),
     path("filepath", FilePathView.as_view(), name="filepath"),
-    path(
-        "asset_shift_incharge",
-        MachineUserShiftView.as_view(),
-        name="MachineUserShiftView",
-    ),
+    path("asset_shift_incharge",MachineUserShiftView.as_view(),name="MachineUserShiftView",),
     path("asset_shift_insert", MachineShiftInsertView.as_view(), name="file_insert"),
-    path(
-        "asset_shift_update",
-        MachineShiftInsertView.as_view(),
-        name="file_update",
-    ),
+    path("asset_shift_update",MachineShiftInsertView.as_view(),name="file_update",),
     path("ticket", RaiseTicketView.as_view(), name="ticketsraise"),
     path("starttask", StartTaskAPIView.as_view(), name="start_task"),
     path("taskimage", TaskImageView.as_view(), name="TaskImageView"),
@@ -105,6 +92,7 @@ urlpatterns = [
     path("user_activity_log", userActivityLog.as_view(), name="user_activity_log"),
     path("version", MachinePDFVersionView.as_view(), name="MachinePDFVersionView"),
     path("pdf_file", FileView.as_view(), name="FileView"),
+    path("planttype", PlantType.as_view(), name="FileView"),
     # key refernce page
     path("uploadimage", ImageUploadView.as_view(), name="upload-image"),
     path("imageview", ImageView.as_view(), name="imageview"),
@@ -136,21 +124,13 @@ urlpatterns = [
     path("account_settings", AccountDetailView.as_view(), name="AccountDetailView"),
     path("change_password", ChangePasswordView.as_view(), name="change-password"),
     path('fault/',FaultView.as_view(),name="fault/"),
-    path(
-        "upload_profile_image",
-        UserProfileImageUploadView.as_view(),
-        name="upload_profile",
-    ),
+    path('planttype/',PlanttypeView.as_view(),name="fault/"),
+    path("upload_profile_image",UserProfileImageUploadView.as_view(),name="upload_profile",),
     path("get_profile_image", UserProfileImage.as_view(), name="get_profile"),
-    path(
-        "get_account_detail", AccountRetrieveView.as_view(), name="get_account_detail"
-    ),
+    path("get_account_detail", AccountRetrieveView.as_view(), name="get_account_detail"),
     path("filter-user", FilterUserView.as_view(), name="FilterUserView"),
-    path(
-        "get-task-assignat-desc",
-        TaskDescAssign.as_view(),
-        name="get-task-assignat-desc",
-    ),
+    path("get-task-assignat-desc",TaskDescAssign.as_view(),name="get-task-assignat-desc",),
+
     # inventory
     path("inventory", InventoryView.as_view(), name="inventory"),
     path("inventory/", InventoryAction.as_view(), name="inventoryaction"),
@@ -171,17 +151,10 @@ urlpatterns = [
     path("all-user-activity-log", AllUserActivityLogApi.as_view(), name="all_user_activity_log"),
     path("inventory-app", InvView.as_view(), name="inventory_app"),
     path("task_by_filter", TaskBoardFilterView.as_view(), name="task_by_filter"),
-    
     path("completed_pending_task_count", LoginUserTaskSummaryCounts.as_view(), name="completed_task_count"),
-  
-  
-  
-  
     path('machine_task', MachineTaskApi.as_view(),name="machine_task"),
     path('total_machine_count', TotalTaskCountView.as_view(),name="total_machine_count"),
     path('user-task-summary', UserTaskSummary.as_view(),name="user_task_summary"),
-
-
     path('profile_image', ProfileImageGetApi.as_view(),name="profile_image"),
 
 
@@ -189,8 +162,13 @@ urlpatterns = [
     path('maintenance-dashboard', MaintenanceDashboard.as_view(), name="maintenance_dashboard"),
     path('blood-group', BloodGroupApi.as_view(), name="blood_group"),
     path('create-dummy-breakdowns/', create_dummy_breakdown_tasks),
-
     path('plantlinelocation',PlantLineLocation.as_view(),name="plant_line_location"),
+    path('tasktabledata',TaskDetails.as_view(),name="plant_line_location"),
+    path('alluser',AllUser.as_view(),name="plant_line_location"),
+    path('inventoryfilter',InventoryFilter.as_view(),name="plant_line_location"),
+    
+
+
     
 
 ]

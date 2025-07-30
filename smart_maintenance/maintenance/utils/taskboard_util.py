@@ -192,6 +192,105 @@ def get_tasks_by_technician(technician_id):
         return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
 
+def get_all_tasks():
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT 
+                tb.task_id,
+                mm.id AS asset_master_id,
+                mm.model_id AS model_number,
+                u.username AS assigned_to,
+                u.id AS assigned_to_id,
+                assigned_at,
+                description,
+                tb.is_active,
+                is_scheduled,
+                mt.service_name AS reason,
+                mm.machine_name,
+                date AS date_of_service,
+                tb.status,
+                mm.model_line AS line_id,
+                lm.line_name
+            FROM task_board tb
+            INNER JOIN maintanence_type_mst mt ON tb.maintanence_type=mt.service_id
+            INNER JOIN users_mst u ON tb.assigned_to=u.id
+            INNER JOIN model_master mm ON tb.asset_master_id=mm.id
+            LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
+            WHERE tb.is_active = true
+            ORDER BY u.updated_at DESC
+        """)
+        columns = [col[0] for col in cursor.description]
+        return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+
+def get_all_tasks_for_line(line_ids):
+    if not line_ids:
+        return []
+
+    line_ids = [int(l) for l in line_ids]
+    print("DEBUG: line_ids =", line_ids)
+
+    with connection.cursor() as cursor:
+        if len(line_ids) == 1:
+
+            cursor.execute("""
+                SELECT 
+                    tb.task_id,
+                    mm.id AS asset_master_id,
+                    mm.model_id AS model_number,
+                    u.username AS assigned_to,
+                    u.id AS assigned_to_id,
+                    assigned_at,
+                    description,
+                    tb.is_active,
+                    is_scheduled,
+                    mt.service_name AS reason,
+                    mm.machine_name,
+                    date AS date_of_service,
+                    tb.status,
+                    mm.model_line AS line_id,
+                    lm.line_name
+                FROM task_board tb
+                INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+                INNER JOIN users_mst u ON tb.assigned_to = u.id
+                INNER JOIN model_master mm ON tb.asset_master_id = mm.id
+                LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
+                WHERE tb.is_active = true
+                  AND mm.model_line = %s
+                ORDER BY u.updated_at DESC
+            """, [line_ids[0]])
+        else:
+
+            cursor.execute("""
+                SELECT 
+                    tb.task_id,
+                    mm.id AS asset_master_id,
+                    mm.model_id AS model_number,
+                    u.username AS assigned_to,
+                    u.id AS assigned_to_id,
+                    assigned_at,
+                    description,
+                    tb.is_active,
+                    is_scheduled,
+                    mt.service_name AS reason,
+                    mm.machine_name,
+                    date AS date_of_service,
+                    tb.status,
+                    mm.model_line AS line_id,
+                    lm.line_name
+                FROM task_board tb
+                INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+                INNER JOIN users_mst u ON tb.assigned_to = u.id
+                INNER JOIN model_master mm ON tb.asset_master_id = mm.id
+                LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
+                WHERE tb.is_active = true
+                  AND mm.model_line IN %s
+                ORDER BY u.updated_at DESC
+            """, [tuple(line_ids)])
+
+        columns = [col[0] for col in cursor.description]
+        return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
 
 
 

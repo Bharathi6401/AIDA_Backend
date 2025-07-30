@@ -3,31 +3,34 @@ from django.http import JsonResponse
 from maintenance.utils.inventory_utils import *
 from django.db import connection,DatabaseError
 from django.utils import timezone
+import logging
+import jwt
+from django.conf import settings
 
 
-class InventoryView(APIView):
-    def get(self, request):
-        with connection.cursor() as cursor:
-            cursor.execute("""
-                SELECT 
-                    im.id, 
-                    im.machine_id,
-                    mm.machine_name, 
-                    im.part_id, 
-                    im.part_name, 
-                    im.department,
-                    d.department_name,
-                    im.count_no, 
-                    im.is_active 
-                FROM inventory_mst im
-                INNER JOIN department_mst d ON im.department = d.department_id
-                INNER JOIN model_master mm ON im.machine_id = mm.id
-            """)
-            columns = [col[0] for col in cursor.description]
-            rows = cursor.fetchall()
+# class InventoryView(APIView):
+#     def get(self, request):
+#         with connection.cursor() as cursor:
+#             cursor.execute("""
+#                 SELECT 
+#                     im.id, 
+#                     im.machine_id,
+#                     mm.machine_name, 
+#                     im.part_id, 
+#                     im.part_name, 
+#                     im.department,
+#                     d.department_name,
+#                     im.count_no, 
+#                     im.is_active 
+#                 FROM inventory_mst im
+#                 INNER JOIN department_mst d ON im.department = d.department_id
+#                 INNER JOIN model_master mm ON im.machine_id = mm.id
+#             """)
+#             columns = [col[0] for col in cursor.description]
+#             rows = cursor.fetchall()
 
-        data = [dict(zip(columns, row)) for row in rows]
-        return JsonResponse(data, safe=False)
+#         data = [dict(zip(columns, row)) for row in rows]
+#         return JsonResponse(data, safe=False)
 
     
 class InventoryAction(APIView):
@@ -98,7 +101,105 @@ class InventoryAction(APIView):
 
                         
 
+class InventoryView(APIView):
+    def get(self, request):
+        try:
+            
+            auth_header = request.META.get("HTTP_AUTHORIZATION", "")
+            if not auth_header.startswith("Bearer "):
+                return JsonResponse({"status": "error", "message": "Missing or invalid token"}, status=401)
 
-                
+            token = auth_header.split(" ")[1]
+            try:
+                payload = jwt.decode(token, settings.SECRET_KEY, algorithms=["HS256"])
+            except jwt.ExpiredSignatureError:
+                return JsonResponse({"status": "error", "message": "Token expired"}, status=401)
+            except jwt.InvalidTokenError:
+                return JsonResponse({"status": "error", "message": "Invalid token"}, status=401)
+
+            user_id = payload.get("user_id")
+            usertype = payload.get("usertype")
+            line_ids = payload.get("line_id")
+
+            if not user_id or usertype is None:
+                return JsonResponse({"status": "error", "message": "Invalid token payload"}, status=401)
+
+
+            if isinstance(line_ids, int):
+                line_ids = [line_ids]
+            elif not isinstance(line_ids, list):
+                line_ids = []
+
+            with connection.cursor() as cursor:
+                if usertype == 1:
+                    cursor.execute("""
+                        SELECT 
+                            im.id, 
+                            im.machine_id,
+                            mm.machine_name, 
+                            im.part_id, 
+                            im.part_name, 
+                            im.department,
+                            d.department_name,
+                            im.count_no, 
+                            im.is_active,
+                            mm.model_line AS line_id,
+                            lm.line_name AS line_Name  
+                        FROM inventory_mst im
+                        INNER JOIN department_mst d ON im.department = d.department_id
+                        INNER JOIN model_master mm ON im.machine_id = mm.id
+                        INNER JOIN line_mst lm ON mm.model_line= lm.line_id
+                    """)
+                else:
+                    if len(line_ids) == 1:
+                        cursor.execute("""
+                            SELECT 
+                                im.id, 
+                                im.machine_id,
+                                mm.machine_name, 
+                                im.part_id, 
+                                im.part_name, 
+                                im.department,
+                                d.department_name,
+                                im.count_no, 
+                                im.is_active,
+                                mm.model_line AS line_id,
+                                lm.line_name AS line_Name                     
+                            FROM inventory_mst im
+                            INNER JOIN department_mst d ON im.department = d.department_id
+                            INNER JOIN model_master mm ON im.machine_id = mm.id
+                            INNER JOIN line_mst lm ON mm.model_line= lm.line_id
+                            WHERE mm.model_line = %s
+                        """, [line_ids[0]])
+                    else:
+                        cursor.execute("""
+                            SELECT 
+                                im.id, 
+                                im.machine_id,
+                                mm.machine_name, 
+                                im.part_id, 
+                                im.part_name, 
+                                im.department,
+                                d.department_name,
+                                im.count_no, 
+                                im.is_active ,
+                                mm.model_line AS line_id,
+                                lm.line_name AS line_Name  
+                            FROM inventory_mst im
+                            INNER JOIN department_mst d ON im.department = d.department_id
+                            INNER JOIN model_master mm ON im.machine_id = mm.id
+                            INNER JOIN line_mst lm ON mm.model_line= lm.line_id
+                            WHERE mm.model_line IN %s
+                        """, [tuple(line_ids)])
+
+                columns = [col[0] for col in cursor.description]
+                rows = cursor.fetchall()
+
+            data = [dict(zip(columns, row)) for row in rows]
+            return JsonResponse(data, safe=False)
+
+        except Exception as e:
+            return JsonResponse({"status": "error", "message": str(e)}, status=500)
+        
 
 

@@ -25,9 +25,20 @@ class RaiseTicketView(APIView):
         fault_id = data.get("fault_id")
         fault_description = data.get("fault_description")
         uploaded_images = request.FILES.getlist("image")
+        priority=request.data.get("priority")
 
         user_id = request.META.get("HTTP_X_USER_ID")
         username = request.META.get("HTTP_X_USERNAME", "unknown")
+
+        # if isinstance(maintenance_type, str):
+        #   if maintenance_type.lower() == "breakdown":
+        #     maintenance_type_id = 1
+        #   elif maintenance_type.lower() == "regular":
+        #    maintenance_type_id = 2
+        #   else:
+        #     return JsonResponse({"error": "Invalid maintenance type"}, status=400)
+        # else:
+        #  maintenance_type_id = maintenance_type
 
    
         if not all([plant_id, line_id, machine_id, maintenance_type]):
@@ -104,6 +115,16 @@ class RaiseTicketView(APIView):
                 cursor.execute("SELECT fault_name FROM fault_description WHERE fault_id = %s", [fault_id])
                 result = cursor.fetchone()
                 fault_text = result[0] if result else "Unknown Fault"
+        
+        try:
+         maintenance_type= int(maintenance_type)
+        except (TypeError, ValueError):
+         return JsonResponse({"error": "Invalid maintenance type ID"}, status=400)
+
+        if maintenance_type == 1:
+            priority = "High"
+        else:
+            priority = request.data.get("priority", "Low")
 
 
         task_id = insert_task(
@@ -112,7 +133,9 @@ class RaiseTicketView(APIView):
     description=fault_text,
     current_date=current_date,
     maintenance_type=maintenance_type,
-    image_id=first_image_id
+    image_id=first_image_id,
+    priority=priority
+ 
 )
 
         task_data = get_task_details(task_id)

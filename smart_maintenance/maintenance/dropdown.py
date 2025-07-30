@@ -1,5 +1,3 @@
-
-
 from django.db import connection
 from rest_framework.views import APIView
 from django.http import JsonResponse
@@ -206,13 +204,17 @@ class lineByPlant(APIView):
     def post(self,request):
         data=json.loads(request.body)
         plant=data.get("plant")
+
+        if not plant or not isinstance(plant, list) or len(plant) == 0:
+            return JsonResponse({"error": "A list of plant IDs is required"}, status=400)
         with connection.cursor() as cursor:
             cursor.execute(
                 """ 
-                SELECT line_id,line_name FROM line_mst WHERE plant=%s AND is_active=true   
-                """,
-                [plant],
-            )
+                SELECT line_id, line_name
+                FROM line_mst
+                WHERE plant = ANY(%s) 
+                  AND is_active = true
+                """, [plant],)
             columns=[col[0] for col in cursor.description]
             rows=cursor.fetchall()
         result=[dict(zip(columns,row))for row in rows]
@@ -307,4 +309,11 @@ class UsersByLineView(APIView):
 
 
 
-
+class PlantType(APIView):
+    def get(self,request):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT id, plant_type, is_active FROM plant_type ORDER BY id ASC")
+            columns=[col[0] for col in cursor.description]
+            rows=cursor.fetchall()
+        data=[dict(zip(columns,row))for row in rows]
+        return JsonResponse(data, safe=False)

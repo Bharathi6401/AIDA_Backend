@@ -2,6 +2,9 @@
 from django.db import connection
 from django.utils.timezone import now
 from django.http import JsonResponse
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 def dictfetchall(cursor):
@@ -9,34 +12,99 @@ def dictfetchall(cursor):
     return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
 
+# def get_shift_names():
+#     with connection.cursor() as cursor:
+#         cursor.execute("SELECT id,shift_name FROM shift_mst ORDER BY id")
+#         return dictfetchall(cursor)
+
+
+# def get_machine_user_shift_data():
+#     with connection.cursor() as cursor:
+#         cursor.execute(
+#             """
+#             SELECT 
+#                 mm.id AS id,
+#                 mm.model_id,
+#                 mm.machine_name,
+#                 sm.id AS shiftid,
+#                 sm.shift_name AS shift,
+#                 um.id AS userid,
+#                 um.username
+#             FROM model_master mm
+#             LEFT JOIN asset_shift_incharge asa ON asa.asset_master_id = mm.id
+#             LEFT JOIN shift_mst sm ON asa.shift_id = sm.id
+#             LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
+#         """
+#         )
+#         rows = cursor.fetchall()
+#         columns = [col[0] for col in cursor.description]
+#         return rows, columns
+
 def get_shift_names():
     with connection.cursor() as cursor:
-        cursor.execute("SELECT id,shift_name FROM shift_mst ORDER BY id")
-        return dictfetchall(cursor)
+        cursor.execute("SELECT id, shift_name FROM shift_mst ORDER BY id")
+        return [{"id": row[0], "shift_name": row[1]} for row in cursor.fetchall()]
 
 
-def get_machine_user_shift_data():
+def get_machine_user_shift_data_filtered(line_ids, usertype):
     with connection.cursor() as cursor:
-        cursor.execute(
-            """
-            SELECT 
-                mm.id AS id,
-                mm.model_id,
-                mm.machine_name,
-                sm.id AS shiftid,
-                sm.shift_name AS shift,
-                um.id AS userid,
-                um.username
-            FROM model_master mm
-            LEFT JOIN asset_shift_incharge asa ON asa.asset_master_id = mm.id
-            LEFT JOIN shift_mst sm ON asa.shift_id = sm.id
-            LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
-        """
-        )
+        if usertype == 1:  
+            cursor.execute("""
+                SELECT 
+                    mm.id AS id,
+                    mm.model_id,
+                    mm.machine_name,
+                    sm.id AS shiftid,
+                    sm.shift_name AS shift,
+                    um.id AS userid,
+                    um.username
+                FROM model_master mm
+                LEFT JOIN asset_shift_incharge asa ON asa.asset_master_id = mm.id
+                LEFT JOIN shift_mst sm ON asa.shift_id = sm.id
+                LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
+            """)
+        else:
+            if not line_ids:
+                return [], []
+
+            if len(line_ids) == 1:
+                cursor.execute("""
+                    SELECT 
+                        mm.id AS id,
+                        mm.model_id,
+                        mm.machine_name,
+                        sm.id AS shiftid,
+                        sm.shift_name AS shift,
+                        um.id AS userid,
+                        um.username
+                    FROM model_master mm
+                    LEFT JOIN asset_shift_incharge asa ON asa.asset_master_id = mm.id
+                    LEFT JOIN shift_mst sm ON asa.shift_id = sm.id
+                    LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
+                    WHERE mm.model_line = %s
+                """, [line_ids[0]])
+            else:
+                cursor.execute("""
+                    SELECT 
+                        mm.id AS id,
+                        mm.model_id,
+                        mm.machine_name,
+                        sm.id AS shiftid,
+                        sm.shift_name AS shift,
+                        um.id AS userid,
+                        um.username
+                    FROM model_master mm
+                    LEFT JOIN asset_shift_incharge asa ON asa.asset_master_id = mm.id
+                    LEFT JOIN shift_mst sm ON asa.shift_id = sm.id
+                    LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
+                    WHERE mm.model_line IN %s
+                """, [tuple(line_ids)])
+
         rows = cursor.fetchall()
         columns = [col[0] for col in cursor.description]
         return rows, columns
 
+        
 
 def get_shift_id_by_name(id):
     with connection.cursor() as cursor:

@@ -428,7 +428,8 @@ import json
 
 
 def upsert_user(data, user_id=None, current_user=None, files=None, save_file=None):
-    password = hash_password("User@123")
+    plain_password = "User@123"  # plain text for email       
+    password = hash_password(plain_password)
     plant_ids = data.get("plant", [])
     line_ids = data.get("line", [])
 
@@ -446,12 +447,19 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
 
     with connection.cursor() as cursor:
 
-        cursor.execute("""
-            SELECT id FROM users_mst
-            WHERE email = %s AND id != %s
-        """, [data["email"],user_id])
+        if user_id:
+            cursor.execute("""
+                SELECT id FROM users_mst
+                WHERE email = %s AND id != %s
+            """, [data["email"], user_id])
+        else:
+            cursor.execute("""
+                SELECT id FROM users_mst
+                WHERE email = %s
+            """, [data["email"]])
+
         if cursor.fetchone():
-            return {"error": "Email already exists."},400
+            return {"error": "Email already exists."}, 400
         
         if "employee_id" in data:
          cursor.execute("SELECT employee_id FROM users_mst WHERE id = %s", [user_id])
@@ -511,6 +519,7 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
             return {"message": "User updated successfully"}, 200
 
         else:
+            
             employee_id = generate_employee_id(cursor)
             cursor.execute("""
                 INSERT INTO users_mst (
@@ -552,7 +561,7 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
 
                         Username: {data['username']}
                         Email: {data['email']}
-                        Password: {password}
+                        Password: {plain_password}
                         Employee ID: {employee_id}
 
                         Please log in and change your password.""",

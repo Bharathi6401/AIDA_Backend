@@ -41,17 +41,17 @@ def get_shift_incharge(shift_id, asset_master_id):
 from django.utils import timezone
 from django.db import connection
 
-def insert_task(asset_master_id, assigned_to,description, current_date, maintenance_type=1,      image_id=None):
+def insert_task(asset_master_id, assigned_to,description, current_date, maintenance_type=1,image_id=None,priority=None):
     assigned_at = timezone.now().isoformat()
     with connection.cursor() as cursor:
         cursor.execute(
             """
             INSERT INTO task_board 
-            (asset_master_id, assigned_to, assigned_at, description, is_active, is_scheduled, date, status, maintanence_type, image)
-            VALUES (%s, %s, %s,%s, TRUE, FALSE, %s, 0, %s, %s)
+            (asset_master_id, assigned_to, assigned_at, description, is_active, is_scheduled, date, status, maintanence_type, image, priority)
+            VALUES (%s, %s, %s,%s, TRUE, FALSE, %s, 0, %s, %s, %s)
             RETURNING task_id
             """,
-            [asset_master_id, assigned_to, assigned_at, description, current_date, maintenance_type, image_id],
+            [asset_master_id, assigned_to, assigned_at, description, current_date, maintenance_type, image_id, priority],
         )
         row = cursor.fetchone()
         if row:
@@ -79,7 +79,8 @@ def get_task_details(task_id):
                 mt.service_id AS maintanence_id,  
                 mm.machine_name,
                 tb.date,
-                tb.status
+                tb.status,
+                tb.priority
             FROM task_board tb
             INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
             INNER JOIN users_mst u ON tb.assigned_to = u.id

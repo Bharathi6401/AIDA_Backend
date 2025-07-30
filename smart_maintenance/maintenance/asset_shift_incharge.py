@@ -3,58 +3,152 @@ from django.http import JsonResponse
 from django.db import transaction
 from maintenance.utils.asset_shift_utils import *
 import logging
+import jwt
+from django.conf import settings
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
 
 
+# class MachineUserShiftView(APIView):
+#     def get(self, request):
+#         shift_names = get_shift_names()
+#         logger.info(shift_names)
+#         rows, columns = get_machine_user_shift_data()
+
+#         machines = {}
+
+#         for row in rows:
+#             record = dict(zip(columns, row))
+#             machine_id = record["id"]
+
+#             if machine_id not in machines:
+#                 machines[machine_id] = {
+#                     "id": record["id"],
+#                     "model_id": record["model_id"],
+#                     "machine_name": record["machine_name"],
+#                     "child": [],
+#                 }
+
+#             if record["shift"]:
+#                 machines[machine_id]["child"].append(
+#                     {
+#                         "shiftId": record["shiftid"],
+#                         "shift": record["shift"],
+#                         "userId": record["userid"],
+#                         "username": record["username"],
+#                     }
+#                 )
+
+#         final_result = []
+#         for machine in machines.values():
+#             existing_shifts = {c["shift"] for c in machine["child"]}
+#             for shift in shift_names:
+#                 if shift["shift_name"] not in existing_shifts:
+#                     machine["child"].append(
+#                         {
+#                             "shiftId": shift["id"],
+#                             "shift": shift["shift_name"],
+#                             "userId": None,
+#                             "username": None,
+#                         }
+#                     )
+#             machine["child"].sort(key=lambda x: x["shiftId"])
+#             final_result.append(machine)
+
+#         return JsonResponse(final_result, safe=False)
+
+
+import jwt
+from django.conf import settings
+from django.http import JsonResponse
+from rest_framework.views import APIView
+from django.db import connection
+import logging
+
+logger = logging.getLogger(__name__)
+
+
 class MachineUserShiftView(APIView):
     def get(self, request):
-        shift_names = get_shift_names()
-        logger.info(shift_names)
-        rows, columns = get_machine_user_shift_data()
+        try:
 
-        machines = {}
+            auth_header = request.META.get("HTTP_AUTHORIZATION", "")
+            if not auth_header.startswith("Bearer "):
+                return JsonResponse({"status": "error", "message": "Missing or invalid token"}, status=401)
 
-        for row in rows:
-            record = dict(zip(columns, row))
-            machine_id = record["id"]
+            token = auth_header.split(" ")[1]
+            try:
+                payload = jwt.decode(token, settings.SECRET_KEY, algorithms=["HS256"])
+            except jwt.ExpiredSignatureError:
+                return JsonResponse({"status": "error", "message": "Token expired"}, status=401)
+            except jwt.InvalidTokenError:
+                return JsonResponse({"status": "error", "message": "Invalid token"}, status=401)
 
-            if machine_id not in machines:
-                machines[machine_id] = {
-                    "id": record["id"],
-                    "model_id": record["model_id"],
-                    "machine_name": record["machine_name"],
-                    "child": [],
-                }
+            user_id = payload.get("user_id")
+            usertype = payload.get("usertype")
+            line_ids = payload.get("line_id")
 
-            if record["shift"]:
-                machines[machine_id]["child"].append(
-                    {
-                        "shiftId": record["shiftid"],
-                        "shift": record["shift"],
-                        "userId": record["userid"],
-                        "username": record["username"],
+            if not user_id or usertype is None:
+                return JsonResponse({"status": "error", "message": "Invalid token payload"}, status=401)
+
+
+            if isinstance(line_ids, int):
+                line_ids = [line_ids]
+            elif not isinstance(line_ids, list):
+                line_ids = []
+
+            shift_names = get_shift_names()
+
+
+            rows, columns = get_machine_user_shift_data_filtered(line_ids, usertype)
+
+
+            machines = {}
+            for row in rows:
+                record = dict(zip(columns, row))
+                machine_id = record["id"]
+
+                if machine_id not in machines:
+                    machines[machine_id] = {
+                        "id": record["id"],
+                        "model_id": record["model_id"],
+                        "machine_name": record["machine_name"],
+                        "child": [],
                     }
-                )
 
-        final_result = []
-        for machine in machines.values():
-            existing_shifts = {c["shift"] for c in machine["child"]}
-            for shift in shift_names:
-                if shift["shift_name"] not in existing_shifts:
-                    machine["child"].append(
+                if record["shift"]:
+                    machines[machine_id]["child"].append(
                         {
-                            "shiftId": shift["id"],
-                            "shift": shift["shift_name"],
-                            "userId": None,
-                            "username": None,
+                            "shiftId": record["shiftid"],
+                            "shift": record["shift"],
+                            "userId": record["userid"],
+                            "username": record["username"],
                         }
                     )
-            machine["child"].sort(key=lambda x: x["shiftId"])
-            final_result.append(machine)
+            final_result = []
+            for machine in machines.values():
+                existing_shifts = {c["shift"] for c in machine["child"]}
+                for shift in shift_names:
+                    if shift["shift_name"] not in existing_shifts:
+                        machine["child"].append(
+                            {
+                                "shiftId": shift["id"],
+                                "shift": shift["shift_name"],
+                                "userId": None,
+                                "username": None,
+                            }
+                        )
+                machine["child"].sort(key=lambda x: x["shiftId"])
+                final_result.append(machine)
 
-        return JsonResponse(final_result, safe=False)
+            return JsonResponse(final_result, safe=False)
+
+        except Exception as e:
+            logger.error(f"Error in MachineUserShiftView: {str(e)}")
+            return JsonResponse({"status": "error", "message": str(e)}, status=500)
+
+
 
 
 class MachineShiftInsertView(APIView):

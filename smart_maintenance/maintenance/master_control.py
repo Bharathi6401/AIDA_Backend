@@ -397,6 +397,7 @@ class LineView(APIView):
              is_active = True 
         created_by = data.get("created_by")
         plant=data.get("plant")
+        line_supervisor=data.get("line_supervisor")
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
 
@@ -419,9 +420,10 @@ class LineView(APIView):
                             SET line_name = %s,
                                 is_active = %s,
                                 updated_at = %s,
-                                plant=%s
+                                plant=%s,
+                                line_supervisor=%s
                             WHERE line_id = %s 
-                        """, [line_name, is_active, updated_at, plant,line_id])
+                        """, [line_name, is_active, updated_at, plant, line_supervisor, line_id])
                         log_msg = f"{username} updated line from '{old_line}' to '{line_name}'"
                         user_activity_log(user_id, log_msg)
                         return JsonResponse({"status": "success","message": "Line updated"}, status=200)
@@ -439,10 +441,10 @@ class LineView(APIView):
                     
                     
                     cursor.execute("""
-                        INSERT INTO line_mst (line_name, is_active, created_by, updated_at, created_at,plant)
-                        VALUES (%s, %s, %s, %s, %s,%s)
+                        INSERT INTO line_mst (line_name, is_active, created_by, updated_at, created_at,plant, line_supervisor)
+                        VALUES (%s, %s, %s, %s, %s,%s, %s)
                         RETURNING line_id
-                    """, [line_name, is_active, created_by, updated_at, created_at,plant])
+                    """, [line_name, is_active, created_by, updated_at, created_at,plant, line_supervisor])
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new line'{line_name}'"
                     user_activity_log(user_id, log_msg)
@@ -701,6 +703,16 @@ class PlantMasterView(APIView):
              is_active = True 
         created_by = data.get("created_by")
         state=data.get("state")
+        plant_type=data.get("plant_type")
+        address=data.get("address")
+        pincode=data.get("pincode")
+        gst_number=data.get("gst_number")
+        business_registration_number=data.get("business_registration_number")
+        plant_manager=data.get("plant_manager")
+
+
+
+
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
 
@@ -719,9 +731,10 @@ class PlantMasterView(APIView):
                         old_plant=result[0]
                         cursor.execute("""
                             UPDATE plant_mst
-                            SET plant_name = %s, is_active = %s, updated_at = %s, state=%s
+                            SET plant_name = %s, is_active = %s, updated_at = %s, state=%s, plant_type=%s, address=%s, pincode=%s, gst_number=%s, business_registration_number=%s,
+                                        plant_manager=%s
                             WHERE plant_id = %s
-                        """, [plant_name, is_active, updated_at, state, plant_id])
+                        """, [plant_name, is_active, updated_at, state, plant_type, address, pincode, gst_number, business_registration_number, plant_manager,plant_id])
                         log_msg = f"{username} updated plant from '{old_plant}' to '{plant_name}'"
                         user_activity_log(user_id, log_msg)
                         return JsonResponse({"status": "success", "message": "Plant updated"}, status=200)
@@ -737,10 +750,10 @@ class PlantMasterView(APIView):
                         return JsonResponse({"status":"error","message":f"Plant '{plant_name}'already exists"},status=409)
                     
                     cursor.execute("""
-                        INSERT INTO plant_mst (plant_name, is_active, created_by, created_at, updated_at, state)
-                        VALUES (%s, %s, %s, %s, %s, %s)
+                        INSERT INTO plant_mst (plant_name, is_active, created_by, created_at, updated_at, state, plant_type, address, pincode, gst_number, business_registration_number, plant_manager)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         RETURNING plant_id
-                    """, [plant_name, is_active, created_by, created_at, updated_at, state])
+                    """, [plant_name, is_active, created_by, created_at, updated_at, state, plant_type, address, pincode, gst_number, business_registration_number, plant_manager])
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new plant'{plant_name}'"
                     user_activity_log(user_id, log_msg)
@@ -885,9 +898,10 @@ class FaultView(APIView):
                             UPDATE fault_mst
                             SET fault_name = %s,
                                 is_active = %s,
-                                updated_on = %s
+                                updated_on = %s,
+                                user_id=%s
                             WHERE fault_id = %s
-                        """, [fault_name, is_active, now, fault_id])
+                        """, [fault_name, is_active, now, user_id,fault_id])
 
                         log_msg = f"{username} updated fault from '{old_fault}' to '{fault_name}'"
                         user_activity_log(user_id, log_msg)
@@ -939,3 +953,60 @@ class FaultView(APIView):
                 "message": "Unexpected error",
                 "data": str(e)
             }, status=500)
+
+
+class PlanttypeView(APIView):
+    def post(self, request):
+        data = request.data
+        type_id = data.get("id")  
+        plant_type = data.get("plant_type")
+        is_active=data.get("is_active")
+      
+        if not plant_type :
+            return JsonResponse({"status": "error","message": "Missing required fields"}, status=400)
+
+        now = timezone.now()
+
+        try:
+            with connection.cursor() as cursor:
+                if type_id:
+                    
+                    cursor.execute("SELECT 1 FROM plant_type WHERE id = %s", [type_id])
+                    if cursor.fetchone():
+                        
+                        cursor.execute("""
+                            UPDATE plant_type
+                            SET plant_type= %s,
+                                updated_at = %s,
+                                is_active=%s
+                            WHERE id = %s
+                        """, [plant_type,now,is_active,type_id])
+
+                        return JsonResponse({"status": "success","message": "Plant type updated"}, status=200)
+                    else:
+                        return JsonResponse({"status": "error","message": "Plant type ID not found"}, status=404)
+                else:
+
+                    now = timezone.now()
+                    cursor.execute("""SELECT id FROM plant_type WHERE LOWER(plant_type)=LOWER(%s)""",[plant_type])
+                    duplicate=cursor.fetchone()
+
+                    if duplicate:
+                        return JsonResponse({"status":"error","message":f"Plant type'{plant_type}'already exists"},status=409)
+
+                    
+                    
+                    cursor.execute("""
+                        INSERT INTO plant_type (plant_type, created_at, updated_at, is_active)
+                        VALUES (%s, %s, %s, %s)
+                        RETURNING id
+                    """, [plant_type, now, now,is_active])
+                    new_id = cursor.fetchone()[0]
+
+                    return JsonResponse({"status": "success","message": "Plant type inserted successfully",}, status=201)
+
+        except DatabaseError as e:
+            return JsonResponse({"status": "error","message": "Database error", "details": str(e)}, status=500)
+
+        except Exception as e:
+            return JsonResponse({"status": "error","message": "Unexpected error","details": str(e)}, status=500)

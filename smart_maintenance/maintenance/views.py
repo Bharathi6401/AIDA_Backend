@@ -15,6 +15,10 @@ import calendar
 from django.db.models import Q
 from django.db.models.functions import TruncMonth
 import datetime
+import random
+from datetime import timedelta
+from django.utils.timezone import now
+from rest_framework.parsers import MultiPartParser, FormParser
 
 
 logger = logging.getLogger(__name__)
@@ -183,7 +187,6 @@ class FilterUserView(APIView):
             return JsonResponse({"error": str(e)}, status=500)
         
 
-# maintenance dashboard
 class MaintenanceDashboard(APIView):
     def get(self, request):
         try:
@@ -303,9 +306,6 @@ class MaintenanceDashboard(APIView):
             logger.error(f"Error in MaintenanceDashboard API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
 
-import random
-from datetime import timedelta
-from django.utils.timezone import now
 def create_dummy_breakdown_tasks(request):
     try:
         asset_ids = [171, 162, 172, 174, 177]
@@ -349,7 +349,7 @@ def create_dummy_breakdown_tasks(request):
 
 
 
-from rest_framework.parsers import MultiPartParser, FormParser
+
 
 class UserCreateView(APIView):
     parser_classes = [MultiPartParser, FormParser]
