@@ -48,6 +48,7 @@ from maintenance.mobile_app.all_user_logs import *
 from maintenance.mobile_app.user_task_summary import *
 from maintenance.mobile_app.inventory_app import *
 from maintenance.mobile_app.profile_image import *
+from maintenance.mobile_app.task_status import *
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
@@ -167,6 +168,8 @@ urlpatterns = [
     path('alluser',AllUser.as_view(),name="plant_line_location"),
     path('inventoryfilter',InventoryFilter.as_view(),name="plant_line_location"),
     path('inventorymac_line',InventoryMachine_Line.as_view(),name="plant_line_location"),
+    path('approve_reject',ApprovedorReject.as_view(),name="plant_line_location"),
+    path('usertaskcomplete',UserComplete.as_view(),name="plant_line_location")
     
 
     

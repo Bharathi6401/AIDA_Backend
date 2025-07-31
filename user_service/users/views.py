@@ -120,10 +120,8 @@ class LoginUser(APIView):
 
             refresh["username"] = username
             
-            
-
+        
             userData, baseURL, moduleList = find_URL_by_user(user_id)
-            
 
             if not userData or not baseURL or not moduleList:
                 logger.error(f"Login failed: Incomplete user data for {username}")

@@ -199,7 +199,7 @@ class RaiseTicketView(APIView):
                 "details": str(e)
             }, status=500)
 
-        return JsonResponse({"success": True, "message": "Task updated successfully"})
+        return JsonResponse({"success": True, "message": "Ticket Raised successfully"})
 
 
 
@@ -219,7 +219,11 @@ class StartTaskAPIView(APIView):
         if current_status == 1:
             return JsonResponse({"message": "Task is already in progress"}, status=200)
         elif current_status == 2:
-            return JsonResponse({"message": "Task is already completed"}, status=200)
+            return JsonResponse({"message": "Task is yet to be approved"}, status=200)
+        elif current_status == 3:
+            return JsonResponse({"message": "Task completed already"}, status=200)
+        elif current_status == 4:
+            return JsonResponse({"message": "Task rejected"}, status=200)
 
         update_task_status(task_id, 1)
         return JsonResponse({"message": f"Task {task_id} started successfully"}, status=200)
