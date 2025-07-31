@@ -132,10 +132,16 @@ def update_task_status(task_id, new_status):
                 SET status = %s, approved_at = %s 
                 WHERE task_id = %s
             """, [new_status, now(), task_id])
-        elif new_status == 3:
+        elif new_status ==3:
             cursor.execute("""
                 UPDATE task_board 
                 SET status = %s, completed_at = %s 
+                WHERE task_id = %s
+            """, [new_status, now(), task_id])
+        elif new_status == 4:
+            cursor.execute("""
+                UPDATE task_board 
+                SET status = %s, approved_at = %s 
                 WHERE task_id = %s
             """, [new_status, now(), task_id])
         else:

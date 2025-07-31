@@ -105,16 +105,20 @@ class TaskBoardView(APIView):
 
 
 class TaskDetails(APIView):
-    def get(sel,request):
+    def post(self,request):
+        date=request.data.get("date")
+
+        if not date:
+            return JsonResponse({"error":"Date is required"},status=400)
         with connection.cursor() as cursor:
-            cursor.execute(
-                """SELECT tb.asset_master_id,mm.model_id, mm.machine_name, tb.assigned_to,u.username, tb.status, tb.maintanence_type, tb.date 
-                  FROM public.task_board tb
-                  INNER JOIN users_mst u ON  u.id=tb.assigned_to
-                  INNER JOIN model_master mm ON mm.id=tb.asset_master_id"""
-                
-            )
+            cursor.execute(""" SELECT tb.asset_master_id,mm.model_id, mm.machine_name, tb.assigned_to,u.username, tb.status, tb.maintanence_type, tb.date 
+                   FROM public.task_board tb
+                   INNER JOIN users_mst u ON  u.id=tb.assigned_to
+                   INNER JOIN model_master mm ON mm.id=tb.asset_master_id
+                   WHERE tb.date = %s 
+             """, [date] )
             columns=[col[0] for col in cursor.description]
             rows=cursor.fetchall()
-        data=[dict(zip(columns, row))for row in rows]
-        return JsonResponse(data,safe=False)
+            data=[dict(zip(columns, row))for row in rows]
+            return JsonResponse(data,safe=False)
+            

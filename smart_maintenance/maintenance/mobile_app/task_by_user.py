@@ -44,3 +44,6 @@ class LoginUserTaskSummaryCounts(APIView):
             return JsonResponse(data)
         except Exception as e:
             return JsonResponse({"status": "error", "message": str(e)}, status=500)
+
+
+
