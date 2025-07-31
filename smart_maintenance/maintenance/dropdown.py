@@ -57,7 +57,9 @@ class plantDropDown(APIView):
 class plantLocationDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("SELECT state_id, state_name FROM state_mst ORDER BY state_name ASC")
+            cursor.execute(
+                "SELECT state_id, state_name FROM state_mst ORDER BY state_name ASC"
+            )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
         data = [dict(zip(columns, row)) for row in rows]
@@ -160,7 +162,7 @@ class DesignationByUserType(APIView):
     def post(self, request):
         data = json.loads(request.body)
         user_type_id = data.get("user_type_id")
-        
+
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -201,32 +203,37 @@ class CommonMasterView(APIView):
 
 
 class lineByPlant(APIView):
-    def post(self,request):
-        data=json.loads(request.body)
-        plant=data.get("plant")
+    def post(self, request):
+        data = json.loads(request.body)
+        plant = data.get("plant")
 
-        if not plant or not isinstance(plant, list) or len(plant) == 0:
-            return JsonResponse({"error": "A list of plant IDs is required"}, status=400)
+        if not plant:
+            return JsonResponse(
+                {"error": "A list of plant IDs is required"}, status=400
+            )
+
         with connection.cursor() as cursor:
             cursor.execute(
                 """ 
                 SELECT line_id, line_name
                 FROM line_mst
-                WHERE plant = ANY(%s) 
+                WHERE plant = %s
                   AND is_active = true
-                """, [plant],)
-            columns=[col[0] for col in cursor.description]
-            rows=cursor.fetchall()
-        result=[dict(zip(columns,row))for row in rows]
-        return JsonResponse(result,safe=False)
-    
+                """,
+                [plant],
+            )
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+        result = [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(result, safe=False)
+
     def put(self, request):
         data = json.loads(request.body)
         plant = data.get("plant", [])
         #  line = data.get("line", [])
 
-        if not plant:
-         return JsonResponse([], safe=False)
+        if not isinstance(plant, list) or len(plant) == 0:
+            return JsonResponse([], safe=False)
 
         query = "SELECT line_id, line_name FROM line_mst WHERE is_active = true"
         params = []
@@ -247,13 +254,10 @@ class lineByPlant(APIView):
         result = [dict(zip(columns, row)) for row in rows]
         return JsonResponse(result, safe=False)
 
-    
-    
 
-           
 class UsersByLineView(APIView):
     def post(self, request):
-        line_ids = request.data.get("line")  
+        line_ids = request.data.get("line")
         dept = request.data.get("dept")
         print(line_ids)
         print(dept)
@@ -263,33 +267,35 @@ class UsersByLineView(APIView):
             return JsonResponse({"error": "Line(s) are required"}, status=400)
 
         if not isinstance(line_ids, list):
-            line_ids = [line_ids]  
-        print(line_ids,'111')
+            line_ids = [line_ids]
+        print(line_ids, "111")
         with connection.cursor() as cursor:
-            cursor.execute("""
+            cursor.execute(
+                """
                 SELECT u.id, u.username, u.email, u.designation
                 FROM users_mst u
                 INNER JOIN users_lines ul ON ul.user_id = u.id
                 WHERE ul.line_id = ANY(%s) AND u.department = %s
                 ORDER BY u.username ASC
-            """, [line_ids, dept])
+            """,
+                [line_ids, dept],
+            )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
 
         users = [dict(zip(columns, row)) for row in rows]
         return JsonResponse(users, safe=False)
-    
 
     def put(self, request):
-        line = request.data.get("line",[])
- 
+        line = request.data.get("line", [])
+
         if not isinstance(line, list):
             return JsonResponse(
-                {"error": "line must be a list of integers"},status=400)
-        
+                {"error": "line must be a list of integers"}, status=400
+            )
+
         if not line:
             return JsonResponse([], safe=False)
-
 
         query = """
             SELECT u.id, u.username, email
@@ -300,7 +306,7 @@ class UsersByLineView(APIView):
         """
 
         with connection.cursor() as cursor:
-            cursor.execute(query, [line])  
+            cursor.execute(query, [line])
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
 
@@ -308,12 +314,13 @@ class UsersByLineView(APIView):
         return JsonResponse(result, safe=False)
 
 
-
 class PlantType(APIView):
-    def get(self,request):
+    def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("SELECT id, plant_type, is_active FROM plant_type ORDER BY id ASC")
-            columns=[col[0] for col in cursor.description]
-            rows=cursor.fetchall()
-        data=[dict(zip(columns,row))for row in rows]
+            cursor.execute(
+                "SELECT id, plant_type, is_active FROM plant_type ORDER BY id ASC"
+            )
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+        data = [dict(zip(columns, row)) for row in rows]
         return JsonResponse(data, safe=False)

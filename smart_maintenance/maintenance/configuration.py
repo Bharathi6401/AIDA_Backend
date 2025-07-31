@@ -4,8 +4,6 @@ from django.http import JsonResponse
 import json
 
 
-
-
 class Designation(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
