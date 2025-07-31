@@ -93,7 +93,7 @@ logging.basicConfig(level=logging.DEBUG)
 class CombinedReportView(APIView):
     def get(self, request):
         try:
-            # --- Read token from header ---
+            
             auth_header = request.META.get("HTTP_AUTHORIZATION", "")
             if not auth_header.startswith("Bearer "):
                 return JsonResponse({"status": "error", "message": "Missing or invalid token"}, status=401)
@@ -108,12 +108,12 @@ class CombinedReportView(APIView):
 
             user_id = payload.get("user_id")
             usertype = payload.get("usertype")
-            line_ids = payload.get("line_id")  # could be int or list
+            line_ids = payload.get("line_id")  
 
             if not user_id or usertype is None:
                 return JsonResponse({"status": "error", "message": "Invalid token payload"}, status=401)
 
-            # Ensure list
+            
             if isinstance(line_ids, int):
                 line_ids = [line_ids]
             elif not isinstance(line_ids, list):
@@ -121,8 +121,8 @@ class CombinedReportView(APIView):
 
             logger.debug(f"DEBUG: line_ids = {line_ids}")
 
-            # --- Fetch data ---
-            if usertype == 1:  # Admin → all
+         
+            if usertype == 1: 
                 combined_report = get_all_reports()
             else:
                 combined_report = get_reports_for_lines(line_ids)
@@ -173,7 +173,7 @@ def get_reports_for_lines(line_ids):
 
     with connection.cursor() as cursor:
         if len(line_ids) == 1:
-            # Single line
+            
             cursor.execute("""
                 SELECT  
                     t.asset_master_id AS machine_id,
@@ -199,7 +199,7 @@ def get_reports_for_lines(line_ids):
                 ORDER BY t.date DESC
             """, [line_ids[0]])
         else:
-            # Multiple lines
+            
             cursor.execute("""
                 SELECT  
                     t.asset_master_id AS machine_id,

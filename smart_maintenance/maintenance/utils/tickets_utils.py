@@ -118,8 +118,6 @@ def get_task_status(task_id):
         return cursor.fetchone()
 
 
-
-
 def update_task_status(task_id, new_status):
     with connection.cursor() as cursor:
         if new_status == 1:
@@ -129,6 +127,12 @@ def update_task_status(task_id, new_status):
                 WHERE task_id = %s
             """, [new_status, now(), task_id])
         elif new_status == 2:
+            cursor.execute("""
+                UPDATE task_board 
+                SET status = %s, approved_at = %s 
+                WHERE task_id = %s
+            """, [new_status, now(), task_id])
+        elif new_status == 3:
             cursor.execute("""
                 UPDATE task_board 
                 SET status = %s, completed_at = %s 

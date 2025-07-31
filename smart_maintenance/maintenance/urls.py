@@ -166,6 +166,9 @@ urlpatterns = [
     path('tasktabledata',TaskDetails.as_view(),name="plant_line_location"),
     path('alluser',AllUser.as_view(),name="plant_line_location"),
     path('inventoryfilter',InventoryFilter.as_view(),name="plant_line_location"),
+    path('inventorymac_line',InventoryMachine_Line.as_view(),name="plant_line_location"),
+    
+
     
 
 

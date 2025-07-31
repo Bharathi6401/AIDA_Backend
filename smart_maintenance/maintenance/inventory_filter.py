@@ -18,12 +18,12 @@ class InventoryFilter(APIView):
             plant=extract_ids(filters.get("Plant"))
             line = extract_ids(filters.get("Line"))
             machine = extract_ids(filters.get("Machine"))
-            is_active = extract_ids(filters.get("is_active"))
+            status = extract_ids(filters.get("Status"))
             department = extract_ids(filters.get("Department"))
 
             query=("""
                      SELECT
-                      im.machine_id, mm.machine_name, im.is_active, im.department, im.part_id, im.part_name, im.count_no, dm.department_name, mm.model_line AS Model_line, mm.model_plant AS Model_plant 
+                      im.id, im.machine_id, mm.machine_name, im.is_active, im.department, im.part_id, im.part_name, im.count_no, dm.department_name, mm.model_line AS Model_line, mm.model_plant AS Model_plant 
                       FROM inventory_mst im
                       LEFT JOIN model_master mm ON im.machine_id=mm.id
                       LEFT JOIN line_mst lm ON mm.model_line=lm.line_id
@@ -41,12 +41,12 @@ class InventoryFilter(APIView):
                 params.extend(line)
 
             if machine:
-                query += f" AND im.machine_id IN ({','.join(['%s'] * len(machine))})"
+                query += f" AND im.id IN ({','.join(['%s'] * len(machine))})"
                 params.extend(machine)
 
-            if is_active:
-                query += f" AND im.is_active IN ({','.join(['%s'] * len(is_active))})"
-                params.extend(is_active)
+            if status:
+                query += f" AND im.is_active IN ({','.join(['%s'] * len(status))})"
+                params.extend(status)
 
             if department:
                 query += f" AND im.department IN ({','.join(['%s'] * len(department))})"
@@ -66,3 +66,31 @@ class InventoryFilter(APIView):
             return JsonResponse({"error": str(e)}, status=500)
             
                 
+class InventoryMachine_Line(APIView):
+    def post(self,request):
+        try:
+            line=request.data.get("line",[])
+
+            if not line:
+                return JsonResponse([],safe=False)
+            
+
+            query="""SELECT im.id, im.machine_id, mm.model_id, mm.machine_name,mm.model_line, lm.line_name, im.department, dm.department_name FROM inventory_mst im 
+            INNER JOIN model_master mm ON im.machine_id=mm.id
+            INNER JOIN department_mst dm  ON dm.department_id=mm.department
+            INNER JOIN line_mst lm ON mm.model_line=lm.line_id"""
+            params=[]
+
+            if line:
+                query+=f" WHERE mm.model_line IN  ({','.join(['%s']*len(line))})"
+                params.extend(line)
+            
+            with connection.cursor() as cursor:
+                cursor.execute(query,params)
+                columns=[col[0] for col in cursor.description]
+                rows=cursor.fetchall()
+            
+            result=[dict(zip(columns,row)) for row in rows]
+            return JsonResponse(result,safe=False)
+        except Exception as e:
+            return JsonResponse({"error":str(e)},status=500)

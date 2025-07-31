@@ -60,8 +60,8 @@ def get_user_task_summary_counts(user_id):
         cursor.execute(
             """
             SELECT
-                SUM(CASE WHEN tb.status = 2 THEN 1 ELSE 0 END) AS completed,
-                SUM(CASE WHEN tb.status IN (0, 1) THEN 1 ELSE 0 END) AS pending_regular_maintanence
+                SUM(CASE WHEN tb.status = 3 THEN 1 ELSE 0 END) AS completed,
+                SUM(CASE WHEN tb.status IN (0, 1, 2) THEN 1 ELSE 0 END) AS pending_regular_maintanence
             FROM task_board tb
             WHERE tb.assigned_to = %s
               AND tb.is_active = true

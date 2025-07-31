@@ -74,6 +74,7 @@ def fetch_all_users():
                 dm.department_name,
                 bg.blood_group_name AS blood_group,
                 bg.id AS blood_group_id,
+                dob,
 
                 -- Aggregate plant and line names and ids
                 COALESCE(STRING_AGG(DISTINCT up.plant_name, ','), '') AS plants,
