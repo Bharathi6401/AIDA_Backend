@@ -120,31 +120,25 @@ class InsertDataFromIoT(APIView):
         data = request.data
 
         try:
-            # 1. Get or create Machine
             machine, _ = Machine.objects.get_or_create(machine_name=data["machine_name"])
 
-            # 2. Get or create Device
             device, _ = Device.objects.get_or_create(
                 device_name=data["device_name"],
                 defaults={"device_type": data.get("device_type", "Unknown")}
             )
 
-            # 3. Get or create ActualDeviceName
             actual_device_name, _ = ActualDeviceName.objects.get_or_create(
                 machine=machine,
                 device=device,
                 actual_device_name=data["actual_device_name"]
             )
 
-            # 4. Get or create Parameter
             parameter, _ = Parameter.objects.get_or_create(parameter_name=data["parameter_name"])
 
-            # 5. Parse reading_time
             reading_time = parse_datetime(data["reading_time"])
             if not reading_time:
                 return Response({"error": "Invalid reading_time format"}, status=status.HTTP_400_BAD_REQUEST)
 
-            # 6. Create Data entry
             Data.objects.create(
                 machine=machine,
                 actual_device_name=actual_device_name,
@@ -159,4 +153,3 @@ class InsertDataFromIoT(APIView):
             return Response({"error": f"Missing field: {e}"}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-#--->

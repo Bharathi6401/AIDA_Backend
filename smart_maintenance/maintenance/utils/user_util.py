@@ -77,9 +77,9 @@ def fetch_all_users():
                 dob,
 
                 -- Aggregate plant and line names and ids
-                COALESCE(STRING_AGG(DISTINCT up.plant_name, ','), '') AS plants,
+                COALESCE(STRING_AGG(DISTINCT up.plant_name, ','), '') AS plant_name,
                 COALESCE(STRING_AGG(DISTINCT up.plant_id::text, ','), '') AS plant_ids,
-                COALESCE(STRING_AGG(DISTINCT li.line_name, ','), '') AS lines,
+                COALESCE(STRING_AGG(DISTINCT li.line_name, ','), '') AS line_name,
                 COALESCE(STRING_AGG(DISTINCT li.line_id::text, ','), '') AS line_ids
 
             FROM 
@@ -108,9 +108,9 @@ def fetch_all_users():
 
         # Convert comma-separated strings to lists
         for user in result:
-            user["plants"] = user["plants"].split(",") if user["plants"] else []
+            user["plant_name"] = user["plant_name"].split(",") if user["plant_name"] else []
             user["plant_ids"] = [int(x) for x in user["plant_ids"].split(",")] if user["plant_ids"] else []
-            user["lines"] = user["lines"].split(",") if user["lines"] else []
+            user["line_name"] = user["line_name"].split(",") if user["line_name"] else []
             user["line_ids"] = [int(x) for x in user["line_ids"].split(",")] if user["line_ids"] else []
 
         return result

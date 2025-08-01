@@ -147,8 +147,8 @@ class AccountDetailView(APIView):
             "id", "username", "gender", "gender_name", "isactive",
             "usertype", "usertype_name", "designation", "designation_name",
             "state", "state_name", "address", "employment_type", "employment_type_name",
-            "email", "contact", "line", "line_name", "employee_id",
-            "plant", "plant_name", "department", "department_name"
+            "email", "contact", "lines", "line_name", "employee_id",
+            "plants", "plant_name", "department", "department_name"
         ]
         return JsonResponse({
             "message": "User updated successfully",
