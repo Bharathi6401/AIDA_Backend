@@ -23,8 +23,8 @@ class AccountRetrieveView(APIView):
             "id", "username", "gender", "gender_name", "isactive",
             "usertype", "usertype_name", "designation", "designation_name",
             "state", "state_name", "address", "employment_type", "employment_type_name",
-            "email", "contact", "employee_id",
-            "department", "department_name"
+            "email", "contact", "line", "line_name", "employee_id",
+            "plant", "plant_name", "department", "department_name"
         ]
         return JsonResponse({"user": dict(zip(fields, row))}, status=200)
 
@@ -119,7 +119,7 @@ class AccountDetailView(APIView):
         changed_fields = []
         for key in [
             "username", "gender", "designation", "state", "address",
-            "employment_type", "email", "contact",  "department","plants","lines"
+            "employment_type", "email", "contact",  "department"
         ]:
             old_val = str(old_data.get(key)) if old_data.get(key) is not None else "Null"
             new_val = str(user_data.get(key)) if user_data.get(key) is not None else "Null"
@@ -147,8 +147,8 @@ class AccountDetailView(APIView):
             "id", "username", "gender", "gender_name", "isactive",
             "usertype", "usertype_name", "designation", "designation_name",
             "state", "state_name", "address", "employment_type", "employment_type_name",
-            "email", "contact", "lines", "line_name", "employee_id",
-            "plants", "plant_name", "department", "department_name"
+            "email", "contact", "line", "line_name", "employee_id",
+            "plant", "plant_name", "department", "department_name"
         ]
         return JsonResponse({
             "message": "User updated successfully",
