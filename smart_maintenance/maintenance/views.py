@@ -1,12 +1,13 @@
 from rest_framework.views import APIView
 from django.http import JsonResponse
-from maintenance.utils.user_util  import  *
+from maintenance.utils.user_util import *
 import json
 import logging
+import mimetypes
 from django.db.models import Sum, F, ExpressionWrapper, DurationField, Avg
 import os
 from django.http import FileResponse
-from maintenance.utils.maintenance_dashboard_utils import  *
+from maintenance.utils.maintenance_dashboard_utils import *
 from .models import *
 from .serializers import *
 from datetime import timedelta, date
@@ -23,7 +24,6 @@ from rest_framework.parsers import MultiPartParser, FormParser
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
-
 
 
 class UserListView(APIView):
@@ -86,31 +86,31 @@ class UserListView(APIView):
 #             return JsonResponse({"error": str(e)}, status=500)
 
 
-
 class FilterUserView(APIView):
     def post(self, request):
         try:
             filters = request.data
 
-
             def extract_ids(value):
                 if isinstance(value, list):
-                    return [v["id"] if isinstance(v, dict) and "id" in v else v for v in value]
+                    return [
+                        v["id"] if isinstance(v, dict) and "id" in v else v
+                        for v in value
+                    ]
                 elif isinstance(value, dict) and "id" in value:
                     return [value["id"]]
                 elif value is not None:
                     return [value]
                 return []
 
-
             plant = extract_ids(filters.get("Plant"))
             line = extract_ids(filters.get("Line"))
             usertype = extract_ids(filters.get("Type"))
             isactive = extract_ids(filters.get("Status"))
             department = extract_ids(filters.get("Department"))
-            username=extract_ids(filters.get("User"))
+            username = extract_ids(filters.get("User"))
 
-            query = ("""
+            query = """
     SELECT 
         u.id, 
         u.username, 
@@ -123,7 +123,6 @@ class FilterUserView(APIView):
         us.state_name AS state,  
         u.address, 
         ue.employment_type AS employment_type,
-        u.plant_location, 
         u.email, 
         u.contact, 
         li.line_name , 
@@ -144,7 +143,7 @@ class FilterUserView(APIView):
     LEFT JOIN department_mst dm ON u.department = dm.department_id
     WHERE 1=1
     
-""")
+"""
 
             params = []
 
@@ -169,7 +168,7 @@ class FilterUserView(APIView):
                 params.extend(department)
 
             if username:
-                query+=f"AND u.id IN ({','.join(['%s']* len(username))})"
+                query += f"AND u.id IN ({','.join(['%s']* len(username))})"
                 params.extend(username)
 
             query += " ORDER BY u.updated_at DESC"
@@ -185,7 +184,7 @@ class FilterUserView(APIView):
         except Exception as e:
             logger.error(f"Error in FilterUserView API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
-        
+
 
 class MaintenanceDashboard(APIView):
     def get(self, request):
@@ -193,12 +192,11 @@ class MaintenanceDashboard(APIView):
             total_users = UsersMst.objects.filter(isactive=True).count()
             total_machines = ModelMaster.objects.all().count()
             breakdown_machines = TaskBoard.objects.filter(
-                Q(maintanence_type__service_name__iexact='breakdown'),
-                is_active=True
+                Q(maintanence_type__service_name__iexact="breakdown"), is_active=True
             ).count()
             regular_maintenance_machines = TaskBoard.objects.filter(
-                Q(maintanence_type__service_name__iexact='regular maintenance'),
-                is_active=True
+                Q(maintanence_type__service_name__iexact="regular maintenance"),
+                is_active=True,
             ).count()
 
             today = timezone.now().date()
@@ -217,39 +215,40 @@ class MaintenanceDashboard(APIView):
                     week_end = current_month_end
 
                 weekly_breakdowns = TaskBoard.objects.filter(
-                    maintanence_type__service_name__iexact='breakdown',
+                    maintanence_type__service_name__iexact="breakdown",
                     date__range=[week_start, week_end],
-                    is_active=True
+                    is_active=True,
                 ).count()
 
                 weekly_regular_maintenance = TaskBoard.objects.filter(
-                    maintanence_type__service_name__iexact='regular maintenance',
+                    maintanence_type__service_name__iexact="regular maintenance",
                     date__range=[week_start, week_end],
-                    is_active=True
+                    is_active=True,
                 ).count()
 
-                weekly_data.append({
-                    "week_number": week_number,
-                    "week_start": week_start,
-                    "week_end": week_end,
-                    "breakdown_machines": weekly_breakdowns,
-                    "regular_maintenance_machines": weekly_regular_maintenance,
-                })
+                weekly_data.append(
+                    {
+                        "week_number": week_number,
+                        "week_start": week_start,
+                        "week_end": week_end,
+                        "breakdown_machines": weekly_breakdowns,
+                        "regular_maintenance_machines": weekly_regular_maintenance,
+                    }
+                )
                 week_number += 1
                 week_start = week_end + timedelta(days=1)
 
             # top 3 machines
             top_3_machines_raw = (
-                TaskBoard.objects
-                .filter(
+                TaskBoard.objects.filter(
                     maintanence_type__service_name__iexact="breakdown",
                     started_at__isnull=False,
-                    completed_at__isnull=False
+                    completed_at__isnull=False,
                 )
                 .annotate(
                     duration=ExpressionWrapper(
                         F("completed_at") - F("started_at"),
-                        output_field=DurationField()
+                        output_field=DurationField(),
                     )
                 )
                 .values("asset_master__model_id", "asset_master__machine_name")
@@ -259,35 +258,40 @@ class MaintenanceDashboard(APIView):
 
             top_3_machines = []
             for machine in top_3_machines_raw:
-                top_3_machines.append({
-                    "asset_master__model_id": machine["asset_master__model_id"],
-                    "asset_master__machine_name": machine["asset_master__machine_name"],
-                    "total_breakdown": format_duration(machine["total_breakdown"])
-                })
+                top_3_machines.append(
+                    {
+                        "asset_master__model_id": machine["asset_master__model_id"],
+                        "asset_master__machine_name": machine[
+                            "asset_master__machine_name"
+                        ],
+                        "total_breakdown": format_duration(machine["total_breakdown"]),
+                    }
+                )
 
             year = today.year
 
-            breakdown_mttr_map = get_mttr_map('breakdown', year)
-            regular_mttr_map = get_mttr_map('regular maintenance', year)
+            breakdown_mttr_map = get_mttr_map("breakdown", year)
+            regular_mttr_map = get_mttr_map("regular maintenance", year)
 
             mttr_result = []
             for m in range(1, 13):
-                month_name = datetime.date(year, m, 1).strftime('%B %Y')
-                mttr_result.append({
-                    "month": month_name,
-                    "breakdown_mttr": breakdown_mttr_map.get(m, "00:00:00"),
-                    "regular_maintenance_mttr": regular_mttr_map.get(m, "00:00:00"),
-                })
+                month_name = datetime.date(year, m, 1).strftime("%B %Y")
+                mttr_result.append(
+                    {
+                        "month": month_name,
+                        "breakdown_mttr": breakdown_mttr_map.get(m, "00:00:00"),
+                        "regular_maintenance_mttr": regular_mttr_map.get(m, "00:00:00"),
+                    }
+                )
 
             mtbf_map = get_mtbf_map(year)
 
             mtbf_result = []
             for m in range(1, 13):
-                month_name = datetime.date(year, m, 1).strftime('%B %Y')
-                mtbf_result.append({
-                    "month": month_name,
-                    "breakdown_mtbf": mtbf_map.get(m, "00:00:00")
-                })
+                month_name = datetime.date(year, m, 1).strftime("%B %Y")
+                mtbf_result.append(
+                    {"month": month_name, "breakdown_mtbf": mtbf_map.get(m, "00:00:00")}
+                )
 
             data = {
                 "total_employees": total_users,
@@ -306,13 +310,14 @@ class MaintenanceDashboard(APIView):
             logger.error(f"Error in MaintenanceDashboard API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
 
+
 def create_dummy_breakdown_tasks(request):
     try:
         asset_ids = [171, 162, 172, 174, 177]
         user_ids = [83, 93, 92, 90]
-        maint_type = MaintanenceTypeMst.objects.get(service_id=1)  
+        maint_type = MaintanenceTypeMst.objects.get(service_id=1)
 
-        created_by = UsersMst.objects.get(id=83)  
+        created_by = UsersMst.objects.get(id=83)
 
         for _ in range(50):
             asset = ModelMaster.objects.get(id=random.choice(asset_ids))
@@ -330,25 +335,25 @@ def create_dummy_breakdown_tasks(request):
                 date=now().date(),
                 description="Dummy breakdown task",
                 created_at=now(),
-                updated_at=now()
+                updated_at=now(),
             )
 
             if status in [1, 2]:
                 task.started_at = now() - timedelta(hours=random.randint(1, 8))
 
             if status == 2:
-                task.completed_at = task.started_at + timedelta(hours=random.randint(1, 4))
+                task.completed_at = task.started_at + timedelta(
+                    hours=random.randint(1, 4)
+                )
 
             task.save()
 
-        return JsonResponse({"message": "50 dummy breakdown tasks created successfully."}, status=201)
-    
+        return JsonResponse(
+            {"message": "50 dummy breakdown tasks created successfully."}, status=201
+        )
+
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
-
-
-
-
 
 
 class UserCreateView(APIView):
@@ -359,29 +364,27 @@ class UserCreateView(APIView):
         if not file:
             return None
 
-        
-        unique_filename = f"{uuid.uuid4().hex}_{file.name}"  # UUID ensures uniqueness
+        unique_filename = f"{uuid.uuid4().hex}_{file.name}"
 
-        
-        if name == 'medical_certificate':
-            folder_name = 'medical_certificate'
+        if name == "medical_certificate":
+            folder_name = "medical_certificate"
         else:
-            folder_name = 'other_documents'
+            folder_name = "other_documents"
 
-        
         date_folder = timezone.now().strftime("%d%m%Y")
-        upload_dir = os.path.join(settings.MEDIA_ROOT, date_folder, str(user_id), folder_name)
-        os.makedirs(upload_dir, exist_ok=True)  
+        upload_dir = os.path.join(
+            settings.MEDIA_ROOT, date_folder, str(user_id), folder_name
+        )
+        os.makedirs(upload_dir, exist_ok=True)
 
         file_path = os.path.join(upload_dir, unique_filename)
 
-        
         with open(file_path, "wb+") as destination:
             for chunk in file.chunks():
                 destination.write(chunk)
 
         return {
-            "filename": unique_filename,  # Return the unique file name
+            "filename": unique_filename,
             "filetype": file.content_type,
             "filepath": f"{date_folder}/{str(user_id)}/{folder_name}/{unique_filename}",
             "file_size": file.size,
@@ -389,8 +392,8 @@ class UserCreateView(APIView):
 
     def post(self, request):
         try:
-            data = request.data  
-            files = request.FILES  
+            data = request.data
+            files = request.FILES
 
         except json.JSONDecodeError:
             logger.error("Invalid JSON format in request body", exc_info=True)
@@ -400,8 +403,12 @@ class UserCreateView(APIView):
         username = request.META.get("HTTP_X_USERNAME")
 
         if not user_id or not username:
-            logger.warning("Missing authentication headers: HTTP_X_USER_ID or HTTP_X_USERNAME")
-            return JsonResponse({"error": "Missing required authentication headers."}, status=401)
+            logger.warning(
+                "Missing authentication headers: HTTP_X_USER_ID or HTTP_X_USERNAME"
+            )
+            return JsonResponse(
+                {"error": "Missing required authentication headers."}, status=401
+            )
 
         logger.info(f"User {user_id} ({username}) is performing user upsert")
 
@@ -412,113 +419,166 @@ class UserCreateView(APIView):
             try:
                 line = json.loads(line)
             except json.JSONDecodeError:
-                return JsonResponse({"error": "Invalid format for 'line'. Expected a JSON array."}, status=400)
+                return JsonResponse(
+                    {"error": "Invalid format for 'line'. Expected a JSON array."},
+                    status=400,
+                )
 
         if isinstance(plant, str):
             try:
                 plant = json.loads(plant)
             except json.JSONDecodeError:
-                return JsonResponse({"error": "Invalid format for 'plant'. Expected a JSON array."}, status=400)
+                return JsonResponse(
+                    {"error": "Invalid format for 'plant'. Expected a JSON array."},
+                    status=400,
+                )
 
         if not isinstance(line, list) or not isinstance(plant, list):
-            return JsonResponse({"error": "Both 'line' and 'plant' must be provided as lists."}, status=400)
+            return JsonResponse(
+                {"error": "Both 'line' and 'plant' must be provided as lists."},
+                status=400,
+            )
         try:
             with connection.cursor() as cursor:
                 for line_id in line:
                     valid = False
                     for plant_id in plant:
-                        cursor.execute("""
+                        cursor.execute(
+                            """
                             SELECT 1 FROM line_mst
                             WHERE line_id = %s AND plant = %s
-                        """, [line_id, plant_id])
+                        """,
+                            [line_id, plant_id],
+                        )
                         if cursor.fetchone():
                             valid = True
                             break
                     if not valid:
-                        logger.info(f"Validation failed: Line {line_id} does not belong to any selected plant {plant}")
+                        logger.info(
+                            f"Validation failed: Line {line_id} does not belong to any selected plant {plant}"
+                        )
                         return JsonResponse(
-                            {"error": f"Line {line_id} does not belong to the selected plant(s)."},
-                            status=400
+                            {
+                                "error": f"Line {line_id} does not belong to the selected plant(s)."
+                            },
+                            status=400,
                         )
 
             target_user_id = data.get("id")
 
-            response, status_code = upsert_user(data, user_id=target_user_id, current_user={"id": user_id, "username": username}, files=files, save_file=self.save_file)
+            response, status_code = upsert_user(
+                data,
+                user_id=target_user_id,
+                current_user={"id": user_id, "username": username},
+                files=files,
+                save_file=self.save_file,
+            )
 
             return JsonResponse(response, status=status_code)
 
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
-        
+
+
 class OtherDocumentView(APIView):
     def post(self, request):
-        user_id = request.data.get('user_id')
-        file_type = 'other_documents'
+        user_id = request.data.get("user_id")
+        file_type = "other_documents"
 
         if not user_id:
             return JsonResponse({"error": "Missing user_id"}, status=400)
 
         with connection.cursor() as cursor:
-            cursor.execute("""
-                SELECT file_name, file_path 
+            cursor.execute(
+                """
+                SELECT file_name, file_path, file_type
                 FROM user_document_mst 
                 WHERE user_id = %s AND name = %s AND isactive = TRUE
                 LIMIT 1
-            """, [user_id, file_type])
+            """,
+                [user_id, file_type],
+            )
             row = cursor.fetchone()
 
         if not row:
             return JsonResponse({"error": "Other document not found"}, status=404)
-        file_name, file_path = row
+
+        file_name, file_path, db_type = row
         absolute_path = os.path.join(settings.MEDIA_ROOT, file_path)
 
         if not os.path.isfile(absolute_path):
             logger.warning(f"File not found on server: {absolute_path}")
             return JsonResponse({"error": "File not found on server"}, status=404)
 
+        mime_type = db_type if "/" in db_type else mimetypes.guess_type(file_name)[0]
+        if not mime_type:
+            mime_type = "application/octet-stream"
+
         try:
-            return FileResponse(open(absolute_path, 'rb'), as_attachment=True, filename=file_name)
+            response = FileResponse(
+                open(absolute_path, "rb"),
+                as_attachment=True,
+                filename=file_name,
+                content_type=mime_type,
+            )
+            response["X-File-Type"] = db_type
+            return response
+
         except Exception as e:
             logger.error(f"Error serving the file: {e}", exc_info=True)
-            return JsonResponse({"error": "An error occurred while serving the file"}, status=500)
-        
-
-
+            return JsonResponse(
+                {"error": "An error occurred while serving the file"}, status=500
+            )
 
 
 class MedDocView(APIView):
     def post(self, request):
-        user_id = request.data.get('user_id')
-        file_type = 'medical_certificate'
-
+        user_id = request.data.get("user_id")
         if not user_id:
             return JsonResponse({"error": "Missing user_id"}, status=400)
 
         with connection.cursor() as cursor:
-            cursor.execute("""
-                SELECT file_name, file_path 
+            cursor.execute(
+                """
+                SELECT file_name, file_path, file_type
                 FROM user_document_mst 
-                WHERE user_id = %s AND name = %s AND isactive = TRUE
+                WHERE user_id = %s 
+                  AND name = %s 
+                  AND isactive = TRUE
                 LIMIT 1
-            """, [user_id, file_type])
+            """,
+                [user_id, "medical_certificate"],
+            )
             row = cursor.fetchone()
 
         if not row:
             return JsonResponse({"error": "Medical certificate not found"}, status=404)
 
-        file_name, file_path = row
+        file_name, file_path, db_type = row
         absolute_path = os.path.join(settings.MEDIA_ROOT, file_path)
-
         if not os.path.isfile(absolute_path):
             logger.warning(f"File not found on server: {absolute_path}")
             return JsonResponse({"error": "File not found on server"}, status=404)
 
+        mime_type = db_type if "/" in db_type else mimetypes.guess_type(file_name)[0]
+        if not mime_type:
+            mime_type = "application/octet-stream"
+
         try:
-            return FileResponse(open(absolute_path, 'rb'), as_attachment=True, filename=file_name)
+            resp = FileResponse(
+                open(absolute_path, "rb"),
+                as_attachment=True,
+                filename=file_name,
+                content_type=mime_type,
+            )
+            resp["X-File-Type"] = db_type
+            return resp
+
         except Exception as e:
             logger.error(f"Error serving the file: {e}", exc_info=True)
-            return JsonResponse({"error": "An error occurred while serving the file"}, status=500)
-
+            return JsonResponse(
+                {"error": "An error occurred while serving the file"}, status=500
+            )
 
 
 class PlantLineLocation(APIView):
@@ -527,7 +587,9 @@ class PlantLineLocation(APIView):
         plants = data.get("plants")
 
         if not plants or not isinstance(plants, list) or len(plants) == 0:
-            return JsonResponse({"error": "A list of plant IDs is required"}, status=400)
+            return JsonResponse(
+                {"error": "A list of plant IDs is required"}, status=400
+            )
 
         with connection.cursor() as cursor:
             cursor.execute(
@@ -549,29 +611,28 @@ class PlantLineLocation(APIView):
                 WHERE 
                     p.plant_id = ANY(%s) AND l.is_active = true AND s.is_active = true
                 """,
-                [plants],  
+                [plants],
             )
 
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
 
         if not rows:
-            return JsonResponse({"message": "No data found for the provided plant IDs"}, status=404)
+            return JsonResponse(
+                {"message": "No data found for the provided plant IDs"}, status=404
+            )
 
         result = [dict(zip(columns, row)) for row in rows]
         return JsonResponse(result, safe=False)
+
 
 class BloodGroupApi(APIView):
     def get(self, request):
         try:
             blood_group_objs = BloodGroup.objects.all()
             serialize = BloodGroupSerializer(blood_group_objs, many=True)
-            return JsonResponse({"data":serialize.data}, status=200)
+            return JsonResponse({"data": serialize.data}, status=200)
 
         except Exception as e:
             logger.error(f"Error in BloodGroup API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
-
-
-
-

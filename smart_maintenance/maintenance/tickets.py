@@ -12,6 +12,7 @@ from django.conf import settings
 import os
 from smart_maintenance.tasks import send_task_followup_email
 
+
 class RaiseTicketView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
@@ -21,11 +22,11 @@ class RaiseTicketView(APIView):
         plant_id = data.get("plant_id")
         line_id = data.get("line_id")
         machine_id = data.get("machine_id")
-        maintenance_type = data.get("maintenance_type") 
+        maintenance_type = data.get("maintenance_type")
         fault_id = data.get("fault_id")
         fault_description = data.get("fault_description")
         uploaded_images = request.FILES.getlist("image")
-        priority=request.data.get("priority")
+        priority = request.data.get("priority")
 
         user_id = request.META.get("HTTP_X_USER_ID")
         username = request.META.get("HTTP_X_USERNAME", "unknown")
@@ -40,11 +41,12 @@ class RaiseTicketView(APIView):
         # else:
         #  maintenance_type_id = maintenance_type
 
-   
         if not all([plant_id, line_id, machine_id, maintenance_type]):
             return JsonResponse({"error": "Missing required fields"}, status=400)
         if not fault_id and not fault_description:
-            return JsonResponse({"error": "Fault must be selected or described"}, status=400)
+            return JsonResponse(
+                {"error": "Fault must be selected or described"}, status=400
+            )
 
         now = timezone.localtime()
         current_time = now.time()
@@ -55,17 +57,25 @@ class RaiseTicketView(APIView):
             return JsonResponse({"error": "Asset not found"}, status=400)
         asset_master_id = asset[0]
 
- 
         shift = get_active_shift(current_time)
         if not shift:
             return JsonResponse({"error": "No active shift found"}, status=400)
         shift_id = shift[0]
 
         user = get_shift_incharge(shift_id, asset_master_id)
+        assigned_to = 0
         if not user:
-            return JsonResponse({"error": "No shift in-charge assigned for this asset"}, status=400)
-        assigned_to = user[0]
-
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT id FROM public.users_mst where department = 1 and usertype = 1
+                    """,
+                    [shift_id, asset_master_id],
+                )
+                adminId = cursor.fetchone()
+                assigned_to = adminId[0]
+        else:
+            assigned_to = user[0]
 
         image_ids = []
         if uploaded_images:
@@ -73,34 +83,39 @@ class RaiseTicketView(APIView):
                 try:
                     folder_name = "task_images"
                     date_folder = now.strftime("%d%m%Y")
-                    upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, date_folder)
+                    upload_dir = os.path.join(
+                        settings.MEDIA_ROOT, folder_name, date_folder
+                    )
                     os.makedirs(upload_dir, exist_ok=True)
 
                     filename = img.name
                     filepath = os.path.join(upload_dir, filename)
 
-                    with open(filepath, 'wb+') as dest:
+                    with open(filepath, "wb+") as dest:
                         for chunk in img.chunks():
                             dest.write(chunk)
 
                     rel_path = os.path.relpath(filepath, settings.MEDIA_ROOT)
 
                     with connection.cursor() as cursor:
-                        cursor.execute("""
+                        cursor.execute(
+                            """
                             INSERT INTO public.task_img_file 
                             (image_name, image_file_path, uploaded_at, filetype, file_size, isactive, created_at, machine_id)
                             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                             RETURNING id;
-                        """, (
-                            filename,
-                            rel_path,
-                            now,
-                            img.content_type,
-                            img.size,
-                            True,
-                            now,
-                            asset_master_id
-                        ))
+                        """,
+                            (
+                                filename,
+                                rel_path,
+                                now,
+                                img.content_type,
+                                img.size,
+                                True,
+                                now,
+                                asset_master_id,
+                            ),
+                        )
                         image_id = cursor.fetchone()[0]
                         image_ids.append(image_id)
                 except Exception as e:
@@ -108,63 +123,75 @@ class RaiseTicketView(APIView):
 
         first_image_id = image_ids[0] if image_ids else None
 
-
         fault_text = fault_description
         if not fault_text and fault_id:
             with connection.cursor() as cursor:
-                cursor.execute("SELECT fault_name FROM fault_description WHERE fault_id = %s", [fault_id])
+                cursor.execute(
+                    "SELECT fault_name FROM fault_description WHERE fault_id = %s",
+                    [fault_id],
+                )
                 result = cursor.fetchone()
                 fault_text = result[0] if result else "Unknown Fault"
-        
+
         try:
-         maintenance_type= int(maintenance_type)
+            maintenance_type = int(maintenance_type)
         except (TypeError, ValueError):
-         return JsonResponse({"error": "Invalid maintenance type ID"}, status=400)
+            return JsonResponse({"error": "Invalid maintenance type ID"}, status=400)
 
         if maintenance_type == 1:
             priority = "High"
         else:
             priority = request.data.get("priority", "Low")
 
-
         task_id = insert_task(
-    asset_master_id=asset_master_id,
-    assigned_to=assigned_to,
-    description=fault_text,
-    current_date=current_date,
-    maintenance_type=maintenance_type,
-    image_id=first_image_id,
-    priority=priority
- 
-)
+            asset_master_id=asset_master_id,
+            assigned_to=assigned_to,
+            description=fault_text,
+            current_date=current_date,
+            maintenance_type=maintenance_type,
+            image_id=first_image_id,
+            priority=priority,
+        )
 
         task_data = get_task_details(task_id)
         if not task_data:
             return JsonResponse({"error": "Task creation failed"}, status=500)
 
         columns = [
-    "task_id", "asset_master_id", "assigned_to", "assigned_to_id",
-    "assigned_at", "description", "is_active", "is_scheduled",
-    "maintanence_type", "maintanence_id", "machine_name", "date", "status"
-]
+            "task_id",
+            "asset_master_id",
+            "assigned_to",
+            "assigned_to_id",
+            "assigned_at",
+            "description",
+            "is_active",
+            "is_scheduled",
+            "maintanence_type",
+            "maintanence_id",
+            "machine_name",
+            "date",
+            "status",
+        ]
 
         task_dict = dict(zip(columns, task_data))
 
-
         with connection.cursor() as cursor:
-            cursor.execute("SELECT machine_name FROM model_master WHERE id=%s", [machine_id])
+            cursor.execute(
+                "SELECT machine_name FROM model_master WHERE id=%s", [machine_id]
+            )
             result = cursor.fetchone()
             machine_name = result[0] if result else f"ID:{machine_id}"
 
         log_msg = f"{username} raised a ticket for machine {machine_name}"
         user_log_activity(user_id, log_msg)
 
-
         email_row = get_user_email(task_dict["assigned_to_id"])
         if email_row:
             assigned_email = email_row[0]
         else:
-            return JsonResponse({"error": "Email not found for assigned user"}, status=500)
+            return JsonResponse(
+                {"error": "Email not found for assigned user"}, status=500
+            )
 
         try:
             subject = "New Maintenance Task Assigned"
@@ -179,30 +206,32 @@ class RaiseTicketView(APIView):
             """
             manager_email = "rathnamajay3@gmail.com"
 
-            send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [assigned_email], html_message=html_message)
+            send_mail(
+                subject,
+                message,
+                settings.DEFAULT_FROM_EMAIL,
+                [assigned_email],
+                html_message=html_message,
+            )
             send_mail(
                 f"Task {task_dict['task_id']} Assigned to {task_dict['assigned_to']}",
                 f"A new task has been assigned to {task_dict['assigned_to']} (ID: {task_dict['task_id']}).",
                 settings.DEFAULT_FROM_EMAIL,
-                [manager_email]
+                [manager_email],
             )
 
- 
             send_task_followup_email.apply_async(
-                args=[task_dict['task_id'], task_dict['assigned_to'], manager_email],
-                countdown=60
+                args=[task_dict["task_id"], task_dict["assigned_to"], manager_email],
+                countdown=60,
             )
 
         except Exception as e:
-            return JsonResponse({
-                "error": "Task created, but email failed",
-                "details": str(e)
-            }, status=500)
+            return JsonResponse(
+                {"error": "Task created, but email failed", "details": str(e)},
+                status=500,
+            )
 
         return JsonResponse({"success": True, "message": "Ticket Raised successfully"})
-
-
-
 
 
 class StartTaskAPIView(APIView):
@@ -226,15 +255,15 @@ class StartTaskAPIView(APIView):
             return JsonResponse({"message": "Task rejected"}, status=200)
 
         update_task_status(task_id, 1)
-        return JsonResponse({"message": f"Task {task_id} started successfully"}, status=200)
-
-
+        return JsonResponse(
+            {"message": f"Task {task_id} started successfully"}, status=200
+        )
 
 
 class TaskImageView(APIView):
     def post(self, request):
         try:
-            image_id = request.data.get("id") 
+            image_id = request.data.get("id")
 
             if not image_id:
                 return JsonResponse({"error": "Missing image ID"}, status=400)
@@ -263,15 +292,18 @@ class TaskImageView(APIView):
             content_type = file_type if file_type else "application/octet-stream"
             response = FileResponse(file, content_type=content_type)
 
-            safe_filename = file_name.replace('"', '')
+            safe_filename = file_name.replace('"', "")
             response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
             response["X-Filename"] = safe_filename
-            response["Access-Control-Expose-Headers"] = "Content-Disposition, X-Filename"
+            response["Access-Control-Expose-Headers"] = (
+                "Content-Disposition, X-Filename"
+            )
 
             return response
 
         except Exception as e:
             logger.exception("Error retrieving image")
             return JsonResponse({"error": str(e)}, status=500)
+
 
 logger = logging.getLogger(__name__)
