@@ -85,7 +85,6 @@ class UserListView(APIView):
 #         except Exception as e:
 #             return JsonResponse({"error": str(e)}, status=500)
 
-
 class FilterUserView(APIView):
     def post(self, request):
         try:
@@ -111,38 +110,37 @@ class FilterUserView(APIView):
             username = extract_ids(filters.get("User"))
 
             query = """
-    SELECT 
-        u.id, 
-        u.username, 
-        u.gender, 
-        u.isactive, 
-        ut.user_type AS usertype,
-        ut.id AS userTypeId,
-        ud.designation_name AS designation,
-        ud.designation_id AS designationId,
-        us.state_name AS state,  
-        u.address, 
-        ue.employment_type AS employment_type,
-        u.email, 
-        u.contact, 
-        li.line_name , 
-        u.employee_id,
-        pm.plant_name ,
-        dm.department_id AS department,
-        dm.department_name AS department_name
-    FROM 
-        users_mst u
-    LEFT JOIN user_type ut ON u.usertype = ut.id
-    LEFT JOIN designation_mst ud ON u.designation = ud.designation_id
-    LEFT JOIN state_mst us ON u.state = us.state_id
-    LEFT JOIN employment_mst ue ON u.employment_type = ue.employment_id
-    LEFT JOIN users_plants upl ON u.id = upl.user_id
-    LEFT JOIN plant_mst pm ON upl.plant_id = pm.plant_id
-    LEFT JOIN users_lines uli ON u.id = uli.user_id
-    LEFT JOIN line_mst li ON uli.line_id = li.line_id
-    LEFT JOIN department_mst dm ON u.department = dm.department_id
-    WHERE 1=1
-    
+SELECT 
+    u.id, 
+    u.username, 
+    u.gender, 
+    u.isactive, 
+    ut.user_type AS usertype,
+    ut.id AS userTypeId,
+    ud.designation_name AS designation,
+    ud.designation_id AS designationId,
+    us.state_name AS state,  
+    u.address, 
+    ue.employment_type AS employment_type,
+    u.email, 
+    u.contact, 
+    ARRAY_AGG(DISTINCT li.line_name) AS line_name,
+    u.employee_id,
+    ARRAY_AGG(DISTINCT pm.plant_name) AS plant_name,
+    dm.department_id AS department,
+    dm.department_name AS department_name
+FROM 
+    users_mst u
+INNER JOIN user_type ut ON u.usertype = ut.id
+INNER JOIN designation_mst ud ON u.designation = ud.designation_id
+INNER JOIN state_mst us ON u.state = us.state_id
+INNER JOIN employment_mst ue ON u.employment_type = ue.employment_id
+LEFT JOIN users_plants upl ON u.id = upl.user_id
+LEFT JOIN plant_mst pm ON upl.plant_id = pm.plant_id
+LEFT JOIN users_lines uli ON u.id = uli.user_id
+LEFT JOIN line_mst li ON uli.line_id = li.line_id
+INNER JOIN department_mst dm ON u.department = dm.department_id
+WHERE 1=1
 """
 
             params = []
@@ -168,10 +166,17 @@ class FilterUserView(APIView):
                 params.extend(department)
 
             if username:
-                query += f"AND u.id IN ({','.join(['%s']* len(username))})"
+                query += f" AND u.id IN ({','.join(['%s'] * len(username))})"
                 params.extend(username)
 
-            query += " ORDER BY u.updated_at DESC"
+            query += """
+GROUP BY 
+    u.id, u.username, u.gender, u.isactive, ut.user_type, ut.id, 
+    ud.designation_name, ud.designation_id, us.state_name, 
+    u.address, ue.employment_type, u.email, u.contact, 
+    u.employee_id, dm.department_id, dm.department_name
+ORDER BY u.updated_at DESC
+"""
 
             with connection.cursor() as cursor:
                 cursor.execute(query, params)
@@ -184,6 +189,7 @@ class FilterUserView(APIView):
         except Exception as e:
             logger.error(f"Error in FilterUserView API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
+
 
 
 class MaintenanceDashboard(APIView):
