@@ -49,6 +49,7 @@ from maintenance.mobile_app.user_task_summary import *
 from maintenance.mobile_app.inventory_app import *
 from maintenance.mobile_app.profile_image import *
 from maintenance.mobile_app.task_status import *
+from maintenance.mobile_app.task_summary import *
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
@@ -157,6 +158,11 @@ urlpatterns = [
     path('total_machine_count', TotalTaskCountView.as_view(),name="total_machine_count"),
     path('user-task-summary', UserTaskSummary.as_view(),name="user_task_summary"),
     path('profile_image', ProfileImageGetApi.as_view(),name="profile_image"),
+    path('approve_reject',ApprovedorReject.as_view(),name="approve_reject"),
+    path('usertaskcomplete',UserComplete.as_view(),name="usertaskcomplete"),
+    path('tasksummary',TaskSummary.as_view(),name="approve_reject"),
+   
+
 
 
 
@@ -164,12 +170,11 @@ urlpatterns = [
     path('blood-group', BloodGroupApi.as_view(), name="blood_group"),
     path('create-dummy-breakdowns/', create_dummy_breakdown_tasks),
     path('plantlinelocation',PlantLineLocation.as_view(),name="plant_line_location"),
-    path('tasktabledata',TaskDetails.as_view(),name="plant_line_location"),
-    path('alluser',AllUser.as_view(),name="plant_line_location"),
-    path('inventoryfilter',InventoryFilter.as_view(),name="plant_line_location"),
-    path('inventorymac_line',InventoryMachine_Line.as_view(),name="plant_line_location"),
-    path('approve_reject',ApprovedorReject.as_view(),name="plant_line_location"),
-    path('usertaskcomplete',UserComplete.as_view(),name="plant_line_location")
+    path('tasktabledata',TaskDetails.as_view(),name="tasktabledata"),
+    path('alluser',AllUser.as_view(),name="alluser"),
+    path('inventoryfilter',InventoryFilter.as_view(),name="inventoryfilter"),
+    path('inventorymac_line',InventoryMachine_Line.as_view(),name="inventorymac_line"),
+
     
 
     

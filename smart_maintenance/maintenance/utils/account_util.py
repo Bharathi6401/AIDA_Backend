@@ -154,6 +154,55 @@ def log_user_activity(user_id, activity,):
 
 
 
+# def update_user_details(user_data):
+#     with connection.cursor() as cursor:
+#         cursor.execute(
+#             """
+#             UPDATE users_mst
+#             SET username = %s,
+#                 gender = %s,
+#                 designation = %s,
+#                 state = %s,
+#                 address = %s,
+#                 employment_type = %s,
+#                 email = %s,
+#                 contact = %s,
+#                 department = %s
+#             WHERE id = %s
+#             """,
+#             [
+#                 user_data["username"],
+#                 user_data["gender"],
+#                 user_data["designation"],
+#                 user_data["state"],
+#                 user_data["address"],
+#                 user_data["employment_type"],
+#                 user_data["email"],
+#                 user_data["contact"],
+#                 user_data["department"],
+#                 user_data["id"],
+#             ],
+#         )
+
+
+# def update_user_plants(user_id, plants):
+#     with connection.cursor() as cursor:
+#         cursor.execute("DELETE FROM users_plants WHERE user_id = %s", [user_id])
+#         for plant_id in plants:
+#             cursor.execute(
+#                 "INSERT INTO users_plants (user_id, plant_id) VALUES (%s, %s)",
+#                 [user_id, plant_id]
+#             )
+
+# def update_user_lines(user_id, lines):
+#     with connection.cursor() as cursor:
+#         cursor.execute("DELETE FROM users_lines WHERE user_id = %s", [user_id])
+#         for line_id in lines:
+#             cursor.execute(
+#                 "INSERT INTO users_lines (user_id, line_id) VALUES (%s, %s)",
+#                 [user_id, line_id]
+            # )
+
 def update_user_details(user_data):
     with connection.cursor() as cursor:
         cursor.execute(
@@ -184,21 +233,22 @@ def update_user_details(user_data):
             ],
         )
 
-
 def update_user_plants(user_id, plants):
     with connection.cursor() as cursor:
         cursor.execute("DELETE FROM users_plants WHERE user_id = %s", [user_id])
-        for plant_id in plants:
-            cursor.execute(
-                "INSERT INTO users_plants (user_id, plant_id) VALUES (%s, %s)",
-                [user_id, plant_id]
-            )
+        if plants:  
+            for plant_id in plants:
+                cursor.execute(
+                    "INSERT INTO users_plants (user_id, plant_id) VALUES (%s, %s)",
+                    [user_id, plant_id]
+                )
 
 def update_user_lines(user_id, lines):
     with connection.cursor() as cursor:
         cursor.execute("DELETE FROM users_lines WHERE user_id = %s", [user_id])
-        for line_id in lines:
-            cursor.execute(
-                "INSERT INTO users_lines (user_id, line_id) VALUES (%s, %s)",
-                [user_id, line_id]
-            )
+        if lines:  
+            for line_id in lines:
+                cursor.execute(
+                    "INSERT INTO users_lines (user_id, line_id) VALUES (%s, %s)",
+                    [user_id, line_id]
+                )
