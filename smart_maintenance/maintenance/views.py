@@ -110,38 +110,44 @@ class FilterUserView(APIView):
             username = extract_ids(filters.get("User"))
 
             query = """
-SELECT 
-    u.id, 
-    u.username, 
-    u.gender, 
-    u.isactive, 
-    ut.user_type AS usertype,
-    ut.id AS userTypeId,
-    ud.designation_name AS designation,
-    ud.designation_id AS designationId,
-    us.state_name AS state,  
-    u.address, 
-    ue.employment_type AS employment_type,
-    u.email, 
-    u.contact, 
-    ARRAY_AGG(DISTINCT li.line_name) AS line_name,
-    u.employee_id,
-    ARRAY_AGG(DISTINCT pm.plant_name) AS plant_name,
-    dm.department_id AS department,
-    dm.department_name AS department_name
-FROM 
-    users_mst u
-INNER JOIN user_type ut ON u.usertype = ut.id
-INNER JOIN designation_mst ud ON u.designation = ud.designation_id
-INNER JOIN state_mst us ON u.state = us.state_id
-INNER JOIN employment_mst ue ON u.employment_type = ue.employment_id
-LEFT JOIN users_plants upl ON u.id = upl.user_id
-LEFT JOIN plant_mst pm ON upl.plant_id = pm.plant_id
-LEFT JOIN users_lines uli ON u.id = uli.user_id
-LEFT JOIN line_mst li ON uli.line_id = li.line_id
-INNER JOIN department_mst dm ON u.department = dm.department_id
-WHERE 1=1
-"""
+            SELECT 
+                u.id, 
+                u.username, 
+                u.gender, 
+                u.isactive, 
+                ut.user_type AS usertype,
+                ut.id AS userTypeId,
+                ud.designation_name AS designation,
+                ud.designation_id AS designationId,
+                us.state_name AS state_name,
+                us.state_id AS state_id,
+                u.address, 
+                ue.employment_type AS employment_type,
+                u.email, 
+                u.contact,
+                u.dob, 
+                ARRAY_AGG(DISTINCT li.line_name) AS line_name,
+                ARRAY_AGG(DISTINCT li.line_id) AS line_ids,
+                u.employee_id,
+                ARRAY_AGG(DISTINCT pm.plant_name) AS plant_name,
+                ARRAY_AGG(DISTINCT pm.plant_id) AS plant_ids,
+                dm.department_id AS department,
+                dm.department_name AS department_name,
+                u.blood_group AS blood_group_id
+
+            FROM 
+                users_mst u
+            INNER JOIN user_type ut ON u.usertype = ut.id
+            INNER JOIN designation_mst ud ON u.designation = ud.designation_id
+            INNER JOIN state_mst us ON u.state = us.state_id
+            INNER JOIN employment_mst ue ON u.employment_type = ue.employment_id
+            LEFT JOIN users_plants upl ON u.id = upl.user_id
+            LEFT JOIN plant_mst pm ON upl.plant_id = pm.plant_id
+            LEFT JOIN users_lines uli ON u.id = uli.user_id
+            LEFT JOIN line_mst li ON uli.line_id = li.line_id
+            INNER JOIN department_mst dm ON u.department = dm.department_id
+            WHERE 1=1
+            """
 
             params = []
 
@@ -170,12 +176,12 @@ WHERE 1=1
                 params.extend(username)
 
             query += """
-GROUP BY 
-    u.id, u.username, u.gender, u.isactive, ut.user_type, ut.id, 
-    ud.designation_name, ud.designation_id, us.state_name, 
-    u.address, ue.employment_type, u.email, u.contact, 
-    u.employee_id, dm.department_id, dm.department_name
-ORDER BY u.updated_at DESC
+        GROUP BY 
+            u.id, u.username, u.gender, u.isactive, ut.user_type, ut.id, 
+            ud.designation_name, ud.designation_id, us.state_name, us.state_id,
+            u.address, ue.employment_type, u.email, u.contact, 
+            u.employee_id, dm.department_id, dm.department_name, u.blood_group,u.dob
+        ORDER BY u.updated_at DESC
 """
 
             with connection.cursor() as cursor:
