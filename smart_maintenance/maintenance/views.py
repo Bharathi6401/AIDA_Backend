@@ -137,15 +137,15 @@ class FilterUserView(APIView):
 
             FROM 
                 users_mst u
-            INNER JOIN user_type ut ON u.usertype = ut.id
-            INNER JOIN designation_mst ud ON u.designation = ud.designation_id
-            INNER JOIN state_mst us ON u.state = us.state_id
-            INNER JOIN employment_mst ue ON u.employment_type = ue.employment_id
+            LEFT JOIN user_type ut ON u.usertype = ut.id
+            LEFT JOIN designation_mst ud ON u.designation = ud.designation_id
+            LEFT JOIN state_mst us ON u.state = us.state_id
+            LEFT JOIN employment_mst ue ON u.employment_type = ue.employment_id
             LEFT JOIN users_plants upl ON u.id = upl.user_id
             LEFT JOIN plant_mst pm ON upl.plant_id = pm.plant_id
             LEFT JOIN users_lines uli ON u.id = uli.user_id
             LEFT JOIN line_mst li ON uli.line_id = li.line_id
-            INNER JOIN department_mst dm ON u.department = dm.department_id
+            LEFT JOIN department_mst dm ON u.department = dm.department_id
             WHERE 1=1
             """
 
