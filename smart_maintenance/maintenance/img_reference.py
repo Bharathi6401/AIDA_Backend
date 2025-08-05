@@ -195,7 +195,7 @@ class ImageUploadView(APIView):
             if not files:
                 return JsonResponse({"error": "No files provided"}, status=400)
 
-            uploaded = []
+            # uploaded = []
 
             for uploaded_file in files:
                 file_type = uploaded_file.content_type.lower()
@@ -224,16 +224,16 @@ class ImageUploadView(APIView):
                 log_msg=f"{username} uploaded '{uploaded_file.name}' to machine ID-{machine_id},department ID-{dept_id} with key-'{key}'"
                 log_user_actitvity(user_id,log_msg)
 
-                uploaded.append({
-                    "filename": uploaded_file.name,
-                    "img_id": img_id,
-                    "machine_id":machine_id,
-                    "dept_id":dept_id,
-                    "type": file_type,
-                    "path": file_info["file_path"]
-                })
+                # uploaded.append({
+                #     "filename": uploaded_file.name,
+                #     "img_id": img_id,
+                #     "machine_id":machine_id,
+                #     "dept_id":dept_id,
+                #     "type": file_type,
+                #     "path": file_info["file_path"]
+                # })
 
-            return JsonResponse({"status": "Files uploaded", "uploaded": uploaded}, status=201)
+            return JsonResponse({"status": "Key uploaded successfully"}, status=201)
 
         except Exception as e:
             logger.exception("Upload failed")
