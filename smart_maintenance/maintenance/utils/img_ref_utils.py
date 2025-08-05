@@ -25,7 +25,7 @@ def insert_image_filemanager(image_info,reference_id):
                 reference_id,
             ],
         )
-        # return cursor.fetchone()[0]
+        
 
 
 def insert_image_reference( description, isactive, key,machine_id,dept_id):
@@ -138,9 +138,14 @@ def get_all_image_references():
                 ir.description,
                 ir.key
             FROM image_reference ir
+<<<<<<< Updated upstream
             INNER JOIN img_filemanager fm ON ir.id = fm.reference_id
+=======
+            INNER JOIN img_filemanager fm ON fm.reference_id = ir.id
+>>>>>>> Stashed changes
             INNER JOIN model_master mm ON ir.machine_id = mm.id
             INNER JOIN department_mst dm ON ir.dept_id = dm.department_id
+            WHERE fm.isactive = TRUE
             ORDER BY mm.model_id, dm.department_id, ir.id
         """)
         columns = [col[0] for col in cursor.description]
