@@ -77,52 +77,6 @@ class RaiseTicketView(APIView):
         else:
             assigned_to = user[0]
 
-        image_ids = []
-        if uploaded_images:
-            for img in uploaded_images:
-                try:
-                    folder_name = "task_images"
-                    date_folder = now.strftime("%d%m%Y")
-                    upload_dir = os.path.join(
-                        settings.MEDIA_ROOT, folder_name, date_folder
-                    )
-                    os.makedirs(upload_dir, exist_ok=True)
-
-                    filename = img.name
-                    filepath = os.path.join(upload_dir, filename)
-
-                    with open(filepath, "wb+") as dest:
-                        for chunk in img.chunks():
-                            dest.write(chunk)
-
-                    rel_path = os.path.relpath(filepath, settings.MEDIA_ROOT)
-
-                    with connection.cursor() as cursor:
-                        cursor.execute(
-                            """
-                            INSERT INTO public.task_img_file 
-                            (image_name, image_file_path, uploaded_at, filetype, file_size, isactive, created_at, machine_id)
-                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                            RETURNING id;
-                        """,
-                            (
-                                filename,
-                                rel_path,
-                                now,
-                                img.content_type,
-                                img.size,
-                                True,
-                                now,
-                                asset_master_id,
-                            ),
-                        )
-                        image_id = cursor.fetchone()[0]
-                        image_ids.append(image_id)
-                except Exception as e:
-                    print("Image upload error:", str(e))
-
-        first_image_id = image_ids[0] if image_ids else None
-
         fault_text = fault_description
         if not fault_text and fault_id:
             with connection.cursor() as cursor:
@@ -149,9 +103,54 @@ class RaiseTicketView(APIView):
             description=fault_text,
             current_date=current_date,
             maintenance_type=maintenance_type,
-            image_id=first_image_id,
             priority=priority,
         )
+
+        image_ids = []
+        if uploaded_images:
+            for img in uploaded_images:
+                try:
+                    folder_name = "task_images"
+                    date_folder = now.strftime("%d%m%Y")
+                    upload_dir = os.path.join(
+                        settings.MEDIA_ROOT, folder_name, date_folder
+                    )
+                    os.makedirs(upload_dir, exist_ok=True)
+
+                    filename = img.name
+                    filepath = os.path.join(upload_dir, filename)
+
+                    with open(filepath, "wb+") as dest:
+                        for chunk in img.chunks():
+                            dest.write(chunk)
+
+                    rel_path = os.path.relpath(filepath, settings.MEDIA_ROOT)
+
+                    with connection.cursor() as cursor:
+                        cursor.execute(
+                            """
+                            INSERT INTO public.task_img_file 
+                            (task_id,image_name, image_file_path, uploaded_at, filetype, file_size, isactive, created_at, machine_id)
+                            VALUES (%s,%s, %s, %s, %s, %s, %s, %s, %s)
+                            RETURNING id;
+                        """,
+                            ( 
+                                task_id,
+                                filename,
+                                rel_path,
+                                now,
+                                img.content_type,
+                                img.size,
+                                True,
+                                now,
+                                asset_master_id,
+                            ),
+                        )
+                except Exception as e:
+                    print("Image upload error:", str(e))
+
+
+        
 
         task_data = get_task_details(task_id)
         if not task_data:
@@ -260,50 +259,88 @@ class StartTaskAPIView(APIView):
         )
 
 
+# class TaskImageView(APIView):
+#     def post(self, request):
+#         try:
+#             task_id = request.data.get("task_id")
+
+#             if not task_id:
+#                 return JsonResponse({"error": "Missing image ID"}, status=400)
+
+#             with connection.cursor() as cursor:
+#                 cursor.execute(
+#                     """
+#                     SELECT image_file_path, image_name, filetype 
+#                     FROM task_img_file
+#                     WHERE task_id = %s AND isactive = TRUE
+#                     """,
+#                     [task_id],
+#                 )
+#                 row = cursor.fetchall()
+
+#             if not row:
+#                 return JsonResponse({"error": "File not found in database"}, status=404)
+
+#             file_path, file_name, file_type = row
+#             full_path = os.path.join(settings.MEDIA_ROOT, file_path)
+
+#             if not os.path.exists(full_path):
+#                 raise Http404("File not found on disk")
+
+#             file = open(full_path, "rb")
+#             content_type = file_type if file_type else "application/octet-stream"
+#             response = FileResponse(file, content_type=content_type)
+
+#             safe_filename = file_name.replace('"', "")
+#             response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
+#             response["X-Filename"] = safe_filename
+#             response["Access-Control-Expose-Headers"] = (
+#                 "Content-Disposition, X-Filename"
+#             )
+
+#             return response
+
+#         except Exception as e:
+#             logger.exception("Error retrieving image")
+#             return JsonResponse({"error": str(e)}, status=500)
+
 class TaskImageView(APIView):
     def post(self, request):
         try:
-            image_id = request.data.get("id")
+            task_id = request.data.get("task_id")
 
-            if not image_id:
-                return JsonResponse({"error": "Missing image ID"}, status=400)
+            if not task_id:
+                return JsonResponse({"error": "Missing task ID"}, status=400)
 
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
                     SELECT image_file_path, image_name, filetype 
                     FROM task_img_file
-                    WHERE id = %s AND isactive = TRUE
+                    WHERE task_id = %s AND isactive = TRUE
                     """,
-                    [image_id],
+                    [task_id],
                 )
-                row = cursor.fetchone()
+                rows = cursor.fetchall()
 
-            if not row:
-                return JsonResponse({"error": "File not found in database"}, status=404)
+            if not rows:
+                return JsonResponse({"error": "No files found in database"}, status=404)
 
-            file_path, file_name, file_type = row
-            full_path = os.path.join(settings.MEDIA_ROOT, file_path)
+            images = []
+            for file_path, file_name, file_type in rows:
+                full_path = os.path.join(settings.MEDIA_ROOT, file_path)
 
-            if not os.path.exists(full_path):
-                raise Http404("File not found on disk")
+                if os.path.exists(full_path):
+                    images.append({
+                        "file_name": file_name,
+                        "file_type": file_type,
+                        "file_url": request.build_absolute_uri(f"/media/{file_path}")
+                    })
 
-            file = open(full_path, "rb")
-            content_type = file_type if file_type else "application/octet-stream"
-            response = FileResponse(file, content_type=content_type)
-
-            safe_filename = file_name.replace('"', "")
-            response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
-            response["X-Filename"] = safe_filename
-            response["Access-Control-Expose-Headers"] = (
-                "Content-Disposition, X-Filename"
-            )
-
-            return response
+            return JsonResponse({"images": images}, safe=False)
 
         except Exception as e:
-            logger.exception("Error retrieving image")
+            logger.exception("Error retrieving image(s)")
             return JsonResponse({"error": str(e)}, status=500)
-
 
 logger = logging.getLogger(__name__)

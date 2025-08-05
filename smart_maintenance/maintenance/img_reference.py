@@ -4,6 +4,8 @@ from django.http import JsonResponse, FileResponse, Http404
 from django.utils import timezone
 from django.conf import settings
 import os
+import io
+import zipfile
 from django.db import connection
 from datetime import datetime
 import logging
@@ -11,14 +13,62 @@ from maintenance.utils.img_ref_utils import *
 
 
 
+# class ImageView(APIView):
+#     def post(self, request):
+#         try:
+
+#             print("Request data:", request.data)
+#             reference_id = request.data.get("id")
+
+#             try:
+#                 reference_id = int(reference_id)
+#                 if reference_id <= 0:
+#                     raise ValueError
+#             except (ValueError, TypeError):
+#                 return JsonResponse({"error": "Invalid or missing image ID"}, status=400)
+
+#             with connection.cursor() as cursor:
+#                 cursor.execute(
+#                     """
+#                     SELECT image_file_path, image_name, filetype ,file_size, uploaded_at
+#                     FROM img_filemanager
+#                     WHERE reference_id = %s AND isactive = TRUE
+#                     ORDER BY uploaded_at DESC
+#                     """,[reference_id])
+#                 row = cursor.fetchone()
+
+#             if not row:
+#                 return JsonResponse({"error": "File not found in database"}, status=404)
+
+#             image_file_path, image_name, file_type, file_size, uploaded_at = row
+#             full_path = os.path.join(settings.MEDIA_ROOT, image_file_path)
+
+#             if not os.path.exists(full_path):
+#                 raise Http404("File not found on disk")
+
+#             file = open(full_path, "rb")
+#             content_type = file_type if file_type else "application/octet-stream"
+#             response = FileResponse(file, content_type=content_type)
+
+#             safe_filename = image_name.replace('"', '')
+#             response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
+#             response["X-Filename"] = safe_filename
+#             response["Access-Control-Expose-Headers"] = "Content-Disposition, X-Filename"
+
+#             return response
+
+#         except Exception as e:
+#             logger.exception("Error retrieving image")
+#             return JsonResponse({"error": str(e)}, status=500)
+
+
 class ImageView(APIView):
     def post(self, request):
         try:
-            image_id = request.data.get("id")
-
+            reference_id = request.data.get("id")
             try:
-                image_id = int(image_id)
-                if image_id <= 0:
+                reference_id = int(reference_id)
+                if reference_id <= 0:
                     raise ValueError
             except (ValueError, TypeError):
                 return JsonResponse({"error": "Invalid or missing image ID"}, status=400)
@@ -26,37 +76,34 @@ class ImageView(APIView):
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
-                    SELECT image_file_path, image_name, filetype 
+                    SELECT image_file_path, image_name, filetype ,file_size, uploaded_at
                     FROM img_filemanager
-                    WHERE id = %s AND isactive = TRUE
-                    """,
-                    [image_id],
-                )
-                row = cursor.fetchone()
+                    WHERE reference_id = %s AND isactive = TRUE
+                    ORDER BY uploaded_at DESC """, [reference_id])
+                rows = cursor.fetchall()
 
-            if not row:
-                return JsonResponse({"error": "File not found in database"}, status=404)
+            if not rows:
+                return JsonResponse({"error": "No files found"}, status=404)
 
-            file_path, file_name, file_type = row
-            full_path = os.path.join(settings.MEDIA_ROOT, file_path)
+            # Build full URLs for each image
+            image_urls = []
+            for image_file_path, image_name, file_type, file_size, uploaded_at in rows:
+                relative_url = os.path.join(settings.MEDIA_URL, image_file_path).replace("\\", "/")
+                full_url = request.build_absolute_uri(relative_url)
+                image_urls.append({
+                    "name": image_name,
+                    "url": full_url,
+                    "filetype": file_type,
+                    "size": file_size,
+                    "uploaded_at": uploaded_at
+                })
 
-            if not os.path.exists(full_path):
-                raise Http404("File not found on disk")
-
-            file = open(full_path, "rb")
-            content_type = file_type if file_type else "application/octet-stream"
-            response = FileResponse(file, content_type=content_type)
-
-            safe_filename = file_name.replace('"', '')
-            response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
-            response["X-Filename"] = safe_filename
-            response["Access-Control-Expose-Headers"] = "Content-Disposition, X-Filename"
-
-            return response
+            return JsonResponse({"images": image_urls}, status=200)
 
         except Exception as e:
-            logger.exception("Error retrieving image")
             return JsonResponse({"error": str(e)}, status=500)
+
+
 
 logger = logging.getLogger(__name__)
 
@@ -120,7 +167,7 @@ logger = logging.getLogger(__name__)
 class GetKeys(APIView):
     def get(self,request):
         with connection.cursor() as cursor:
-            cursor.execute("SELECT id, key,description FROM public.image_reference ")
+            cursor.execute("SELECT id, key,description, machine_id FROM public.image_reference ")
             columns=[col[0] for col in cursor.description]
             rows=cursor.fetchall()
         data=[dict(zip(columns,row)) for row in rows]
@@ -180,14 +227,19 @@ class ImageUploadView(APIView):
             "uploaded_at": timezone.now(),
         }
 
+
     def post(self, request):
         try:
+
+            print(request.data,'dataaaVideooo')
+
             key = request.data.get("key")
             description = request.data.get("description", "")
             isactive = request.data.get("isactive", "true").lower() == "true"
             files = request.FILES.getlist("files")
             machine_id = request.data.get("machine_id")
             dept_id = request.data.get("dept_id")
+            existing_reference_id = request.data.get("id")
 
             if not all([key, machine_id, dept_id]):
                 return JsonResponse({"error": "key, machine_id, and dept_id are required"}, status=400)
@@ -195,19 +247,32 @@ class ImageUploadView(APIView):
             if not files:
                 return JsonResponse({"error": "No files provided"}, status=400)
 
+            if existing_reference_id:
+                deactivate_old_records_with_img(existing_reference_id)
+
             uploaded = []
+
+            reference_id = None
+            if existing_reference_id:
+                update_image_reference(existing_reference_id, description, isactive, key, machine_id, dept_id)
+                reference_id = existing_reference_id
+            else:
+                reference_id = insert_image_reference(description, isactive, key, machine_id, dept_id)
 
             for uploaded_file in files:
                 file_type = uploaded_file.content_type.lower()
-                allowed_types = ["image/jpeg", "image/png", "application/pdf"]
+                allowed_types = ["image/jpeg", "image/png", "application/pdf","video/mp4"]
 
                 if file_type not in allowed_types:
-                    continue  # skip unsupported files
-
-                # Determine folder and size limit
+                    continue 
                 if file_type == "application/pdf":
                     folder = "pdf"
                     max_size = settings.MAX_MANUAL_SIZE
+                elif file_type == "video/mp4":
+                    folder = "videos"
+                    max_size = settings.MAX_VIDEO_SIZE   
+                    max_size = getattr(settings, 'MAX_VIDEO_SIZE', 100 * 1024 * 1024)  # default to 100MB
+ 
                 else:
                     folder = "images"
                     max_size = settings.MAX_IMAGE_SIZE
@@ -216,9 +281,10 @@ class ImageUploadView(APIView):
                     continue  
 
                 file_info = self.save_uploaded_file(uploaded_file, folder)
-                img_id = insert_image_filemanager(file_info)
-                insert_image_reference(img_id, description, isactive, key,machine_id,dept_id)
 
+                insert_image_filemanager(file_info, reference_id)
+
+                
                 username=request.META.get("HTTP_X_USERNAME","unknown")
                 user_id=request.META.get("HTTP_X_USER_ID")
                 log_msg=f"{username} uploaded '{uploaded_file.name}' to machine ID-{machine_id},department ID-{dept_id} with key-'{key}'"
@@ -226,14 +292,14 @@ class ImageUploadView(APIView):
 
                 uploaded.append({
                     "filename": uploaded_file.name,
-                    "img_id": img_id,
                     "machine_id":machine_id,
                     "dept_id":dept_id,
                     "type": file_type,
-                    "path": file_info["file_path"]
+                    "path": file_info["file_path"],
+                    "category": "video" if file_type.startswith("video/") else "other"
                 })
 
-            return JsonResponse({"status": "Files uploaded", "uploaded": uploaded}, status=201)
+            return JsonResponse({"status": "Key uploaded successfully"}, status=201)
 
         except Exception as e:
             logger.exception("Upload failed")
