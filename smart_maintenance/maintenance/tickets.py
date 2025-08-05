@@ -77,52 +77,6 @@ class RaiseTicketView(APIView):
         else:
             assigned_to = user[0]
 
-        image_ids = []
-        if uploaded_images:
-            for img in uploaded_images:
-                try:
-                    folder_name = "task_images"
-                    date_folder = now.strftime("%d%m%Y")
-                    upload_dir = os.path.join(
-                        settings.MEDIA_ROOT, folder_name, date_folder
-                    )
-                    os.makedirs(upload_dir, exist_ok=True)
-
-                    filename = img.name
-                    filepath = os.path.join(upload_dir, filename)
-
-                    with open(filepath, "wb+") as dest:
-                        for chunk in img.chunks():
-                            dest.write(chunk)
-
-                    rel_path = os.path.relpath(filepath, settings.MEDIA_ROOT)
-
-                    with connection.cursor() as cursor:
-                        cursor.execute(
-                            """
-                            INSERT INTO public.task_img_file 
-                            (image_name, image_file_path, uploaded_at, filetype, file_size, isactive, created_at, machine_id)
-                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                            RETURNING id;
-                        """,
-                            (
-                                filename,
-                                rel_path,
-                                now,
-                                img.content_type,
-                                img.size,
-                                True,
-                                now,
-                                asset_master_id,
-                            ),
-                        )
-                        image_id = cursor.fetchone()[0]
-                        image_ids.append(image_id)
-                except Exception as e:
-                    print("Image upload error:", str(e))
-
-        first_image_id = image_ids[0] if image_ids else None
-
         fault_text = fault_description
         if not fault_text and fault_id:
             with connection.cursor() as cursor:
@@ -149,9 +103,54 @@ class RaiseTicketView(APIView):
             description=fault_text,
             current_date=current_date,
             maintenance_type=maintenance_type,
-            image_id=first_image_id,
             priority=priority,
         )
+
+        image_ids = []
+        if uploaded_images:
+            for img in uploaded_images:
+                try:
+                    folder_name = "task_images"
+                    date_folder = now.strftime("%d%m%Y")
+                    upload_dir = os.path.join(
+                        settings.MEDIA_ROOT, folder_name, date_folder
+                    )
+                    os.makedirs(upload_dir, exist_ok=True)
+
+                    filename = img.name
+                    filepath = os.path.join(upload_dir, filename)
+
+                    with open(filepath, "wb+") as dest:
+                        for chunk in img.chunks():
+                            dest.write(chunk)
+
+                    rel_path = os.path.relpath(filepath, settings.MEDIA_ROOT)
+
+                    with connection.cursor() as cursor:
+                        cursor.execute(
+                            """
+                            INSERT INTO public.task_img_file 
+                            (task_id,image_name, image_file_path, uploaded_at, filetype, file_size, isactive, created_at, machine_id)
+                            VALUES (%s,%s, %s, %s, %s, %s, %s, %s, %s)
+                            RETURNING id;
+                        """,
+                            ( 
+                                task_id,
+                                filename,
+                                rel_path,
+                                now,
+                                img.content_type,
+                                img.size,
+                                True,
+                                now,
+                                asset_master_id,
+                            ),
+                        )
+                except Exception as e:
+                    print("Image upload error:", str(e))
+
+
+        
 
         task_data = get_task_details(task_id)
         if not task_data:
