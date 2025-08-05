@@ -198,7 +198,7 @@ class ImageUploadView(APIView):
             if not files:
                 return JsonResponse({"error": "No files provided"}, status=400)
 
-            uploaded = []
+            # uploaded = []
 
             for uploaded_file in files:
                 file_type = uploaded_file.content_type.lower()
@@ -242,7 +242,7 @@ class ImageUploadView(APIView):
                     "category": "video" if file_type.startswith("video/") else "other"
                 })
 
-            return JsonResponse({"status": "Files uploaded", "uploaded": uploaded}, status=201)
+            return JsonResponse({"status": "Key uploaded successfully"}, status=201)
 
         except Exception as e:
             logger.exception("Upload failed")

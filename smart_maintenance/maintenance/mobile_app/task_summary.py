@@ -62,6 +62,11 @@ class TaskSummary(APIView):
             pending_action = data.get("pending_action")
             inventory_used = data.get("inventory_used", []) 
 
+            if isinstance(inventory_used, int):
+               inventory_used = [inventory_used]
+            elif not isinstance(inventory_used, list):
+               inventory_used = []
+
             if not task_id or not issue:
                 return JsonResponse({"error": "task_id and issue are required"}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -86,30 +91,31 @@ class TaskSummary(APIView):
 
     def get(self, request):
         try:
-            with connection.cursor() as cursor:
-                cursor.execute("""
-                    SELECT 
-                        ts.task_id,
-                        ts.issue,
-                        ts.action_taken,
-                        ts.pending_action,
-                        json_agg(
-                            json_build_object(
-                                'id', im.id,
-                                'name', im.inventory_name
-                            )
-                        ) AS inventories
-                    FROM task_summary_mst ts
-                    LEFT JOIN inventory_for_task it ON ts.task_id = it.task_id
-                    LEFT JOIN inventory_mst im ON it.inventory_id = im.id
-                    GROUP BY ts.task_id, ts.issue, ts.action_taken, ts.pending_action
-                    ORDER BY ts.task_id;
-                """)
-                
-                columns = [col[0] for col in cursor.description]
-                results = [dict(zip(columns, row)) for row in cursor.fetchall()]
+          with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT 
+                    ts.task_id,
+                    ts.issue,
+                    ts.action_taken,
+                    ts.pending_action,
+                    COALESCE(JSON_AGG(
+                        JSON_BUILD_OBJECT(
+                            'inventory_id', it.inventory_id,
+                            'part_name', im.part_name
+                        )
+                    ) FILTER (WHERE it.inventory_id IS NOT NULL), '[]') AS inventory
+                FROM task_summary_mst ts
+                LEFT JOIN inventory_for_task it ON ts.task_id = it.task_id
+                LEFT JOIN inventory_mst im ON it.inventory_id = im.id
+                GROUP BY ts.task_id, ts.issue, ts.action_taken, ts.pending_action
+                ORDER BY ts.task_id;
+            """)
+            
+            columns = [col[0] for col in cursor.description]
+            results = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
             return JsonResponse(results, safe=False, status=status.HTTP_200_OK)
-        
+    
         except Exception as e:
-            return JsonResponse({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+          return JsonResponse({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
