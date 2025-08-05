@@ -13,7 +13,10 @@ class InvView(APIView):
                     id, 
                     part_id, 
                     part_name, 
-                    count_no
+                    count_no,
+                    quantity,
+                    maximum_qty,
+                    minimum_qty
                 FROM inventory_mst
             """)
             columns = [col[0] for col in cursor.description]
@@ -21,5 +24,7 @@ class InvView(APIView):
 
         data = [dict(zip(columns, row)) for row in rows]
         return JsonResponse(data, safe=False)
+
+    
 
     
