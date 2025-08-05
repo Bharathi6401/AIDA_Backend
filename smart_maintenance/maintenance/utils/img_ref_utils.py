@@ -133,12 +133,12 @@ def get_all_image_references():
                 dm.department_id AS dept_id,
                 dm.department_name AS dept_name,
                 ir.id AS ref_id,
-                ir.img_id,
+                fm.id AS img_id,
                 fm.image_name,
                 ir.description,
                 ir.key
             FROM image_reference ir
-            INNER JOIN img_filemanager fm ON ir.img_id = fm.id
+            INNER JOIN img_filemanager fm ON ir.id = fm.reference_id
             INNER JOIN model_master mm ON ir.machine_id = mm.id
             INNER JOIN department_mst dm ON ir.dept_id = dm.department_id
             ORDER BY mm.model_id, dm.department_id, ir.id
@@ -149,30 +149,45 @@ def get_all_image_references():
     return [dict(zip(columns, row)) for row in rows]
 
 
+
 def group_image_references(flat_data):
     grouped_data = {}
-    for item in flat_data:
-        key = (item['machine_id'], item['dept_id'])
 
-        if key not in grouped_data:
-            grouped_data[key] = {
+    for item in flat_data:
+        machine_id = item["machine_id"]
+        key_val = item["key"]
+
+        if machine_id not in grouped_data:
+            grouped_data[machine_id] = {
                 "machine_id": item["machine_id"],
                 "model_id": item["model_id"],
                 "machine_name": item["machine_name"],
                 "dept_id": item["dept_id"],
                 "dept_name": item["dept_name"],
+                "keys": {}
+            }
+
+     
+        if key_val not in grouped_data[machine_id]["keys"]:
+            grouped_data[machine_id]["keys"][key_val] = {
+                "key": key_val,
+                "description": item["description"],
                 "files": []
             }
 
-        grouped_data[key]["files"].append({
+  
+        grouped_data[machine_id]["keys"][key_val]["files"].append({
             "id": item["ref_id"],
             "img_id": item["img_id"],
-            "image_name": item["image_name"],
-            "description": item["description"],
-            "key": item["key"]
+            "image_name": item["image_name"]
         })
 
+  
+    for machine in grouped_data.values():
+        machine["keys"] = list(machine["keys"].values())
+
     return list(grouped_data.values())
+
 
 def log_user_actitvity(user_id,activity):
     with connection.cursor() as cursor:

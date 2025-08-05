@@ -217,9 +217,7 @@ class ImageUploadView(APIView):
                 allowed_types = ["image/jpeg", "image/png", "application/pdf","video/mp4"]
 
                 if file_type not in allowed_types:
-                    continue  # skip unsupported files
-
-                # Determine folder and size limit
+                    continue 
                 if file_type == "application/pdf":
                     folder = "pdf"
                     max_size = settings.MAX_MANUAL_SIZE
@@ -236,7 +234,7 @@ class ImageUploadView(APIView):
                     continue  
 
                 file_info = self.save_uploaded_file(uploaded_file, folder)
-                # img_id = insert_image_filemanager(file_info)
+               
 
                 insert_image_filemanager(file_info, reference_id)
 
@@ -248,7 +246,7 @@ class ImageUploadView(APIView):
 
                 uploaded.append({
                     "filename": uploaded_file.name,
-                    # "img_id": img_id,
+                
                     "machine_id":machine_id,
                     "dept_id":dept_id,
                     "type": file_type,
