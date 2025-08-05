@@ -45,3 +45,26 @@ def get_total_machine_count():
         return {
             "total_machine_count": row[0] or 0
         }
+
+def get_tasks_by_machine_id(machine_id):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT 
+                tb.*,
+                mm.machine_name,
+                um.username,
+                mt.service_name,
+                mm.model_id
+            FROM task_board tb
+            INNER JOIN model_master mm ON tb.asset_master_id = mm.id
+            INNER JOIN users_mst um ON tb.assigned_to = um.id
+            INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+            WHERE tb.asset_master_id = %s
+            AND tb.is_active = true
+            ORDER BY tb.assigned_at DESC
+            """,
+            [machine_id],
+        )
+        columns = [col[0] for col in cursor.description]
+        return [dict(zip(columns, row)) for row in cursor.fetchall()]
