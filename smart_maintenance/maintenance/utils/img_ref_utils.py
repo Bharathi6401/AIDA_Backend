@@ -177,8 +177,7 @@ def group_image_references(flat_data):
 
   
         grouped_data[machine_id]["keys"][key_val]["files"].append({
-            "id": item["ref_id"],
-            "img_id": item["img_id"],
+            "id": item["img_id"],
             "image_name": item["image_name"]
         })
 
