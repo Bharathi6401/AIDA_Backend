@@ -74,12 +74,12 @@ class ImageView(APIView):
                 return JsonResponse({"error": "Invalid or missing image ID"}, status=400)
 
             with connection.cursor() as cursor:
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT image_file_path, image_name, filetype ,file_size, uploaded_at
                     FROM img_filemanager
                     WHERE reference_id = %s AND isactive = TRUE
-                    ORDER BY uploaded_at DESC
-                """, [reference_id])
+                    ORDER BY uploaded_at DESC """, [reference_id])
                 rows = cursor.fetchall()
 
             if not rows:
@@ -102,7 +102,6 @@ class ImageView(APIView):
 
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
-
 
 
 
