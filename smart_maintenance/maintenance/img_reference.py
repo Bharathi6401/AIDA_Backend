@@ -180,6 +180,7 @@ class ImageUploadView(APIView):
             "uploaded_at": timezone.now(),
         }
 
+
     def post(self, request):
         try:
 
@@ -191,6 +192,7 @@ class ImageUploadView(APIView):
             files = request.FILES.getlist("files")
             machine_id = request.data.get("machine_id")
             dept_id = request.data.get("dept_id")
+            existing_reference_id = request.data.get("id")
 
             if not all([key, machine_id, dept_id]):
                 return JsonResponse({"error": "key, machine_id, and dept_id are required"}, status=400)
@@ -198,7 +200,17 @@ class ImageUploadView(APIView):
             if not files:
                 return JsonResponse({"error": "No files provided"}, status=400)
 
+            if existing_reference_id:
+                deactivate_old_records_with_img(existing_reference_id)
+
             uploaded = []
+
+            reference_id = None
+            if existing_reference_id:
+                update_image_reference(existing_reference_id, description, isactive, key, machine_id, dept_id)
+                reference_id = existing_reference_id
+            else:
+                reference_id = insert_image_reference(description, isactive, key, machine_id, dept_id)
 
             for uploaded_file in files:
                 file_type = uploaded_file.content_type.lower()
@@ -224,9 +236,11 @@ class ImageUploadView(APIView):
                     continue  
 
                 file_info = self.save_uploaded_file(uploaded_file, folder)
-                img_id = insert_image_filemanager(file_info)
-                insert_image_reference(img_id, description, isactive, key,machine_id,dept_id)
+                # img_id = insert_image_filemanager(file_info)
 
+                insert_image_filemanager(file_info, reference_id)
+
+                
                 username=request.META.get("HTTP_X_USERNAME","unknown")
                 user_id=request.META.get("HTTP_X_USER_ID")
                 log_msg=f"{username} uploaded '{uploaded_file.name}' to machine ID-{machine_id},department ID-{dept_id} with key-'{key}'"
@@ -234,7 +248,7 @@ class ImageUploadView(APIView):
 
                 uploaded.append({
                     "filename": uploaded_file.name,
-                    "img_id": img_id,
+                    # "img_id": img_id,
                     "machine_id":machine_id,
                     "dept_id":dept_id,
                     "type": file_type,

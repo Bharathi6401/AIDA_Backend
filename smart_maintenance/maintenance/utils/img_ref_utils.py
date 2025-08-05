@@ -5,14 +5,14 @@ from django.db import connection
 
 
 
-def insert_image_filemanager(image_info):
+def insert_image_filemanager(image_info,reference_id):
+    print(reference_id,'reference_id')
     with connection.cursor() as cursor:
         cursor.execute(
             """
             INSERT INTO img_filemanager (
-                image_name, image_file_path, uploaded_at, filetype, isactive, created_at, file_size
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s)
-            RETURNING id
+                image_name, image_file_path, uploaded_at, filetype, isactive, created_at, file_size,reference_id
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s,%s)
             """,
             [
                 image_info["image_name"],
@@ -22,22 +22,102 @@ def insert_image_filemanager(image_info):
                 True,
                 timezone.now(),
                 image_info["file_size"],
+                reference_id,
             ],
         )
-        return cursor.fetchone()[0]
+        # return cursor.fetchone()[0]
 
 
-def insert_image_reference(img_id, description, isactive, key,machine_id,dept_id):
+def insert_image_reference( description, isactive, key,machine_id,dept_id):
     with connection.cursor() as cursor:
         cursor.execute(
             """
             INSERT INTO image_reference (
-                img_id, description, isactive,created_at, key,machine_id,dept_id
-            ) VALUES (%s, %s, %s, %s,%s,%s,%s)
+             description, isactive,created_at, key,machine_id,dept_id
+            ) VALUES (%s, %s, %s, %s,%s,%s)
+            RETURNING id
             """,
-            [img_id, description, isactive, timezone.now(),key,machine_id,dept_id],
+            [description, isactive, timezone.now(),key,machine_id,dept_id],
+        )
+        reference_id = cursor.fetchone()[0]
+        print("Inserted reference_id:", reference_id)
+        return reference_id
+
+
+def deactivate_old_records_with_img(reference_id):
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT img_id FROM image_reference WHERE id = %s", [reference_id])
+        result = cursor.fetchone()
+        if result:
+            old_img_id = result[0]
+            # Deactivate image_reference and img_filemanager
+            cursor.execute("UPDATE image_reference SET isactive = FALSE WHERE id = %s", [reference_id])
+            cursor.execute("UPDATE img_filemanager SET isactive = FALSE WHERE id = %s", [old_img_id])
+
+
+
+
+def update_image_reference(reference_id, img_id, description, isactive, key, machine_id, dept_id):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            UPDATE image_reference
+            SET img_id = %s,
+                description = %s,
+                isactive = %s,
+                created_at = %s,
+                key = %s,
+                machine_id = %s,
+                dept_id = %s
+            WHERE id = %s
+            """,
+            [
+                img_id,
+                description,
+                isactive,
+                timezone.now(),
+                key,
+                machine_id,
+                dept_id,
+                reference_id,
+            ]
         )
 
+
+
+# def deactivate_old_records(image_reference_id):
+#     with connection.cursor() as cursor:
+#         # 1. Deactivate image_reference record(s)
+#         cursor.execute(
+#             """
+#             UPDATE image_reference
+#             SET isactive = FALSE
+#             WHERE id = %s
+#             """,
+#             [image_reference_id]
+#         )
+
+#         # 2. Get related img_id(s)
+#         cursor.execute(
+#             """
+#             SELECT img_id FROM image_reference WHERE id = %s
+#             """,
+#             [image_reference_id]
+#         )
+#         results = cursor.fetchall()
+
+#         # 3. Deactivate each img_filemanager record
+#         for row in results:
+#             img_id = row[0]
+#             if img_id:
+#                 cursor.execute(
+#                     """
+#                     UPDATE img_filemanager
+#                     SET isactive = FALSE
+#                     WHERE id = %s
+#                     """,
+#                     [img_id]
+#                 )
 
 
 
