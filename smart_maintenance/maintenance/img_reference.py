@@ -182,6 +182,9 @@ class ImageUploadView(APIView):
 
     def post(self, request):
         try:
+
+            print(request.data,'dataaaVideooo')
+
             key = request.data.get("key")
             description = request.data.get("description", "")
             isactive = request.data.get("isactive", "true").lower() == "true"
@@ -199,7 +202,7 @@ class ImageUploadView(APIView):
 
             for uploaded_file in files:
                 file_type = uploaded_file.content_type.lower()
-                allowed_types = ["image/jpeg", "image/png", "application/pdf"]
+                allowed_types = ["image/jpeg", "image/png", "application/pdf","video/mp4"]
 
                 if file_type not in allowed_types:
                     continue  # skip unsupported files
@@ -208,6 +211,11 @@ class ImageUploadView(APIView):
                 if file_type == "application/pdf":
                     folder = "pdf"
                     max_size = settings.MAX_MANUAL_SIZE
+                elif file_type == "video/mp4":
+                    folder = "videos"
+                    max_size = settings.MAX_VIDEO_SIZE   
+                    max_size = getattr(settings, 'MAX_VIDEO_SIZE', 100 * 1024 * 1024)  # default to 100MB
+ 
                 else:
                     folder = "images"
                     max_size = settings.MAX_IMAGE_SIZE
@@ -230,7 +238,8 @@ class ImageUploadView(APIView):
                     "machine_id":machine_id,
                     "dept_id":dept_id,
                     "type": file_type,
-                    "path": file_info["file_path"]
+                    "path": file_info["file_path"],
+                    "category": "video" if file_type.startswith("video/") else "other"
                 })
 
             return JsonResponse({"status": "Files uploaded", "uploaded": uploaded}, status=201)
