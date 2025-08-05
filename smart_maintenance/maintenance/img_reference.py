@@ -4,6 +4,8 @@ from django.http import JsonResponse, FileResponse, Http404
 from django.utils import timezone
 from django.conf import settings
 import os
+import io
+import zipfile
 from django.db import connection
 from datetime import datetime
 import logging
@@ -11,14 +13,62 @@ from maintenance.utils.img_ref_utils import *
 
 
 
+# class ImageView(APIView):
+#     def post(self, request):
+#         try:
+
+#             print("Request data:", request.data)
+#             reference_id = request.data.get("id")
+
+#             try:
+#                 reference_id = int(reference_id)
+#                 if reference_id <= 0:
+#                     raise ValueError
+#             except (ValueError, TypeError):
+#                 return JsonResponse({"error": "Invalid or missing image ID"}, status=400)
+
+#             with connection.cursor() as cursor:
+#                 cursor.execute(
+#                     """
+#                     SELECT image_file_path, image_name, filetype ,file_size, uploaded_at
+#                     FROM img_filemanager
+#                     WHERE reference_id = %s AND isactive = TRUE
+#                     ORDER BY uploaded_at DESC
+#                     """,[reference_id])
+#                 row = cursor.fetchone()
+
+#             if not row:
+#                 return JsonResponse({"error": "File not found in database"}, status=404)
+
+#             image_file_path, image_name, file_type, file_size, uploaded_at = row
+#             full_path = os.path.join(settings.MEDIA_ROOT, image_file_path)
+
+#             if not os.path.exists(full_path):
+#                 raise Http404("File not found on disk")
+
+#             file = open(full_path, "rb")
+#             content_type = file_type if file_type else "application/octet-stream"
+#             response = FileResponse(file, content_type=content_type)
+
+#             safe_filename = image_name.replace('"', '')
+#             response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
+#             response["X-Filename"] = safe_filename
+#             response["Access-Control-Expose-Headers"] = "Content-Disposition, X-Filename"
+
+#             return response
+
+#         except Exception as e:
+#             logger.exception("Error retrieving image")
+#             return JsonResponse({"error": str(e)}, status=500)
+
+
 class ImageView(APIView):
     def post(self, request):
         try:
-            image_id = request.data.get("id")
-
+            reference_id = request.data.get("id")
             try:
-                image_id = int(image_id)
-                if image_id <= 0:
+                reference_id = int(reference_id)
+                if reference_id <= 0:
                     raise ValueError
             except (ValueError, TypeError):
                 return JsonResponse({"error": "Invalid or missing image ID"}, status=400)
@@ -26,37 +76,34 @@ class ImageView(APIView):
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
-                    SELECT image_file_path, image_name, filetype 
+                    SELECT image_file_path, image_name, filetype ,file_size, uploaded_at
                     FROM img_filemanager
-                    WHERE id = %s AND isactive = TRUE
-                    """,
-                    [image_id],
-                )
-                row = cursor.fetchone()
+                    WHERE reference_id = %s AND isactive = TRUE
+                    ORDER BY uploaded_at DESC """, [reference_id])
+                rows = cursor.fetchall()
 
-            if not row:
-                return JsonResponse({"error": "File not found in database"}, status=404)
+            if not rows:
+                return JsonResponse({"error": "No files found"}, status=404)
 
-            file_path, file_name, file_type = row
-            full_path = os.path.join(settings.MEDIA_ROOT, file_path)
+            # Build full URLs for each image
+            image_urls = []
+            for image_file_path, image_name, file_type, file_size, uploaded_at in rows:
+                relative_url = os.path.join(settings.MEDIA_URL, image_file_path).replace("\\", "/")
+                full_url = request.build_absolute_uri(relative_url)
+                image_urls.append({
+                    "name": image_name,
+                    "url": full_url,
+                    "filetype": file_type,
+                    "size": file_size,
+                    "uploaded_at": uploaded_at
+                })
 
-            if not os.path.exists(full_path):
-                raise Http404("File not found on disk")
-
-            file = open(full_path, "rb")
-            content_type = file_type if file_type else "application/octet-stream"
-            response = FileResponse(file, content_type=content_type)
-
-            safe_filename = file_name.replace('"', '')
-            response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
-            response["X-Filename"] = safe_filename
-            response["Access-Control-Expose-Headers"] = "Content-Disposition, X-Filename"
-
-            return response
+            return JsonResponse({"images": image_urls}, status=200)
 
         except Exception as e:
-            logger.exception("Error retrieving image")
             return JsonResponse({"error": str(e)}, status=500)
+
+
 
 logger = logging.getLogger(__name__)
 
@@ -234,7 +281,6 @@ class ImageUploadView(APIView):
                     continue  
 
                 file_info = self.save_uploaded_file(uploaded_file, folder)
-               
 
                 insert_image_filemanager(file_info, reference_id)
 
@@ -246,7 +292,6 @@ class ImageUploadView(APIView):
 
                 uploaded.append({
                     "filename": uploaded_file.name,
-                
                     "machine_id":machine_id,
                     "dept_id":dept_id,
                     "type": file_type,
