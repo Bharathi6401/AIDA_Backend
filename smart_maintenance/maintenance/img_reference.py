@@ -198,7 +198,7 @@ class ImageUploadView(APIView):
             if not files:
                 return JsonResponse({"error": "No files provided"}, status=400)
 
-            # uploaded = []
+            uploaded = []
 
             for uploaded_file in files:
                 file_type = uploaded_file.content_type.lower()
