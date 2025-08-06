@@ -13,59 +13,14 @@ from maintenance.utils.img_ref_utils import *
 
 
 
-# class ImageView(APIView):
-#     def post(self, request):
-#         try:
-
-#             print("Request data:", request.data)
-#             reference_id = request.data.get("id")
-
-#             try:
-#                 reference_id = int(reference_id)
-#                 if reference_id <= 0:
-#                     raise ValueError
-#             except (ValueError, TypeError):
-#                 return JsonResponse({"error": "Invalid or missing image ID"}, status=400)
-
-#             with connection.cursor() as cursor:
-#                 cursor.execute(
-#                     """
-#                     SELECT image_file_path, image_name, filetype ,file_size, uploaded_at
-#                     FROM img_filemanager
-#                     WHERE reference_id = %s AND isactive = TRUE
-#                     ORDER BY uploaded_at DESC
-#                     """,[reference_id])
-#                 row = cursor.fetchone()
-
-#             if not row:
-#                 return JsonResponse({"error": "File not found in database"}, status=404)
-
-#             image_file_path, image_name, file_type, file_size, uploaded_at = row
-#             full_path = os.path.join(settings.MEDIA_ROOT, image_file_path)
-
-#             if not os.path.exists(full_path):
-#                 raise Http404("File not found on disk")
-
-#             file = open(full_path, "rb")
-#             content_type = file_type if file_type else "application/octet-stream"
-#             response = FileResponse(file, content_type=content_type)
-
-#             safe_filename = image_name.replace('"', '')
-#             response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
-#             response["X-Filename"] = safe_filename
-#             response["Access-Control-Expose-Headers"] = "Content-Disposition, X-Filename"
-
-#             return response
-
-#         except Exception as e:
-#             logger.exception("Error retrieving image")
-#             return JsonResponse({"error": str(e)}, status=500)
-
-
+# for single file view
 class ImageView(APIView):
     def post(self, request):
         try:
+
+            print("Request data:", request.data)
             reference_id = request.data.get("id")
+
             try:
                 reference_id = int(reference_id)
                 if reference_id <= 0:
@@ -79,29 +34,75 @@ class ImageView(APIView):
                     SELECT image_file_path, image_name, filetype ,file_size, uploaded_at
                     FROM img_filemanager
                     WHERE reference_id = %s AND isactive = TRUE
-                    ORDER BY uploaded_at DESC """, [reference_id])
-                rows = cursor.fetchall()
+                    ORDER BY uploaded_at DESC
+                    """,[reference_id])
+                row = cursor.fetchone()
 
-            if not rows:
-                return JsonResponse({"error": "No files found"}, status=404)
+            if not row:
+                return JsonResponse({"error": "File not found in database"}, status=404)
 
-            # Build full URLs for each image
-            image_urls = []
-            for image_file_path, image_name, file_type, file_size, uploaded_at in rows:
-                relative_url = os.path.join(settings.MEDIA_URL, image_file_path).replace("\\", "/")
-                full_url = request.build_absolute_uri(relative_url)
-                image_urls.append({
-                    "name": image_name,
-                    "url": full_url,
-                    "filetype": file_type,
-                    "size": file_size,
-                    "uploaded_at": uploaded_at
-                })
+            image_file_path, image_name, file_type, file_size, uploaded_at = row
+            full_path = os.path.join(settings.MEDIA_ROOT, image_file_path)
 
-            return JsonResponse({"images": image_urls}, status=200)
+            if not os.path.exists(full_path):
+                raise Http404("File not found on disk")
+
+            file = open(full_path, "rb")
+            content_type = file_type if file_type else "application/octet-stream"
+            response = FileResponse(file, content_type=content_type)
+
+            safe_filename = image_name.replace('"', '')
+            response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
+            response["X-Filename"] = safe_filename
+            response["Access-Control-Expose-Headers"] = "Content-Disposition, X-Filename"
+
+            return response
 
         except Exception as e:
+            logger.exception("Error retrieving image")
             return JsonResponse({"error": str(e)}, status=500)
+
+#for multiple file view
+# class ImageView(APIView):
+#     def post(self, request):
+#         try:
+#             reference_id = request.data.get("id")
+#             try:
+#                 reference_id = int(reference_id)
+#                 if reference_id <= 0:
+#                     raise ValueError
+#             except (ValueError, TypeError):
+#                 return JsonResponse({"error": "Invalid or missing image ID"}, status=400)
+
+#             with connection.cursor() as cursor:
+#                 cursor.execute(
+#                     """
+#                     SELECT image_file_path, image_name, filetype ,file_size, uploaded_at
+#                     FROM img_filemanager
+#                     WHERE reference_id = %s AND isactive = TRUE
+#                     ORDER BY uploaded_at DESC """, [reference_id])
+#                 rows = cursor.fetchall()
+
+#             if not rows:
+#                 return JsonResponse({"error": "No files found"}, status=404)
+
+#             # Build full URLs for each image
+#             image_urls = []
+#             for image_file_path, image_name, file_type, file_size, uploaded_at in rows:
+#                 relative_url = os.path.join(settings.MEDIA_URL, image_file_path).replace("\\", "/")
+#                 full_url = request.build_absolute_uri(relative_url)
+#                 image_urls.append({
+#                     "name": image_name,
+#                     "url": full_url,
+#                     "filetype": file_type,
+#                     "size": file_size,
+#                     "uploaded_at": uploaded_at
+#                 })
+
+#             return JsonResponse({"images": image_urls}, status=200)
+
+#         except Exception as e:
+#             return JsonResponse({"error": str(e)}, status=500)
 
 
 

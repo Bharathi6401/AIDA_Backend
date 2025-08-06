@@ -34,77 +34,8 @@ from django.conf import settings
 
     
 class InventoryAction(APIView):
-    def post(self,request):
-        data=request.data
-        id=data.get("id")
-        machine_id=data.get("machine_id")
-        part_id=data.get("part_id")
-        part_name=data.get("part_name")
-        is_active=data.get("is_active")
-        department=data.get("department")
-        count_no=data.get("count_no")
-
-
-        username=request.META.get("HTTP_X_USERNAME","unknown")
-        user_id=request.META.get("HTTP_X_USER_ID")
-
-        if not part_name :
-            return JsonResponse({"status":"error","message":"Missing required fields"})
-        
-        created_at=timezone.now()
-        updated_at=timezone.now()
-
-        try:
-            with connection.cursor() as cursor:
-                if id:
-                    cursor.execute("SELECT part_name FROM inventory_mst WHERE id=%s",[id])
-                    result=cursor.fetchone()
-                    if result:
-                        old_part=result[0]
-                        cursor.execute("""
-                               UPDATE inventory_mst
-                            SET machine_id=%s,
-                                part_id=%s,
-                                part_name=%s,
-                                is_active=%s,
-                                created_at=%s,
-                                updated_at=%s,
-                                department=%s,
-                                count_no=%s
-                            WHERE id=%s
-                        """,[machine_id,part_id,part_name,is_active,created_at,updated_at,department,count_no,id])
-                        log_msg=f"{username} updated Inventory from '{old_part}' to '{part_name}'"
-                        user_log_activity(user_id,log_msg)
-                        return JsonResponse({"status":"success","message":"Inventory Updated"},status=200)
-                    else:
-                        return JsonResponse({"status": "error", "message": " ID not found"}, status=404)
-                else:
-                    created_at=timezone.now()
-                    cursor.execute("""
-                           INSERT INTO inventory_mst
-                            (machine_id,part_id,part_name,is_active,created_at,updated_at,department,count_no)
-                            VALUES(%s,%s,%s,%s,%s,%s,%s,%s)
-                            RETURNING id
-                    """,[machine_id,part_id,part_name,is_active,created_at,updated_at,department,count_no])
-                    new_id=cursor.fetchone()[0]
-                    log_msg=f"{username} created new Inventory'{part_name}'"
-                    user_log_activity(user_id,log_msg)
-
-                    return JsonResponse({"status": "success","message": "Inventory inserted successfully",}, status=201)
-        except DatabaseError as e:
-            return JsonResponse({"status": "error","message": "Database error","data": str(e)}, status=500)
-        except Exception as e:
-            return JsonResponse({"status": "error","message": "Unexpected error","data": str(e)}, status=500)
-
-
-
-
-                        
-
-class InventoryView(APIView):
     def get(self, request):
-        try:
-            
+        try:    
             auth_header = request.META.get("HTTP_AUTHORIZATION", "")
             if not auth_header.startswith("Bearer "):
                 return JsonResponse({"status": "error", "message": "Missing or invalid token"}, status=401)
@@ -141,8 +72,10 @@ class InventoryView(APIView):
                             im.part_name, 
                             im.department,
                             d.department_name,
-                            im.count_no, 
+                            im.quantity, 
                             im.is_active,
+                            im.maximum_qty,
+                            im.minimum_qty,
                             mm.model_line AS line_id,
                             lm.line_name AS line_Name  
                         FROM inventory_mst im
@@ -161,8 +94,10 @@ class InventoryView(APIView):
                                 im.part_name, 
                                 im.department,
                                 d.department_name,
-                                im.count_no, 
+                                im.quantity, 
                                 im.is_active,
+                                im.maximum_qty,
+                                im.minimum_qty,
                                 mm.model_line AS line_id,
                                 lm.line_name AS line_Name                     
                             FROM inventory_mst im
@@ -182,6 +117,8 @@ class InventoryView(APIView):
                                 im.department,
                                 d.department_name,
                                 im.count_no, 
+                                im.maximum_qty,
+                                im.minimum_qty,
                                 im.is_active ,
                                 mm.model_line AS line_id,
                                 lm.line_name AS line_Name  
@@ -200,6 +137,192 @@ class InventoryView(APIView):
 
         except Exception as e:
             return JsonResponse({"status": "error", "message": str(e)}, status=500)
+        
+
+    def post(self,request):
+        data=request.data
+        id=data.get("id")
+        machine_id=data.get("machine_id")
+        part_id=data.get("part_id")
+        part_name=data.get("part_name")
+        is_active=data.get("is_active")
+        department=data.get("department")
+        Quantity=data.get("quantity")
+        maximum_qty=data.get("maximum_qty")
+        minimum_qty=data.get("minimum_qty")
+
+
+        username=request.META.get("HTTP_X_USERNAME","unknown")
+        user_id=request.META.get("HTTP_X_USER_ID")
+
+        if not part_name :
+            return JsonResponse({"status":"error","message":"Missing required fields"})
+        
+        created_at=timezone.now()
+        updated_at=timezone.now()
+
+        try:
+            with connection.cursor() as cursor:
+                if id:
+                    cursor.execute("SELECT quantity FROM inventory_mst WHERE id=%s",[id])
+                    result=cursor.fetchone()
+                    if result:
+                        current_quantity = result[0]
+
+                        try:
+                            count_to_subtract = int(Quantity)
+                        except (ValueError, TypeError):
+                            return JsonResponse({"status": "error", "message": "Invalid count number"}, status=400)
+                        
+                        
+
+                        # Subtract count
+                        new_quantity = current_quantity - count_to_subtract
+                        if new_quantity < 0:
+                            new_quantity = 0  # Optional: Prevent negative quantities
+
+                        cursor.execute("""
+                               UPDATE inventory_mst
+                            SET machine_id=%s,
+                                part_id=%s,
+                                part_name=%s,
+                                is_active=%s,
+                                created_at=%s,
+                                updated_at=%s,
+                                department=%s,
+                                quantity=%s,
+                                maximum_qty=%s,
+                                minimum_qty=%s
+                            WHERE id=%s
+                        """,[machine_id, part_id, part_name, is_active, created_at, updated_at, department, new_quantity, maximum_qty, minimum_qty, id])
+
+                        log_msg = f"{username} updated Inventory '{part_name}': Subtracted {count_to_subtract}, new quantity = {new_quantity}"
+                        user_log_activity(user_id,log_msg)
+                        return JsonResponse({"status":"success","message":"Inventory Updated"},status=200)
+                    else:
+                        return JsonResponse({"status": "error", "message": " ID not found"}, status=404)
+                else:
+                    created_at=timezone.now()
+                    cursor.execute("""
+                           INSERT INTO inventory_mst
+                            (machine_id, part_id, part_name, is_active, created_at, updated_at, department, quantity, maximum_qty, minimum_qty)
+                            VALUES(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                            RETURNING id
+                    """,[machine_id, part_id, part_name, is_active, created_at, updated_at, department, Quantity, maximum_qty, minimum_qty])
+                    new_id=cursor.fetchone()[0]
+                    log_msg=f"{username} created new Inventory'{part_name}'"
+                    user_log_activity(user_id,log_msg)
+
+                    return JsonResponse({"status": "success","message": "Inventory inserted successfully",}, status=201)
+        except DatabaseError as e:
+            return JsonResponse({"status": "error","message": "Database error","data": str(e)}, status=500)
+        except Exception as e:
+            return JsonResponse({"status": "error","message": "Unexpected error","data": str(e)}, status=500)
+
+
+
+
+                        
+
+# class InventoryView(APIView):
+#     def get(self, request):
+#         try:
+            
+#             auth_header = request.META.get("HTTP_AUTHORIZATION", "")
+#             if not auth_header.startswith("Bearer "):
+#                 return JsonResponse({"status": "error", "message": "Missing or invalid token"}, status=401)
+
+#             token = auth_header.split(" ")[1]
+#             try:
+#                 payload = jwt.decode(token, settings.SECRET_KEY, algorithms=["HS256"])
+#             except jwt.ExpiredSignatureError:
+#                 return JsonResponse({"status": "error", "message": "Token expired"}, status=401)
+#             except jwt.InvalidTokenError:
+#                 return JsonResponse({"status": "error", "message": "Invalid token"}, status=401)
+
+#             user_id = payload.get("user_id")
+#             usertype = payload.get("usertype")
+#             line_ids = payload.get("line_id")
+
+#             if not user_id or usertype is None:
+#                 return JsonResponse({"status": "error", "message": "Invalid token payload"}, status=401)
+
+
+#             if isinstance(line_ids, int):
+#                 line_ids = [line_ids]
+#             elif not isinstance(line_ids, list):
+#                 line_ids = []
+
+#             with connection.cursor() as cursor:
+#                 if usertype == 1:
+#                     cursor.execute("""
+#                         SELECT 
+#                             im.id, 
+#                             im.machine_id,
+#                             mm.machine_name, 
+#                             im.part_id, 
+#                             im.part_name, 
+#                             im.department,
+#                             d.department_name,
+#                             im.count_no, 
+#                             im.is_active,
+#                             mm.model_line AS line_id,
+#                             lm.line_name AS line_Name  
+#                         FROM inventory_mst im
+#                         INNER JOIN department_mst d ON im.department = d.department_id
+#                         INNER JOIN model_master mm ON im.machine_id = mm.id
+#                         INNER JOIN line_mst lm ON mm.model_line= lm.line_id
+#                     """)
+#                 else:
+#                     if len(line_ids) == 1:
+#                         cursor.execute("""
+#                             SELECT 
+#                                 im.id, 
+#                                 im.machine_id,
+#                                 mm.machine_name, 
+#                                 im.part_id, 
+#                                 im.part_name, 
+#                                 im.department,
+#                                 d.department_name,
+#                                 im.count_no, 
+#                                 im.is_active,
+#                                 mm.model_line AS line_id,
+#                                 lm.line_name AS line_Name                     
+#                             FROM inventory_mst im
+#                             INNER JOIN department_mst d ON im.department = d.department_id
+#                             INNER JOIN model_master mm ON im.machine_id = mm.id
+#                             INNER JOIN line_mst lm ON mm.model_line= lm.line_id
+#                             WHERE mm.model_line = %s
+#                         """, [line_ids[0]])
+#                     else:
+#                         cursor.execute("""
+#                             SELECT 
+#                                 im.id, 
+#                                 im.machine_id,
+#                                 mm.machine_name, 
+#                                 im.part_id, 
+#                                 im.part_name, 
+#                                 im.department,
+#                                 d.department_name,
+#                                 im.count_no, 
+#                                 im.is_active ,
+#                                 mm.model_line AS line_id,
+#                                 lm.line_name AS line_Name  
+#                             FROM inventory_mst im
+#                             INNER JOIN department_mst d ON im.department = d.department_id
+#                             INNER JOIN model_master mm ON im.machine_id = mm.id
+#                             INNER JOIN line_mst lm ON mm.model_line= lm.line_id
+#                             WHERE mm.model_line IN %s
+#                         """, [tuple(line_ids)])
+
+#                 columns = [col[0] for col in cursor.description]
+#                 rows = cursor.fetchall()
+
+#             data = [dict(zip(columns, row)) for row in rows]
+#             return JsonResponse(data, safe=False)
+
+#         except Exception as e:
+#             return JsonResponse({"status": "error", "message": str(e)}, status=500)
         
 
 

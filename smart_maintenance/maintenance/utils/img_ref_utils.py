@@ -223,6 +223,7 @@ def group_image_references(flat_data):
      
         if key_val not in grouped_data[machine_id]["keys"]:
             grouped_data[machine_id]["keys"][key_val] = {
+                "id":item["id"],
                 "key": key_val,
                 "description": item["description"],
                 "files": []

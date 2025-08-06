@@ -134,8 +134,8 @@ urlpatterns = [
     path("get-task-assignat-desc",TaskDescAssign.as_view(),name="get-task-assignat-desc",),
 
     # inventory
-    path("inventory", InventoryView.as_view(), name="inventory"),
-    path("inventory/", InventoryAction.as_view(), name="inventoryaction"),
+    # path("inventory", InventoryView.as_view(), name="inventory"),
+    path("inventory", InventoryAction.as_view(), name="inventoryaction"),
    
     # asset_master_filter
     path("machinebyline", LinebyMachine.as_view(), name="linebymachine"),
