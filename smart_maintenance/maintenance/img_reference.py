@@ -247,18 +247,12 @@ class ImageUploadView(APIView):
             if not files:
                 return JsonResponse({"error": "No files provided"}, status=400)
 
-            if existing_reference_id:
-                deactivate_old_records_with_img(existing_reference_id)
+            # if existing_reference_id:
+            #     deactivate_old_records_with_img(existing_reference_id)
 
             uploaded = []
 
-            reference_id = None
-            if existing_reference_id:
-                update_image_reference(existing_reference_id, description, isactive, key, machine_id, dept_id)
-                reference_id = existing_reference_id
-            else:
-                reference_id = insert_image_reference(description, isactive, key, machine_id, dept_id)
-
+            
             for uploaded_file in files:
                 file_type = uploaded_file.content_type.lower()
                 allowed_types = ["image/jpeg", "image/png", "application/pdf","video/mp4"]
@@ -282,7 +276,28 @@ class ImageUploadView(APIView):
 
                 file_info = self.save_uploaded_file(uploaded_file, folder)
 
-                insert_image_filemanager(file_info, reference_id)
+                if existing_reference_id:
+                    reference_id, img_id = update_image_and_reference(
+                        file_info,
+                        description,
+                        isactive,
+                        key,
+                        machine_id,
+                        dept_id,
+                        existing_reference_id
+                    )
+                else:
+                    reference_id = insert_image_reference(description, isactive, key, machine_id, dept_id)
+                    insert_image_filemanager(file_info, reference_id)
+    
+                # reference_id = None
+                # if existing_reference_id:
+                #     update_image_and_reference(existing_reference_id, description, isactive, key, machine_id, dept_id)
+                #     reference_id = existing_reference_id
+                # else:
+                #     reference_id = insert_image_reference(description, isactive, key, machine_id, dept_id)
+
+                # insert_image_filemanager(file_info, reference_id)
 
                 
                 username=request.META.get("HTTP_X_USERNAME","unknown")
