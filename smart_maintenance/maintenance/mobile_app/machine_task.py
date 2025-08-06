@@ -24,7 +24,6 @@ class TotalTaskCountView(APIView):
 class MachineTasksById(APIView):
     def post(self, request):
         try:
-            # Get machine ID from request body
             request_data = json.loads(request.body)
             machine_id = request_data.get('machine_id')
             
