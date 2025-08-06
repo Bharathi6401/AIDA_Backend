@@ -232,11 +232,9 @@ class ImageUploadView(APIView):
     def post(self, request):
         try:
 
-            print(request.data,'dataaaVideooo')
-
             key = request.data.get("key")
             description = request.data.get("description", "")
-            isactive = request.data.get("isactive", "true").lower() == "true"
+            isactive = "true"
             files = request.FILES.getlist("files")
             machine_id = request.data.get("machine_id")
             dept_id = request.data.get("dept_id")

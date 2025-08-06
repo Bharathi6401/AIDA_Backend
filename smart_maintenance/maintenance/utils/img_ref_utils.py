@@ -175,7 +175,6 @@ def update_image_and_reference(image_info, description, isactive, key, machine_i
 
 
 def get_all_image_references():
-    from django.db import connection
 
     with connection.cursor() as cursor:
         cursor.execute("""
@@ -209,6 +208,7 @@ def group_image_references(flat_data):
     for item in flat_data:
         machine_id = item["machine_id"]
         key_val = item["key"]
+        key_id = item["ref_id"]
 
         if machine_id not in grouped_data:
             grouped_data[machine_id] = {
@@ -223,7 +223,7 @@ def group_image_references(flat_data):
      
         if key_val not in grouped_data[machine_id]["keys"]:
             grouped_data[machine_id]["keys"][key_val] = {
-                "id":item["id"],
+                "id":key_id,
                 "key": key_val,
                 "description": item["description"],
                 "files": []
