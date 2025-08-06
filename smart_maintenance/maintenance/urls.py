@@ -162,7 +162,7 @@ urlpatterns = [
     path('usertaskcomplete',UserComplete.as_view(),name="usertaskcomplete"),
     path('tasksummary',TaskSummary.as_view(),name="approve_reject"),
     path('machine_by_task',MachineTasksById.as_view(),name="machine_task"),
-   
+    path('inventory_filter',InventoryStatusAPI.as_view(),name="inventory_filter"),
 
 
 
