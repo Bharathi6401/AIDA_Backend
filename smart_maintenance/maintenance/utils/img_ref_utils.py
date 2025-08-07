@@ -43,7 +43,7 @@ def insert_image_reference(description, isactive, key, machine_id, dept_id):
         return reference_id
 
 
-def update_image_and_reference(image_infos, description,reference_id):
+def update_image_and_reference(image_infos, description, reference_id):
     with connection.cursor() as cursor:
         # Step 1: Deactivate old records
         cursor.execute(
@@ -54,49 +54,54 @@ def update_image_and_reference(image_infos, description,reference_id):
         if result:
             # old_img_id = result[0]
             # cursor.execute("UPDATE image_reference SET isactive = FALSE WHERE id = %s", [reference_id])
-            cursor.execute("UPDATE img_filemanager SET isactive = FALSE WHERE reference_id = %s", [reference_id])
+            cursor.execute(
+                "UPDATE img_filemanager SET isactive = FALSE WHERE reference_id = %s",
+                [reference_id],
+            )
 
         # Step 2: Insert new image_reference (without img_id)
         cursor.execute(
             """
             UPDATE image_reference SET description = %s WHERE id = %s 
             """,
-            [
-                description,
-                reference_id
-            ],
+            [description, reference_id],
         )
-        
 
         # Step 3: Insert new image using same reference_id
         new_img_ids = []
         for image_info in image_infos:
-            cursor.execute("""
+            cursor.execute(
+                """
                 INSERT INTO img_filemanager (
                     image_name, image_file_path, uploaded_at, filetype,
                     isactive, created_at, file_size, reference_id
                 ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
-            """, [
-                image_info["image_name"],
-                image_info["file_path"],
-                image_info["uploaded_at"],
-                image_info["file_type"],
-                True,
-                timezone.now(),
-                image_info["file_size"],
-                reference_id
-            ])
+            """,
+                [
+                    image_info["image_name"],
+                    image_info["file_path"],
+                    image_info["uploaded_at"],
+                    image_info["file_type"],
+                    True,
+                    timezone.now(),
+                    image_info["file_size"],
+                    reference_id,
+                ],
+            )
             new_img_ids.append(cursor.fetchone()[0])
-
 
         print("New image_reference ID:", reference_id)
         print("New img_filemanager ID:", new_img_ids)
         return reference_id, new_img_ids
 
 
+import json
+from typing import List, Dict
+from django.db import connection  # Assuming you're using Django
 
 
+import json
 
 
 def get_all_image_references():
@@ -104,24 +109,46 @@ def get_all_image_references():
         cursor.execute(
             """
             SELECT 
-                ir.id,
-                ir.description,
-                ir.key,
-                jsonb_agg(
-                    jsonb_build_object(
-                        'id', fm.id,
-                        'image_name', fm.image_name,
-                        'image_file_path', fm.image_file_path,
-                        'uploaded_at', fm.uploaded_at,
-                        'filetype', fm.filetype,
-                        'file_size', fm.file_size
-                    )
-                ) AS child
-            FROM public.image_reference ir
-            LEFT JOIN public.img_filemanager fm 
-                ON fm.reference_id = ir.id
-            GROUP BY ir.id, ir.description, ir.key
-            ORDER BY ir.id
+                mm.id,
+                mm.model_id,
+                mm.machine_name,
+                pm.plant_name,
+                lm.line_name,
+                lm.line_id,
+                pm.plant_id,
+                COALESCE(
+                    jsonb_agg(
+                        DISTINCT jsonb_build_object(
+                            'id', ir.id,
+                            'description', ir.description,
+                            'key', ir.key,
+                            'created_at', ir.created_at,
+                            'files', (
+                                SELECT jsonb_agg(
+                                    jsonb_build_object(
+                                        'id', fm.id,
+                                        'image_name', fm.image_name,
+                                        'image_file_path', fm.image_file_path,
+                                        'uploaded_at', fm.uploaded_at,
+                                        'filetype', fm.filetype,
+                                        'file_size', fm.file_size
+                                    )
+                                )
+                                FROM public.img_filemanager fm
+                                WHERE fm.reference_id = ir.id
+                            )
+                        )
+                    ) FILTER (WHERE ir.id IS NOT NULL),
+                    '[]'
+                ) AS image_references
+            FROM public.model_master mm
+            INNER JOIN public.plant_mst pm ON pm.plant_id = mm.model_plant
+            INNER JOIN public.line_mst lm ON lm.line_id = mm.model_line
+            LEFT JOIN public.image_reference ir ON ir.machine_id = mm.id
+            GROUP BY 
+                mm.id, mm.model_id, mm.machine_name,
+                pm.plant_name, lm.line_name, lm.line_id, pm.plant_id
+            ORDER BY mm.id
             """
         )
         columns = [col[0] for col in cursor.description]
@@ -130,8 +157,13 @@ def get_all_image_references():
     results = []
     for row in rows:
         row_dict = dict(zip(columns, row))
-        if isinstance(row_dict["child"], str):
-            row_dict["child"] = json.loads(row_dict["child"])
+
+        if isinstance(row_dict.get("image_references"), str):
+            try:
+                row_dict["image_references"] = json.loads(row_dict["image_references"])
+            except json.JSONDecodeError:
+                row_dict["image_references"] = []
+
         results.append(row_dict)
 
     return results
