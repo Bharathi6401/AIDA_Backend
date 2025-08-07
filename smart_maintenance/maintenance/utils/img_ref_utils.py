@@ -44,6 +44,9 @@ def insert_image_reference( description, isactive, key,machine_id,dept_id):
         return reference_id
 
 
+
+
+
 # def deactivate_old_records_with_img(reference_id):
 #     with connection.cursor() as cursor:
 #         cursor.execute("SELECT img_id FROM image_reference WHERE id = %s", [reference_id])
@@ -55,59 +58,58 @@ def insert_image_reference( description, isactive, key,machine_id,dept_id):
 #             cursor.execute("UPDATE img_filemanager SET isactive = FALSE WHERE id = %s", [old_img_id])
 
 
-def update_image_and_reference(image_info, description, isactive, key, machine_id, dept_id, reference_id):
+def update_image_and_reference(image_info, description,reference_id):
     with connection.cursor() as cursor:
         # Step 1: Deactivate old records
         cursor.execute("SELECT id FROM img_filemanager WHERE reference_id = %s AND isactive = TRUE", [reference_id])
         result = cursor.fetchone()
         if result:
             # old_img_id = result[0]
-            cursor.execute("UPDATE image_reference SET isactive = FALSE WHERE id = %s", [reference_id])
+            # cursor.execute("UPDATE image_reference SET isactive = FALSE WHERE id = %s", [reference_id])
             cursor.execute("UPDATE img_filemanager SET isactive = FALSE WHERE reference_id = %s", [reference_id])
 
         # Step 2: Insert new image_reference (without img_id)
         cursor.execute(
             """
-            INSERT INTO image_reference (
-                description, isactive, created_at, key, machine_id, dept_id
-            ) VALUES (%s, %s, %s, %s, %s, %s)
-            RETURNING id
+            UPDATE image_reference SET description = %s WHERE id = %s 
             """,
             [
                 description,
-                isactive,
-                timezone.now(),
-                key,
-                machine_id,
-                dept_id,
+                # isactive,
+                # timezone.now(),
+                # key,
+                # machine_id,
+                # dept_id,
+                reference_id
             ],
         )
-        new_reference_id = cursor.fetchone()[0]
+        
 
-        # Step 3: Insert new img_filemanager record with the new reference_id
-        cursor.execute(
-            """
+        # Step 3: Insert new image using same reference_id
+        cursor.execute("""
             INSERT INTO img_filemanager (
                 image_name, image_file_path, uploaded_at, filetype, isactive, created_at, file_size, reference_id
             ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
-            """,
-            [
-                image_info["image_name"],
-                image_info["file_path"],
-                image_info["uploaded_at"],
-                image_info["file_type"],
-                True,
-                timezone.now(),
-                image_info["file_size"],
-                new_reference_id,
-            ],
-        )
+        """, [
+            image_info["image_name"],
+            image_info["file_path"],
+            image_info["uploaded_at"],
+            image_info["file_type"],
+            True,  # new image is active
+            timezone.now(),
+            image_info["file_size"],
+            reference_id
+        ])
         new_img_id = cursor.fetchone()[0]
 
-        print("New image_reference ID:", new_reference_id)
+
+        print("New image_reference ID:", reference_id)
         print("New img_filemanager ID:", new_img_id)
-        return new_reference_id, new_img_id
+        return reference_id, new_img_id
+
+
+
 
 
 # def update_image_reference(reference_id, img_id, description, isactive, key, machine_id, dept_id):
