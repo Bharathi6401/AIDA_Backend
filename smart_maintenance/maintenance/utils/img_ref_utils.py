@@ -24,7 +24,7 @@ def insert_image_filemanager(image_info, reference_id):
                 reference_id,
             ],
         )
-        # return cursor.fetchone()[0]
+        
 
 
 def insert_image_reference(description, isactive, key, machine_id, dept_id):
