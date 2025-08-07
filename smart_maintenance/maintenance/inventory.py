@@ -34,6 +34,7 @@ from django.conf import settings
 
     
 class InventoryAction(APIView):
+    
     def get(self, request):
         try:    
             auth_header = request.META.get("HTTP_AUTHORIZATION", "")
@@ -167,20 +168,7 @@ class InventoryAction(APIView):
                     cursor.execute("SELECT quantity FROM inventory_mst WHERE id=%s",[id])
                     result=cursor.fetchone()
                     if result:
-                        current_quantity = result[0]
-
-                        try:
-                            count_to_subtract = int(Quantity)
-                        except (ValueError, TypeError):
-                            return JsonResponse({"status": "error", "message": "Invalid count number"}, status=400)
                         
-                        
-
-                        # Subtract count
-                        new_quantity = current_quantity - count_to_subtract
-                        if new_quantity < 0:
-                            new_quantity = 0  # Optional: Prevent negative quantities
-
                         cursor.execute("""
                                UPDATE inventory_mst
                             SET machine_id=%s,
@@ -194,9 +182,9 @@ class InventoryAction(APIView):
                                 maximum_qty=%s,
                                 minimum_qty=%s
                             WHERE id=%s
-                        """,[machine_id, part_id, part_name, is_active, created_at, updated_at, department, new_quantity, maximum_qty, minimum_qty, id])
+                        """,[machine_id, part_id, part_name, is_active, created_at, updated_at, department, Quantity, maximum_qty, minimum_qty, id])
 
-                        log_msg = f"{username} updated Inventory '{part_name}': Subtracted {count_to_subtract}, new quantity = {new_quantity}"
+                        log_msg = f"{username} updated Inventory '{part_name}'"
                         user_log_activity(user_id,log_msg)
                         return JsonResponse({"status":"success","message":"Inventory Updated"},status=200)
                     else:

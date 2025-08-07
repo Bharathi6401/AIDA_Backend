@@ -38,9 +38,13 @@ class ApprovedorReject(APIView):
 class UserComplete(APIView):
     def post(self,request):
         task_id=request.data.get("task_id")
+        items = request.data.get("items")
 
         if not task_id:
             return JsonResponse({"error":"Task_id is required"},status=400)
+        
+        if not items or not isinstance(items, list):
+            return JsonResponse({"error": "Valid inventory data required"}, status=400)
 
         row=get_task_status(task_id)
         if not row:
@@ -53,10 +57,33 @@ class UserComplete(APIView):
             return JsonResponse({"message":"Task rejected"},status=200)
         
 
-        update_task_complete(task_id)
-        return JsonResponse({"message": f"Task {task_id} marked complete, awaiting manager approval"}, status=200)
-        
+        try:
+            with connection.cursor() as cursor:
+                for item in items:
+                    inventory_id = item.get("Inventory_id")
+                    count = item.get("count")
 
+                    if not inventory_id or not isinstance(count, int) or count < 0:
+                        continue  
+
+                    cursor.execute("SELECT quantity FROM inventory_mst WHERE id = %s", [inventory_id])
+                    result = cursor.fetchone()
+
+                    if result:
+                        current_qty = result[0]
+                        new_qty = max(0, current_qty - count)
+
+                        cursor.execute("""
+                            UPDATE inventory_mst
+                            SET quantity = %s
+                            WHERE id = %s
+                        """, [new_qty, inventory_id])
+
+            update_task_complete(task_id)
+            return JsonResponse({"message": f"Task {task_id} marked complete, awaiting manager approval"}, status=200)
+        
+        except Exception as e:
+            return JsonResponse({"error": "Failed to update inventory", "details": str(e)}, status=500)
         
 
         
