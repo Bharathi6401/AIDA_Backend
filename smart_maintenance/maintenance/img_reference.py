@@ -12,7 +12,6 @@ import logging
 from maintenance.utils.img_ref_utils import *
 
 
-
 # for single file view
 class ImageView(APIView):
     def post(self, request):
@@ -26,7 +25,9 @@ class ImageView(APIView):
                 if reference_id <= 0:
                     raise ValueError
             except (ValueError, TypeError):
-                return JsonResponse({"error": "Invalid or missing image ID"}, status=400)
+                return JsonResponse(
+                    {"error": "Invalid or missing image ID"}, status=400
+                )
 
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -35,7 +36,9 @@ class ImageView(APIView):
                     FROM img_filemanager
                     WHERE reference_id = %s AND isactive = TRUE
                     ORDER BY uploaded_at DESC
-                    """,[reference_id])
+                    """,
+                    [reference_id],
+                )
                 row = cursor.fetchone()
 
             if not row:
@@ -51,10 +54,12 @@ class ImageView(APIView):
             content_type = file_type if file_type else "application/octet-stream"
             response = FileResponse(file, content_type=content_type)
 
-            safe_filename = image_name.replace('"', '')
+            safe_filename = image_name.replace('"', "")
             response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
             response["X-Filename"] = safe_filename
-            response["Access-Control-Expose-Headers"] = "Content-Disposition, X-Filename"
+            response["Access-Control-Expose-Headers"] = (
+                "Content-Disposition, X-Filename"
+            )
 
             return response
 
@@ -62,7 +67,8 @@ class ImageView(APIView):
             logger.exception("Error retrieving image")
             return JsonResponse({"error": str(e)}, status=500)
 
-#for multiple file view
+
+# for multiple file view
 # class ImageView(APIView):
 #     def post(self, request):
 #         try:
@@ -105,7 +111,6 @@ class ImageView(APIView):
 #             return JsonResponse({"error": str(e)}, status=500)
 
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -140,7 +145,7 @@ logger = logging.getLogger(__name__)
 #             image_file = request.FILES.get("image")
 #             description = request.data.get("description", "")
 #             isactive = request.data.get("isactive", "true").lower() == "true"
-            
+
 #             if not key:
 #              return JsonResponse({"error": "Key is required"}, status=400)
 
@@ -164,16 +169,16 @@ logger = logging.getLogger(__name__)
 #             return JsonResponse({"error": str(e)}, status=500)
 
 
-
 class GetKeys(APIView):
-    def get(self,request):
+    def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("SELECT id, key,description, machine_id FROM public.image_reference ")
-            columns=[col[0] for col in cursor.description]
-            rows=cursor.fetchall()
-        data=[dict(zip(columns,row)) for row in rows]
-        return JsonResponse(data,safe=False)
-
+            cursor.execute(
+                "SELECT id, key,description, machine_id FROM public.image_reference "
+            )
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+        data = [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(data, safe=False)
 
 
 class FileUploadView(APIView):
@@ -202,7 +207,6 @@ class FileUploadView(APIView):
         }
 
 
-
 class ImageUploadView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
@@ -228,7 +232,6 @@ class ImageUploadView(APIView):
             "uploaded_at": timezone.now(),
         }
 
-
     def post(self, request):
         try:
 
@@ -241,7 +244,9 @@ class ImageUploadView(APIView):
             existing_reference_id = request.data.get("id")
 
             if not all([key, machine_id, dept_id]):
-                return JsonResponse({"error": "key, machine_id, and dept_id are required"}, status=400)
+                return JsonResponse(
+                    {"error": "key, machine_id, and dept_id are required"}, status=400
+                )
 
             if not files:
                 return JsonResponse({"error": "No files provided"}, status=400)
@@ -251,27 +256,33 @@ class ImageUploadView(APIView):
 
             uploaded = []
 
-            
             for uploaded_file in files:
                 file_type = uploaded_file.content_type.lower()
-                allowed_types = ["image/jpeg", "image/png", "application/pdf","video/mp4"]
+                allowed_types = [
+                    "image/jpeg",
+                    "image/png",
+                    "application/pdf",
+                    "video/mp4",
+                ]
 
                 if file_type not in allowed_types:
-                    continue 
+                    continue
                 if file_type == "application/pdf":
                     folder = "pdf"
                     max_size = settings.MAX_MANUAL_SIZE
                 elif file_type == "video/mp4":
                     folder = "videos"
-                    max_size = settings.MAX_VIDEO_SIZE   
-                    max_size = getattr(settings, 'MAX_VIDEO_SIZE', 100 * 1024 * 1024)  # default to 100MB
- 
+                    max_size = settings.MAX_VIDEO_SIZE
+                    max_size = getattr(
+                        settings, "MAX_VIDEO_SIZE", 100 * 1024 * 1024
+                    )  # default to 100MB
+
                 else:
                     folder = "images"
                     max_size = settings.MAX_IMAGE_SIZE
 
                 if uploaded_file.size > max_size:
-                    continue  
+                    continue
 
                 file_info = self.save_uploaded_file(uploaded_file, folder)
 
@@ -283,12 +294,14 @@ class ImageUploadView(APIView):
                         key,
                         machine_id,
                         dept_id,
-                        existing_reference_id
+                        existing_reference_id,
                     )
                 else:
-                    reference_id = insert_image_reference(description, isactive, key, machine_id, dept_id)
+                    reference_id = insert_image_reference(
+                        description, isactive, key, machine_id, dept_id
+                    )
                     insert_image_filemanager(file_info, reference_id)
-    
+
                 # reference_id = None
                 # if existing_reference_id:
                 #     update_image_and_reference(existing_reference_id, description, isactive, key, machine_id, dept_id)
@@ -298,20 +311,23 @@ class ImageUploadView(APIView):
 
                 # insert_image_filemanager(file_info, reference_id)
 
-                
-                username=request.META.get("HTTP_X_USERNAME","unknown")
-                user_id=request.META.get("HTTP_X_USER_ID")
-                log_msg=f"{username} uploaded '{uploaded_file.name}' to machine ID-{machine_id},department ID-{dept_id} with key-'{key}'"
-                log_user_actitvity(user_id,log_msg)
+                username = request.META.get("HTTP_X_USERNAME", "unknown")
+                user_id = request.META.get("HTTP_X_USER_ID")
+                log_msg = f"{username} uploaded '{uploaded_file.name}' to machine ID-{machine_id},department ID-{dept_id} with key-'{key}'"
+                log_user_actitvity(user_id, log_msg)
 
-                uploaded.append({
-                    "filename": uploaded_file.name,
-                    "machine_id":machine_id,
-                    "dept_id":dept_id,
-                    "type": file_type,
-                    "path": file_info["file_path"],
-                    "category": "video" if file_type.startswith("video/") else "other"
-                })
+                uploaded.append(
+                    {
+                        "filename": uploaded_file.name,
+                        "machine_id": machine_id,
+                        "dept_id": dept_id,
+                        "type": file_type,
+                        "path": file_info["file_path"],
+                        "category": (
+                            "video" if file_type.startswith("video/") else "other"
+                        ),
+                    }
+                )
 
             return JsonResponse({"status": "Key uploaded successfully"}, status=201)
 
@@ -320,9 +336,8 @@ class ImageUploadView(APIView):
             return JsonResponse({"error": str(e)}, status=500)
 
 
-    
 class GetFiles(APIView):
     def get(self, request):
         flat_data = get_all_image_references()
-        grouped_data = group_image_references(flat_data)
-        return JsonResponse(grouped_data, safe=False)
+        # grouped_data = group_image_references(flat_data)
+        return JsonResponse(flat_data, safe=False)
