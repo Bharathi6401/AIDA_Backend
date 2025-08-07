@@ -34,7 +34,7 @@ class ImageView(APIView):
                     """
                     SELECT image_file_path, image_name, filetype ,file_size, uploaded_at
                     FROM img_filemanager
-                    WHERE reference_id = %s AND isactive = TRUE
+                    WHERE id = %s AND isactive = TRUE
                     ORDER BY uploaded_at DESC
                     """,
                     [reference_id],
