@@ -52,23 +52,17 @@ def update_image_and_reference(image_infos, description, reference_id):
         )
         result = cursor.fetchone()
         if result:
-            # old_img_id = result[0]
-            # cursor.execute("UPDATE image_reference SET isactive = FALSE WHERE id = %s", [reference_id])
-            cursor.execute(
-                "UPDATE img_filemanager SET isactive = FALSE WHERE reference_id = %s",
-                [reference_id],
-            )
+            cursor.execute("UPDATE img_filemanager SET isactive = FALSE WHERE reference_id = %s", [reference_id])
+            print('Deactivated old img_filemanager records')
 
-        # Step 2: Insert new image_reference (without img_id)
+        # Step 2: Update existing image_reference (do NOT insert)
         cursor.execute(
-            """
-            UPDATE image_reference SET description = %s WHERE id = %s 
-            """,
-            [description, reference_id],
+            "UPDATE image_reference SET description = %s WHERE id = %s",
+            [description, reference_id]
         )
 
-        # Step 3: Insert new image using same reference_id
-        new_img_ids = []
+        # Step 3: Insert new img_filemanager rows linked to the same reference_id
+        new_img_ids = []  # <-- fix here
         for image_info in image_infos:
             cursor.execute(
                 """
@@ -77,22 +71,21 @@ def update_image_and_reference(image_infos, description, reference_id):
                     isactive, created_at, file_size, reference_id
                 ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
-            """,
-                [
-                    image_info["image_name"],
-                    image_info["file_path"],
-                    image_info["uploaded_at"],
-                    image_info["file_type"],
-                    True,
-                    timezone.now(),
-                    image_info["file_size"],
-                    reference_id,
-                ],
-            )
-            new_img_ids.append(cursor.fetchone()[0])
+            """, [
+                image_info["image_name"],
+                image_info["file_path"],
+                image_info["uploaded_at"],
+                image_info["file_type"],
+                True,
+                timezone.now(),
+                image_info["file_size"],
+                reference_id
+            ])
+            new_img_id = cursor.fetchone()[0]
+            new_img_ids.append(new_img_id)
 
-        print("New image_reference ID:", reference_id)
-        print("New img_filemanager ID:", new_img_ids)
+        print("Updated image_reference ID:", reference_id)
+        print("New img_filemanager IDs:", new_img_ids)
         return reference_id, new_img_ids
 
 
@@ -102,7 +95,6 @@ from django.db import connection  # Assuming you're using Django
 
 
 import json
-
 
 def get_all_image_references():
     with connection.cursor() as cursor:
