@@ -251,17 +251,18 @@ class ImageUploadView(APIView):
 
             
             uploaded = []
+            file_infos = []
+
+            reference_id = None  # define it early
 
             if existing_reference_id:
-                reference_id, img_id = update_image_and_reference(
-                    file_info,
-                    description,
-                   
-                    existing_reference_id
+                reference_id = int(existing_reference_id)
+                update_image_and_reference(
+                    file_infos,description,existing_reference_id
                 )
             else:
                 reference_id = insert_image_reference(description, isactive, key, machine_id, dept_id)
-                 
+    
             for uploaded_file in files:
                 file_type = uploaded_file.content_type.lower()
                 allowed_types = [
@@ -291,28 +292,33 @@ class ImageUploadView(APIView):
                     continue
 
                 file_info = self.save_uploaded_file(uploaded_file, folder)
+                file_infos.append(file_info)
+                
+                
+                username=request.META.get("HTTP_X_USERNAME","unknown")
+                user_id=request.META.get("HTTP_X_USER_ID")
+                log_msg=f"{username} uploaded '{uploaded_file.name}' to machine ID-{machine_id},department ID-{dept_id} with key-'{key}'"
+                log_user_actitvity(user_id,log_msg)
 
-                insert_image_filemanager(file_info, reference_id)
-    
-               
+                
+                uploaded.append({
+                    "filename": uploaded_file.name,
+                    "machine_id":machine_id,
+                    "dept_id":dept_id,
+                    "type": file_type,
+                    "path": file_info["file_path"],
+                    "file_size": file_info["file_size"],
+                    "uploaded_at": file_info["uploaded_at"],
+                    "category": "video" if file_type.startswith("video/") else "other"
+                })
 
-                username = request.META.get("HTTP_X_USERNAME", "unknown")
-                user_id = request.META.get("HTTP_X_USER_ID")
-                log_msg = f"{username} uploaded '{uploaded_file.name}' to machine ID-{machine_id},department ID-{dept_id} with key-'{key}'"
-                log_user_actitvity(user_id, log_msg)
+                if not uploaded:
+                    return JsonResponse({"error": "No valid files uploaded"}, status=400)
 
-                uploaded.append(
-                    {
-                        "filename": uploaded_file.name,
-                        "machine_id": machine_id,
-                        "dept_id": dept_id,
-                        "type": file_type,
-                        "path": file_info["file_path"],
-                        "category": (
-                            "video" if file_type.startswith("video/") else "other"
-                        ),
-                    }
-                )
+
+                            
+                for file_info in file_infos:
+                    insert_image_filemanager(file_info, reference_id)    
 
             return JsonResponse({"status": "Key uploaded successfully"}, status=201)
 
