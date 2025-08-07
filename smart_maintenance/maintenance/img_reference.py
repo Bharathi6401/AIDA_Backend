@@ -242,7 +242,7 @@ class ImageUploadView(APIView):
             machine_id = request.data.get("machine_id")
             dept_id = request.data.get("dept_id")
             existing_reference_id = request.data.get("id")
-            print(existing_reference_id,'existing_reference_id')
+            print(existing_reference_id, "existing_reference_id")
 
             # if not all([key, machine_id, dept_id]):
             #     return JsonResponse({"error": "key, machine_id, and dept_id are required"}, status=400)
@@ -250,7 +250,6 @@ class ImageUploadView(APIView):
             if not files:
                 return JsonResponse({"error": "No files provided"}, status=400)
 
-            
             uploaded = []
             reference_id = None
             file_infos = []  # <-- reintroduce just for update
@@ -277,7 +276,9 @@ class ImageUploadView(APIView):
                         max_size = settings.MAX_MANUAL_SIZE
                     elif file_type == "video/mp4":
                         folder = "videos"
-                        max_size = getattr(settings, "MAX_VIDEO_SIZE", 100 * 1024 * 1024)
+                        max_size = getattr(
+                            settings, "MAX_VIDEO_SIZE", 100 * 1024 * 1024
+                        )
                     else:
                         folder = "images"
                         max_size = settings.MAX_IMAGE_SIZE
@@ -288,16 +289,20 @@ class ImageUploadView(APIView):
                     file_info = self.save_uploaded_file(uploaded_file, folder)
                     file_infos.append(file_info)
 
-                    uploaded.append({
-                        "filename": uploaded_file.name,
-                        "machine_id": machine_id,
-                        "dept_id": dept_id,
-                        "type": file_type,
-                        "path": file_info["file_path"],
-                        "file_size": file_info["file_size"],
-                        "uploaded_at": file_info["uploaded_at"],
-                        "category": "video" if file_type.startswith("video/") else "other"
-                    })
+                    uploaded.append(
+                        {
+                            "filename": uploaded_file.name,
+                            "machine_id": machine_id,
+                            "dept_id": dept_id,
+                            "type": file_type,
+                            "path": file_info["file_path"],
+                            "file_size": file_info["file_size"],
+                            "uploaded_at": file_info["uploaded_at"],
+                            "category": (
+                                "video" if file_type.startswith("video/") else "other"
+                            ),
+                        }
+                    )
 
                     username = request.META.get("HTTP_X_USERNAME", "unknown")
                     user_id = request.META.get("HTTP_X_USER_ID")
@@ -309,7 +314,9 @@ class ImageUploadView(APIView):
 
             else:
                 logger.info("Creating new image_reference")
-                reference_id = insert_image_reference(description, isactive, key, machine_id, dept_id)
+                reference_id = insert_image_reference(
+                    description, isactive, key, machine_id, dept_id
+                )
 
                 for uploaded_file in files:
                     file_type = uploaded_file.content_type.lower()
@@ -328,7 +335,9 @@ class ImageUploadView(APIView):
                         max_size = settings.MAX_MANUAL_SIZE
                     elif file_type == "video/mp4":
                         folder = "videos"
-                        max_size = getattr(settings, "MAX_VIDEO_SIZE", 100 * 1024 * 1024)
+                        max_size = getattr(
+                            settings, "MAX_VIDEO_SIZE", 100 * 1024 * 1024
+                        )
                     else:
                         folder = "images"
                         max_size = settings.MAX_IMAGE_SIZE
@@ -339,16 +348,20 @@ class ImageUploadView(APIView):
                     file_info = self.save_uploaded_file(uploaded_file, folder)
                     insert_image_filemanager(file_info, reference_id)
 
-                    uploaded.append({
-                        "filename": uploaded_file.name,
-                        "machine_id": machine_id,
-                        "dept_id": dept_id,
-                        "type": file_type,
-                        "path": file_info["file_path"],
-                        "file_size": file_info["file_size"],
-                        "uploaded_at": file_info["uploaded_at"],
-                        "category": "video" if file_type.startswith("video/") else "other"
-                    })
+                    uploaded.append(
+                        {
+                            "filename": uploaded_file.name,
+                            "machine_id": machine_id,
+                            "dept_id": dept_id,
+                            "type": file_type,
+                            "path": file_info["file_path"],
+                            "file_size": file_info["file_size"],
+                            "uploaded_at": file_info["uploaded_at"],
+                            "category": (
+                                "video" if file_type.startswith("video/") else "other"
+                            ),
+                        }
+                    )
 
                     username = request.META.get("HTTP_X_USERNAME", "unknown")
                     user_id = request.META.get("HTTP_X_USER_ID")
@@ -360,7 +373,6 @@ class ImageUploadView(APIView):
 
             return JsonResponse({"status": "Key uploaded successfully"}, status=201)
 
-
         except Exception as e:
             logger.exception("Upload failed")
             return JsonResponse({"error": str(e)}, status=500)
@@ -369,5 +381,12 @@ class ImageUploadView(APIView):
 class GetFiles(APIView):
     def get(self, request):
         flat_data = get_all_image_references()
-        # grouped_data = group_image_references(flat_data)
         return JsonResponse(flat_data, safe=False)
+
+    def post(self, request):
+        machine_id = request.data.get("id")
+        if machine_id is None:
+            return JsonResponse({"error": "Missing 'id' in request"}, status=400)
+
+        data = get_machineWise_img_ref(machine_id)
+        return JsonResponse(data, safe=False)

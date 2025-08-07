@@ -24,7 +24,6 @@ def insert_image_filemanager(image_info, reference_id):
                 reference_id,
             ],
         )
-        
 
 
 def insert_image_reference(description, isactive, key, machine_id, dept_id):
@@ -52,13 +51,16 @@ def update_image_and_reference(image_infos, description, reference_id):
         )
         result = cursor.fetchone()
         if result:
-            cursor.execute("UPDATE img_filemanager SET isactive = FALSE WHERE reference_id = %s", [reference_id])
-            print('Deactivated old img_filemanager records')
+            cursor.execute(
+                "UPDATE img_filemanager SET isactive = FALSE WHERE reference_id = %s",
+                [reference_id],
+            )
+            print("Deactivated old img_filemanager records")
 
         # Step 2: Update existing image_reference (do NOT insert)
         cursor.execute(
             "UPDATE image_reference SET description = %s WHERE id = %s",
-            [description, reference_id]
+            [description, reference_id],
         )
 
         # Step 3: Insert new img_filemanager rows linked to the same reference_id
@@ -71,16 +73,18 @@ def update_image_and_reference(image_infos, description, reference_id):
                     isactive, created_at, file_size, reference_id
                 ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
-            """, [
-                image_info["image_name"],
-                image_info["file_path"],
-                image_info["uploaded_at"],
-                image_info["file_type"],
-                True,
-                timezone.now(),
-                image_info["file_size"],
-                reference_id
-            ])
+            """,
+                [
+                    image_info["image_name"],
+                    image_info["file_path"],
+                    image_info["uploaded_at"],
+                    image_info["file_type"],
+                    True,
+                    timezone.now(),
+                    image_info["file_size"],
+                    reference_id,
+                ],
+            )
             new_img_id = cursor.fetchone()[0]
             new_img_ids.append(new_img_id)
 
@@ -88,13 +92,6 @@ def update_image_and_reference(image_infos, description, reference_id):
         print("New img_filemanager IDs:", new_img_ids)
         return reference_id, new_img_ids
 
-
-import json
-from typing import List, Dict
-from django.db import connection  # Assuming you're using Django
-
-
-import json
 
 def get_all_image_references():
     with connection.cursor() as cursor:
@@ -155,6 +152,54 @@ def get_all_image_references():
                 row_dict["image_references"] = json.loads(row_dict["image_references"])
             except json.JSONDecodeError:
                 row_dict["image_references"] = []
+
+        results.append(row_dict)
+
+    return results
+
+
+import json
+
+
+def get_machineWise_img_ref(machine_id):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT 
+                ir.id,
+                ir.description,
+                ir.key,
+                jsonb_agg(
+                    jsonb_build_object(
+                        'id', fm.id,
+                        'image_name', fm.image_name,
+                        'image_file_path', fm.image_file_path,
+                        'uploaded_at', fm.uploaded_at,
+                        'filetype', fm.filetype,
+                        'file_size', fm.file_size
+                    )
+                ) AS files
+            FROM public.image_reference ir
+            LEFT JOIN public.img_filemanager fm 
+                ON fm.reference_id = ir.id
+            WHERE ir.machine_id = %s
+            GROUP BY ir.id, ir.description, ir.key
+            ORDER BY ir.id
+            """,
+            [machine_id],
+        )
+        columns = [col[0] for col in cursor.description]
+        rows = cursor.fetchall()
+
+    results = []
+    for row in rows:
+        row_dict = dict(zip(columns, row))
+
+        if isinstance(row_dict.get("files"), str):
+            try:
+                row_dict["files"] = json.loads(row_dict["files"])
+            except json.JSONDecodeError:
+                row_dict["files"] = []
 
         results.append(row_dict)
 
