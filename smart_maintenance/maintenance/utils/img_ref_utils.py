@@ -124,7 +124,7 @@ def get_all_image_references():
                                     )
                                 )
                                 FROM public.img_filemanager fm
-                                WHERE fm.reference_id = ir.id
+                                WHERE fm.reference_id = ir.id AND fm.isactive = TRUE
                             )
                         )
                     ) FILTER (WHERE ir.id IS NOT NULL),
@@ -182,7 +182,7 @@ def get_machineWise_img_ref(machine_id):
             FROM public.image_reference ir
             LEFT JOIN public.img_filemanager fm 
                 ON fm.reference_id = ir.id
-            WHERE ir.machine_id = %s
+            WHERE ir.machine_id = %s AND fm.isactive = TRUE
             GROUP BY ir.id, ir.description, ir.key
             ORDER BY ir.id
             """,
