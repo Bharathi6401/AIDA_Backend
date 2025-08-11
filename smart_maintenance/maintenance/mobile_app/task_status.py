@@ -8,6 +8,7 @@ import logging
 from rest_framework.parsers import MultiPartParser, FormParser
 from django.core.files.storage import default_storage
 from django.conf import settings
+import datetime
 import os
 from maintenance.mobile_app.utils.task_status_utils import *
 
@@ -37,14 +38,35 @@ class ApprovedorReject(APIView):
         
 class UserComplete(APIView):
     def post(self,request):
-        task_id=request.data.get("task_id")
-        items = request.data.get("items")
+        # data = request.data 
+        data = request.data.get("taskData", {})
 
-        if not task_id:
-            return JsonResponse({"error":"Task_id is required"},status=400)
+        print(data,'data----inv')
+
+        task_id = data.get("taskId")
+        issue = data.get("issue")
+        action_taken = data.get("action_taken")
+        pending_action = data.get("pending_action")
+        inventory_used = data.get("usedInventory", [])
+
+        # task_id= data.get("task_id")
+        items = data.get("usedInventory")
+
+        print(inventory_used,'inventory_used--inv')
+        print(items,'items--inv')
+
+        if not task_id or not issue:
+            return JsonResponse({"error": "task_id and issue are required"}, status=400)
+            # return JsonResponse({"error":"Task_id is required"},status=400)
         
         if not items or not isinstance(items, list):
             return JsonResponse({"error": "Valid inventory data required"}, status=400)
+
+        if isinstance(inventory_used, int):
+               inventory_used = [inventory_used]
+        elif not isinstance(inventory_used, list):
+               inventory_used = []
+
 
         row=get_task_status(task_id)
         if not row:
@@ -59,9 +81,22 @@ class UserComplete(APIView):
 
         try:
             with connection.cursor() as cursor:
+                cursor.execute("""
+                    INSERT INTO task_summary_mst
+                    (task_id, issue, action_taken, pending_action, updated_at)
+                    VALUES (%s, %s, %s, %s, %s)
+                """, [task_id, issue, action_taken, pending_action, datetime.datetime.now()])
+
+                for inv in inventory_used:
+                    inv_id = inv.get("id")
+                    cursor.execute("""
+                        INSERT INTO inventory_for_task (task_id, inventory_id)
+                        VALUES (%s, %s)
+                    """, [task_id, inv_id])
+                
                 for item in items:
-                    inventory_id = item.get("Inventory_id")
-                    count = item.get("count")
+                    inventory_id = item.get("id")
+                    count = item.get("quantity_used")
 
                     if not inventory_id or not isinstance(count, int) or count < 0:
                         continue  
@@ -80,7 +115,7 @@ class UserComplete(APIView):
                         """, [new_qty, inventory_id])
 
             update_task_complete(task_id)
-            return JsonResponse({"message": f"Task {task_id} marked complete, awaiting manager approval"}, status=200)
+            return JsonResponse({"message": f"Task summary created successfully and Task {task_id} marked complete, awaiting manager approval"}, status=200)
         
         except Exception as e:
             return JsonResponse({"error": "Failed to update inventory", "details": str(e)}, status=500)

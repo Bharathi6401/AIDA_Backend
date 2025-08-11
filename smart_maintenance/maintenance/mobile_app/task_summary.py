@@ -60,7 +60,7 @@ class TaskSummary(APIView):
             issue = data.get("issue")
             action_taken = data.get("action_taken")
             pending_action = data.get("pending_action")
-            inventory_used = data.get("inventory_used", []) 
+            inventory_used = data.get("usedInventory", []) 
 
             if isinstance(inventory_used, int):
                inventory_used = [inventory_used]
