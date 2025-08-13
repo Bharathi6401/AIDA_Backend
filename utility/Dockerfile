@@ -1,4 +1,5 @@
-FROM python:3.11-slim as builder
+
+FROM python:3.11-slim-bullseye as builder
 
 WORKDIR /app
 
@@ -9,19 +10,19 @@ RUN apt-get update && \
     libpq-dev && \
     rm -rf /var/lib/apt/lists/*
 
-
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt gunicorn
+RUN pip install --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt gunicorn
 
 FROM python:3.11-slim-bullseye
 
 WORKDIR /app
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends libpq5 && \
+    apt-get install -y --no-install-recommends libpq5 curl && \
     rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /opt/venv /opt/venv
@@ -35,7 +36,8 @@ USER appuser
 COPY --chown=appuser:appuser . .
 
 HEALTHCHECK --interval=30s --timeout=3s \
-    CMD python manage.py check || exit 1
+    CMD curl --fail http://localhost:8000/health/ || exit 1
+
 EXPOSE 8000
 
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "2", "--capture-output", "--log-level", "debug", "utility.wsgi.application"]
+CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:8000 --workers ${WORKERS:-2} --capture-output --log-level debug utility.wsgi.application"]
