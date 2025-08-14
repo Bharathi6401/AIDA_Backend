@@ -35,9 +35,6 @@ USER appuser
 
 COPY --chown=appuser:appuser . .
 
-HEALTHCHECK --interval=30s --timeout=3s \
-    CMD curl --fail http://localhost:8000/health/ || exit 1
-
 EXPOSE 8000
 
 CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:8000 --workers ${WORKERS:-2} --capture-output --log-level debug utility.wsgi.application"]
