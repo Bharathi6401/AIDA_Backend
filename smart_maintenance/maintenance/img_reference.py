@@ -11,13 +11,12 @@ from datetime import datetime
 import logging
 from maintenance.utils.img_ref_utils import *
 
+logger = logging.getLogger(__name__)
 
-# for single file view
+
 class ImageView(APIView):
     def post(self, request):
         try:
-
-            print("Request data:", request.data)
             reference_id = request.data.get("id")
 
             try:
@@ -109,9 +108,6 @@ class ImageView(APIView):
 
 #         except Exception as e:
 #             return JsonResponse({"error": str(e)}, status=500)
-
-
-logger = logging.getLogger(__name__)
 
 
 # class ImageUploadView(APIView):

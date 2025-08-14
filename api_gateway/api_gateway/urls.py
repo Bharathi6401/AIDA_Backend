@@ -1,6 +1,6 @@
 from django.urls import path
 from ninja import NinjaAPI
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
@@ -91,6 +91,53 @@ def forward_request(service_name: str, path: str, request):
         response = session.request(**request_kwargs)
 
         content_type = response.headers.get("content-type", "").lower()
+        file_size = int(response.headers.get("content-length", 0))
+
+        # ✅ Special handling for video files to support HTTP Range requests
+        if content_type.startswith("video/"):
+            range_header = request.headers.get("Range", "").strip()
+            if range_header:
+                byte_range = range_header.split("=")[1]
+                start_str, end_str = byte_range.split("-")
+                start = int(start_str)
+                end = int(end_str) if end_str else file_size - 1
+                length = end - start + 1
+
+                def range_stream():
+                    response.raw.seek(start)
+                    remaining = length
+                    while remaining > 0:
+                        chunk = response.raw.read(min(8192, remaining))
+                        if not chunk:
+                            break
+                        remaining -= len(chunk)
+                        yield chunk
+
+                django_response = StreamingHttpResponse(
+                    range_stream(),
+                    status=206,
+                    content_type=content_type
+                )
+                django_response["Content-Range"] = f"bytes {start}-{end}/{file_size}"
+                django_response["Content-Length"] = str(length)
+                django_response["Accept-Ranges"] = "bytes"
+                return django_response
+            else:
+                # No Range header → send full stream
+                def full_stream():
+                    for chunk in response.iter_content(chunk_size=8192):
+                        if chunk:
+                            yield chunk
+
+                django_response = StreamingHttpResponse(
+                    full_stream(),
+                    content_type=content_type
+                )
+                django_response["Content-Length"] = str(file_size)
+                django_response["Accept-Ranges"] = "bytes"
+                return django_response
+
+        # ✅ Binary file streaming (images, pdf, zip, etc.)
         if any(
             ft in content_type
             for ft in [
@@ -102,11 +149,17 @@ def forward_request(service_name: str, path: str, request):
                 "application/zip",
             ]
         ):
-            django_response = HttpResponse(
-                response.raw.read(),
+            def stream_response(resp, chunk_size=8192):
+                for chunk in resp.iter_content(chunk_size=chunk_size):
+                    if chunk:
+                        yield chunk
+
+            django_response = StreamingHttpResponse(
+                stream_response(response),
                 content_type=content_type,
                 status=response.status_code,
             )
+
             for header, value in response.headers.items():
                 if header.lower() in [
                     "content-disposition",

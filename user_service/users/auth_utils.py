@@ -31,13 +31,16 @@ logging.basicConfig(level=logging.DEBUG)
 
 #     return f"E{new_numeric:04d}"  # Always keeps it 4 digits: E0001, E0010, E0100 etc.
 
+
 def generate_employee_id(cursor):
     # Count total employee IDs already assigned
-    cursor.execute("""
+    cursor.execute(
+        """
         SELECT COUNT(employee_id) 
         FROM users_mst
         WHERE employee_id IS NOT NULL
-    """)
+    """
+    )
     count = cursor.fetchone()[0] or 0
 
     # New number = count + 1
@@ -82,8 +85,8 @@ def get_password_by_id(user_id):
 
 def get_user_by_credentials(email_or_id, password):
     with connection.cursor() as cursor:
-       
-        if "@" in email_or_id:  
+
+        if "@" in email_or_id:
             cursor.execute(
                 """
                 SELECT id, password, isactive, usertype, username
@@ -92,7 +95,7 @@ def get_user_by_credentials(email_or_id, password):
             """,
                 [email_or_id],
             )
-        else:  
+        else:
             cursor.execute(
                 """
                 SELECT id, password, isactive, usertype, username
@@ -173,7 +176,8 @@ def delete_by_refreshToken(id):
 
 def find_URL_by_user(user_id):
     with connection.cursor() as cursor:
-        cursor.execute("""
+        cursor.execute(
+            """
             SELECT 
                 u.*, 
                 COALESCE(array_agg(DISTINCT ul.line_id) FILTER (WHERE ul.line_id IS NOT NULL), '{}') AS line_ids,
@@ -187,14 +191,14 @@ def find_URL_by_user(user_id):
             LEFT JOIN plant_mst pm ON up.plant_id = pm.plant_id
             WHERE u.id = %s
             GROUP BY u.id
-        """, [user_id])
-
+        """,
+            [user_id],
+        )
 
         userData = dictfetchone(cursor)
         if not userData:
             return None
 
-        # Convert "{1,3}" to [1,3]
         for key in ["line_ids", "plant_ids", "line_names", "plant_names"]:
             arr = userData.get(key)
             if arr is None:
@@ -203,11 +207,9 @@ def find_URL_by_user(user_id):
 
             if isinstance(arr, str) and arr.startswith("{"):
                 arr = arr.strip("{}").split(",") if arr.strip("{}") else []
-                # Convert numeric IDs to integers
                 if key.endswith("_ids"):
                     arr = [int(v) for v in arr if v]
 
-            # Now normalize: single → value, multi → list
             if isinstance(arr, list):
                 if len(arr) == 0:
                     userData[key] = None
@@ -216,17 +218,18 @@ def find_URL_by_user(user_id):
                 else:
                     userData[key] = arr
 
-        # Get base URLs
-        cursor.execute("""
+        cursor.execute(
+            """
             SELECT BL.id, BL.base_url, BL.url_name
             FROM base_url_master AS BL
             INNER JOIN user_url_access AS UUA ON BL.id = UUA.url_id
             WHERE UUA.user_id = %s AND UUA.read = true
             ORDER BY BL.id ASC
-        """, [user_id])
+        """,
+            [user_id],
+        )
         baseURL = dictfetchall(cursor)
 
-        # Get module list
         moduleList = get_modules_with_urls(user_id, userData.get("usertype"))
 
         if baseURL:
@@ -263,7 +266,7 @@ def find_URL_by_user(user_id):
 #                 FROM base_url_master b
 #                 JOIN user_url_access ua ON ua.url_id = b.id
 #                 WHERE b.module_id = m.id
-#                 AND ua.user_id = %s 
+#                 AND ua.user_id = %s
 #                 AND ua.read = true
 #                 AND b.base_url != '/account-setting'
 #             ) u ON true
@@ -317,7 +320,6 @@ def get_modules_with_urls(user_id, usertype):
     return row[0]
 
 
-
 def check_user_exists(cursor, email, employee_id):
     cursor.execute(
         """
@@ -331,12 +333,12 @@ def check_user_exists(cursor, email, employee_id):
 
 
 def insert_new_user(cursor, data):
-    raw_password="User@123"
+    raw_password = "User@123"
     hashedPassword = hash_password("User@123")
     departId = 1
     logger.info(hashedPassword)
     employee_id = generate_employee_id(cursor)
-    
+
     cursor.execute(
         """
     INSERT INTO users_mst (
@@ -367,8 +369,9 @@ def insert_new_user(cursor, data):
 
     user_id = cursor.fetchone()[0]
     try:
-                send_mail(subject="Your acoount details",
-                          message=f"""Hi {data['username']},
+        send_mail(
+            subject="Your acoount details",
+            message=f"""Hi {data['username']},
                           Your account has been created successfully! Here are your user details:
                         Username: {data['username']}
                         Email: {data['email']}
@@ -377,12 +380,11 @@ def insert_new_user(cursor, data):
                         Please login and change your password.
 
                          Thank you.
-                           """, from_email=settings.DEFAULT_FROM_EMAIL,
-                    recipient_list=[data["email"]],
-                    fail_silently=False
-                )
+                           """,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[data["email"]],
+            fail_silently=False,
+        )
     except Exception as e:
-                logger.error(f"Failed to send email to user: {e}")
+        logger.error(f"Failed to send email to user: {e}")
     return user_id
-
-
