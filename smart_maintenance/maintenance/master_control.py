@@ -974,10 +974,10 @@ class PlanttypeView(APIView):
             with connection.cursor() as cursor:
                 if type_id:
                     
-                    cursor.execute("SELECT 1 FROM plant_type WHERE id = %s", [type_id])
+                    cursor.execute("SELECT plant_type FROM plant_type WHERE id = %s", [type_id])
                     result=cursor.fetchone()
                     if result:
-                        old_planttype=result[0]
+                        old_type=result[0]
                         cursor.execute("""
                             UPDATE plant_type
                             SET plant_type= %s,
@@ -985,7 +985,7 @@ class PlanttypeView(APIView):
                                 is_active=%s
                             WHERE id = %s
                         """, [plant_type,now,is_active,type_id])
-                        log_msg=f"{username} updated plant type from'{old_planttype}'to '{plant_type}'" 
+                        log_msg=f"{username} updated plant type from'{old_type}'to '{plant_type}'" 
                         user_activity_log(user_id,log_msg)
 
                         return JsonResponse({"status": "success","message": "Plant type updated"}, status=200)
