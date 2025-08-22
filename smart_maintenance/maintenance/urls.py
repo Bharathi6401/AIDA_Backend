@@ -53,7 +53,7 @@ from maintenance.mobile_app.task_summary import *
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
-    path("insertuser", UserCreateView.as_view()),
+    path("insertuser", UserCreateView.as_view(), name="inseruser"),
     path("otherdoc",OtherDocumentView.as_view(),name="fileview"),
     path("med_doc",MedDocView.as_view(),name="MedDocView"),
     path("getmodel", ModelMasterView.as_view(), name="assets-list"),
@@ -94,7 +94,7 @@ urlpatterns = [
     path("user_activity_log", userActivityLog.as_view(), name="user_activity_log"),
     path("version", MachinePDFVersionView.as_view(), name="MachinePDFVersionView"),
     path("pdf_file", FileView.as_view(), name="FileView"),
-    path("planttype", PlantType.as_view(), name="FileView"),
+    path("planttype", PlantType.as_view(), name="planttype"),
     # key refernce page
     path("uploadimage", ImageUploadView.as_view(), name="upload-image"),
     path("imageview", ImageView.as_view(), name="imageview"),
@@ -160,7 +160,7 @@ urlpatterns = [
     path('profile_image', ProfileImageGetApi.as_view(),name="profile_image"),
     path('approve_reject',ApprovedorReject.as_view(),name="approve_reject"),
     path('usertaskcomplete',UserComplete.as_view(),name="usertaskcomplete"),
-    path('tasksummary',TaskSummary.as_view(),name="approve_reject"),
+    path('tasksummary',TaskSummary.as_view(),name="tasksummary"),
     path('machine_by_task',MachineTasksById.as_view(),name="machine_task"),
     path('inventory_filter',InventoryStatusAPI.as_view(),name="inventory_filter"),
 
