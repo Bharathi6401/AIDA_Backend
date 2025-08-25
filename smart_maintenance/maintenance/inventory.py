@@ -32,38 +32,30 @@ from django.conf import settings
 #         data = [dict(zip(columns, row)) for row in rows]
 #         return JsonResponse(data, safe=False)
 
-    
+import logging
+
+logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.DEBUG)  
 class InventoryAction(APIView):
-    
     def get(self, request):
-        try:    
-            auth_header = request.META.get("HTTP_AUTHORIZATION", "")
-            if not auth_header.startswith("Bearer "):
-                return JsonResponse({"status": "error", "message": "Missing or invalid token"}, status=401)
+        try:
+            userid = request.META.get("HTTP_X_USER_ID")
+            if not userid:
+                return JsonResponse({"status": "error", "message": "Missing X-USER-ID header"}, status=401)
 
-            token = auth_header.split(" ")[1]
-            try:
-                payload = jwt.decode(token, settings.SECRET_KEY, algorithms=["HS256"])
-            except jwt.ExpiredSignatureError:
-                return JsonResponse({"status": "error", "message": "Token expired"}, status=401)
-            except jwt.InvalidTokenError:
-                return JsonResponse({"status": "error", "message": "Invalid token"}, status=401)
-
-            user_id = payload.get("user_id")
-            usertype = payload.get("usertype")
-            line_ids = payload.get("line_id")
-
-            if not user_id or usertype is None:
-                return JsonResponse({"status": "error", "message": "Invalid token payload"}, status=401)
-
-
-            if isinstance(line_ids, int):
-                line_ids = [line_ids]
-            elif not isinstance(line_ids, list):
-                line_ids = []
-
+            
             with connection.cursor() as cursor:
-                if usertype == 1:
+                cursor.execute("SELECT usertype FROM users_mst WHERE id = %s", [userid])
+                row = cursor.fetchone()
+
+            if not row:
+                return JsonResponse({"status": "error", "message": "User not found"}, status=404)
+
+            usertype = row[0]
+
+            
+            with connection.cursor() as cursor:
+                if usertype == 1:  # Admin → all inventory
                     cursor.execute("""
                         SELECT 
                             im.id, 
@@ -84,7 +76,20 @@ class InventoryAction(APIView):
                         INNER JOIN model_master mm ON im.machine_id = mm.id
                         INNER JOIN line_mst lm ON mm.model_line= lm.line_id
                     """)
-                else:
+                else:  # Normal user → fetch allowed line_ids from users_lines
+                    cursor.execute("""
+                        SELECT line_id 
+                        FROM users_lines
+                        WHERE user_id = %s
+                    """, [userid])
+                    rows_user = cursor.fetchall()
+
+                    line_ids = [r[0] for r in rows_user if r[0] is not None]
+
+                    if not line_ids:
+                        return JsonResponse([], safe=False)
+
+                    # Handle both single & multiple line_ids
                     if len(line_ids) == 1:
                         cursor.execute("""
                             SELECT 
@@ -100,7 +105,7 @@ class InventoryAction(APIView):
                                 im.maximum_qty,
                                 im.minimum_qty,
                                 mm.model_line AS line_id,
-                                lm.line_name AS line_Name                     
+                                lm.line_name AS line_Name  
                             FROM inventory_mst im
                             INNER JOIN department_mst d ON im.department = d.department_id
                             INNER JOIN model_master mm ON im.machine_id = mm.id
@@ -108,7 +113,9 @@ class InventoryAction(APIView):
                             WHERE mm.model_line = %s
                         """, [line_ids[0]])
                     else:
-                        cursor.execute("""
+                        # dynamically expand placeholders for IN clause
+                        placeholders = ",".join(["%s"] * len(line_ids))
+                        query = f"""
                             SELECT 
                                 im.id, 
                                 im.machine_id,
@@ -117,28 +124,31 @@ class InventoryAction(APIView):
                                 im.part_name, 
                                 im.department,
                                 d.department_name,
-                                im.count_no, 
+                                im.quantity, 
+                                im.is_active,
                                 im.maximum_qty,
                                 im.minimum_qty,
-                                im.is_active ,
                                 mm.model_line AS line_id,
                                 lm.line_name AS line_Name  
                             FROM inventory_mst im
                             INNER JOIN department_mst d ON im.department = d.department_id
                             INNER JOIN model_master mm ON im.machine_id = mm.id
                             INNER JOIN line_mst lm ON mm.model_line= lm.line_id
-                            WHERE mm.model_line IN %s
-                        """, [tuple(line_ids)])
+                            WHERE mm.model_line IN ({placeholders})
+                        """
+                        cursor.execute(query, line_ids)
 
                 columns = [col[0] for col in cursor.description]
                 rows = cursor.fetchall()
-
-            data = [dict(zip(columns, row)) for row in rows]
-            return JsonResponse(data, safe=False)
+                data = [dict(zip(columns, row)) for row in rows]
+                return JsonResponse(data, safe=False)
 
         except Exception as e:
             return JsonResponse({"status": "error", "message": str(e)}, status=500)
-        
+
+
+    
+
 
     def post(self,request):
         data=request.data
