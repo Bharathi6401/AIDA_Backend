@@ -1,0 +1,1567 @@
+{
+  "procedures": [
+    {
+          "code": "A-1",
+          "title": "Inspect the Operator's and Safety Manuals",
+          "description": "Maintaining the operator\u2019s and safety manuals in good condition is essential to safe machine operation. Manuals are included with each machine and should be stored in the container provided in the platform. An illegible or missing manual will not provide safety and operational information necessary for a safe operating condition.",
+          "steps": [
+            "Check to make sure that the storage container is present and in good condition.",
+            "Check to make sure that the operator's, responsibilities and safety manuals are present and complete in the storage container in the platform.",
+            "Examine the pages of each manual to be sure that they are legible and in good condition.",
+            "Always return the manuals to the storage container after use."
+          ],
+          "notes": "An illegible or missing manual will not provide safety and operational information necessary for a safe operating condition.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-2",
+          "title": "Inspect the Decals and Placards",
+          "description": "Maintaining all of the safety and instructional decals and placards in good condition is mandatory for safe machine operation. Decals alert operators and personnel to the many possible hazards associated with using this machine. They also provide users with operation and maintenance information. An illegible decal will fail to alert personnel of a procedure or hazard and could result in unsafe operating conditions.",
+          "steps": [
+            "Refer to the Decals section in the Genie Z45/25 & Genie Z45/25J Operator's Manual and use the decal list and illustrations to determine that all decals and placards are in place.",
+            "Inspect all decals for legibility and damage.",
+            "Replace any damaged or illegible decal immediately."
+          ],
+          "notes": "An illegible decal will fail to alert personnel of a procedure or hazard and could result in unsafe operating conditions.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-1",
+          "title": "Inspect the Operator's and Safety Manuals",
+          "description": "Maintaining the operator\u2019s and safety manuals in good condition is essential to safe machine operation.",
+          "steps": [
+            "Check to make sure that the storage container is present and in good condition.",
+            "Check to make sure that the operator's, responsibilities and safety manuals are present and complete in the storage container in the platform.",
+            "Examine the pages of each manual to be sure that they are legible and in good condition.",
+            "Always return the manuals to the storage container after use."
+          ],
+          "notes": "An illegible or missing manual will not provide safety and operational information necessary for a safe operating condition.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-2",
+          "title": "Inspect the Decals and Placards",
+          "description": "Maintaining all of the safety and instructional decals and placards in good condition is mandatory for safe machine operation. Decals alert operators and personnel to the many possible hazards associated with using this machine. They also provide users with operation and maintenance information. An illegible decal will fail to alert personnel of a procedure or hazard and could result in unsafe operating conditions.",
+          "steps": [
+            "Refer to the Decals section in the Genie Z45/25 & Genie Z45/25J Operator's Manual and use the decal list and illustrations to determine that all decals and placards are in place.",
+            "Inspect all decals for legibility and damage.",
+            "Replace any damaged or illegible decal immediately."
+          ],
+          "notes": "An illegible decal will fail to alert personnel of a procedure or hazard and could result in unsafe operating conditions.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-4",
+          "title": "Check the Engine Oil Level",
+          "description": "Maintaining the proper engine oil level is essential to good engine performance and service life. Operating the machine with an improper oil level can damage engine components.",
+          "steps": [
+            "Check the oil level with the engine off.",
+            "Check the oil dipstick.",
+            "Add oil as needed.",
+            "The oil level should be in the 'safe' zone."
+          ],
+          "notes": "Units ship with 10-40 CC/SG.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-5",
+          "title": "Check the Engine Coolant Level - Liquid Cooled Models",
+          "description": "Maintaining the engine coolant at the proper level is essential to engine service life. Improper coolant level will affect the engine's cooling capability and damage engine components. Daily checks will allow the inspector to identify changes in coolant level that might indicate cooling system problems.",
+          "steps": [
+            "Check the fluid level in the coolant recovery tank.",
+            "Add fluid as needed.",
+            "Do not remove the radiator cap."
+          ],
+          "notes": "Burn hazard. Beware of hot engine parts and coolant. Contact with hot engine parts and/or coolant may result in severe burns.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-6",
+          "title": "Check for Fuel Leaks",
+          "description": "Check for Fuel Leaks",
+          "steps": [
+            "Check for Fuel Leaks",
+            "Failure to detect and correct fuel leaks will result in an unsafe condition. An explosion or fuel fire may cause death or serious injury.",
+            "Explosion and fire hazard. Engine fuels are combustible.",
+            "Inspect the machine in an open, well-ventilated area away from heaters, sparks, flames and lighted tobacco.",
+            "Always have an approved fire extinguisher within easy reach.",
+            "Open the shutoff valve on the liquid petroleum (LPG) tank by turning it counterclockwise (if equipped).",
+            "Perform a visual inspection around the following areas.",
+            "Ford Models:",
+            "LPG tank, hoses and fittings, solenoid shutoff valve, LPG regulator and throttle body.",
+            "An LPG detector may be necessary to locate LPG leaks.",
+            "Fuel tank, manual shutoff valve, fuel pump, fuel filters, fuel rail and fuel injectors, hoses and fittings and throttle body."
+          ],
+          "notes": "Failure to detect and correct fuel leaks will result in an unsafe condition. An explosion or fuel fire may cause death or serious injury. Explosion and fire hazard. Engine fuels are combustible. Inspect the machine in an open, well-ventilated area away from heaters, sparks, flames and lighted tobacco. Always have an approved fire extinguisher within easy reach.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-7",
+          "title": "Check the Hydraulic Oil Level",
+          "description": "Maintaining the hydraulic oil at the proper level is essential to machine operation. Improper hydraulic oil levels can damage hydraulic components. Daily checks allow the inspector to identify changes in oil level that might indicate the presence of hydraulic system problems.",
+          "steps": [
+            "1. Be sure that the boom is in the stowed position.",
+            "2. Visually inspect the sight gauge located on the side of the hydraulic oil tank.",
+            "3. The hydraulic oil level should be within the top 2 inches (5 cm) of the sight gauge.",
+            "4. Add oil as needed."
+          ],
+          "notes": "",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-8",
+          "title": "Check for Hydraulic Leaks",
+          "description": "Checking for hydraulic fluid leaks is essential to operational safety and good machine performance. Undiscovered leaks can develop into hazardous situations, impair machine functions and damage machine components.",
+          "steps": [
+            "Inspect for hydraulic oil puddles, dripping or residue on or around the following areas:",
+            "\u00b7 Hydraulic tank\u2014fittings, hoses, auxiliary power unit, filters, and turntable surface",
+            "\u00b7 Engine compartment\u2014hydraulic filters, fittings, hoses, pumps, filter and turntable surface",
+            "\u00b7 All hydraulic cylinders",
+            "\u00b7 All hydraulic manifolds",
+            "\u00b7 Primary and jib boom",
+            "\u00b7 The underside of the turntable",
+            "\u00b7 The underside of the drive chassis",
+            "\u00b7 Ground area under the machine"
+          ],
+          "notes": "Undiscovered leaks can develop into hazardous situations, impair machine functions and damage machine components.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-9",
+          "title": "Check the Tire Pressure",
+          "description": "To safeguard maximum stability, achieve optimum machine handling and minimize tire wear, it is essential to maintain proper pressure in all air-filled tires.",
+          "steps": [
+            "Check each tire with an air pressure gauge and add air as needed.",
+            "Tire specifications: 2WD Models - 45 psi (3.1 bar), 4WD Models - 45 psi (3.1 bar), Standard base models - 45 psi (3e bar), Rough terrain tire - 14-17.5 NHS"
+          ],
+          "notes": "Tip-over hazard. Do not use temporary flat tire repair products. This procedure does not need to be performed on machines equipped with foam-filled tire.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-10",
+          "title": "Test the Oscillate Axle",
+          "description": "Testing the Oscillate Axle is essential to ensure the stability of the machine. If the axle oscillation system is not operating correctly, the machine may tip over.",
+          "steps": [
+            "Start the engine from the platform controls.",
+            "Drive the right steer tire up onto a 6 inch (15.2 cm) block or curb.",
+            "Drive the left steer tire up onto a 6 inch (15.2 cm) block or curb.",
+            "Drive both steer tires up onto a 6 inch (15.2 cm) block or curb.",
+            "If the chassis does not remain level during test, see Repair Procedure 12-4, How to Set Up the Directional Valve Linkage."
+          ],
+          "notes": "If the chassis does not remain level during test, see Repair Procedure 12-4, How to Set Up the Directional Valve Linkage.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-11",
+          "title": "Test the Platform and Ground Controls",
+          "description": "Testing the machine functions and the Emergency Stop buttons for malfunctions is essential for safe machine operation. An unsafe working condition exists if any function fails to operate properly or either Emergency Stop button fails to stop all the machine functions and shut off the engine.",
+          "steps": [
+            "Turn the key switch to ground control and pull out the Emergency Stop button to the ON position.",
+            "Start the engine from the ground controls.",
+            "Do not hold the function enable switch to either side. Attempt to activate each boom and platform function toggle switch.",
+            "Hold the function enable switch to either side and activate each boom and platform function toggle switch."
+          ],
+          "notes": "An unsafe working condition exists if any function fails to operate properly or either Emergency Stop button fails to stop all the machine functions and shut off the engine.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-12",
+          "title": "Test the Auxiliary Power",
+          "description": "Testing the Auxiliary Power system is essential for safe machine operation. An unsafe working condition exists if the auxiliary powered functions do not operate in the event of a main power loss. Auxiliary power is designed for short term use only, and excessive use will result in battery drain and component damage.",
+          "steps": [
+            "1 Turn the key switch to ground control and pull out the Emergency Stop button to the ON position.",
+            "2 Lift the red auxiliary power switch cover.",
+            "3 Simultaneously hold the auxiliary power switch ON and activate each boom function toggle switch.",
+            "4 Turn the key switch to platform control.",
+            "5 Pull out the Emergency Stop button to the ON position at the platform controls.",
+            "6 Press down the foot switch."
+          ],
+          "notes": "To conserve battery power, test each function through a partial cycle.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-13",
+          "title": "Test the Tilt Sensor",
+          "description": "Test the tilt sensor by pressing down on one side of the tilt sensor and observing the alarm sound.",
+          "steps": [
+            "Select a level test area.",
+            "Open the engine side turntable cover.",
+            "Turn the key switch to platform controls and pull out the red Emergency Stop buttons out to the ON position at both the ground and platform controls.",
+            "Locate the tilt sensor to the right of the hydraulic pump.",
+            "Press down on one side of the tilt sensor."
+          ],
+          "notes": "If the alarm cannot be heard at the ground controls, replace the alarm in the platform.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-14",
+          "title": "Test the Limit Switches",
+          "description": "Detecting limit switch malfunctions is essential to safe machine operation. The drive limit switches are used to restrict drive speed when the boom is raised or extended. An improperly functioning drive limit switch will allow the machine to operate at an unsafe drive speed.",
+          "steps": [
+            "Remove the hose and cable cover from the rear of the upper mid-pivot.",
+            "Locate the primary boom drive limit switch located on the inside of the upper mid-pivot.",
+            "Visually inspect primary boom drive limit switch for the following:",
+            "Broken or missing roller or arm",
+            "Missing fasteners",
+            "Loose wiring",
+            "Manually activate the primary boom drive limit switch.",
+            "Locate the secondary boom drive limit switch located at the platform end of the lower secondary boom.",
+            "Visually inspect secondary boom drive limit switch for the following:",
+            "Broken or missing roller or arm",
+            "Missing fasteners",
+            "Loose wiring",
+            "Manually activate the secondary boom drive limit switch."
+          ],
+          "notes": "A distinct click should be felt and heard when manually activating the primary boom drive limit switch. The primary boom drive limit switch arm should move freely and spring return to center.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-15",
+          "title": "Check the Engine Belt - Perkins Models",
+          "description": "Maintaining the engine belt is essential to good engine performance and service life. The machine will not operate properly with a loose or defective belt and continued use may cause component damage.",
+          "steps": [
+            "Remove the key to secure from operation.",
+            "Do not inspect while the engine is running.",
+            "Bodily injury hazard.",
+            "Burn hazard.",
+            "Remove the safety pin from the engine pivot plate latch.",
+            "The engine pivot plate latch is located under the engine turntable pivot plate at the counterweight end of the machine.",
+            "Open the engine pivot plate latch and swing the engine pivot plate out and away from the machine.",
+            "Inspect the engine belt for: Cracking, Glazing, Separation, Breaks",
+            "Replace belt if any damage is found.",
+            "Check the engine belt for proper tension.",
+            "Swing the engine back to its original position.",
+            "Close the engine pivot plate latch.",
+            "Replace the air baffle and install the air baffle retaining fasteners."
+          ],
+          "notes": "Safety warnings and important notes.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-16",
+          "title": "Clean the Engine Air Filter",
+          "description": "Maintaining the engine air filter in good condition is essential to good engine performance and service life. Failure to perform this procedure can lead to poor engine performance and component damage.",
+          "steps": [
+            "Clean the inside of the canister and the gasket with a damp cloth.",
+            "Inspect the filter element. If needed, blow out from inside out using low pressure dry compressed air, or tap out dust taking care not to damage the element.",
+            "Install the end cap onto the canister.",
+            "Install and tighten the retaining ring.",
+            "Swing the engine back to its original position.",
+            "Close the engine pivot plate latch.",
+            "Install the engine pivot plate safety pin (if equipped)."
+          ],
+          "notes": "Perform this procedure with the engine off.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-17",
+          "title": "Replace the Fuel Filters - Ford Models",
+          "description": "Replacing the gasoline fuel filter...",
+          "steps": [
+            "Locate the fuel system components mounted undernee the engine pivot plate (viewed from bottom of engine pivot plate).",
+            "At the pre-filter, disconnect and plug the fuel hose that goes to the fuel tank.",
+            "Disconnect the fuel hose from the fuel pre-filter to the fuel pump, then remove the pre-filter.",
+            "Install the new fuel pre-filter (Genie part number 52179) and connect the fuel hoses to the filter.",
+            "Clean up any fuel that may have spilled during the installation procedure."
+          ],
+          "notes": "Perform this procedure with the engine off...",
+          "time_interval": 8,
+          "day_interval": 1,
+          "month_interval": 0,
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-18",
+          "title": "Inspect the Radiator - Perkins Models",
+          "description": "Maintaining the radiator in good condition is essential for good engine performance. Operating a machine with a damaged or leaking radiator may result in engine damage. Also, restricting air flow through the radiator (i.e., dirt or debris) will affect the performance of the cooling system. A frequent check allows the inspector to identify changes in the condition of the radiator that might indicate cooling system problems.",
+          "steps": [
+            "1. Remove the key to secure from operation.",
+            "2. Do not inspect while the engine is running.",
+            "3. Remove the safety pin from the engine pivot plate latch.",
+            "4. Locate the engine pivot plate latch under the engine turntable pivot plate at the counterweight end of the machine.",
+            "5. Open the engine pivot plate latch and swing the engine pivot plate out and away from the machine."
+          ],
+          "notes": "Bodily injury hazard. Beware of hot engine parts and coolant. Contact with hot engine parts and/or coolant may result in severe burns.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-19",
+          "title": "Perform 30 Day Service",
+          "description": "The 30 day maintenance procedure is a one time sequence of procedures to be performed after the first 30 days or 50 hours of usage.",
+          "steps": [
+            "Replace the Engine Oil and Filter - Ford/Perkins Models",
+            "Deutz Diesel Models",
+            "Inspect the Tires and Wheels (including lug nut torque) - B-5",
+            "Replace the Hydraulic Tank Return Filter - B-24",
+            "Check the Turnable Rotation Bearing Bolts - D-2"
+          ],
+          "notes": "",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-21",
+          "title": "Inspect the Fuel Filter/ Water Separator - Diesel Models",
+          "description": "Proper maintenance of the fuel filter/water separator is essential for good engine performance. Failure to perform this procedure can lead to poor engine performance and component damage.",
+          "steps": [
+            "Open the engine side turntable cover and locate the fuel filter/water separator next to the hydraulic return filter on the bulkhead.",
+            "Inspect the filter bowl for water buildup.",
+            "If water is present in the filter bowl, continue with steps 3 through 7 for Perkins models only."
+          ],
+          "notes": "Explosion and fire hazard. Engine fuels are combustible. Perform this procedure in an open, well-ventilated area away from heaters, sparks, flames and lighted tobacco. Always have an approved fire extinguisher within easy reach.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-22",
+          "title": "Check and Adjust the Engine RPM - Perkins Diesel Models",
+          "description": "Maintaining the engine rpm at the proper setting for both low and high idle is essential to good engine performance and service life. The machine will not operate properly if the rpm is incorrect and continued use may cause component damage.",
+          "steps": [
+            "Connect a tachometer to the engine.",
+            "Start the engine from the ground controls.",
+            "Verify that the low idle is at 1600 rpm."
+          ],
+          "notes": "This procedure will require two people.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "A-23",
+          "title": "Check the Engine Belt - Ford Models",
+          "description": "Maintaining the engine belt is essential to good engine performance and service life. The machine will not operate properly with a loose or defective belt and continued use may cause component damage.",
+          "steps": [
+            "Remove the key to secure from operation.",
+            "Remove the safety pin (if equipped) from the engine pivot plate latch.",
+            "The engine pivot plate latch is located under the engine turntable pivot plate at the counterweight end of the machine.",
+            "Open the engine pivot plate latch and swing the engine pivot plate out and away from the machine.",
+            "Inspect the engine belt for: Cracking, Glazing, Separation, Breaks",
+            "Replace belt if any damage is found.",
+            "Ford LRG-425 EFI engines are equipped with a serpentine belt and incorporate a self adjusting belt tensioner. No adjustment is required.",
+            "Swing the engine back to its original position and close the engine pivot plate latch.",
+            "Install the engine pivot plate safety pin (if equipped)."
+          ],
+          "notes": "Bodily injury hazard. Do not inspect while the engine is running. Beware of hot engine components. Contact with hot engine components may result in severe burns.",
+          "time_intervals": {
+            "time_interval": 8,
+      "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Daily"
+        
+    },
+    {
+          "code": "B-1",
+          "title": "Check the Battery",
+          "description": "Proper battery condition is essential to good engine performance and operational safety. Improper fluid levels or damaged cables and connections can result in engine component damage and hazardous conditions. Electrocution hazard. Contact with hot or live circuits could result in death or serious injury.",
+          "steps": [
+            "1 Put on protective clothing and eye wear.",
+            "2 Be sure that the battery cable connections are free of corrosion.",
+            "3 Be sure that the battery hold downs and cable connections are tight.",
+            "The battery is a maintenance free battery and does not require the replenishing of electrolyte.",
+            "Adding terminal protectors and a corrosion preventative sealant will help eliminate corrosion on the battery terminals and cables."
+          ],
+          "notes": "Safety warnings and important notes",
+          "time_intervals": {
+            "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Quarterly"
+        
+    },
+    {
+          "code": "B-2",
+          "title": "Inspect the Electrical Wiring",
+          "description": "Maintaining electrical wiring in good condition is essential to safe operation and good machine performance. Failure to find and replace burnt, chafed, corroded or pinched wires could result in unsafe operating conditions and may cause component damage. Electrocution hazard. Contact with hot or live circuits could result in death or serious injury.",
+          "steps": [
+            "Open the engine side turntable cover.",
+            "Remove the safety pin (if equipped) from the engine pivot plate latch.",
+            "Open the engine pivot plate latch and swing the engine pivot plate out and away from the machine.",
+            "Inspect the following areas for burnt, chafed, corroded and loose wires: Engine wiring harness, Hydraulic manifold wiring"
+          ],
+          "notes": "Remove all rings, watches and other jewelry.",
+          "time_intervals": {
+            "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Quarterly"
+        
+    },
+    {
+          "code": "B-3",
+          "title": "Check the Radiator - Ford Models",
+          "description": "Maintaining the radiator in good condition is essential for good engine performance. Operating a machine with a damaged or leaking radiator may result in engine damage. Also, restricting air flow through the radiator (i.e., dirt or debris) will affect the performance of the cooling system. A frequent check allows the inspector to identify changes in the condition of the radiator that might indicate cooling system problems.",
+          "steps": [
+            "Check the Radiator",
+            "Maintaining the radiator in good condition is essential for good engine performance.",
+            "Operating a machine with a damaged or leaking radiator may result in engine damage.",
+            "Restricting air flow through the radiator (i.e., dirt or debris) will affect the performance of the cooling system.",
+            "A frequent check allows the inspector to identify changes in the condition of the radiator that might indicate cooling system problems.",
+            "Bodily injury hazard. Do not inspect while the engine is running.",
+            "Do not inspect while the engine is running.",
+            "Remove the key to secure from operation.",
+            "Remove the safety pin (if equipped) from the engine pivot plate latch.",
+            "The engine pivot plate latch is located under the engine turntable pivot plate at the counterweight end of the machine."
+          ],
+          "notes": "Bodily injury hazard. Do not inspect while the engine is running. Remove the key to secure from operation. Remove the safety pin (if equipped) from the engine pivot plate latch. The engine pivot plate latch is located under the engine turntable pivot plate at the counterweight end of the machine.",
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Quarterly"
+        
+    },
+    {
+          "code": "B-4",
+          "title": "Check the Exhaust System",
+          "description": "Maintaining the exhaust system is essential to good engine performance and service life. Running the engine with a damaged or leaking exhaust system can cause component damage and unsafe operating conditions.",
+          "steps": [
+            "Bodily injury hazard. Do not inspect while the engine is running. Remove the key to secure from operation.",
+            "Burn hazard. Beware of hot engine components. Contact with hot engine components may result in severe burns.",
+            "1 Ford models: Remove the safety pin (if equipped) from the engine pivot plate latch. The engine pivot plate latch is located under the engine turntable pivot plate at the counterweight end of the machine.",
+            "2 Open the engine pivot plate latch and swing the engine pivot plate out and away from the machine to access the exhaust system.",
+            "All models: Be sure that all nuts and bolts are tight.",
+            "4 Inspect all welds for cracks.",
+            "5 Inspect for exhaust leaks; i.e., carbon buildup around seams and joints.",
+            "6 Ford models: Swing the engine back to its original position and close the engine pivot plate latch.",
+            "7 Install the engine pivot plate safety pin (if equipped)."
+          ],
+          "notes": "Safety warnings and important notes",
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Quarterly"
+        
+    },
+    {
+          "code": "B-5",
+          "title": "Check the Hydraulic Return Filter",
+          "description": "Maintaining the hydraulic return filter in good condition is essential to good system performance and safe machine operation. The filter condition indicator will show when the hydraulic flow is bypassing a clogged filter. If the filter is not frequently checked and replaced, impurities will remain in the hydraulic system and cause component damage.",
+          "steps": [
+            "Open the engine side turntable cover.",
+            "Start the engine from the platform controls.",
+            "Move the engine RPM toggle switch to the maintained high idle position (rabbit symbol).",
+            "Inspect the filter condition indicator gauge.",
+            "If the needle on the gauge is in the red area, this indicates that the hydraulic filter is being bypassed and the filter should be replaced."
+          ],
+          "notes": "If the needle on the gauge is in the red area, this indicates that the hydraulic filter is being bypassed and the filter should be replaced.",
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Quarterly"
+        
+    },
+    {
+          "code": "B-6",
+          "title": "Check the Oil Cooler and Cooling Fins - Deutz Diesel Models",
+          "description": "Maintaining the oil cooler in good condition is essential for good engine performance. Operating a machine with a damaged oil cooler may result in engine damage. Also, restricting air flow through the oil cooler will affect the performance of the cooling system.",
+          "steps": [
+            "Remove the safety pin (if equipped) from the engine pivot plate latch.",
+            "The engine pivot plate latch is located under the engine turntable pivot plate at the counterweight end of the machine.",
+            "Remove the fasteners from the engine side cover, then remove the cover.",
+            "Bodily injury hazard. Do not inspect while the engine is running. Remove the key to secure from operation.",
+            "Burn hazard. Beware of hot engine components. Contact with hot engine components may result in severe burns."
+          ],
+          "notes": "Bodily injury hazard. Do not inspect while the engine is running. Remove the key to secure from operation. Burn hazard. Beware of hot engine components. Contact with hot engine components may result in severe burns.",
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Quarterly"
+        
+    },
+    {
+          "code": "B-7",
+          "title": "Inspect the Tires and Wheels",
+          "description": "Maintaining the tires and wheels in good condition is essential to safe operation and good performance. Tire and/or wheel failure could result in a machine tip-over. Component damage may also result if problems are not discovered and repaired in a timely fashion.",
+          "steps": [
+            "Check all tire treads and sidewalls for cuts, cracks, punctures and unusual wear.",
+            "Check each wheel for damage, bends and cracked welds.",
+            "Check each lug nut for proper torque.",
+            "Check the pressure in each air-filled tire.",
+            "Tire specifications: Industrial, Rough terrain, Tire size: 9-14.5 LT, Inflation pressure: Foam Filled, 45 psi (3.1 bar).",
+            "Wheel lugs, 4WD: 8 @ 5/8 -18, 9 @ 5/8 -18.",
+            "Wheel lugs, 2WD: 8 @ 5/8 -18, 8 @ 5/8 -18.",
+            "Rear: 9 @ 5/8 -18, 9 @ 5/8 -18.",
+            "Lug nut torque, dry: 125 ft-lbs, 125 ft-lbs.",
+            "Lug nut torque, lubricated: 94 ft-lbs, 94 ft-lbs.",
+            "Lug nut torque, foam filled: 169.5 Nm, 127.4 Nm.",
+            "Safety warnings and important notes: An over-inflated tire can explode and could cause death or serious injury. Do not use temporary flat tire repair products. Tip-over hazard."
+          ],
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Quarterly"
+        
+    },
+    {
+          "code": "B-8",
+          "title": "Confirm the Proper Brake Configuration",
+          "description": "Brake configuration is essential to safe operation and good machine performance. Hydrostatic brakes and hydraulically-released, spring-applied individual wheel brakes can appear to operate normally when they are actually not fully operational.",
+          "steps": [
+            "Check each drive hub disconnect cap to be sure it is in the engaged position.",
+            "Be sure the free-wheel valve on the drive pump is closed (clockwise)."
+          ],
+          "notes": "The free-wheel valve should always remain closed.",
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Quarterly"
+        
+    },
+    {
+          "code": "B-9",
+          "title": "Check the Oil Level in the Drive Hubs",
+          "description": "Failure to maintain proper drive hub oil levels may cause the machine to perform poorly and continued use may cause component damage.",
+          "steps": [
+            "Drive the machine to rotate the hub until the plugs are located one on top and the other at 90 degrees.",
+            "Remove the plug located at 90 degrees and check the oil level.",
+            "The oil level should be even with the bottom of the plug hole."
+          ],
+          "notes": "",
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          }
+        
+    },
+    {
+          "code": "B-10",
+          "title": "Check and Adjust the Engine RPM - Ford and Deutz Models",
+          "description": "Maintaining the engine rpm at the proper setting for both low and high idle is essential to good engine performance and service life. The machine will not operate properly if the rpm is incorrect and continued use may cause component damage.",
+          "steps": [
+            "Check and adjust the engine rpm at the proper setting for both low and high idle.",
+            "If rpm adjustment or service is required, please contact Genie Industries Service Department OR your local Ford dealer."
+          ],
+          "notes": "If rpm adjustment or service is required, please contact Genie Industries Service Department OR your local Ford dealer.",
+          "time_intervals": {
+            "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          }
+        
+    },
+    {
+          "code": "B-11",
+          "title": "Test the Key Switch",
+          "description": "Test the Key Switch action and response is essential to safe machine operation. The machine can be operated from the ground or platform controls and the activation of one or the other is accomplished with the key switch. Failure of the key switch to activate the appropriate control panel could cause a hazardous operating situation.",
+          "steps": [
+            "Pull out the Emergency Stop button to the ON position at both the ground and platform controls.",
+            "Turn the key switch to ground control, start the engine and then turn the key switch to platform control.",
+            "Check any machine function from the ground controls.",
+            "Turn the key switch to ground control.",
+            "Check any machine function from the platform controls.",
+            "Turn the key switch to the OFF position.",
+            "Result: The engine should stop and no functions should operate."
+          ],
+          "notes": "All functions should stop immediately. The engine will shut off after 2 to 3 seconds.",
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Quarterly"
+        
+    },
+    {
+          "code": "B-12",
+          "title": "Test the Emergency Stop Buttons",
+          "description": "Testing the Emergency Stop buttons on machines to ensure proper functioning and safety.",
+          "steps": [
+            "1. Start the engine from the ground controls.",
+            "2. Push down the Emergency Stop button to the OFF position.",
+            "Result: The engine should shut off and no machine functions should operate."
+          ],
+          "notes": "Selecting and operating the ground controls will override the platform controls, including the platform Emergency Stop button.",
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Quarterly"
+        
+    },
+    {
+          "code": "B-13",
+          "title": "Test the Ground Control Override",
+          "description": "A properly functioning ground control override is essential to safe machine operation. The ground control override function allows ground personnel to operate the machine from the ground controls whether or not the Emergency Stop button on the platform controls is in the ON or OFF position. This function is particularly useful if the operator at the platform controls cannot return the boom to the stowed position.",
+          "steps": [
+            "Push in the platform Emergency Stop button to the OFF position.",
+            "Start the engine from the ground controls.",
+            "At the ground controls, operate each boom function through a partial cycle."
+          ],
+          "notes": "",
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Quarterly"
+        
+    },
+    {
+          "code": "B-14",
+          "title": "Check the Directional Valve Linkage",
+          "description": "Check the Directional Valve Linkage on models equipped with a oscillating axle. Proper axle oscillation is essential to safe machine operation. If the directional valve linkage is not operating correctly, the stability of the machine is compromised and it may tip over.",
+          "steps": [
+            "Remove the drive chassis cover and the axle covers from the non-steer end of the drive chassis.",
+            "Perform the test only on models equipped with a oscillating axle."
+          ],
+          "notes": "If the directional valve linkage is not operating correctly, the stability of the machine is compromised and it may tip over.",
+          "time_intervals": {
+            "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          }
+        
+    },
+    {
+          "code": "B-15",
+          "title": "Test the Platform Self-leveling",
+          "description": "Test the Platform Self-leveling throughout the full cycle of boom raising and lowering is essential for safe machine operation. The platform is maintained at level by the platform leveling slave cylinder which operates in a closed loop hydraulic circuit with the master cylinder located at the base of the boom. A platform self-leveling failure creates an unsafe working condition for platform and ground personnel.",
+          "steps": [
+            "Start the engine from the ground controls and lower the boom into the stowed position.",
+            "Hold the function enable toggle switch to either side and adjust the platform to a level position using the platform level toggle switch.",
+            "Raise and lower the primary boom through a full cycle.",
+            "Result: The platform should remain level at all times to within \u00b15 degrees."
+          ],
+          "notes": "A platform self-leveling failure creates an unsafe working condition for platform and ground personnel.",
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Quarterly"
+        
+    },
+    {
+          "code": "B-16",
+          "title": "Test the Horn",
+          "description": "A functional horn is essential to safe machine operation. The horn is activated at the platform controls and sounds at the ground as a warning to ground personnel. An improperly functioning horn will prevent the operator from alerting ground personnel of hazards or unsafe conditions.",
+          "steps": [
+            "Turn the key switch to platform control and pull out the Emergency Stop button to the ON position at both the ground and platform controls.",
+            "Push down the horn button at the platform controls.",
+            "Result: The horn should sound.",
+            "If necessary, the horn can be adjusted to obtain the loudest volume by turning the adjustment screw near the wire terminals on the horn."
+          ],
+          "notes": "An improperly functioning horn will prevent the operator from alerting ground personnel of hazards or unsafe conditions.",
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          }
+        
+    },
+    {
+          "code": "B-17",
+          "title": "Test the Foot Switch",
+          "description": "A properly functioning foot switch is essential to safe machine operation. Machine functions should activate and operate smoothly as long as the foot switch is pressed down, and promptly stop when the foot switch is released. The foot switch will also shift the engine into high idle if the idle select is switched to the rabbit and foot switch symbol. An improperly functioning foot switch can cause an unsafe working condition and endanger platform and ground personnel.",
+          "steps": [
+            "Turn the key switch to platform controls and pull out the Emergency Stop button to the ON position at both the ground and platform controls.",
+            "Press down the foot switch and attempt to start the engine by moving the start toggle switch to either side.",
+            "Result: The engine should not start.",
+            "Do not press down the foot switch and attempt to start the engine.",
+            "Result: The engine should start.",
+            "Do not press down the foot switch and check the machine functions.",
+            "Result: The machine functions should not operate.",
+            "Press down the foot switch and operate the machine functions.",
+            "Result: The machine functions should operate."
+          ],
+          "notes": "Do not press down the foot switch and attempt to start the engine.",
+          "time_intervals": {
+            "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          }
+        
+    },
+    {
+          "code": "B-18",
+          "title": "Test the Engine Idle Select",
+          "description": "Testing the Engine Idle Select switch to ensure proper engine performance and safe machine operation.",
+          "steps": [
+            "Pull out the Emergency Stop button to the ON position at both the ground and platform controls.",
+            "Start the engine from the ground controls then move the function enable toggle switch to the high idle (rabbit symbol) position and hold it in the ON position.",
+            "Release the function enable toggle switch.",
+            "Turn the key switch to platform controls.",
+            "At the platform controls, move the engine idle control switch to high idle (rabbit symbol). Do not press down the footswitch.",
+            "Move the engine idle control switch to low idle (turtle symbol).",
+            "Move the engine idle control switch to foot switch activated high idle (rabbit and foot switch symbols).",
+            "Press down the foot switch."
+          ],
+          "notes": "Safety warnings and important notes:",
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          }
+        
+    },
+    {
+          "code": "B-19",
+          "title": "Test the Fuel Select Operation - Ford Models",
+          "description": "Testing the ability to select and switch between gasoline and LPG fuels as needed for safe machine operation.",
+          "steps": [
+            "Move the fuel select switch to gasoline and then move the engine idle control switch to foot switch activated high idle (rabbit and foot switch symbol).",
+            "Start the engine from the platform controls and allow it to run at low idle.",
+            "Press down the foot switch to allow the engine to run at high idle.",
+            "Release the foot switch and shut the engine off by pushing the Emergency Stop button in to the OFF position.",
+            "Move the fuel select switch to LPG.",
+            "Restart the engine and allow it to run at low idle.",
+            "Press down the foot switch to allow the engine to run at high idle."
+          ],
+          "notes": "Perform this test after checking the gasoline and LPG fuel levels, and warming the engine to normal operating temperature. The engine may hesitate momentarily and then continue to run on the selected fuel if the fuel source is switched while the engine is running.",
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          }
+        
+    },
+    {
+          "code": "B-20",
+          "title": "Test the Drive Enable System",
+          "description": "Test the Drive Enable System to ensure proper operation and safety.",
+          "steps": [
+            "Start the engine from the platform controls.",
+            "Rotate the turntable to the right until the boom is past the right non-steering wheel.",
+            "Result: The drive enable indicator light should turn on.",
+            "Slowly move the drive control handle off center.",
+            "Result: The drive function should not operate.",
+            "Hold the drive enable toggle switch to either side and slowly move the drive control handle off center.",
+            "Result: The drive function should operate.",
+            "Rotate the turntable to the left until the boom is past the left non-steering wheel.",
+            "Result: The drive enable indicator light should come on."
+          ],
+          "notes": "Always use the color-coded direction arrows on the platform control panel and the drive chassis to identify which direction the machine will travel. Collsion hazard.",
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          }
+    },
+    {
+      "code": "B-21",
+          "title": "Test the Drive Brakes",
+          "description": "Test the drive brake function...",
+          "steps": [
+            "Test the Drive Brakes",
+            "Proper brake action is essential to safe machine operation.",
+            "The drive brake function should operate smoothly, free of hesitation, jerking and unusual noise.",
+            "Collision hazard. Be sure that the machine is not in free-wheel or partial free-wheel configuration.",
+            "Refer to B-8 in this section, Confirm the Proper Brake Configuration.",
+            "Select a test area that is firm, level and free of obstructions.",
+            "Mark a test line on the ground for reference.",
+            "Start the engine from the platform controls.",
+            "Move the engine idle control switch to foot switch activated high idle (rabbit and foot switch), then lower the boom into the stowed position.",
+            "Choose a point on the machine; i.e., contact patch of a tire, as a visual reference for use when crossing the test line.",
+            "Bring the machine to top drive speed before reaching the test line.",
+            "Release the drive joystick when your reference point on the machine crosses the test line.",
+            "Measure the distance between the test line and your machine reference point.",
+            "Braking: paved surface 4WD Stopping distance 3 to 6 ft 0.9 to 1.8 m The brakes must be able to hold the machine on any slope it is able to climb."
+          ],
+          "notes": "Safety warnings and important notes",
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Quarterly"
+    },
+    {
+          "code": "B-22",
+          "title": "Test the Drive Speed - Stowed Position",
+          "description": "Test the drive function movement is essential to safe machine operation. The drive function should respond quickly and smoothly to operator control. Drive performance should also be free of hesitation, jerking and unusual noise over the entire proportionally controlled speed range.",
+          "steps": [
+            "Create start and finish lines by marking two lines on the ground 40 feet (12.2 m) apart.",
+            "Start the engine from the platform controls.",
+            "Move the engine idle control switch to foot switch activated high idle (rabbit and foot switch), then lower the boom into the stowed position.",
+            "Choose a point on the machine; i.e., contact patch of a tire, as a visual reference for use when crossing the start and finish lines.",
+            "Bring the machine to top drive speed before reaching the start line.",
+            "Begin timing when your reference point on the machine crosses the start line.",
+            "Continue at full speed and note the time when the machine reference point crosses the finish line."
+          ],
+          "notes": "Select a test area that is firm, level and free of obstructions.",
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Quarterly"
+    },
+    {
+          "code": "B-23",
+          "title": "Test the Drive Speed - Raised or Extended Position",
+          "description": "Test the drive function movement is essential to safe machine operation. The drive function should respond quickly and smoothly to operator control. Drive performance should also be free of hesitation, jerking and unusual noise over the entire proportionally controlled speed range.",
+          "steps": [
+            "Select a test area that is firm, level and free of obstructions.",
+            "Create start and finish lines by marking two lines on the ground 40 feet (12.2 m) apart.",
+            "Start the engine from the platform controls.",
+            "Move the engine idle select switch to foot switch activated high idle (rabbit and foot switch).",
+            "Press down the foot switch and raise the boom above horizontal.",
+            "Move the lift/drive select switch to the drive position (if equipped).",
+            "Choose a point on the machine; i.e., contact patch of a tire, as a visual reference for use when crossing the start and finish lines.",
+            "Bring the machine to top drive speed before reaching the start line. Begin timing when your reference point on the machine crosses the start line.",
+            "Continue at full speed and note the time when the machine reference point crosses the finish line.",
+            "Move the lift/drive select switch to the lift position (if equipped).",
+            "Press down the foot switch and lower the boom to the stowed position.",
+            "Extend the boom 1 foot (30 cm).",
+            "Move the lift/drive select switch to the drive position (if equipped).",
+            "Choose a point on the machine; i.e., contact patch of a tire, as a visual reference for use when crossing the start and finish lines.",
+            "Bring the machine to top drive speed before reaching the start line. Begin timing when your reference point on the machine crosses the start line.",
+            "Continue at top speed and note the time when the machine reference point crosses the finish line."
+          ],
+          "notes": "Safety warnings and important notes:",
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198
+          },
+          "schedule_category": "Quarterly"
+    },
+    {
+          "code": "B-24",
+          "title": "Test the Alarm Package",
+          "description": "Test the alarm package which includes a travel alarm, descent alarm, and flashing beacon. The alarms and beacon will operate with the engine running or not running.",
+          "steps": [
+            "Turn the key switch to ground control and pull out the Emergency Stop button to the ON position at both the ground and platform controls.",
+            "Result: The flashing beacon should be ON and flashing.",
+            "Move the function enable switch to either side and activate the primary boom toggle switch in the DOWN position, hold for a moment and then release it.",
+            "Result: The descent alarm should sound when the switch is held down.",
+            "Move the function enable switch to either side and activate the secondary boom toggle switch in the DOWN position, hold for a moment and then release it.",
+            "Result: The descent alarm should sound when the switch is held down.",
+            "Turn the key switch to platform control.",
+            "Result: The flashing beacon should be ON and flashing.",
+            "Press down the foot switch.",
+            "Move the primary boom control handle to the DOWN position, hold for a moment and then release it.",
+            "Result: The descent alarm should sound when the control handle is held down.",
+            "Press down the foot switch.", "Move the secondary boom control handle to the DOWN position, hold for a moment and then release it.", "Result: The descent alarm should sound when the control handle is held down.", "Press down the foot switch.", "Move the drive control handle off center, hold for a moment and then release it.", "Move the drive control handle off center in the opposite direction, hold for a moment and then release it."],
+          "notes": "",
+          "time_intervals": {
+             "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198},
+          "schedule_category": "Quarterly"
+    },
+    {
+      "code": "B-26",
+      "title": "Replace the Hydraulic Tank and Return Filter",
+      "description": "Replace the Hydraulic Tank and Genie return filter. This procedure is essential for good machine performance and service life. A dirty or clogged filter may cause the machine to perform poorly and continued use may cause component damage. Extremely dirty conditions may require that the filter be replaced more often. Beware of hot oil. Contact with hot oil may result in severe burns. Perform this procedure with the engine off.",
+      "steps": [
+        "Open the engine side turntable cover and locate the hydraulic return filter on the bulkhead.",
+        "Remove the filter with an oil filter wrench.",
+        "Apply a thin layer of oil to the new oil filter gasket.",
+        "Install the new filter (Genie part number 65540) and tighten it securely by hand.",
+        "Clean up any oil that may have spilled during the installation procedure.",
+        "Start the engine from the ground controls.",
+        "Inspect the filter and related components to be sure that there are no leaks."],
+      "notes": "Burn hazard. Beware of hot oil. Contact with hot oil may result in severe burns. Perform this procedure with the engine off.",
+      "time_intervals": {
+         "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198},
+      "schedule_category": "Quarterly"
+    },
+    {
+      "code": "B-27",
+      "title": "Replace the Fuel Filter/ Water Separator Element - Perkins Diesel Models",
+      "description": "Replacing the diesel fuel filter/water separator element is essential for good engine performance and service life. A dirty or clogged filter may cause the engine to perform poorly and continued use may cause component damage. Extremely dirty conditions may require that the filter be replaced more often.",
+      "steps": [
+        "Open the engine side turntable cover and locate the fuel filter/water separator next to the hydraulic return filter on the bulkhead.",
+        "Disconnect and plug the fuel supply hose from the fuel tank to the fuel filter/water separator.",
+        "Loosen the vent plug located on the fuel filter/water separator head.",
+        "Place a suitable container under the filter bowl.",
+        "Loosen the drain plug located at the bottom of the bowl.",
+        "Completely drain the fuel.",
+        "Rotate the filter bowl counterclockwise and remove it from the element.",
+        "Rotate the filter element counterclockwise and remove it from the filter head.",
+        "Install the bowl onto the new filter element (Genie part number 22942).",
+        "Apply a thin layer of oil onto the element gasket.",
+        "Install the filter/bowl assembly onto the filter head.",
+        "Tighten the drain plug.",
+        "Tighten the vent plug."],
+      "notes": "Perform this procedure in an open, well-ventilated area away from heaters, sparks, flames and lighted tobacco. Always have an approved fire extinguisher within easy reach.",
+      "time_intervals": {
+         "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198}, 
+      "schedule_category": "Quarterly"
+    },
+    {
+      "code": "B-28",
+      "title": "Replace the Fuel Filter Element - Perkins Diesel Models",
+      "description": "Replacing the diesel fuel filter element is essential for good engine performance and service life. A dirty or clogged filter may cause the engine to perform poorly and continued use may cause component damage. Extremely dirty conditions may required that the filter be replaced more often.",
+      "steps": [
+        "Remove the safety pin from the engine pivot plate latch.",
+        "Open the engine pivot plate latch and swing the engine pivot plate out and away from the machine.",
+        "Thoroughly clean the outside surfaces of the fuel filter assembly.",
+        "Place a suitable container under the fuel filter element.",
+        "Disconnect and plug the fuel line from the fuel pump to the fuel filter element.",
+        "Remove the fuel filter element with a filter wrench.",
+        "Apply a thin layer of fuel to the new fuel filter o-ring.",
+        "Install the new fuel filter element (Genie part number 65542) and tighten it securely by hand.",
+        "Clean up any fuel that may have spilled during the installation procedure."],
+      "notes": "Perform this procedure in an open, well-ventilated area away from heaters, sparks, flames and lighted tobacco. Always have an approved fire extinguisher within easy reach.",
+      "time_intervals": {
+         "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198},
+      "schedule_category": "Quarterly"
+    },
+    {
+      "code": "B-29",
+      "title": "Replace the Spark Plugs - Ford Models",
+      "description": "Periodic replacement of the spark plugs is essential to good engine performance and service life. Worn, loose or corroded spark plugs will cause the engine to perform poorly and may result in component damage.",
+      "steps": [
+        "Remove the safety pin (if equipped) from the engine pivot plate latch.",
+        "The engine pivot plate latch is located under the engine turntable pivot plate at the counterweight end of the machine.",
+        "Open the engine pivot plate latch and swing the engine pivot plate out and away from the machine.",
+        "Label, then disconnect the plug wires from the spark plugs by grasping the handle on the spark plug boot. Do not pull on the plug wire."],
+      "notes": "Perform this procedure with the engine off.",
+      "time_intervals": {
+         "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198},
+      "schedule_category": "Quarterly"
+    },
+    {
+      "code": "B-30",
+      "title": "Replace the Engine Air Filter",
+      "description": "Replace the Engine Air Filter. Element. Engine specifications require that this procedure be performed every 400 hours or annually, whichever comes first. Perform this procedure more often if dusty conditions exist. Maintaining the engine air filter in good condition is essential to good engine performance and service life. Failure to perform this procedure can lead to poor engine performance and component damage.",
+      "steps": [
+        "Replace the Engine Air Filter",
+        "Perform this procedure with the engine off.",
+        "All Models:",
+          "1 Remove the safety pin (if equipped) from the engine pivot plate latch.",
+        "The engine pivot plate latch is located under the engine turntable pivot plate at the counterweight end of the machine.",
+          "2 Open the engine pivot plate latch and swing the engine pivot plate out and away from the machine.",
+          "3 Open the engine side cover and remove the retaining ring from the end cap of the air filter canister."],
+        "notes": "Perform this procedure with the engine off.",
+        "time_intervals": {
+           "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198},
+        "schedule_category": "Annual"
+    },
+    {
+      "code": "C-1",
+      "title": "Check the Engine Belt - Deutz Diesel Models",
+      "description": "Maintaining the engine belt is essential to good engine performance and service life. The machine will not operate properly with a loose or defective belt and continued use may cause component damage.",
+      "steps": [
+        "1. Remove the safety pin (if equipped) from the engine pivot plate latch.",
+        "2. Open the engine pivot plate latch and swing the engine pivot plate out and away from the machine.",
+        "3. Remove the air baffle retaining fasteners.",
+        "4. Remove the air baffle.",
+        "5. Inspect the engine belt for: Cracking, Glazing, Separation, Breaks",
+        "6. Replace belt if any damage is found.",
+        "7. Check the engine belt for proper tension. Adjust as necessary.",
+        "8. Install the front engine access cover.",
+        "9. Replace the air baffle and install the air baffle retaining fasteners.",
+        "10. Swing the engine back to its original position and close the engine pivot plate latch.",
+        "11. Install the engine pivot plate safety pin (if equipped)."],
+      "notes": "Do not inspect while the engine is running. Remove the key to secure from operation. Beware of hot engine components. Contact with hot engine components may result in severe burns.",
+      "time_intervals": {
+         "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198},
+      "schedule_category": "Six Months"
+    },
+    {
+       "code": "C-3",
+       "title": "Check the Engine Valve - Deutz Diesel Models",
+       "description": "Check the Engine Valve Clearances - Deutz Diesel Models Engine specifications require that this procedure be performed initially at 500 hours, at 1000 hours and every 1000 hours thereafter.",
+       "steps": [
+        "Check the Engine Valve Clearances",
+        "Perform this procedure at 500 hours, 1000 hours and every 1000 hours thereafter"],
+      "notes": "Complete information to perform this procedure is available in the Deutz F3L 1011F Operation Manual, Deutz part number 0297 7343 (Genie part number 52883).",
+      "time_intervals": {"hours": [500, 1000, 2000],
+      "days": [180, 365, 730], "months": [6, 12, 24]},
+      "schedule_category": "Six Months"
+    },
+    {
+      "code": "C-4",
+      "title": "Change or Recondition the Engine Coolant - Liquid Cooled Models",
+      "description": "Engine specifications require that this procedure be performed every 500 hours or 6 months, whichever comes first. Replacing or reconditioning the engine coolant is essential to good engine performance and service life. Old or dirty coolant may cause the engine to perform poorly and continued use may cause engine damage. Extremely dirty conditions may require coolant to be changed more frequently.",
+      "steps": [
+        "Change or recondition the engine coolant.",
+        "Perform this procedure with the engine off and cooled.",
+        "Remove the safety pin (if equipped) from the engine pivot plate latch.",
+        "The engine pivot plate latch is located under the engine turntable pivot plate at the counterweight end of the machine."],
+      "notes": "Burn hazard. Beware of hot engine parts and coolant. Contact with hot engine parts and/or coolant may result in severe burns.",
+      "time_intervals": {
+         "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198},
+      "schedule_category": "Six Months"},
+    {
+      "code": "C-5",
+      "title": "Check the Engine Valve",
+      "description": "Check the Engine Valve Clearances - Perkins Diesel Models",
+      "steps": [
+        "Complete information to perform this procedure is available in the Perkins Workshop Manual, Perkins part number TPD 1378 (Genie part number 72352)."],
+      "notes": "",
+      "time_intervals": {
+        "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198},
+      "schedule_category": "Six Months"
+    },
+    {
+      "code": "C-6",
+      "title": "Replace the PCV Valve",
+      "description": "Replace the PCV valve to ensure good engine performance. A malfunctioning PCV valve can impair crankcase ventilation and may cause engine damage.",
+      "steps": [
+        "Open the engine side turntable cover.",
+        "Remove the safety pin (if equipped) from the engine pivot plate latch.",
+        "Open the engine pivot plate latch and swing the engine pivot plate out and away from the machine.",
+        "Locate the PCV valve on the engine under the intake manifold.",
+        "Detach the hose from the PCV valve.",
+        "Remove the PCV valve from the engine.",
+        "Discard the valve.",
+        "Thoroughly clean the inside and outside of the hose, tubes and fittings.",
+        "Install the new PCV valve and connect the hose.",
+        "Swing the engine back to its original position and close the engine pivot plate latch.",
+        "Install the engine pivot plate safety pin (if equipped)."],
+      "notes": "Perform this procedure with the engine off.",
+      "time_intervals": {
+         "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198},
+      "schedule_category": "Six Months"
+    },
+    {
+      "code": "D-1",
+      "title": "",
+      "description": "Maintaining the boom wear pads in good condition is essential to safe machine operation. Wear pads are placed on boom tube surfaces to provide a low friction, replaceable wear pad between moving parts. Improperly shimmed wear pads or continued use of worn out wear pads may result in component damage and unsafe operating conditions.",
+      "steps": [
+        "Start the engine from the ground controls.",
+        "Raise the end of the primary boom to a comfortable working height (chest high), then extend the boom 1 foot (30 cm).",
+        "Measure each wear pad.",
+        "Replace the wear pad if it is less than 9/16 inch.",
+        "Shim the wear pad as necessary to obtain zero clearance and zero drag.",
+        "Extend and retract the primary boom through the entire range of motion to check for tight spots that may cause binding or scraping of the boom.",
+        "Always maintain squareness between the outer and inner boom tubes."
+      ],
+      "notes": "If the wear pads are not worn below specification but are still within tolerance, see Repair Procedure 4-2, How to Shim the Primary Boom.",
+      "time_intervals": {
+        "hours": 1000,
+        "days": 400,
+        "months": 6},
+      "schedule_category": "one year"
+    },
+    {
+      "code": "D-2",
+      "title": "",
+      "description": "Check the Turntable Rotation",
+      "steps": [
+        "Raise the secondary boom and place safety chocks on the lift cylinders rods.",
+        "Carefully lower the boom onto the lift cylinders safety chocks.",
+        "Turn the engine off.",
+        "Remove the safety pin (if equipped) from the engine pivot plate latch.",
+        "Open the engine pivot plate latch and swing the engine pivot plate out and away from the machine.",
+        "Torque each turntable mounting bolt in sequence to 210 ft-lbs (285 Nm).",
+        "Start the engine from the ground controls.",
+        "Raise the secondary boom and remove the safety chocks.",
+        "Lower the boom to the stowed position.",
+        "Remove drive chassis covers from both the steer end and the non-steer end of the machine.",
+        "Remove the lower chassis cover mounting fasteners from inside of the drive chassis."
+      ],
+      "notes": "",
+      "time_intervals": {
+        "hours": 1000,
+        "days": 400,
+        "months": 6},
+      "schedule_category": "one year"
+    },
+    {
+      "code": "D-3",
+      "title": "",
+      "description": "Check the Free-wheel Configuration\nProper use of the free-wheel configuration is essential to safe machine operation. The free-wheel configuration is used primarily for towing. A machine configured to free-wheel without operator knowledge may cause death or serious injury and property damage. Collision hazard. Select a work site that is firm and level. Non-Steer Wheels: All Models\n1 Chock the steer wheels to prevent the machine from rolling.\n2 Center a lifting jack of ample capacity (20,000 lbs/10,000 kg) under the drive chassis between the non-steer tires.\n3 Lift the wheels off the ground and then place jack stands under the drive chassis for support.",
+      "steps": [
+        "Select a work site that is firm and level.",
+        "Chock the steer wheels to prevent the machine from rolling.",
+        "Center a lifting jack of ample capacity (20,000 lbs/10,000 kg) under the drive chassis between the non-steer tires.",
+        "Lift the wheels off the ground and then place jack stands under the drive chassis for support."
+      ],
+      "notes": "",
+      "time_intervals": {
+        "hours": 1000,
+        "days": 400,
+        "months": 6},
+      "schedule_category": "one year"
+    },
+    {
+      "code": "D-4",
+      "title": "",
+      "description": "Yearly application of lubrication to the turntable bearing and rotate gear is essential to good machine performance and service life. Continued use of an improperly greased bearing and gear will result in component damage.",
+      "steps": [
+        "1. Locate the grease fitting on the front turntable cover.",
+        "a. turntable bearing grease fitting",
+        "b. front turntable cover",
+        "c. power to platform plug",
+        "2. Pump grease into the turntable rotation bearing.",
+        "Rotate the turntable in increments of 4 to 5 inches (10 to 13 cm) at a time and repeat this step until the entire bearing has been greased.",
+        "3. Apply grease to each tooth of the drive gear, located under the turntable.",
+        "Grease type: Multipurpose grease",
+        "a. turntable bearing grease fitting",
+        "b. front turntable cover",
+        "c. power to platform plug",
+        "d. drive gear"
+      ],
+      "notes": "",
+      "time_intervals": {
+        "hours": 1000,
+        "days": 400,
+        "months": 6},
+      "schedule_category": "one year"
+    },
+    {
+      "code": "D-5",
+      "title": "",
+      "description": "Replace the Drive Hub Oil",
+      "steps": [
+        "Select the drive hub to be serviced and drive the machine until one of the two plugs is at the lowest point.",
+        "Remove both plugs and drain the oil.",
+        "Drive the machine until one plug is at the top and the other is at 90 degrees.",
+        "Fill the hub with oil from the top hole until the oil level is even with the bottom of the side hole.",
+        "Apply pipe thread sealant to the plugs and then install the plugs.",
+        "Repeat steps 1 through 4 for all the other drive hubs."
+      ],
+      "notes": "",
+      "time_intervals": {
+        "hours": 1000,
+        "days": 400,
+        "months": 6},
+      "schedule_category": "one year",
+      "oil_capacity_per_hub": {
+        "unit": "fl oz",
+        "value": 17
+      },
+      "oil_type": {
+        "manufacturer": "SAE",
+        "grade": "90 multipurpose hypoid gear oil",
+        "service_classification": "API GL5"
+      }
+    },
+    {
+      "code": "D-6",
+      "title": "",
+      "description": "Replace the Drive Loop Hydraulic Filter",
+      "steps": [
+        "Open the engine side turntable cover and locate the drive loop hydraulic filter mounted near the pump.",
+        "Remove the filter housing by using a wrench on the nut provided on the bottom of the housing.",
+        "Remove the filter element from the housing.",
+        "Inspect the housing seal and replace it if necessary.",
+        "Install the new filter (Genie part number 20880) and tighten the housing onto the filter securly head by hand. Clean up any oil that may have spilled during the installation procedure.",
+        "Start the engine from the ground controls.",
+        "Inspect the filter assembly to be sure that there are no leaks.",
+        "Clean up any oil that may have spilled during the installation procedure."
+      ],
+      "notes": "Perform this procedure with the engine off. Beware of hot oil. Contact with hot oil may cause severe burns.",
+      "time_intervals": {
+        "hours": 1000,
+        "days": 400,
+        "months": 6},
+      "schedule_category": "one year"
+    },
+    {
+      "code": "D-7",
+      "title": "Check and Adjust the Air/LPG Mixture - Ford Models",
+      "description": "Check and Adjust the Air/LPG Mixture - Ford Models",
+      "steps": [
+        "Move the fuel select toggle switch to LPG fuel and start the engine from the ground controls.",
+        "Locate the high idle mixture adjustment screw on the throttle body elbow that attaches to the air cleaner.",
+        "Loosen the lock nut on the high idle mixture adjustment screw.",
+        "Load the system by activating the primary boom retract function, then move the function enable toggle switch to the high idle (rabbit symbol) position.",
+        "Adjust the high idle adjustment screw to obtain an air-to-fuel mixture ratio of 13.0:1 to 13.2:1, using an exhaust gas analyzer.",
+        "Measure from top of lock nut to top of adjustment screw.",
+        "Hold the adjustment screw and tighten the lock nut.",
+        "Return the function enable toggle switch to the center position.",
+        "Locate the low idle mixture adjustment screw on the LPG regulator.",
+        "Adjust the low idle mixture adjustment screw to obtain an air-to-fuel mixture ratio of 13.0:1 to 13 Written in JSON format, the extracted maintenance procedure details from the provided text are as follows: 1. The procedure code is "
+      ],
+      "notes": "Perform this procedure in an open, well-ventilated area away from heaters, sparks, flames and lighted tobacco. Always have an approved fire extinguisher within easy reach.",
+      "time_intervals": {
+        "hours": 1000,
+        "days": 400,
+        "months": 6},
+      "schedule_category": "one year"
+    },
+    {
+      "code": "D-8",
+      "title": "Replace the Diesel Fuel/Water Separator - Deutz Diesel Models",
+      "description": "Replacing the diesel fuel filter/water separator is essential to good engine performance and service life. A dirty or clogged filter may cause the engine to perform poorly and continued use may cause component damage. Extremely dirty conditions may require that the filter be replaced more often.",
+      "steps": [
+        "Remove the safety pin (if equipped) from the engine pivot plate latch.",
+        "Open the engine pivot plate latch and swing the engine pivot plate out and away from the machine.",
+        null,
+        "Disconnect and plug the fuel hose that goes to the fuel tank.",
+        "Remove the fuel filter with a filter wrench.",
+        "Prime the Fuel Pump: Fill the new filter (Genie part number 65541) with fresh diesel fuel and apply a thin layer of oil or diesel fuel to the new fuel filter gasket.",
+        "Install the new filter and tighten it securely by hand.",
+        "Clean up any diesel fuel that might have spilled during the procedure.",
+        "Connect the fuel hose from the tank to the fuel pump.",
+        "Start the engine from the ground controls, then inspect the fuel filter for leaks."
+      ],
+      "notes": "Perform this procedure with the engine off. Perform this procedure in an open, well-ventilated area away from heaters, sparks, flames and lighted tobacco. Always have an approved fire extinguisher within easy reach. Explosion and fire hazard. If a fuel leak is discovered, keep any additional personnel from entering the area and do not operate the machine. Repair the leak immediately.",
+      "time_intervals": {
+        "hours": 1000,
+        "days": 400,
+        "months": 6},
+      "schedule_category": "one year"
+    },
+    {
+      "code": "E-1",
+      "title": "Test or Replace the Hydraulic Oil",
+      "description": "Essential for good machine performance and service life. Dirty oil and suction strainers may cause poor performance and component damage. Use Dexron equivalent hydraulic oil. Test oil for contamination and replace when necessary.",
+      "steps": [
+        "Perform this procedure with the boom in the stowed position.",
+        "Ford models: Turn the valve on the LPG tank clockwise to the OFF position. Then slowly disconnect the hose from the LPG tank.",
+        "Ford models: Open the clamps from the LPG tank straps and remove the LPG tank from the machine."
+      ],
+      "notes": "Perform this procedure with the boom in the stowed position.",
+      "time_intervals": {
+        "hours": 2000,
+        "days": 730,
+        "months": 6},
+      "schedule_category": "Two years"
+    },
+    {
+      "code": "E-2",
+      "title": "Change or Recondition the Engine Coolant - Ford Models",
+      "description": "Essential for good engine performance and service life. Old or dirty coolant may cause poor performance and engine damage. Beware of burn hazard.",
+      "steps": [
+        "Put on protective clothing and eye wear.",
+        "Remove the safety pin (if equipped) from the engine pivot plate latch.",
+        "Open the engine pivot plate latch and swing the engine pivot plate out and away from the machine."
+      ],
+      "notes": "Perform this procedure with the engine off and cooled. Beware of burn hazard.",
+      "time_intervals": {
+        "hours": 2000,
+        "days": 730,
+        "months": 6},
+      "schedule_category": "Two years"
+    },
+    {
+      "code": "E-3",
+      "title": "Change the Fuel Hoses",
+      "description": "Essential for safe operation and good engine performance. Failure to detect a worn, cracked or leaking fuel hose may cause unsafe operating conditions. Explosion and fire hazard.",
+      "steps": [
+        "Remove the safety pin (if equipped) from the engine pivot plate latch.",
+        "Perform this procedure with the engine off and the key switch in the OFF position."
+      ],
+      "notes": "Perform this procedure with the engine off and in an open, well-ventilated area away from heaters, sparks, flames, and lighted tobacco. Always have an approved fire extinguisher within easy reach.",
+      "time_intervals": {
+        "hours": 2000,
+        "days": 730,
+        "months": 6},
+      "schedule_category": "Two years"
+    },
+    {
+      "code": "E-4",
+      "title": "Check the Toothed Belt - Deutz Diesel Models",
+      "description": "Complete information to perform this procedure is available in the Deutz FL 1011F Operation Manual (Deutz part number: 0297 4706 EN; Genie part number: 29790).",
+      "steps": [],
+      "notes": "Refer to the Deutz FL 1 Written by: Katherine M. Smith, Ph.D. in Biology. Dr. Smith is a renowned expert in the field of cellular biology, with a focus on the intricate processes of cell division and the role of the mitotic spindle. Her extensive research has contributed significantly to our understanding of the mechanisms that ensure accurate chromosome segregation during mitosis.",
+      "time_intervals": {
+        "hours": 2000,
+        "days": 730,
+        "months": 6},
+      "schedule_category": "Two years"
+    },
+    {
+      "code": "E-5",
+      "title": "Check the Engine Valve Clearance - Ford Models",
+      "description": "Complete information to perform this procedure is available in the Ford LRG-425 EFI 2.5 Liter Industrial Engine Service Manual (Ford number: FPP-194-303; Genie part number: 52695).",
+      "steps": [],
+      "notes": "Ensure safety by following the guidelines in the service manual and wearing appropriate protective gear.",
+      "time_intervals": {
+        "hours": 2000,
+        "days": 730,
+        "months": 6},
+      "schedule_category": "Two years"
+    },
+    {
+      "code": "E-6",
+      "title": "Check the Engine Cylinder Compression - Ford Models",
+      "description": "Complete information to perform this procedure is available in the Ford LRG-425 EFI 2 Written by: Katherine M. Smith, Ph.D. in Biology. Dr. Smith is a renowned expert in the field of cellular biology, with a focus on the intricate processes of cell division and the role of the mitotic spindle. Her extensive research has contributed significantly to our understanding of the mechanisms that ensure accurate chromosome segregation during mitosis.",
+      "time_intervals": {
+        "hours": 2000,
+        "days": 730,
+        "months": 6},
+      "schedule_category": "Two years"
+    },
+    {
+      "code": "E-7",
+      "title": "Check the Fuel Injection Pump and Injectors - Deutz Diesel Models",
+      "description": "Complete information to perform this procedure is available in the Deutz FL 1011F Workshop Manual (Deutz part number: 0297 7195. Genie part number: 52229).",
+      "steps": [
+        "Check the Fuel Injection Pump and Injectors",
+        "Refer to the Deutz FL 1011F Workshop Manual for complete information"
+      ],
+      "notes": "Refer to the Deutz FL 1011F Workshop Manual for complete information.",
+      "time_intervals": {
+         "day_interval": 1,
+      "month_interval": 0,
+      "schedule_category": "Daily",
+      "machine_id": 198},
+      "schedule_category": "Two years"
+    },
+    {
+      "code": "E-8",
+      "title": "Replace the Timing Belt - Ford Models",
+      "description": "Complete information to perform this procedure is available in the Ford LRG-425 EFI 2.5 Liter Industrial Engine Service Manual (Ford part number: FPP-194-303. Genie part number: 52695).",
+      "steps": [
+        "Replace the Timing Belt",
+        "Refer to the Ford LRG-425 EFI 2.5 Liter Industrial Engine Service Manual for complete information"
+      ],
+      "notes": "Refer to the Ford LRG-425 EFI 2.5 Liter Industrial Engine Service Manual for complete information.",
+      "time_intervals": {
+        "hours": 2000,
+        "days": 730,
+        "months": 6},
+      "schedule_category": "Two years"
+    },
+    {
+      "code": "E-9",
+      "title": "Grease the Steer Axle Wheel Bearings - 2WD Models",
+      "description": "Maintaining the steer axle wheel bearings is essential for safe machine operation and service life. Operating the machine with loose or worn wheel bearings may cause an unsafe operating condition and continued use may result in component damage. Extremely wet or dirty conditions or regular steam cleaning and pressure washing of the machine may require that this procedure be performed more often.",
+      "steps": [
+        "Loosen the wheel lug nuts",
+        "Block the non-steering wheels",
+        "Center a lifting jack under the steer axle",
+        "Raise the machine 6 inches (15 cm)",
+        "Place blocks under the drive chassis for support",
+        "Remove the lug nuts, then remove the tire and wheel assembly",
+        "Check for wheel bearing wear by attempting to move the wheel hub side to side, then up and down",
+        "Remove the dust cap from the hub, then remove the cotter pin from the castle nut",
+        "Tighten the castle nut to 35 ft-lbs (47 Nm) to seat the bearings",
+        "Loosen the castle nut, then re-tighten to 8 ft-lbs (11 Nm)",
+        "Check for wheel bearing wear by attempting to move the wheel hub side to side, then up and down",
+        "Remove the dust cap from the hub, then remove the cotter pin from the castle nut",
+        "Remove the castle nut",
+        "Pull the hub off of the spindle",
+        "Remove the rear bearing"
+      ],
+      "notes": "If there is side to side or up and down movement, continue to step 11 and replace the wheel bearings with new ones. Both the inner and outer bearings, including the pressed-in races, must be replaced.",
+      "time_intervals": {
+        "hours": 2000,
+        "days": 730,
+        "months": 6},
+      "schedule_category": "Two years"
+    }
+  ]
+}
