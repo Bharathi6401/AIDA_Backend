@@ -50,6 +50,7 @@ from maintenance.mobile_app.inventory_app import *
 from maintenance.mobile_app.profile_image import *
 from maintenance.mobile_app.task_status import *
 from maintenance.mobile_app.task_summary import *
+from .maintenace_procedure import *
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
@@ -176,7 +177,8 @@ urlpatterns = [
     path('inventoryfilter',InventoryFilter.as_view(),name="inventoryfilter"),
     path('inventorymac_line',InventoryMachine_Line.as_view(),name="inventorymac_line"),
 
-    
+    path("machines-list", MachineListView.as_view(), name="machine-list"),
+    path("machines/procedures", MaintenanceProcedureView.as_view(), name="maintenance-procedures"),
 
     
 
