@@ -961,6 +961,9 @@ class PlanttypeView(APIView):
         type_id = data.get("id")  
         plant_type = data.get("plant_type")
         is_active=data.get("is_active")
+
+        username=request.META.get("HTTP_X_USERNAME","unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
       
         if not plant_type :
             return JsonResponse({"status": "error","message": "Missing required fields"}, status=400)
@@ -971,9 +974,10 @@ class PlanttypeView(APIView):
             with connection.cursor() as cursor:
                 if type_id:
                     
-                    cursor.execute("SELECT 1 FROM plant_type WHERE id = %s", [type_id])
-                    if cursor.fetchone():
-                        
+                    cursor.execute("SELECT plant_type FROM plant_type WHERE id = %s", [type_id])
+                    result=cursor.fetchone()
+                    if result:
+                        old_type=result[0]
                         cursor.execute("""
                             UPDATE plant_type
                             SET plant_type= %s,
@@ -981,6 +985,8 @@ class PlanttypeView(APIView):
                                 is_active=%s
                             WHERE id = %s
                         """, [plant_type,now,is_active,type_id])
+                        log_msg=f"{username} updated plant type from'{old_type}'to '{plant_type}'" 
+                        user_activity_log(user_id,log_msg)
 
                         return JsonResponse({"status": "success","message": "Plant type updated"}, status=200)
                     else:
@@ -1002,6 +1008,8 @@ class PlanttypeView(APIView):
                         RETURNING id
                     """, [plant_type, now, now,is_active])
                     new_id = cursor.fetchone()[0]
+                    log_msg = f"{username} created new plant type'{plant_type}'"
+                    user_activity_log(user_id, log_msg)
 
                     return JsonResponse({"status": "success","message": "Plant type inserted successfully",}, status=201)
 
