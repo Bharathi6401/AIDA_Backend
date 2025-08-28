@@ -324,3 +324,29 @@ class PlantType(APIView):
             rows = cursor.fetchall()
         data = [dict(zip(columns, row)) for row in rows]
         return JsonResponse(data, safe=False)
+
+
+class Shiftbyplant(APIView):
+    def post(self,request):
+        plant=request.data.get("plant")
+
+        if not plant:
+            return JsonResponse(
+                {"error": "plant IDs is required"}, status=400)
+        
+        with connection.cursor() as cursor:
+            cursor.execute("""SELECT 
+                           sm.id,
+                           sm.shift_name,
+                           sm.start_time, 
+                           sm.end_time, 
+                           sm.is_active,
+                           sm.plant,
+                           pm.plant_name
+                           FROM shift_mst sm
+                           INNER JOIN plant_mst pm ON sm.plant= pm.plant_id
+                           WHERE plant=%s""",[plant])
+            columns=[col[0] for col in cursor.description]
+            rows=cursor.fetchall()
+            data=[dict(zip(columns,row)) for row in rows]
+            return JsonResponse(data, safe=False)

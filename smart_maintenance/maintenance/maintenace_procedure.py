@@ -14,13 +14,30 @@ class MachineListView(APIView):
 
 
 class MaintenanceProcedureView(APIView):
-    """Get maintenance procedures by machine_id from POST body"""
 
     def post(self, request):
         machine_id = request.data.get("machine_id")
+        procedure_id = request.data.get("procedure_id")
+        is_active = request.data.get("is_active") 
 
         if not machine_id:
             return JsonResponse({"error": "machine_id is required"}, status=400)
+
+        if is_active is not None and procedure_id:
+            if str(is_active).lower() in ["true", "1"]:
+                is_active_value = True
+            elif str(is_active).lower() in ["false", "0"]:
+                is_active_value = False
+            else:
+                return JsonResponse({"error": "is_active must be true/false"}, status=400)
+
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    UPDATE maintenance_procedures
+                    SET is_active = %s
+                    WHERE machine_id = %s AND procedure_id = %s
+                """, [is_active_value, machine_id, procedure_id])
+
 
         with connection.cursor() as cursor:
             cursor.execute("""
@@ -31,7 +48,8 @@ class MaintenanceProcedureView(APIView):
                     mp.created_at,
                     mm.id as machine_id,
                     mm.model_id,
-                    mm.machine_name
+                    mm.machine_name,
+                    mp.is_active
                 FROM maintenance_procedures mp
                 JOIN model_master mm ON mp.machine_id = mm.id
                 WHERE mp.machine_id = %s
@@ -51,7 +69,8 @@ class MaintenanceProcedureView(APIView):
                     "id": row[4],
                     "model_id": row[5],
                     "machine_name": row[6]
-                }
+                },
+                "is_active": row[7],
             }
             for row in rows
         ]
