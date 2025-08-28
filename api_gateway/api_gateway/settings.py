@@ -108,9 +108,13 @@ MICROSERVICES = {
         "SMART_MAINTENANCE_URL", "http://smart_maintenance:8000"
     ),
     "UTILITY_SERVICE": os.getenv("UTILITY_SERVICE_URL", "http://ems:8000"),
+<<<<<<< Updated upstream
     # AI services (FastAPI)
     "AI_EXTRACTOR": os.getenv("AI_EXTRACTOR_URL", "http://ai-extractor:8007"),
     "AI_CHAT": os.getenv("AI_CHAT_URL", "http://ai-chat:8008"),
+=======
+    "AI_SERVICE":os.getenv("AI_SERVICE_URL", "http://ai:8000"),
+>>>>>>> Stashed changes
 }
 
 # logging configuration

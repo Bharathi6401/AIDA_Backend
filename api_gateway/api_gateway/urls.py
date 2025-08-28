@@ -6,6 +6,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 import os
 import io
+import json
 
 api = NinjaAPI()
 
@@ -18,6 +19,7 @@ SERVICE_MAPPING = {
     "users": os.getenv("USER_SERVICE_URL", "http://user-service:8000"),
     "maintenance": os.getenv("SMART_MAINTENANCE_URL", "http://smart_maintenance:8000"),
     "utility": os.getenv("UTILITY_SERVICE_URL", "http://utility:8000"),
+    "ai":os.getenv("AI_SERVICE_URL", "http://ai:8000"),
 }
 
 
@@ -68,12 +70,19 @@ def forward_request(service_name: str, path: str, request):
             headers["X-Username"] = user_info.get("username", "")
             headers["X-User-Roles"] = ",".join(user_info.get("roles", []))
             headers["X-Request-From-Gateway"] = "true"
+            headers["X-Usertype"] = str(user_info.get("usertype", ""))
+            headers["X-Line"] = json.dumps(user_info.get("line_ids", []))
+
+
+
+
+
 
         session = get_retry_session()
 
         method = request.method.upper()
         request_kwargs = {
-            "method": method,
+            "method": method, 
             "url": f"{service_url}/{path}",
             "headers": headers,
             "params": request.GET,

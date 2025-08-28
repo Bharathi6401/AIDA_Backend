@@ -55,10 +55,17 @@ class JWTAuthMiddleware:
             else:
                 payload = unverified
 
+            line_ids = payload.get("line_ids")
+            if not line_ids:  
+                single_line_id = payload.get("line_id")
+                line_ids = [single_line_id] if single_line_id else []    
+
             request.user_info = {
                 "user_id": payload.get("user_id") or payload.get("sub"),
                 "username": payload.get("username")
                 or payload.get("preferred_username"),
+                "usertype": payload.get("usertype"),
+                "line_ids":line_ids,
                 "roles": payload.get("roles", []),
                 "original_token": token,
                 "expires_at": datetime.utcfromtimestamp(exp).isoformat(),
