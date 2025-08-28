@@ -127,3 +127,41 @@ services:
       - "5432:5432"
     restart: always
     command: postgres -c ssl=off
+
+  ai-extractor:
+    build: ./ai
+    container_name: ai-extractor
+    command: python main.py
+    env_file:
+      - .env
+    environment:
+      - AI_HOST=0.0.0.0
+      - AI_PORT=8007
+      - MEDIA_ROOT=/home/uploads
+      - DB_HOST=postgres
+      - DB_PORT=5432
+    volumes:
+      - ./ai:/app
+      - ~/AIDA_Documents/uploads:/home/uploads
+    ports:
+      - "8007:8007"
+    depends_on:
+      - postgres
+    restart: always
+
+  ai-chat:
+    build: ./ai
+    container_name: ai-chat
+    command: python chat.py
+    env_file:
+      - .env
+    environment:
+      - CHAT_HOST=0.0.0.0
+      - CHAT_PORT=8008
+    volumes:
+      - ./ai:/app
+    ports:
+      - "8008:8008"
+    depends_on:
+      - ai-extractor
+    restart: always

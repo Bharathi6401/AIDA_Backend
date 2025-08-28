@@ -399,4 +399,6 @@ async def get_search_status():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="192.168.0.5", port=8001)
+    host = os.getenv("CHAT_HOST", "0.0.0.0")
+    port = int(os.getenv("CHAT_PORT", "8008"))
+    uvicorn.run(app, host=host, port=port)

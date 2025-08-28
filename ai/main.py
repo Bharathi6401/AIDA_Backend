@@ -26,7 +26,8 @@ from email.mime.multipart import MIMEMultipart
 # Set up logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-MEDIA_ROOT = r"C:\Users\SkyRich\AIDA_Documents\uploads"
+# Configuration via environment variables
+MEDIA_ROOT = os.getenv("MEDIA_ROOT", r"C:\Users\SkyRich\AIDA_Documents\uploads")
 
 app = FastAPI(title="PDF Extraction Service", version="1.0.0")
 
@@ -40,19 +41,20 @@ app.add_middleware(
 )
 
 DB_CONFIG = {
-    "dbname": "postgres",
-    "user": "dev_team",
-    "password": "Skyrich_tech_solutions!2025",
-    "host": "192.168.0.21",
-    "port": "5432"
+    "dbname": os.getenv("DB_NAME", "postgres"),
+    "user": os.getenv("DB_USER", "dev_team"),
+    "password": os.getenv("DB_PASSWORD", "Skyrich_tech_solutions!2025"),
+    # In Docker, prefer the postgres service DNS name
+    "host": os.getenv("DB_HOST", "postgres"),
+    "port": os.getenv("DB_PORT", "5432"),
 }
 
-EMAIL_HOST = "smtp.gmail.com"
-EMAIL_PORT = 587
-EMAIL_USE_TLS = True
-EMAIL_HOST_USER = "jayabharathi.vskyrich@gmail.com"
-EMAIL_HOST_PASSWORD = "verhrgkdywdpknep"
-DEFAULT_FROM_EMAIL = "jayabharathi.vskyrich@gmail.com"
+EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "true").lower() == "true"
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER)
 
 # Define PROMPT_TEMPLATE with stricter validation
 PROMPT_TEMPLATE = """Extract maintenance procedure details from this text and output valid JSON with time interval calculations:
@@ -457,17 +459,17 @@ class ProcedureExtractor:
 
 # Configuration for ProcedureExtractor
 CONFIG = {
-    "model_path": "models\Phi-3-mini-4k-instruct-q4.gguf",
-    "output_json": "extracted_procedures_final.json",
-    "chunk_size": 1500,
-    "n_threads": 8,
-    "n_gpu_layers": 0,
+    "model_path": os.getenv("LLM_MODEL_PATH", "models\\Phi-3-mini-4k-instruct-q4.gguf"),
+    "output_json": os.getenv("OUTPUT_JSON", "extracted_procedures_final.json"),
+    "chunk_size": int(os.getenv("CHUNK_SIZE", "1500")),
+    "n_threads": int(os.getenv("LLM_THREADS", "8")),
+    "n_gpu_layers": int(os.getenv("LLM_GPU_LAYERS", "0")),
     "max_procedures": None,
-    "chunk_overlap": 200,
-    "debug_mode": True,
-    "max_retries": 3,
-    "start_page": 36,
-    "end_page": 36
+    "chunk_overlap": int(os.getenv("CHUNK_OVERLAP", "200")),
+    "debug_mode": os.getenv("DEBUG_MODE", "true").lower() == "true",
+    "max_retries": int(os.getenv("MAX_RETRIES", "3")),
+    "start_page": int(os.getenv("START_PAGE", "36")),
+    "end_page": int(os.getenv("END_PAGE", "36")),
 }
 
 def insert_procedures_to_db(json_path: str):
@@ -712,11 +714,11 @@ async def get_file_manager_data():
     """
     try:
         conn = psycopg2.connect(
-            dbname=os.getenv("DB_NAME", "postgres"),
-            user=os.getenv("DB_USER", "dev_team"),
-            password=os.getenv("DB_PASSWORD", "Skyrich_tech_solutions!2025"),
-            host=os.getenv("DB_HOST", "192.168.0.21"),
-            port=os.getenv("DB_PORT", "5432")
+            dbname=os.getenv("DB_NAME", DB_CONFIG["dbname"]),
+            user=os.getenv("DB_USER", DB_CONFIG["user"]),
+            password=os.getenv("DB_PASSWORD", DB_CONFIG["password"]),
+            host=os.getenv("DB_HOST", DB_CONFIG["host"]),
+            port=os.getenv("DB_PORT", DB_CONFIG["port"]),
         )
         cur = conn.cursor()
         cur.execute("""
@@ -774,4 +776,8 @@ async def get_file_manager_data():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="192.168.0.21", port=8007)
+    uvicorn.run(
+        app,
+        host=os.getenv("AI_HOST", "0.0.0.0"),
+        port=int(os.getenv("AI_PORT", "8007")),
+    )
