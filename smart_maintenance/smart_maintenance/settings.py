@@ -6,6 +6,8 @@ import pytz
 from datetime import datetime
 import os
 
+from celery.schedules import crontab
+
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -138,6 +140,19 @@ CELERY_BROKER_URL = "redis://redis:6379/0"
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_TIMEZONE = "UTC"
+
+CELERY_TASK_DEFAULT_QUEUE = "smart_maintenance"
+
+CELERY_BEAT_SCHEDULE = {
+    # Runs every 10 minutes; adjust as needed
+    "trigger-ai-extraction": {
+        "task": "smart_maintenance.trigger_extraction",
+        "schedule": 120.0,
+        "options": {
+            "queue": "smart_maintenance",
+        },
+    },
+}
 
 
 

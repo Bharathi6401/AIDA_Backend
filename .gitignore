@@ -55,4 +55,8 @@ htmlcov/
 # PyCharm
 .idea/
 
-ai/models/Phi-3-mini-4k-instruct-q4.gguf
+# ============================
+# LLM Model Files
+# ============================
+ai/model/
+*.gguf

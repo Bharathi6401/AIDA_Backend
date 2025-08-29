@@ -1,0 +1,141 @@
+{
+    "procedures": [
+        {
+            "code": "A-14",
+            "title": "Test the Limit Switches",
+            "description": "Detecting limit switch malfunctions is essential to safe machine operation. The drive limit switches are used to restrict drive speed when the boom is raised or extended. An improperly functioning drive limit switch will allow the machine to operate at an unsafe drive speed.",
+            "steps": [
+                "Remove the hose and cable cover from the rear of the upper mid-pivot.",
+                "Locate the primary boom drive limit switch located on the inside of the upper mid-pivot.",
+                "Visually inspect primary boom drive limit switch for the following:",
+                    "Broken or missing roller or arm",
+                    "Missing fasteners",
+                    "Loose wiring"
+                ],
+                "Manually activate the primary boom drive limit switch. Result: The primary boom drive limit switch arm should move freely and spring return to center. A distinct click should be felt and heard."
+                				: "Locate the secondary boom drive limit switch located at the platform end of the lower secondary boom.",
+                "Visually inspect secondary boom drive limit switch for the following: Broken or missing roller or arm, Missing fasteners, Loose wiring"
+               				: "Manually activate the secondary boom drive limit switch. Result: The secondary boom drive limit switch arm should move freely and spring return to center. A distinct click should be felt and heard."
+            },
+            "notes"
+            ,
+            "time_interval"
+            ,
+            "day_interval"
+            ,
+            "month_interval"
+            ,
+            "schedule_category"
+       													,
+        {
+            "code": "A",
+            "title": "Test the Limit Switches",
+            "description": "Detecting limit switch malfunctions is essential to safe machine operation. The drive limit switches are used to restrict drive speed when the boom is raised or extended. An improperly functioning drive limit switch will allow the machine to operate at an unsafe drive speed.",
+            "steps": [
+                "Remove the hose and cable cover from the rear of the upper mid-pivot.",
+                "Locate the primary boom drive limit switch located on the inside of the upper mid-pivot.",
+                "Visually inspect primary boom drive limit switch for the following:",
+                    "Broken or missing roller or arm",
+                    "Missing fasteners",
+                    "Loose wiring"
+                ],
+                "Manually activate the primary boom drive limit switch. Result: The primary boom drive limit switch arm should move freely and spring return to center. A distinct click should be felt and heard."
+               				: "Locate the secondary boom drive limit switch located at the platform end of the lower secondary boom.",
+                "Visually inspect secondary boom drive limit switch for the following: Broken or missing roller or arm, Missing fasteners, Loose wiring"
+               				: "Manually activate the secondary boom drive limit switch. Result: The secondary boom drive limit switch arm should move freely and spring return to center. A distinct click should be felt and heard."
+            },
+            "notes"
+            ,
+            "time_interval"
+            ,
+            "day_interval"
+            ,
+            "month_interval"
+            ,
+            "schedule_category"
+       													,
+        {
+            "code": "A",
+            "title": "Test the Limit Switches",
+            "description": "Detecting limit switch malfunctions is essential to safe machine operation. The drive limit switches are used to restrict drive speed when the boom is raised or extended. An improperly functioning drive limit switch will allow the machine to operate at an unsafe drive speed.",
+            "steps": [
+                "Remove the hose and cable cover from the rear of the upper mid-pivot.",
+                "Locate the primary boom drive limit switch located on the inside of the upper mid-pivot.",
+                "Visually inspect primary boom drive limit switch for the following:",
+                    "Broken or missing roller or arm",
+                   
+{
+    "procedures": [
+        {
+            "code": "B-3",
+            "title": "Check the Radiator - Ford Models",
+            "description": "Maintaining the radiator in good condition is essential for good engine performance. Operating a machine with a damaged or leaking radiator may result in engine damage. Also, restricting air flow through the radiator (i.e., dirt or debris) will affect the performance of the cooling system. A frequent check allows the inspector to identify changes in the condition of the radiator that might indicate cooling system problems.",
+            "steps": [
+                "Check the Radiator - Ford Models",
+                "Do not inspect while the engine is running. Remove the key to secure from operation.",
+                "Burn hazard. Beware of hot engine parts and coolant. Contact with hot engine parts and/or coolant may result in severe burns.",
+                "Remove the safety pin (if equipped) from the engine pivot plate latch.",
+                "The engine pivot plate latch is located under the engine turntable pivot plate at the counterweight end of the machine.",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+{
+    "procedures": [
+        {
+            "code": "B-7",
+            "title": "Inspect the Tires and Wheels",
+            "description": "Maintaining the tires and wheels in good condition is essential to safe operation and good performance. Tire and/ Written by: Katie Kuehn, Ph.D. | Published: April 2021 | Last Updated: April 2021 | Topics: Health, Wellness, Nutrition, Exercise, Mental Health, Stress Management, Self-Care, Self-Improvement, Self-Love, Self-Esteem, Self-Worth, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self Written by: Katie Kuehn, Ph.D. | Published: April
