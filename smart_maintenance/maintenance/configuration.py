@@ -55,7 +55,9 @@ class Plant(APIView):
                               pm.gst_number,
                               pm.business_registration_number,
                               pm.plant_manager,
-                              um.username AS manager_name
+                              um.username AS manager_name,
+                              pm.start_time,
+                              pm.end_time
                            FROM 
                               plant_mst pm
                            INNER JOIN
@@ -102,7 +104,19 @@ class Line(APIView):
 class Shift(APIView):
     def get(self,request):
         with connection.cursor()as cursor:
-            cursor.execute("SELECT id,shift_name,is_active,start_time,end_time FROM public.shift_mst ORDER BY id ASC")
+            cursor.execute("""SELECT 
+                           sm.id,
+                           sm.shift_name,
+                           sm.start_time,
+                           sm.end_time,
+                           sm.is_active,
+                           sm.plant,
+                           pm.plant_name
+                        FROM shift_mst sm
+                        INNER JOIN plant_mst pm ON sm.plant = pm.plant_id 
+                        ORDER BY 
+                           sm.id ASC
+            """)
             columns=[col[0] for col in cursor.description]
             rows=cursor.fetchall()
         data=[dict(zip(columns,row)) for row in rows]

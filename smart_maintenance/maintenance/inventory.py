@@ -39,20 +39,9 @@ logging.basicConfig(level=logging.DEBUG)
 class InventoryAction(APIView):
     def get(self, request):
         try:
-            userid = request.META.get("HTTP_X_USER_ID")
-            if not userid:
+            usertype = request.META.get("HTTP_X_USERTYPE")
+            if not usertype:
                 return JsonResponse({"status": "error", "message": "Missing X-USER-ID header"}, status=401)
-
-            
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT usertype FROM users_mst WHERE id = %s", [userid])
-                row = cursor.fetchone()
-
-            if not row:
-                return JsonResponse({"status": "error", "message": "User not found"}, status=404)
-
-            usertype = row[0]
-
             
             with connection.cursor() as cursor:
                 if usertype == 1:  # Admin → all inventory
@@ -81,7 +70,7 @@ class InventoryAction(APIView):
                         SELECT line_id 
                         FROM users_lines
                         WHERE user_id = %s
-                    """, [userid])
+                    """, [usertype])
                     rows_user = cursor.fetchall()
 
                     line_ids = [r[0] for r in rows_user if r[0] is not None]

@@ -634,6 +634,7 @@ class ShiftMasterView(APIView):
         end_time = data.get("end_time")
         created_by = data.get("created_by")
         is_active=data.get("is_active",True)
+        plant=data.get("plant")
 
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
@@ -652,9 +653,9 @@ class ShiftMasterView(APIView):
                         old_shift=result[0]
                         cursor.execute("""
                             UPDATE shift_mst
-                            SET shift_name = %s, start_time = %s, end_time = %s,is_active=%s,updated_at = %s
+                            SET shift_name = %s, start_time = %s, end_time = %s,is_active=%s,updated_at = %s, plant= %s
                             WHERE id = %s
-                        """, [shift_name, start_time, end_time,is_active, updated_at, shift_id])
+                        """, [shift_name, start_time, end_time,is_active, updated_at, plant, shift_id])
                         log_msg = f"{username} updated shift from '{old_shift}' to '{shift_name}'"
                         user_activity_log(user_id, log_msg)
                         return JsonResponse({"status": "success", "message": "Shift updated"}, status=200)
@@ -664,18 +665,12 @@ class ShiftMasterView(APIView):
                 else:
                     created_at = timezone.now()
 
-                    cursor.execute("""
-                                   SELECT id FROM shift_mst WHERE LOWER(shift_name)=LOWER(%s)""",[shift_name])
-                    
-                    duplicate=cursor.fetchone()
-                    if duplicate:
-                        return JsonResponse({"status":"error","message":f"Shift '{shift_name}'already exists"},status=409)
 
                     cursor.execute("""
-                        INSERT INTO shift_mst (shift_name, start_time, end_time,is_active, created_by, created_at, updated_at)
-                        VALUES (%s, %s, %s, %s, %s, %s,%s)
+                        INSERT INTO shift_mst (shift_name, start_time, end_time,is_active, created_by, created_at, updated_at, plant)
+                        VALUES (%s, %s, %s, %s, %s, %s,%s, %s)
                         RETURNING id
-                    """, [shift_name, start_time, end_time,is_active, created_by, created_at, updated_at])
+                    """, [shift_name, start_time, end_time,is_active, created_by, created_at, updated_at, plant])
 
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new shift'{shift_name}'"
@@ -709,6 +704,8 @@ class PlantMasterView(APIView):
         gst_number=data.get("gst_number")
         business_registration_number=data.get("business_registration_number")
         plant_manager=data.get("plant_manager")
+        start_time=data.get("start_time")
+        end_time=data.get("end_time")
 
 
 
@@ -732,9 +729,9 @@ class PlantMasterView(APIView):
                         cursor.execute("""
                             UPDATE plant_mst
                             SET plant_name = %s, is_active = %s, updated_at = %s, state=%s, plant_type=%s, address=%s, pincode=%s, gst_number=%s, business_registration_number=%s,
-                                        plant_manager=%s
+                                plant_manager=%s, start_time=%s, end_time=%s
                             WHERE plant_id = %s
-                        """, [plant_name, is_active, updated_at, state, plant_type, address, pincode, gst_number, business_registration_number, plant_manager,plant_id])
+                        """, [plant_name, is_active, updated_at, state, plant_type, address, pincode, gst_number, business_registration_number, plant_manager,start_time,end_time,plant_id])
                         log_msg = f"{username} updated plant from '{old_plant}' to '{plant_name}'"
                         user_activity_log(user_id, log_msg)
                         return JsonResponse({"status": "success", "message": "Plant updated"}, status=200)
@@ -750,10 +747,10 @@ class PlantMasterView(APIView):
                         return JsonResponse({"status":"error","message":f"Plant '{plant_name}'already exists"},status=409)
                     
                     cursor.execute("""
-                        INSERT INTO plant_mst (plant_name, is_active, created_by, created_at, updated_at, state, plant_type, address, pincode, gst_number, business_registration_number, plant_manager)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        INSERT INTO plant_mst (plant_name, is_active, created_by, created_at, updated_at, state, plant_type, address, pincode, gst_number, business_registration_number, plant_manager, start_time, end_time)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         RETURNING plant_id
-                    """, [plant_name, is_active, created_by, created_at, updated_at, state, plant_type, address, pincode, gst_number, business_registration_number, plant_manager])
+                    """, [plant_name, is_active, created_by, created_at, updated_at, state, plant_type, address, pincode, gst_number, business_registration_number, plant_manager,start_time,end_time])
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new plant'{plant_name}'"
                     user_activity_log(user_id, log_msg)

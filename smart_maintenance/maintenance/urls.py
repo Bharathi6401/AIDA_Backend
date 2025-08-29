@@ -51,6 +51,7 @@ from maintenance.mobile_app.profile_image import *
 from maintenance.mobile_app.task_status import *
 from maintenance.mobile_app.task_summary import *
 from .maintenace_procedure import *
+from .line_management import *
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
@@ -179,6 +180,10 @@ urlpatterns = [
 
     path("machines-list", MachineListView.as_view(), name="machine-list"),
     path("machines/procedures", MaintenanceProcedureView.as_view(), name="maintenance-procedures"),
+    path("line_manage", Linemanageview.as_view(), name="line_manage"),
+    path("assign_line",AssignlineView.as_view(),name="assignline"),
+    path("shiftbyplant",Shiftbyplant.as_view(),name="Shiftbyplant")
+   
 
     
 
