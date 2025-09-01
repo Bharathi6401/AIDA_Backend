@@ -23,6 +23,12 @@ class JWTAuthMiddleware:
             "/api/maintenance/upsert-item/verifyotp",
             "/api/maintenance/upsert-item/updatepassword",
             "/api/utility/utility_dashboard/insert-iot-data",
+            # AI proxy endpoints (public, proxied to FastAPI services)
+            "/api/v1/chat/ask",
+            "/api/v1/file_manager",
+            # aliases without v1
+            "/api/chat/ask",
+            "/api/file_manager",
         ]
 
     def __call__(self, request):

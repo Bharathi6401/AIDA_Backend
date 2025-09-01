@@ -3,6 +3,8 @@ from django.core.mail import send_mail
 from django.conf import settings
 from django.db import connection
 import logging
+import requests
+import os
 
 logger = logging.getLogger(__name__)
 
@@ -164,4 +166,26 @@ def send_task_followup_email(task_id, username, manager_email):
 
     except Exception as e:
         print("Error in send_task_followup_email:", str(e))
+
+
+@shared_task(bind=True, name="smart_maintenance.trigger_extraction")
+def trigger_extraction(self):
+    """Call ONLY the FastAPI GET endpoint /api/v1/file_manager.
+
+    Uses internal DNS when in docker compose, or falls back to localhost in dev.
+    """
+    base_url = os.getenv("AI_EXTRACTOR_BASE_URL")
+    if not base_url:
+        # Prefer internal service name inside compose
+        base_url = os.getenv("AI_EXTRACTOR_INTERNAL_URL", "http://ai-extractor:8005")
+    file_manager_url = f"{base_url}/api/v1/file_manager"
+    try:
+        # Long-running endpoint: allow up to 5 hours read timeout (connect 5s, read 18000s)
+        resp = requests.get(file_manager_url, timeout=(5, 18000))
+        resp.raise_for_status()
+        logger.info(f"/api/v1/file_manager response: {resp.json().get('message', 'ok')}")
+        return True
+    except Exception as e:
+        logger.error(f"Failed to call /api/v1/file_manager: {e}")
+        raise
 

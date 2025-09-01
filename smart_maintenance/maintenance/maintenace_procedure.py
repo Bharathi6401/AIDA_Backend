@@ -1,6 +1,10 @@
 from django.http import JsonResponse
 from rest_framework.views import APIView
 from django.db import connection
+from datetime import timedelta
+from dateutil.relativedelta import relativedelta
+
+
 
 class MachineListView(APIView):
     """Get all machines for dropdown"""
@@ -45,13 +49,16 @@ class MaintenanceProcedureView(APIView):
                     mp.procedure_id,
                     mp.description,
                     mp.schedule_category,
-                    mp.created_at,
+                    mp.created_at AS procedure_created_at,
+                    tb.created_at AS task_created_at,
                     mm.id as machine_id,
                     mm.model_id,
                     mm.machine_name,
                     mp.is_active
                 FROM maintenance_procedures mp
                 JOIN model_master mm ON mp.machine_id = mm.id
+                LEFT JOIN task_board tb 
+                       ON mp.description = tb.description
                 WHERE mp.machine_id = %s
             """, [machine_id])
             rows = cursor.fetchall()
@@ -59,19 +66,49 @@ class MaintenanceProcedureView(APIView):
         if not rows:
             return JsonResponse({"message": "No data found"}, status=404)
 
-        procedures = [
-            {
-                "procedure_id": row[0],
-                "description": row[1],
-                "schedule_category": row[2],
-                "created_at": row[3],
+        procedures = []
+        for row in rows:
+            (
+                procedure_id,
+                description,
+                schedule_category,
+                procedure_created_at,
+                task_created_at,
+                machine_id,
+                model_id,
+                machine_name,
+                is_active,
+            ) = row
+
+            # ✅ Only use task_board.created_at if available
+            base_date = task_created_at
+            next_schedule_at = None
+
+            if base_date and schedule_category:
+                if schedule_category == "Daily":
+                    next_schedule_at = base_date + timedelta(days=1)
+                elif schedule_category == "Weekly":
+                    next_schedule_at = base_date + timedelta(weeks=1)
+                elif schedule_category == "Monthly":
+                    next_schedule_at = base_date + relativedelta(months=1)
+                elif schedule_category == "Quarterly":
+                    next_schedule_at = base_date + relativedelta(months=3)
+                elif schedule_category == "Yearly":
+                    next_schedule_at = base_date + relativedelta(years=1)
+
+            procedures.append({
+                "procedure_id": procedure_id,
+                "description": description,
+                "schedule_category": schedule_category,
+                # ✅ If no task match, show procedure_created_at but no schedule
+                "created_at": base_date if base_date else procedure_created_at,
+                "next_schedule_at": next_schedule_at if base_date else "Not Scheduled",
                 "machine": {
-                    "id": row[4],
-                    "model_id": row[5],
-                    "machine_name": row[6]
+                    "id": machine_id,
+                    "model_id": model_id,
+                    "machine_name": machine_name
                 },
-                "is_active": row[7],
-            }
-            for row in rows
-        ]
+                "is_active": is_active,
+            })
+
         return JsonResponse({"procedures": procedures}, safe=False)

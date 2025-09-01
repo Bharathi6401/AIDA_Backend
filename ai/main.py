@@ -9,6 +9,8 @@ import numpy as np
 import faiss
 from sentence_transformers import SentenceTransformer, CrossEncoder
 from typing import List, Dict, Optional
+import threading
+from datetime import datetime
 import hashlib
 import pickle
 import re
@@ -40,14 +42,27 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+
 DB_CONFIG = {
     "dbname": os.getenv("DB_NAME", "postgres"),
-    "user": os.getenv("DB_USER", "dev_team"),
-    "password": os.getenv("DB_PASSWORD", "Skyrich_tech_solutions!2025"),
-    # In Docker, prefer the postgres service DNS name
+    "user": os.getenv("DB_USER", "postgres"),
+    "password": os.getenv("DB_PASSWORD", "SkyrichGanapathy@13"),
     "host": os.getenv("DB_HOST", "postgres"),
     "port": os.getenv("DB_PORT", "5432"),
 }
+
+
+
+
+# --- Background extraction state ---
+_extraction_lock = threading.Lock()
+_extraction_thread: Optional[threading.Thread] = None
+_extraction_running: bool = False
+_extraction_last_started_at: Optional[str] = None
+_extraction_last_finished_at: Optional[str] = None
+_extraction_last_result: Dict = {}
+_extraction_last_error: Optional[str] = None
 
 EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
@@ -378,6 +393,7 @@ class ProcedureExtractor:
         
         return self._post_process_procedures(procedures)
 
+
     def extract_from_pdf(self, pdf_path: str) -> List[Dict]:
         """Main pipeline: Extract text from PDF and process procedures by page"""
         logger.info(f"Extracting text from: {pdf_path}")
@@ -459,7 +475,8 @@ class ProcedureExtractor:
 
 # Configuration for ProcedureExtractor
 CONFIG = {
-    "model_path": os.getenv("LLM_MODEL_PATH", "models\\Phi-3-mini-4k-instruct-q4.gguf"),
+    # Prefer POSIX-style default path inside container; folder is 'model' in this repo
+    "model_path": os.getenv("LLM_MODEL_PATH", "model/Phi-3-mini-4k-instruct-q4.gguf"),
     "output_json": os.getenv("OUTPUT_JSON", "extracted_procedures_final.json"),
     "chunk_size": int(os.getenv("CHUNK_SIZE", "1500")),
     "n_threads": int(os.getenv("LLM_THREADS", "8")),
@@ -469,7 +486,7 @@ CONFIG = {
     "debug_mode": os.getenv("DEBUG_MODE", "true").lower() == "true",
     "max_retries": int(os.getenv("MAX_RETRIES", "3")),
     "start_page": int(os.getenv("START_PAGE", "36")),
-    "end_page": int(os.getenv("END_PAGE", "36")),
+    "end_page": int(os.getenv("END_PAGE", "75")),
 }
 
 def insert_procedures_to_db(json_path: str):
@@ -479,11 +496,11 @@ def insert_procedures_to_db(json_path: str):
     procedures = data["procedures"]
 
     conn = psycopg2.connect(
-        dbname="postgres",
-        user="dev_team",
-        password="Skyrich_tech_solutions!2025",
-        host="192.168.0.21",
-        port="5432"
+        dbname=os.getenv("DB_NAME", DB_CONFIG["dbname"]),
+        user=os.getenv("DB_USER", DB_CONFIG["user"]),
+        password=os.getenv("DB_PASSWORD", DB_CONFIG["password"]),
+        host=os.getenv("DB_HOST", DB_CONFIG["host"]),
+        port=os.getenv("DB_PORT", DB_CONFIG["port"]),
     )
     cur = conn.cursor()
 
@@ -577,8 +594,8 @@ def send_extraction_email(contact_email: str, asset_id: int):
     except Exception as e:
         logger.error(f"Failed to send email to {contact_email} for asset_id {asset_id}: {e}")
     
-def update_file_manager_status(asset_id: int, status: int = 1):
-    """Update extraction status in file_manager table."""
+def update_file_manager_status(asset_id: int, status: int = 1, contact_email: Optional[str] = None):
+    """Update extraction status in file_manager table and optionally email notification."""
     try:
         conn = psycopg2.connect(**DB_CONFIG)
         cursor = conn.cursor()
@@ -590,12 +607,16 @@ def update_file_manager_status(asset_id: int, status: int = 1):
         cursor.close()
         conn.close()
         logger.info(f"Extraction status updated to {status} for asset_id {asset_id}")
-        contact_email = "rathnamajay3@gmail.com"
-        send_extraction_email(contact_email, asset_id)
+        # Send email only if it looks valid
+        if contact_email and isinstance(contact_email, str) and "@" in contact_email:
+            send_extraction_email(contact_email, asset_id)
+        else:
+            logger.info(f"No valid contact_email provided for asset_id {asset_id}; skipping email notification")
     except Exception as e:
         logger.error(f"Failed to update extraction status for asset_id {asset_id}: {e} or mail err")
 
-def process_pdf_with_asset(asset_id: int, file_path: str):
+
+def process_pdf_with_asset(asset_id: int, file_path: str, contact_email: Optional[str] = None):
     """Process a PDF file using asset_id and file_path, converting to JSON with asset_id as machine_id."""
     print("11111111111111111111111111111111111111111111111111111111")
     print("222222222222222222222222222222222222222222222222222")
@@ -679,7 +700,7 @@ def process_pdf_with_asset(asset_id: int, file_path: str):
             try:
                 insert_procedures_to_db(output_json)
                 logger.info(f"Inserted procedures from {output_json} into database")
-                update_file_manager_status(asset_id, 1)
+                update_file_manager_status(asset_id, 1, contact_email)
                 logger.info(f"Updated extraction status to 1")
             except Exception as db_err:
                 logger.error(f"Failed to insert procedures or filemanager into DB: {db_err}")
@@ -705,12 +726,14 @@ def process_pdf_with_asset(asset_id: int, file_path: str):
             "message": f"Error processing PDF: {str(e)}",
             "data": []
         }
+        
 
 @app.get("/api/v1/file_manager")
 async def get_file_manager_data():
     """
-    Fetch asset_id and file_path from DB (extraction_status = 0),
-    read PDF content, and process each PDF using process_pdf_with_asset.
+    Fetch asset_id, file_path, and user email (via joins)
+    for rows where extraction_status = 0.
+    Then read PDF content and process each PDF.
     """
     try:
         conn = psycopg2.connect(
@@ -722,16 +745,27 @@ async def get_file_manager_data():
         )
         cur = conn.cursor()
         cur.execute("""
-            SELECT asset_id, file_path
-            FROM public.file_manager
-            WHERE extraction_status = 0
+            SELECT 
+                fm.asset_id,
+                fm.file_path,
+                u.email AS contact_email
+            FROM file_manager fm
+            INNER JOIN model_master mm 
+                ON fm.asset_id = mm.id
+            INNER JOIN users_mst u
+                ON mm.created_by = u.id
+            WHERE fm.extraction_status = 0;
         """)
         rows = cur.fetchall()
         cur.close()
         conn.close()
 
         result = []
-        for asset_id, file_path in rows:
+        for asset_id, file_path, contact_email in rows:
+
+            print(f"Asset ID: {asset_id}, File Path: {file_path}, Contact Email: {contact_email}")
+            logger.info(f"Asset ID: {asset_id}, File Path: {file_path}, Contact Email: {contact_email}")
+
             # Get full path
             full_path = os.path.normpath(
                 file_path if os.path.isabs(file_path)
@@ -755,12 +789,12 @@ async def get_file_manager_data():
                 pdf_content = f"Error reading PDF: {str(e)}"
 
             # Process PDF using your function
-            processed_result = process_pdf_with_asset(asset_id, file_path)
+            processed_result = process_pdf_with_asset(asset_id, file_path, contact_email)
 
             result.append({
                 "asset_id": asset_id,
                 "file_path": file_path,
-                "contact_email": "rathnamajay3@gmail.com",
+                "contact_email": contact_email,
                 "processed_data": processed_result
             })
 
@@ -774,10 +808,159 @@ async def get_file_manager_data():
         logger.error(f"Error fetching data from file_manager table: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
 
+def _run_extraction_job():
+    global _extraction_running, _extraction_last_finished_at, _extraction_last_result, _extraction_last_error
+    try:
+        rows_result = []
+        conn = psycopg2.connect(
+            dbname=os.getenv("DB_NAME", DB_CONFIG["dbname"]),
+            user=os.getenv("DB_USER", DB_CONFIG["user"]),
+            password=os.getenv("DB_PASSWORD", DB_CONFIG["password"]),
+            host=os.getenv("DB_HOST", DB_CONFIG["host"]),
+            port=os.getenv("DB_PORT", DB_CONFIG["port"]),
+        )
+        cur = conn.cursor()
+        cur.execute(
+            """
+            SELECT 
+                fm.asset_id,
+                fm.file_path,
+                u.email AS contact_email
+            FROM file_manager fm
+            INNER JOIN model_master mm 
+                ON fm.asset_id = mm.id
+            INNER JOIN users_mst u
+                ON mm.created_by = u.id
+            WHERE fm.extraction_status = 0;
+            """
+        )
+        rows = cur.fetchall()
+        cur.close()
+        conn.close()
+
+        for asset_id, file_path, contact_email in rows:
+            logger.info(f"BG Extract: asset={asset_id} path={file_path} email={contact_email}")
+            processed_result = process_pdf_with_asset(asset_id, file_path, contact_email)
+            rows_result.append({
+                "asset_id": asset_id,
+                "file_path": file_path,
+                "contact_email": contact_email,
+                "processed_data": processed_result,
+            })
+
+        _extraction_last_result = {
+            "status": "success",
+            "message": f"Processed {len(rows_result)} rows",
+            "data": rows_result,
+        }
+        _extraction_last_error = None
+    except Exception as e:
+        logger.exception("Background extraction failed")
+        _extraction_last_result = {}
+        _extraction_last_error = str(e)
+    finally:
+        _extraction_running = False
+        _extraction_last_finished_at = datetime.utcnow().isoformat()
+
+
+@app.post("/api/v1/extraction/start")
+async def start_extraction_background():
+    global _extraction_running, _extraction_thread, _extraction_last_started_at
+    with _extraction_lock:
+        if _extraction_running:
+            return {"status": "already_running"}
+        _extraction_running = True
+        _extraction_last_started_at = datetime.utcnow().isoformat()
+        _extraction_thread = threading.Thread(target=_run_extraction_job, daemon=True)
+        _extraction_thread.start()
+    return {"status": "started", "started_at": _extraction_last_started_at}
+
+
+@app.get("/api/v1/extraction/status")
+async def extraction_status():
+    return {
+        "running": _extraction_running,
+        "last_started_at": _extraction_last_started_at,
+        "last_finished_at": _extraction_last_finished_at,
+        "last_error": _extraction_last_error,
+        "last_result_summary": _extraction_last_result.get("message") if _extraction_last_result else None,
+    }
+# @app.get("/api/v1/file_manager")
+# async def get_file_manager_data():
+#     """
+#     Fetch asset_id and file_path from DB (extraction_status = 0),
+#     read PDF content, and process each PDF using process_pdf_with_asset.
+#     """
+#     try:
+#         conn = psycopg2.connect(
+#             dbname=os.getenv("DB_NAME", DB_CONFIG["dbname"]),
+#             user=os.getenv("DB_USER", DB_CONFIG["user"]),
+#             password=os.getenv("DB_PASSWORD", DB_CONFIG["password"]),
+#             host=os.getenv("DB_HOST", DB_CONFIG["host"]),
+#             port=os.getenv("DB_PORT", DB_CONFIG["port"]),
+#         )
+#         cur = conn.cursor()
+#         cur.execute("""
+#             SELECT asset_id, file_path
+#             FROM public.file_manager
+#             WHERE extraction_status = 0
+#         """)
+#         rows = cur.fetchall()
+#         cur.close()
+#         conn.close()
+
+#         result = []
+#         for asset_id, file_path in rows:
+#             # Get full path
+#             full_path = os.path.normpath(
+#                 file_path if os.path.isabs(file_path)
+#                 else os.path.join(MEDIA_ROOT, file_path)
+#             )
+
+#             # Read PDF content
+#             pdf_content = ""
+#             try:
+#                 if os.path.exists(full_path):
+#                     logger.info(f"Reading PDF: {full_path}")
+#                     with fitz.open(full_path) as doc:
+#                         for page in doc:
+#                             pdf_content += page.get_text("text").strip() + "\n"
+#                     logger.info(f"PDF read success: {file_path}")
+#                 else:
+#                     logger.warning(f"PDF not found: {full_path}")
+#                     pdf_content = f"PDF not found at: {full_path}"
+#             except Exception as e:
+#                 logger.error(f"Error reading PDF {file_path}: {str(e)}")
+#                 pdf_content = f"Error reading PDF: {str(e)}"
+
+#             # Process PDF using your function
+#             processed_result = process_pdf_with_asset(asset_id, file_path)
+
+#             result.append({
+#                 "asset_id": asset_id,
+#                 "file_path": file_path,
+#                 "contact_email": "rathnamajay3@gmail.com",
+#                 "processed_data": processed_result
+#             })
+
+#         return {
+#             "status": "success",
+#             "message": f"Retrieved {len(result)} rows from file_manager table with extraction_status = 0",
+#             "data": result
+#         }
+
+#     except Exception as e:
+#         logger.error(f"Error fetching data from file_manager table: {str(e)}")
+#         raise HTTPException(status_code=500, detail=str(e))
+
+
+
+
+
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(
-        app,
-        host=os.getenv("AI_HOST", "0.0.0.0"),
-        port=int(os.getenv("AI_PORT", "8007")),
-    )
+    # Get host and port from environment variables
+    host = os.getenv("AI_HOST", "0.0.0.0")
+    port = int(os.getenv("AI_PORT", 8005))
+    
+    uvicorn.run(app, host=host, port=port)
