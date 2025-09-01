@@ -87,6 +87,30 @@ class genderDropDown(APIView):
         data = [dict(zip(columns, row)) for row in rows]
         return JsonResponse(data, safe=False)
 
+class AreaDropDown(APIView):
+    def get(self, request):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT 
+                    area_id,
+                    area_name,
+                    created_at,
+                    updated_at,
+                    is_active,
+                    created_by,
+                    plant,
+                    area_supervisor
+                FROM area_mst
+                WHERE is_active = true
+                ORDER BY area_name ASC
+                """
+            )
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+        
+        data = [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(data, safe=False)
 
 class stateDropDown(APIView):
     def get(self, request):

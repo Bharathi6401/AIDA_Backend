@@ -133,7 +133,31 @@ class Fault(APIView):
         data=[dict(zip(columns,row)) for row in rows]
         return JsonResponse(data,safe=False)
     
+class Area(APIView):
+    def get(self, request):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT 
+                    a.area_id,
+                    a.area_name,                 
+                    a.is_active,                   
+                    a.plant AS plant_id,
+                    p.plant_name,
+                    a.area_supervisor AS area_supervisor_id,
+                    u.username AS area_supervisor_name
+                FROM area_mst a
+                LEFT JOIN plant_mst p ON a.plant = p.plant_id
+                LEFT JOIN users_mst u ON a.area_supervisor = u.id
+                WHERE a.is_active = true
+                ORDER BY a.area_name ASC
+                """
+            )
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
 
+        data = [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(data, safe=False)
     
 
 
