@@ -342,7 +342,9 @@ class Shiftbyplant(APIView):
                            sm.end_time, 
                            sm.is_active,
                            sm.plant,
-                           pm.plant_name
+                           pm.plant_name,
+                           pm.start_time AS shift_start,
+                           pm.end_time AS shift_end
                            FROM shift_mst sm
                            INNER JOIN plant_mst pm ON sm.plant= pm.plant_id
                            WHERE plant=%s""",[plant])
