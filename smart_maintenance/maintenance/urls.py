@@ -73,6 +73,7 @@ urlpatterns = [
     path("line", lineDropDown.as_view(), name="line"),
     path("department", DepartmentGetView.as_view(), name="department"),
     path("gender", genderDropDown.as_view(), name="gender"),
+    path("area", AreaDropDown.as_view(), name="gender"),
     path("state", stateDropDown.as_view(), name="state"),
     path("technician", technicianDropDown.as_view(), name="technician"),
     path("reason", ReasonDropDown.as_view(), name="reason"),
@@ -112,6 +113,7 @@ urlpatterns = [
     path("plant_conf", Plant.as_view(), name="plant"),
     path("employment_conf", Employment.as_view(), name="employment"),
     path('fault',Fault.as_view(),name="fault"),
+    path('area_config',Area.as_view(),name="fault"),
 
     # URLs for master tables insert and update
     path("department/", DepartmentView.as_view(), name="department"),
