@@ -13,23 +13,6 @@ from django.conf import settings
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
 
-# def generate_employee_id(cursor):
-#     cursor.execute("""
-#         SELECT employee_id FROM users_mst
-#         WHERE employee_id ~ '^E[0-9]{4}$'
-#         ORDER BY employee_id DESC
-#         LIMIT 1
-#     """)
-#     row = cursor.fetchone()
-
-#     if row:
-#         last_id = row[0]  # Example: 'E0099'
-#         numeric_part = int(last_id[1:])
-#         new_numeric = numeric_part + 1
-#     else:
-#         new_numeric = 1
-
-#     return f"E{new_numeric:04d}"  # Always keeps it 4 digits: E0001, E0010, E0100 etc.
 
 
 def generate_employee_id(cursor):
@@ -236,47 +219,6 @@ def find_URL_by_user(user_id):
             return userData, baseURL, moduleList
         else:
             return None
-
-
-# def get_modules_with_urls(user_id,usertype):
-#     with connection.cursor() as cursor:
-#         cursor.execute(
-#             """
-#             SELECT json_agg(
-#                 json_build_object(
-#                     'module_id', m.id,
-#                     'module_name', m.module_name,
-#                     'is_active', m.is_active,
-#                     'children', COALESCE(u.children, '[]'::json)
-#                 )
-#             ) AS result
-#             FROM module_master m
-#             LEFT JOIN LATERAL (
-#                 SELECT json_agg(
-#                     json_build_object(
-#                         'id', b.id,
-#                         'base_url', b.base_url,
-#                         'url_name', b.url_name,
-#                         'is_active', b.is_active,
-#                         'read', ua.read,
-#                         'edit', ua.edit,
-#                         'join', b.header
-#                     )
-#                 ) AS children
-#                 FROM base_url_master b
-#                 JOIN user_url_access ua ON ua.url_id = b.id
-#                 WHERE b.module_id = m.id
-#                 AND ua.user_id = %s
-#                 AND ua.read = true
-#                 AND b.base_url != '/account-setting'
-#             ) u ON true
-#             WHERE m.is_active = true
-#               AND (%s = 1 OR m.module_name != 'Settings')
-#             """,
-#             [user_id, usertype],
-#         )
-#         row = cursor.fetchone()
-#     return row[0]
 
 
 def get_modules_with_urls(user_id, usertype):

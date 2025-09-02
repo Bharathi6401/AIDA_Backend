@@ -93,36 +93,26 @@ logging.basicConfig(level=logging.DEBUG)
 class CombinedReportView(APIView):
     def get(self, request):
         try:
-            
-            auth_header = request.META.get("HTTP_AUTHORIZATION", "")
-            if not auth_header.startswith("Bearer "):
-                return JsonResponse({"status": "error", "message": "Missing or invalid token"}, status=401)
-
-            token = auth_header.split(" ")[1]
-            try:
-                payload = jwt.decode(token, settings.SECRET_KEY, algorithms=["HS256"])
-            except jwt.ExpiredSignatureError:
-                return JsonResponse({"status": "error", "message": "Token expired"}, status=401)
-            except jwt.InvalidTokenError:
-                return JsonResponse({"status": "error", "message": "Invalid token"}, status=401)
-
-            user_id = payload.get("user_id")
-            usertype = payload.get("usertype")
-            line_ids = payload.get("line_id")  
+            usertype = request.META.get("HTTP_X_USERTYPE")
+            user_id = request.META.get("HTTP_X_USER_ID")
 
             if not user_id or usertype is None:
-                return JsonResponse({"status": "error", "message": "Invalid token payload"}, status=401)
+                return JsonResponse(
+                    {"status": "error", "message": "Missing X-USERTYPE or X-USER-ID header"},
+                    status=401,
+                )
 
-            
-            if isinstance(line_ids, int):
-                line_ids = [line_ids]
-            elif not isinstance(line_ids, list):
-                line_ids = []
+            usertype = int(usertype)
+            user_id = int(user_id)
 
-            logger.debug(f"DEBUG: line_ids = {line_ids}")
+            line_ids = []
+            if usertype != 4:
+                with connection.cursor() as cursor:
+                    cursor.execute("""SELECT line_id FROM users_lines WHERE user_id=%s""", [user_id])
+                    rows_user = cursor.fetchall()   
+                line_ids = [r[0] for r in rows_user if r[0] is not None]
 
-         
-            if usertype == 1: 
+            if usertype == 4: 
                 combined_report = get_all_reports()
             else:
                 combined_report = get_reports_for_lines(line_ids)
@@ -162,7 +152,9 @@ def get_all_reports():
             WHERE t.is_active = TRUE
             ORDER BY t.date DESC
         """)
-        return dict_fetchall(cursor)
+        rows = cursor.fetchall()
+        columns = [col[0] for col in cursor.description]
+    return [dict(zip(columns, row)) for row in rows]   
 
 
 def get_reports_for_lines(line_ids):
@@ -173,7 +165,6 @@ def get_reports_for_lines(line_ids):
 
     with connection.cursor() as cursor:
         if len(line_ids) == 1:
-            
             cursor.execute("""
                 SELECT  
                     t.asset_master_id AS machine_id,
@@ -199,7 +190,6 @@ def get_reports_for_lines(line_ids):
                 ORDER BY t.date DESC
             """, [line_ids[0]])
         else:
-            
             cursor.execute("""
                 SELECT  
                     t.asset_master_id AS machine_id,
@@ -225,9 +215,9 @@ def get_reports_for_lines(line_ids):
                 ORDER BY t.date DESC
             """, [line_ids])
 
-        return dict_fetchall(cursor)
+        rows = cursor.fetchall()
+        columns = [col[0] for col in cursor.description]
+    return [dict(zip(columns, row)) for row in rows]   
 
 
-def dict_fetchall(cursor):
-    columns = [col[0] for col in cursor.description]
-    return [dict(zip(columns, row)) for row in cursor.fetchall()]
+

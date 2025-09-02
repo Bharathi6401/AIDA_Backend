@@ -23,9 +23,11 @@ class AccountRetrieveView(APIView):
             "id", "username", "gender", "gender_name", "isactive",
             "usertype", "usertype_name", "designation", "designation_name",
             "state", "state_name", "address", "employment_type", "employment_type_name",
-            "email", "contact", "line", "line_name", "employee_id",
-            "plant", "plant_name", "department", "department_name"
+            "email", "contact", "lines", "line_names", "employee_id",
+            "plants", "plant_names", "areas", "area_names", "department", "department_name"
         ]
+
+
         return JsonResponse({"user": dict(zip(fields, row))}, status=200)
 
 
@@ -105,7 +107,7 @@ class AccountDetailView(APIView):
 
         required_fields = [
             "id", "username", "gender", "designation", "state", "address",
-            "employment_type", "email", "contact",  "department", "plants", "lines"
+            "employment_type", "email", "contact",  "areas", "plants", "lines"
         ]
         missing = [field for field in required_fields if field not in user_data]
         if missing:
@@ -119,7 +121,7 @@ class AccountDetailView(APIView):
         changed_fields = []
         for key in [
             "username", "gender", "designation", "state", "address",
-            "employment_type", "email", "contact",  "department"
+            "employment_type", "email", "contact",  "areas", "lines","plants"
         ]:
             old_val = str(old_data.get(key)) if old_data.get(key) is not None else "Null"
             new_val = str(user_data.get(key)) if user_data.get(key) is not None else "Null"
@@ -134,6 +136,7 @@ class AccountDetailView(APIView):
         # Update mapping tables
         update_user_plants(user_id, user_data["plants"])
         update_user_lines(user_id, user_data["lines"])
+        update_user_areas(user_id, user_data["areas"])
 
         if changed_fields:
             activity_message = "; ".join(changed_fields)
@@ -148,7 +151,7 @@ class AccountDetailView(APIView):
             "usertype", "usertype_name", "designation", "designation_name",
             "state", "state_name", "address", "employment_type", "employment_type_name",
             "email", "contact", "line", "line_name", "employee_id",
-            "plant", "plant_name", "department", "department_name"
+            "plant", "plant_name", "area","area_name", "department", "department_name"
         ]
         return JsonResponse({
             "message": "User updated successfully",

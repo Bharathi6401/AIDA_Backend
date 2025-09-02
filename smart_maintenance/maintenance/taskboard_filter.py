@@ -3,6 +3,8 @@ from django.http import JsonResponse
 from maintenance.utils.taskboard_filter_util import get_taskboard_filter_data
 import jwt
 from django.conf import settings
+from django.db import connection
+
 
 
 # class TaskBoardFilterView(APIView):
@@ -44,27 +46,11 @@ from django.conf import settings
 class TaskBoardFilterView(APIView):
     def post(self, request):
         try:
-          
-            auth_header = request.META.get("HTTP_AUTHORIZATION", "")
-            if not auth_header.startswith("Bearer "):
-                return JsonResponse({"status": "error", "message": "Missing or invalid token"}, status=401)
+            usertype=request.META.get("HTTP_X_USERTYPE")
+            user_id=request.META.get("HTTP_X_USER_ID")
 
-            token = auth_header.split(" ")[1]
-            try:
-                payload = jwt.decode(token, settings.SECRET_KEY, algorithms=["HS256"])
-            except jwt.ExpiredSignatureError:
-                return JsonResponse({"status": "error", "message": "Token expired"}, status=401)
-            except jwt.InvalidTokenError:
-                return JsonResponse({"status": "error", "message": "Invalid token"}, status=401)
-
-            usertype = payload.get("usertype")
-            token_line_ids = payload.get("line_id")  
-
-            if isinstance(token_line_ids, int):
-                token_line_ids = [token_line_ids]
-            elif not isinstance(token_line_ids, list):
-                token_line_ids = []
-
+            usertype = int(usertype)
+            user_id = int(user_id)
 
             data = request.data
 
@@ -82,9 +68,14 @@ class TaskBoardFilterView(APIView):
             machine_ids, machine_names = extract_ids_and_names("Machine")
 
  
-            if usertype != 1:
+            if usertype != 4:
                 if not line_ids and not line_names:  
-                    line_ids = token_line_ids  
+                    with connection.cursor()as cursor:
+                        cursor.execute("""
+                          SELECT line_id FROM users_lines WHERE user_id=%s""",[user_id]) 
+                        row_user=cursor.fetchall()
+                        line_ids=[r[0]for r in row_user if r[0]is not None]
+
 
             result = get_taskboard_filter_data(
                 status_ids,

@@ -70,7 +70,7 @@ class lineDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT line_id, line_name,plant FROM line_mst WHERE is_active = true ORDER BY line_name ASC"
+                "SELECT line_id, line_name FROM line_mst WHERE is_active = true ORDER BY line_name ASC"
             )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
@@ -95,10 +95,7 @@ class AreaDropDown(APIView):
                 SELECT 
                     area_id,
                     area_name,
-                    created_at,
-                    updated_at,
                     is_active,
-                    created_by,
                     plant,
                     area_supervisor
                 FROM area_mst
