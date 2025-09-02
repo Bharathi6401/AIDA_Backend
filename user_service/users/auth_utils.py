@@ -16,21 +16,19 @@ logging.basicConfig(level=logging.DEBUG)
 
 
 def generate_employee_id(cursor):
-    # Count total employee IDs already assigned
     cursor.execute(
-        """
-        SELECT COUNT(employee_id) 
-        FROM users_mst
-        WHERE employee_id IS NOT NULL
-    """
+        "SELECT MAX(employee_id) FROM users_mst WHERE employee_id IS NOT NULL"
     )
-    count = cursor.fetchone()[0] or 0
+    max_id = cursor.fetchone()[0]
 
-    # New number = count + 1
-    new_number = count + 1
+    if max_id:
+        # Extract numeric part after 'E' and increment
+        num = int(max_id[1:]) + 1
+    else:
+        num = 1
 
-    # Format as E0001, E0010, etc.
-    return f"E{new_number:04d}"
+    return f"E{num:04d}"
+
 
 
 def dictfetchone(cursor):
