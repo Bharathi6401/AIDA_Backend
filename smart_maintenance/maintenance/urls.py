@@ -131,6 +131,8 @@ urlpatterns = [
     path("change_password", ChangePasswordView.as_view(), name="change-password"),
     path('fault/',FaultView.as_view(),name="fault/"),
     path('planttype/',PlanttypeView.as_view(),name="planttype/"),
+    path('area/',AreaView.as_view(),name="area/"),
+
     path("upload_profile_image",UserProfileImageUploadView.as_view(),name="upload_profile",),
     path("get_profile_image", UserProfileImage.as_view(), name="get_profile"),
     path("get_account_detail", AccountRetrieveView.as_view(), name="get_account_detail"),
@@ -186,6 +188,7 @@ urlpatterns = [
     path("assign_line",AssignlineView.as_view(),name="assignline"),
     path("shiftbyplant",Shiftbyplant.as_view(),name="Shiftbyplant"),
     path("areabyplant",AreabyPlant.as_view(),name="AreabyPlant"),
+    path("get_machine_by_id", MachineDetailView.as_view(), name="machine-detail")
    
 
     

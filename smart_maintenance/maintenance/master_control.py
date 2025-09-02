@@ -1028,3 +1028,101 @@ class PlanttypeView(APIView):
 
 
 
+        
+class AreaView(APIView):
+    def post(self, request):
+        data = request.data
+        area_id = data.get("area_id")
+        area_name = data.get("area_name")
+        is_active = data.get("is_active")
+        plant_id = data.get("plant_id")
+        area_supervisor = data.get("area_supervisor")
+
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
+      
+        if not area_name or not plant_id:
+            return JsonResponse({"status": "error", "message": "Missing required fields (area_name and plant_id are required)"}, status=400)
+
+        now = timezone.now()
+
+        try:
+            with connection.cursor() as cursor:
+                if area_id:
+                  
+                    cursor.execute("SELECT area_name, plant FROM area_mst WHERE area_id = %s", [area_id])
+                    result = cursor.fetchone()
+                    if result:
+                        old_name, old_plant_id = result[0], result[1]
+                        
+                        cursor.execute("""
+                            UPDATE area_mst
+                            SET area_name = %s,
+                                plant = %s,
+                                area_supervisor = %s,
+                                updated_at = %s,
+                                is_active = %s
+                            WHERE area_id = %s
+                        """, [area_name, plant_id, area_supervisor, now, is_active, area_id])
+                        
+                        log_msg = f"{username} updated area from '{old_name}' (plant {old_plant_id}) to '{area_name}' (plant {plant_id})"
+                        if area_supervisor:
+                            log_msg += f" with supervisor {area_supervisor}"
+                        user_activity_log(user_id, log_msg)
+
+                        return JsonResponse({"status": "success", "message": "Area updated"}, status=200)
+                    else:
+                        return JsonResponse({"status": "error", "message": "Area ID not found"}, status=404)
+                else:
+
+                    cursor.execute("""
+                        SELECT area_name FROM area_mst 
+                        WHERE LOWER(area_name) = LOWER(%s) AND plant = %s
+                    """, [area_name, plant_id])
+                    duplicate = cursor.fetchone()
+
+                    if duplicate:
+                        return JsonResponse({
+                            "status": "error", 
+                            "message": f"Area '{area_name}' already exists for plant ID {plant_id}"
+                        }, status=409)
+
+                    cursor.execute("SELECT plant_id FROM plant_mst WHERE plant_id = %s", [plant_id])
+                    plant_exists = cursor.fetchone()
+                    if not plant_exists:
+                        return JsonResponse({
+                            "status": "error", 
+                            "message": f"Plant ID {plant_id} does not exist"
+                        }, status=404)
+
+                    cursor.execute("""
+                        INSERT INTO area_mst (area_name, plant, area_supervisor, created_at, updated_at, is_active)
+                        VALUES (%s, %s, %s, %s, %s, %s)
+                        RETURNING area_id
+                    """, [area_name, plant_id, area_supervisor, now, now, is_active])
+                    
+                    new_id = cursor.fetchone()[0]
+                    log_msg = f"{username} created new area '{area_name}' for plant ID {plant_id}"
+                    if area_supervisor:
+                        log_msg += f" with supervisor {area_supervisor}"
+                    user_activity_log(user_id, log_msg)
+
+                    return JsonResponse({
+                        "status": "success",
+                        "message": "Area created successfully",
+                        "area_id": new_id
+                    }, status=201)
+
+        except DatabaseError as e:
+            return JsonResponse({
+                "status": "error",
+                "message": "Database error", 
+                "details": str(e)
+            }, status=500)
+
+        except Exception as e:
+            return JsonResponse({
+                "status": "error",
+                "message": "Unexpected error",
+                "details": str(e)
+            }, status=500)
