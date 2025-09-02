@@ -11,7 +11,7 @@ logging.basicConfig(level=logging.DEBUG)
 class userTypeDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("SELECT id, user_type FROM user_type")
+            cursor.execute("SELECT id, user_type FROM user_type WHERE id<>1")
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
         data = [dict(zip(columns, row)) for row in rows]
@@ -102,7 +102,6 @@ class AreaDropDown(APIView):
                     plant,
                     area_supervisor
                 FROM area_mst
-                WHERE is_active = true
                 ORDER BY area_name ASC
                 """
             )
@@ -226,12 +225,12 @@ class CommonMasterView(APIView):
         return JsonResponse(data, safe=False)
 
 
-class lineByPlant(APIView):
+class lineByArea(APIView):
     def post(self, request):
         data = json.loads(request.body)
-        plant = data.get("plant")
+        area = data.get("area")
 
-        if not plant:
+        if not area:
             return JsonResponse(
                 {"error": "A list of plant IDs is required"}, status=400
             )
@@ -241,10 +240,10 @@ class lineByPlant(APIView):
                 """ 
                 SELECT line_id, line_name
                 FROM line_mst
-                WHERE plant = %s
+                WHERE area_id = %s
                   AND is_active = true
                 """,
-                [plant],
+                [area],
             )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
@@ -253,18 +252,18 @@ class lineByPlant(APIView):
 
     def put(self, request):
         data = json.loads(request.body)
-        plant = data.get("plant", [])
+        area = data.get("area", [])
         #  line = data.get("line", [])
 
-        if not isinstance(plant, list) or len(plant) == 0:
+        if not isinstance(area, list) or len(area) == 0:
             return JsonResponse([], safe=False)
 
         query = "SELECT line_id, line_name FROM line_mst WHERE is_active = true"
         params = []
 
-        if plant:
-            query += f" AND plant IN ({','.join(['%s'] * len(plant))})"
-            params.extend(plant)
+        if area:
+            query += f" AND area_id IN ({','.join(['%s'] * len(area))})"
+            params.extend(area)
 
         # if line:
         #     query += f" AND line_id IN ({','.join(['%s'] * len(line))})"
@@ -376,3 +375,39 @@ class Shiftbyplant(APIView):
             rows=cursor.fetchall()
             data=[dict(zip(columns,row)) for row in rows]
             return JsonResponse(data, safe=False)
+        
+class AreabyPlant(APIView):
+    def post(self,request):
+        plant=request.data.get("plant")
+
+        if not plant:
+            return JsonResponse({"error":"Plant IDs are required"})
+        if isinstance(plant, str):
+            try:
+                plant = json.loads(plant)  # handle stringified JSON like "[1,2,3]"
+            except json.JSONDecodeError:
+                plant = [int(plant)] if plant.isdigit() else [plant]
+        elif isinstance(plant, int):
+            plant = [plant]
+        elif not isinstance(plant, list):
+            return JsonResponse({"error": "Plants must be int or list of ints"}, status=400)
+        
+        with connection.cursor()as cursor:
+            cursor.execute("""SELECT
+                           am.area_id,
+                           am.area_name,
+                           am.plant,
+                           pm.plant_name,
+                           am.is_active,
+                           am.area_supervisor,
+                           pm.state,
+                           sm.state_name
+                           FROM area_mst am
+                           INNER JOIN plant_mst pm ON am.plant= pm.plant_id
+                           INNER JOIN state_mst sm ON pm.state=sm.state_id
+                           WHERE plant=ANY(%s)""",[plant])
+            columns=[col[0] for col in cursor.description]
+            rows=cursor.fetchall()
+            data=[dict(zip(columns,row))for row in rows]
+            return JsonResponse(data, safe=False)
+        

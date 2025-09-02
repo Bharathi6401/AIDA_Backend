@@ -70,8 +70,6 @@ def fetch_all_users():
                 u.email, 
                 u.contact, 
                 u.employee_id,
-                dm.department_id AS department,
-                dm.department_name,
                 bg.blood_group_name AS blood_group,
                 bg.id AS blood_group_id,
                 dob,
@@ -80,7 +78,11 @@ def fetch_all_users():
                 COALESCE(STRING_AGG(DISTINCT up.plant_name, ','), '') AS plant_name,
                 COALESCE(STRING_AGG(DISTINCT up.plant_id::text, ','), '') AS plant_ids,
                 COALESCE(STRING_AGG(DISTINCT li.line_name, ','), '') AS line_name,
-                COALESCE(STRING_AGG(DISTINCT li.line_id::text, ','), '') AS line_ids
+                COALESCE(STRING_AGG(DISTINCT li.line_id::text, ','), '') AS line_ids,
+                COALESCE(STRING_AGG(DISTINCT am.area_name, ','), '') AS area_name,
+                COALESCE(STRING_AGG(DISTINCT am.area_id::text, ','), '') AS area_ids,
+                COALESCE(STRING_AGG(DISTINCT dm.department_name, ','), '') AS department_name,
+                COALESCE(STRING_AGG(DISTINCT dm.department_id::text, ','), '') AS department_ids
 
             FROM 
                 users_mst u
@@ -88,19 +90,24 @@ def fetch_all_users():
             LEFT JOIN designation_mst ud ON u.designation = ud.designation_id
             LEFT JOIN state_mst us ON u.state = us.state_id
             LEFT JOIN employment_mst ue ON u.employment_type = ue.employment_id
-            LEFT JOIN department_mst dm ON u.department = dm.department_id
             LEFT JOIN blood_group bg ON u.blood_group = bg.id
+                       
+            LEFT JOIN user_department udm ON u.id =udm.user_id
+            LEFT JOIN department_mst dm ON udm.dept_id=dm.department_id
+
 
             LEFT JOIN users_plants up_map ON u.id = up_map.user_id
             LEFT JOIN plant_mst up ON up_map.plant_id = up.plant_id
 
             LEFT JOIN users_lines ul_map ON u.id = ul_map.user_id
             LEFT JOIN line_mst li ON ul_map.line_id = li.line_id
+            
+            LEFT JOIN user_area ua ON u.id=ua.user_id
+            LEFT JOIN area_mst am ON ua.area_id=am.area_id
 
             GROUP BY 
                 u.id, ut.user_type, ut.id, ud.designation_name, ud.designation_id,
-                us.state_name, ue.employment_type, dm.department_id, dm.department_name,
-                bg.blood_group_name, bg.id
+                us.state_name, ue.employment_type,bg.blood_group_name, bg.id
 
             ORDER BY u.updated_at DESC
         """)
@@ -112,6 +119,10 @@ def fetch_all_users():
             user["plant_ids"] = [int(x) for x in user["plant_ids"].split(",")] if user["plant_ids"] else []
             user["line_name"] = user["line_name"].split(",") if user["line_name"] else []
             user["line_ids"] = [int(x) for x in user["line_ids"].split(",")] if user["line_ids"] else []
+            user["area_name"] = user["area_name"].split(",") if user["area_name"] else []
+            user["area_ids"] = [int(x) for x in user["area_ids"].split(",")] if user["area_ids"] else []
+            user["department_name"] = user["department_name"].split(",") if user["department_name"] else []
+            user["department_ids"] = [int(x) for x in user["department_ids"].split(",")] if user["department_ids"] else []
 
         return result
 
@@ -429,20 +440,22 @@ import json
 
 
 def upsert_user(data, user_id=None, current_user=None, files=None, save_file=None):
-    plain_password = "User@123"  # plain text for email       
+    plain_password = "User@123"        
     password = hash_password(plain_password)
     plant_ids = data.get("plant", [])
-    line_ids = data.get("line", [])
+    area_ids=data.get("area",[])
+    department_ids = data.get("department", [])
+
 
     try:
         plant_ids = json.loads(data.get("plant", "[]")) if isinstance(data.get("plant"), str) else data.get("plant", [])
-        line_ids = json.loads(data.get("line", "[]")) if isinstance(data.get("line"), str) else data.get("line", [])
+        area_ids=json.loads(data.get("area", "[]")) if isinstance(data.get("area"), str) else data.get("area", [])
+        department_ids=json.loads(data.get("department", "[]")) if isinstance(data.get("department"), str) else data.get("department", [])
+
     except json.JSONDecodeError:
-        return {"error": "Invalid plant or line format. Must be list or valid JSON string like '[1,2]'."}, 400
+        return {"error": "Invalid plant or area format. Must be list or valid JSON string like '[1,2]'."}, 400
 
-    if not isinstance(plant_ids, list) or not isinstance(line_ids, list):
-        return {"error": "Plant and line must be lists."}, 400
-
+    
     if not data.get("email"):
         return {"error": "Email and Employee ID are required."}, 400
 
@@ -475,18 +488,20 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
                 UPDATE users_mst SET
                     username=%s, gender=%s, isactive=%s, usertype=%s, designation=%s,
                     address=%s, employment_type=%s,
-                    email=%s, contact=%s, password=%s, department=%s, dob=%s, blood_group=%s
+                    email=%s, contact=%s, password=%s,dob=%s, blood_group=%s
                 WHERE id = %s
             """, [
                 data["username"], data["gender"], data["isactive"],
                 data["usertype"], data["designation"],
                 data["address"], data["employment_type"], 
                 data["email"], data["contact"], password,
-                data["department"], data["dob"], data["blood_group"], user_id
+                data["dob"], data["blood_group"], user_id
             ])
 
             cursor.execute("DELETE FROM users_plants WHERE user_id = %s", [user_id])
-            cursor.execute("DELETE FROM users_lines WHERE user_id = %s", [user_id])
+            cursor.execute("DELETE FROM user_area WHERE user_id = %s", [user_id])
+            cursor.execute("DELETE FROM user_department WHERE user_id = %s", [user_id])
+
 
             for pid in plant_ids:
                 cursor.execute("""
@@ -494,11 +509,16 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
                     VALUES (%s, %s) ON CONFLICT DO NOTHING
                 """, [user_id, pid])
 
-            for lid in line_ids:
+            
+            for aid in area_ids:
+                cursor.execute("""INSERT INTO user_area(user_id,area_id)
+                               VALUES (%s, %s) ON CONFLICT DO NOTHING""",[user_id,aid])
+                
+            for dept_id in department_ids:
                 cursor.execute("""
-                    INSERT INTO users_lines (user_id, line_id) 
-                    VALUES (%s, %s) ON CONFLICT DO NOTHING
-                """, [user_id, lid])
+                    INSERT INTO user_department (user_id, dept_id) 
+                    VALUES (%s, %s)ON CONFLICT DO NOTHING""",[user_id,dept_id])
+
 
             if files:
                 for file_key, file in files.items():
@@ -526,14 +546,14 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
                 INSERT INTO users_mst (
                     username, gender, isactive, usertype, designation, address,
                     employment_type, email, contact,
-                    employee_id, password, department, dob, blood_group
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    employee_id, password, dob, blood_group
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
             """, [
                 data["username"], data["gender"], data["isactive"],
                 data["usertype"], data["designation"], data["address"],
                 data["employment_type"], data["email"], data["contact"],
-                employee_id, password, data["department"], data["dob"], data["blood_group"]
+                employee_id, password, data["dob"], data["blood_group"]
             ])
             new_user_id = cursor.fetchone()[0]
 
@@ -543,11 +563,18 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
                     VALUES (%s, %s)
                 """, [new_user_id, pid])
 
-            for lid in line_ids:
+
+            for aid in area_ids:
+                cursor.execute("""INSERT INTO user_area(user_id,area_id)
+                    VALUES (%s, %s) """,[new_user_id,aid])
+                
+            for dept_id in department_ids:
                 cursor.execute("""
-                    INSERT INTO users_lines (user_id, line_id) 
+                    INSERT INTO user_department (user_id, dept_id) 
                     VALUES (%s, %s)
-                """, [new_user_id, lid])
+                """, [new_user_id, dept_id])
+
+            
 
             cursor.execute("""
                 INSERT INTO user_url_access (user_id, url_id, read, edit)

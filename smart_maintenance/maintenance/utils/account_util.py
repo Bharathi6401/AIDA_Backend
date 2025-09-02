@@ -27,6 +27,8 @@ def get_user_details(user_id):
                 u.employee_id, 
                 ARRAY_AGG(DISTINCT pm.plant_id) AS plants,
                 ARRAY_AGG(DISTINCT pm.plant_name) AS plant_names,
+                ARRAY_AGG(DISTINCT am.area_id) AS Areas,
+                ARRAY_AGG(DISTINCT am.area_name) AS area_names,
                 u.department,
                 dmt.department_name
             FROM users_mst u
@@ -39,6 +41,8 @@ def get_user_details(user_id):
             LEFT JOIN line_mst lm ON ul.line_id = lm.line_id
             LEFT JOIN users_plants up ON u.id = up.user_id
             LEFT JOIN plant_mst pm ON up.plant_id = pm.plant_id
+            INNER JOIN user_area ua ON u.id =ua.user_id
+            INNER JOIN area_mst am ON ua.area_id =am.area_id
             INNER JOIN department_mst dmt ON u.department = dmt.department_id
             WHERE u.id = %s
             GROUP BY 

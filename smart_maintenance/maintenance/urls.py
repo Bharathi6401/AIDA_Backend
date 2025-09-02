@@ -73,7 +73,7 @@ urlpatterns = [
     path("line", lineDropDown.as_view(), name="line"),
     path("department", DepartmentGetView.as_view(), name="department"),
     path("gender", genderDropDown.as_view(), name="gender"),
-    path("area", AreaDropDown.as_view(), name="gender"),
+    path("area", AreaDropDown.as_view(), name="area"),
     path("state", stateDropDown.as_view(), name="state"),
     path("technician", technicianDropDown.as_view(), name="technician"),
     path("reason", ReasonDropDown.as_view(), name="reason"),
@@ -92,7 +92,7 @@ urlpatterns = [
     path("getotp", GetOtpView.as_view(), name="get-otp"),
     path("verifyotp", VerifyOtpView.as_view(), name="verify_otp"),
     path("updatepassword", UpdatePasswordView.as_view(), name="update-password"),
-    path("linebyplant", lineByPlant.as_view(), name="linebyplant"),
+    path("linebyarea", lineByArea.as_view(), name="linebyplant"),
     path("userbyline", UsersByLineView.as_view(), name="userbyline"),
     path("user_activity_log", userActivityLog.as_view(), name="user_activity_log"),
     path("version", MachinePDFVersionView.as_view(), name="MachinePDFVersionView"),
@@ -113,7 +113,7 @@ urlpatterns = [
     path("plant_conf", Plant.as_view(), name="plant"),
     path("employment_conf", Employment.as_view(), name="employment"),
     path('fault',Fault.as_view(),name="fault"),
-    path('area_config',Area.as_view(),name="fault"),
+    path('area_config',Area.as_view(),name="area"),
 
     # URLs for master tables insert and update
     path("department/", DepartmentView.as_view(), name="department"),
@@ -174,7 +174,7 @@ urlpatterns = [
     path('maintenance-dashboard', MaintenanceDashboard.as_view(), name="maintenance_dashboard"),
     path('blood-group', BloodGroupApi.as_view(), name="blood_group"),
     path('create-dummy-breakdowns/', create_dummy_breakdown_tasks),
-    path('plantlinelocation',PlantLineLocation.as_view(),name="plant_line_location"),
+    # path('plantlinelocation',PlantLineLocation.as_view(),name="plant_line_location"),
     path('tasktabledata',TaskDetails.as_view(),name="tasktabledata"),
     path('alluser',AllUser.as_view(),name="alluser"),
     path('inventoryfilter',InventoryFilter.as_view(),name="inventoryfilter"),
@@ -184,7 +184,8 @@ urlpatterns = [
     path("machines/procedures", MaintenanceProcedureView.as_view(), name="maintenance-procedures"),
     path("line_manage", Linemanageview.as_view(), name="line_manage"),
     path("assign_line",AssignlineView.as_view(),name="assignline"),
-    path("shiftbyplant",Shiftbyplant.as_view(),name="Shiftbyplant")
+    path("shiftbyplant",Shiftbyplant.as_view(),name="Shiftbyplant"),
+    path("areabyplant",AreabyPlant.as_view(),name="AreabyPlant"),
    
 
     

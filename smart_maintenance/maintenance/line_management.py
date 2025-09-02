@@ -2,33 +2,68 @@ from django.db import connection
 from rest_framework.views import APIView
 from django.http import JsonResponse
 
+# class Linemanageview(APIView):
+#     def get(self, request):
+#         with connection.cursor()as cursor:
+#             cursor.execute("""
+#                 SELECT 
+#                     um.id AS user_id,
+#                     um.username,
+#                     um.usertype,
+#                     ut.user_type,
+#                     um.department,
+#                     dm.department_name,
+#                     array_agg(DISTINCT p.plant_name) AS plants,
+#                     array_agg(DISTINCT l.line_name) AS lines,
+#                     array_agg(DISTINCT up.id) AS plant_id,
+#                     array_agg(DISTINCT ul.id) AS line_id
+#                     FROM users_mst um
+#                     INNER JOIN users_plants up ON um.id = up.user_id
+#                     INNER JOIN plant_mst p ON up.plant_id = p.plant_id
+#                     INNER JOIN users_lines ul ON um.id = ul.user_id
+#                     INNER JOIN line_mst l ON ul.line_id = l.line_id
+#                     INNER JOIN user_type ut ON um.usertype= ut.id
+#                     INNER JOIN department_mst dm ON um.department=dm.department_id
+#                     GROUP BY um.id, um.username, um.usertype, um.department,ut.user_type,dm.department_name
+#                     ORDER BY um.id""")
+#             cloumns=[col[0] for col in cursor.description]
+#             rows=cursor.fetchall()
+#         data=[dict(zip(cloumns,row))for row in rows]   
+#         return JsonResponse(data, safe=False)
+
 class Linemanageview(APIView):
     def get(self, request):
-        with connection.cursor()as cursor:
+        with connection.cursor() as cursor:
             cursor.execute("""
                 SELECT 
                     um.id AS user_id,
                     um.username,
                     um.usertype,
                     ut.user_type,
-                    um.department,
-                    dm.department_name,
-                    array_agg(DISTINCT p.plant_name) AS plants,
-                    array_agg(DISTINCT l.line_name) AS lines,
-                    array_agg(DISTINCT up.id) AS plant_id,
-                    array_agg(DISTINCT ul.id) AS line_id
-                    FROM users_mst um
-                    INNER JOIN users_plants up ON um.id = up.user_id
-                    INNER JOIN plant_mst p ON up.plant_id = p.plant_id
-                    INNER JOIN users_lines ul ON um.id = ul.user_id
-                    INNER JOIN line_mst l ON ul.line_id = l.line_id
-                    INNER JOIN user_type ut ON um.usertype= ut.id
-                    INNER JOIN department_mst dm ON um.department=dm.department_id
-                    GROUP BY um.id, um.username, um.usertype, um.department,ut.user_type,dm.department_name
-                    ORDER BY um.id""")
-            cloumns=[col[0] for col in cursor.description]
-            rows=cursor.fetchall()
-        data=[dict(zip(cloumns,row))for row in rows]   
+                    array_remove(array_agg(DISTINCT p.plant_name), NULL) AS plants,
+                    array_remove(array_agg(DISTINCT l.line_name), NULL) AS lines,
+                    array_remove(array_agg(DISTINCT up.plant_id), NULL) AS plant_id,
+                    array_remove(array_agg(DISTINCT ul.line_id), NULL) AS line_id,
+                    array_remove(array_agg(DISTINCT am.area_name), NULL) AS areas,
+                    array_remove(array_agg(DISTINCT ua.area_id), NULL) AS area_id,
+                    array_remove(array_agg(DISTINCT dm.department_name), NULL) AS departments,
+                    array_remove(array_agg(DISTINCT ud.dept_id), NULL) AS department_id
+                FROM users_mst um
+                LEFT JOIN users_plants up ON um.id = up.user_id
+                LEFT JOIN plant_mst p ON up.plant_id = p.plant_id
+                LEFT JOIN users_lines ul ON um.id = ul.user_id
+                LEFT JOIN line_mst l ON ul.line_id = l.line_id
+                LEFT JOIN user_area ua ON um.id = ua.user_id
+                LEFT JOIN area_mst am ON ua.area_id = am.area_id
+                LEFT JOIN user_type ut ON um.usertype = ut.id
+                LEFT JOIN user_department ud ON um.id=ud.user_id
+                LEFT JOIN department_mst dm ON ud.user_id = dm.department_id
+                GROUP BY um.id, um.username, um.usertype, ut.user_type
+                ORDER BY um.id
+            """)
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+        data = [dict(zip(columns, row)) for row in rows]
         return JsonResponse(data, safe=False)
 
 

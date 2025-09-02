@@ -81,14 +81,14 @@ class Line(APIView):
                     l.line_id, 
                     l.line_name,
                     l.is_active,
-                    l.plant,
-                    p.plant_name,
+                    l.area_id,
+                    am.area_name,
                     l.line_supervisor,
                     um.username AS line_Supervisor_Name
                 FROM 
                     line_mst l
                 INNER JOIN 
-                    plant_mst p ON l.plant = p.plant_id
+                    area_mst am ON l.area_id = am.area_id
                 INNER JOIN
                     users_mst um ON l.line_supervisor = um.id
                 ORDER BY 
@@ -147,9 +147,8 @@ class Area(APIView):
                     a.area_supervisor AS area_supervisor_id,
                     u.username AS area_supervisor_name
                 FROM area_mst a
-                LEFT JOIN plant_mst p ON a.plant = p.plant_id
-                LEFT JOIN users_mst u ON a.area_supervisor = u.id
-                WHERE a.is_active = true
+                INNER JOIN plant_mst p ON a.plant = p.plant_id
+                INNER JOIN users_mst u ON a.area_supervisor = u.id
                 ORDER BY a.area_name ASC
                 """
             )

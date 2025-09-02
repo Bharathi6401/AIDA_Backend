@@ -41,10 +41,10 @@ class InventoryAction(APIView):
         try:
             usertype = request.META.get("HTTP_X_USERTYPE")
             if not usertype:
-                return JsonResponse({"status": "error", "message": "Missing X-USER-ID header"}, status=401)
+                return JsonResponse({"status": "error", "message": "Missing X-USERTYPE header"}, status=401)
             
             with connection.cursor() as cursor:
-                if usertype == 1:  # Admin → all inventory
+                if usertype == 4:  # Admin → all inventory
                     cursor.execute("""
                         SELECT 
                             im.id, 
@@ -65,7 +65,7 @@ class InventoryAction(APIView):
                         INNER JOIN model_master mm ON im.machine_id = mm.id
                         INNER JOIN line_mst lm ON mm.model_line= lm.line_id
                     """)
-                else:  # Normal user → fetch allowed line_ids from users_lines
+                else:  
                     cursor.execute("""
                         SELECT line_id 
                         FROM users_lines
@@ -78,7 +78,7 @@ class InventoryAction(APIView):
                     if not line_ids:
                         return JsonResponse([], safe=False)
 
-                    # Handle both single & multiple line_ids
+                    
                     if len(line_ids) == 1:
                         cursor.execute("""
                             SELECT 

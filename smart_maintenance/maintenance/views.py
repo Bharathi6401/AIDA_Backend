@@ -424,17 +424,18 @@ class UserCreateView(APIView):
 
         logger.info(f"User {user_id} ({username}) is performing user upsert")
 
-        line = data.get("line", [])
         plant = data.get("plant", [])
-
-        if isinstance(line, str):
+        area=data.get("area",[])
+        if isinstance(area, str):
             try:
-                line = json.loads(line)
+                area = json.loads(area)
             except json.JSONDecodeError:
                 return JsonResponse(
-                    {"error": "Invalid format for 'line'. Expected a JSON array."},
+                    {"error": "Invalid format for 'area'. Expected a JSON array."},
                     status=400,
                 )
+
+
 
         if isinstance(plant, str):
             try:
@@ -445,36 +446,13 @@ class UserCreateView(APIView):
                     status=400,
                 )
 
-        if not isinstance(line, list) or not isinstance(plant, list):
+        if not isinstance(area, list) or not isinstance(plant, list):
             return JsonResponse(
-                {"error": "Both 'line' and 'plant' must be provided as lists."},
+                {"error": "Both 'area' and 'plant' must be provided as lists."},
                 status=400,
             )
         try:
-            with connection.cursor() as cursor:
-                for line_id in line:
-                    valid = False
-                    for plant_id in plant:
-                        cursor.execute(
-                            """
-                            SELECT 1 FROM line_mst
-                            WHERE line_id = %s AND plant = %s
-                        """,
-                            [line_id, plant_id],
-                        )
-                        if cursor.fetchone():
-                            valid = True
-                            break
-                    if not valid:
-                        logger.info(
-                            f"Validation failed: Line {line_id} does not belong to any selected plant {plant}"
-                        )
-                        return JsonResponse(
-                            {
-                                "error": f"Line {line_id} does not belong to the selected plant(s)."
-                            },
-                            status=400,
-                        )
+
 
             target_user_id = data.get("id")
 
@@ -593,49 +571,49 @@ class MedDocView(APIView):
             )
 
 
-class PlantLineLocation(APIView):
-    def post(self, request):
-        data = json.loads(request.body)
-        plants = data.get("plants")
+# class PlantLineLocation(APIView):
+#     def post(self, request):
+#         data = json.loads(request.body)
+#         plants = data.get("plants")
 
-        if not plants or not isinstance(plants, list) or len(plants) == 0:
-            return JsonResponse(
-                {"error": "A list of plant IDs is required"}, status=400
-            )
+#         if not plants or not isinstance(plants, list) or len(plants) == 0:
+#             return JsonResponse(
+#                 {"error": "A list of plant IDs is required"}, status=400
+#             )
 
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT 
-                    p.plant_id,
-                    p.plant_name,
-                    l.line_id,
-                    l.line_name,
-                    p.state,
-                    s.state_name,
-                    s.country_id
-                FROM 
-                    public.plant_mst p
-                JOIN 
-                    public.line_mst l ON l.plant = p.plant_id
-                JOIN 
-                    public.state_mst s ON s.state_id = p.state
-                WHERE 
-                    p.plant_id = ANY(%s) AND l.is_active = true AND s.is_active = true
-                """,
-                [plants],
-            )
+#         with connection.cursor() as cursor:
+#             cursor.execute(
+#                 """
+#                 SELECT 
+#                     p.plant_id,
+#                     p.plant_name,
+#                     l.line_id,
+#                     l.line_name,
+#                     p.state,
+#                     s.state_name,
+#                     s.country_id
+#                 FROM 
+#                     public.plant_mst p
+#                 JOIN 
+#                     public.line_mst l ON l.plant = p.plant_id
+#                 JOIN 
+#                     public.state_mst s ON s.state_id = p.state
+#                 WHERE 
+#                     p.plant_id = ANY(%s) AND l.is_active = true AND s.is_active = true
+#                 """,
+#                 [plants],
+#             )
 
-            columns = [col[0] for col in cursor.description]
-            rows = cursor.fetchall()
+#             columns = [col[0] for col in cursor.description]
+#             rows = cursor.fetchall()
 
-        if not rows:
-            return JsonResponse(
-                {"message": "No data found for the provided plant IDs"}, status=404
-            )
+#         if not rows:
+#             return JsonResponse(
+#                 {"message": "No data found for the provided plant IDs"}, status=404
+#             )
 
-        result = [dict(zip(columns, row)) for row in rows]
-        return JsonResponse(result, safe=False)
+#         result = [dict(zip(columns, row)) for row in rows]
+#         return JsonResponse(result, safe=False)
 
 
 class BloodGroupApi(APIView):

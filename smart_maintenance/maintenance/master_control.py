@@ -384,7 +384,6 @@ class GenderView(APIView):
 class LineView(APIView):
     def post(self, request):
         data = request.data
-
         line_id = data.get("line_id")  
         line_name = data.get("line_name")
         is_active = data.get("is_active")
@@ -396,15 +395,17 @@ class LineView(APIView):
         elif is_active in [None]:
              is_active = True 
         created_by = data.get("created_by")
-        plant=data.get("plant")
         line_supervisor=data.get("line_supervisor")
+        area_id=data.get("area_id")
+
+
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
 
         if not line_name or created_by in [None, '']:
             return JsonResponse({"status": "error","message": "Missing required fields"}, status=400)
-        if not plant:
-            return JsonResponse({"status": "error", "message": "Plant is required"}, status=400)
+        if not area_id:
+            return JsonResponse({"status": "error", "message": "Area is required"}, status=400)
 
         updated_at = timezone.now()
 
@@ -420,10 +421,10 @@ class LineView(APIView):
                             SET line_name = %s,
                                 is_active = %s,
                                 updated_at = %s,
-                                plant=%s,
-                                line_supervisor=%s
+                                line_supervisor=%s,
+                                area_id=%s
                             WHERE line_id = %s 
-                        """, [line_name, is_active, updated_at, plant, line_supervisor, line_id])
+                        """, [line_name, is_active, updated_at,  line_supervisor,area_id, line_id])
                         log_msg = f"{username} updated line from '{old_line}' to '{line_name}'"
                         user_activity_log(user_id, log_msg)
                         return JsonResponse({"status": "success","message": "Line updated"}, status=200)
@@ -441,10 +442,10 @@ class LineView(APIView):
                     
                     
                     cursor.execute("""
-                        INSERT INTO line_mst (line_name, is_active, created_by, updated_at, created_at,plant, line_supervisor)
+                        INSERT INTO line_mst (line_name, is_active, created_by, updated_at, created_at,line_supervisor, area_id)
                         VALUES (%s, %s, %s, %s, %s,%s, %s)
                         RETURNING line_id
-                    """, [line_name, is_active, created_by, updated_at, created_at,plant, line_supervisor])
+                    """, [line_name, is_active, created_by, updated_at, created_at, line_supervisor,area_id])
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new line'{line_name}'"
                     user_activity_log(user_id, log_msg)
@@ -663,6 +664,14 @@ class ShiftMasterView(APIView):
                     else:
                         return JsonResponse({"status": "error", "message": "Shift ID not found"}, status=404)
                 else:
+                    cursor.execute("SELECT COUNT(*) FROM shift_mst WHERE plant = %s", [plant])
+                    count = cursor.fetchone()[0]
+
+                    if count >= 3:
+                        return JsonResponse(
+                            {"status": "error", "message": "A plant cannot have more than 3 shifts"},
+                            status=400
+                        )
                     created_at = timezone.now()
 
 
@@ -1015,3 +1024,7 @@ class PlanttypeView(APIView):
 
         except Exception as e:
             return JsonResponse({"status": "error","message": "Unexpected error","details": str(e)}, status=500)
+
+
+
+

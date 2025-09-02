@@ -46,7 +46,7 @@ def get_shift_names():
         return [{"id": row[0], "shift_name": row[1]} for row in cursor.fetchall()]
 
 
-def get_machine_user_shift_data_filtered(line_ids, usertype):
+def get_machine_user_shift_data_filtered(usertype):
     with connection.cursor() as cursor:
         if usertype == 1:  
             cursor.execute("""
@@ -64,8 +64,18 @@ def get_machine_user_shift_data_filtered(line_ids, usertype):
                 LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
             """)
         else:
+            cursor.execute("""
+                        SELECT line_id 
+                        FROM users_lines
+                        WHERE user_id = %s
+                    """, [usertype])
+            rows_user = cursor.fetchall()
+
+            line_ids = [r[0] for r in rows_user if r[0] is not None]
+
             if not line_ids:
-                return [], []
+                        return JsonResponse([], safe=False)
+            
 
             if len(line_ids) == 1:
                 cursor.execute("""
@@ -84,7 +94,8 @@ def get_machine_user_shift_data_filtered(line_ids, usertype):
                     WHERE mm.model_line = %s
                 """, [line_ids[0]])
             else:
-                cursor.execute("""
+                placeholders = ",".join(["%s"] * len(line_ids))
+                query=f"""
                     SELECT 
                         mm.id AS id,
                         mm.model_id,
@@ -97,13 +108,15 @@ def get_machine_user_shift_data_filtered(line_ids, usertype):
                     LEFT JOIN asset_shift_incharge asa ON asa.asset_master_id = mm.id
                     LEFT JOIN shift_mst sm ON asa.shift_id = sm.id
                     LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
-                    WHERE mm.model_line IN %s
-                """, [tuple(line_ids)])
+                    WHERE mm.model_line IN ({placeholders})
+                """
+                cursor.execute(query,line_ids)
 
         rows = cursor.fetchall()
         columns = [col[0] for col in cursor.description]
         return rows, columns
-
+        
+  
         
 
 def get_shift_id_by_name(id):
