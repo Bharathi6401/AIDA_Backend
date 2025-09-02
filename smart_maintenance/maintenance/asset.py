@@ -131,3 +131,61 @@ class ModelMasterUploadView(APIView):
         except Exception as e:
             logger.exception("Error in ModelMasterUploadView")
             return JsonResponse({"status": "error", "message": str(e)}, status=400)
+        
+class MachineDetailView(APIView):
+    def post(self, request):
+        machine_id = request.data.get("id")
+        if not machine_id:
+            return JsonResponse({"error": "Machine id is required"}, status=400)
+
+        with connection.cursor() as cursor:
+            # Get machine data from model_master
+            cursor.execute("SELECT * FROM model_master WHERE id = %s", [machine_id])
+            machine_row = cursor.fetchone()
+            machine_desc = cursor.description
+
+        if not machine_row:
+            return JsonResponse({"error": "Machine not found"}, status=404)
+
+        machine_data = {machine_desc[i][0]: machine_row[i] for i in range(len(machine_desc))}
+
+        # ---- Get File Data from file_manager ----
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT file_name, file_type, version, isactive, id, asset_id
+                FROM file_manager 
+                WHERE asset_id = %s
+                ORDER BY version DESC LIMIT 1
+                """, [machine_id]
+            )
+            file_row = cursor.fetchone()
+            file_desc = cursor.description if file_row else []
+
+        file_data = {file_desc[i][0]: file_row[i] for i in range(len(file_desc))} if file_row else {}
+
+        # ---- Get Line Name ----
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT line_name FROM line_mst WHERE line_id = %s", [machine_data.get("model_line")])
+            line_row = cursor.fetchone()
+        line_name = line_row[0] if line_row else None
+
+        # ---- Get Plant Name ----
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT plant_name FROM plant_mst WHERE plant_id = %s", [machine_data.get("model_plant")])
+            plant_row = cursor.fetchone()
+        plant_name = plant_row[0] if plant_row else None
+
+        # ---- Build Final Response ----
+        response = {
+            **machine_data,
+            "filename": file_data.get("file_name"),
+            "pdf_file_path": f"{machine_id}/{file_data.get('file_name')}" if file_data else None,
+            "line_name": line_name,
+            "plant_name": plant_name,
+            "isEditing": False,  # frontend can toggle
+            "isPdf": file_data.get("file_name", "").lower().endswith(".pdf") if file_data else False,
+        }
+
+        return JsonResponse(response, safe=False, status=200)
+
