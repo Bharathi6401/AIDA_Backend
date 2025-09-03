@@ -133,13 +133,12 @@ class ModelMasterUploadView(APIView):
             return JsonResponse({"status": "error", "message": str(e)}, status=400)
         
 class MachineDetailView(APIView):
-    def post(self, request):
-        machine_id = request.data.get("id")
+    def get(self, request, machine_id):
         if not machine_id:
             return JsonResponse({"error": "Machine id is required"}, status=400)
 
+        # ---- Get machine data from model_master ----
         with connection.cursor() as cursor:
-            # Get machine data from model_master
             cursor.execute("SELECT * FROM model_master WHERE id = %s", [machine_id])
             machine_row = cursor.fetchone()
             machine_desc = cursor.description
@@ -183,9 +182,8 @@ class MachineDetailView(APIView):
             "pdf_file_path": f"{machine_id}/{file_data.get('file_name')}" if file_data else None,
             "line_name": line_name,
             "plant_name": plant_name,
-            "isEditing": False,  # frontend can toggle
+            "isEditing": False,
             "isPdf": file_data.get("file_name", "").lower().endswith(".pdf") if file_data else False,
         }
 
         return JsonResponse(response, safe=False, status=200)
-
