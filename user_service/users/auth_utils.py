@@ -252,9 +252,13 @@ def get_modules_with_urls(user_id, usertype):
                 AND (%s = 1 OR (ua.read = true))
             ) u ON true
             WHERE m.is_active = true
-            AND (%s = 1 OR m.module_name != 'Settings')
+            AND (
+            %s = 1 
+            OR %s=4
+            OR m.module_name != 'Settings'
+            )
             """,
-            [user_id, usertype, usertype],
+            [user_id, usertype, usertype, user_id],
         )
         row = cursor.fetchone()
     return row[0]

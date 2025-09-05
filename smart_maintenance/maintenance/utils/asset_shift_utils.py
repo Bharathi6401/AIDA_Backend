@@ -48,7 +48,7 @@ def get_shift_names():
 
 def get_machine_user_shift_data_filtered(usertype):
     with connection.cursor() as cursor:
-        if usertype == 1:  
+        if usertype == 4:  
             cursor.execute("""
                 SELECT 
                     mm.id AS id,
