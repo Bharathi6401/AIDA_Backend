@@ -1,6 +1,8 @@
 from django.db import connection
 from rest_framework.views import APIView
 from django.http import JsonResponse
+import json
+
 
 # class Linemanageview(APIView):
 #     def get(self, request):
@@ -11,24 +13,64 @@ from django.http import JsonResponse
 #                     um.username,
 #                     um.usertype,
 #                     ut.user_type,
-#                     um.department,
-#                     dm.department_name,
 #                     array_agg(DISTINCT p.plant_name) AS plants,
-#                     array_agg(DISTINCT l.line_name) AS lines,
+#                     array_agg(DISTINCT l.line_name) AS lines,   
 #                     array_agg(DISTINCT up.id) AS plant_id,
-#                     array_agg(DISTINCT ul.id) AS line_id
+#                     array_agg(DISTINCT ul.id) AS line_id,
+#                     array_agg(DISTINCT dm.department_name) AS departments,  
+#                     array_agg(DISTINCT ud.id) AS department_id,
+#                     array_agg(DISTINCT am.area_name) AS areas,
+#                     array_agg(DISTINCT ua.id) AS area_id     
 #                     FROM users_mst um
 #                     INNER JOIN users_plants up ON um.id = up.user_id
 #                     INNER JOIN plant_mst p ON up.plant_id = p.plant_id
 #                     INNER JOIN users_lines ul ON um.id = ul.user_id
 #                     INNER JOIN line_mst l ON ul.line_id = l.line_id
 #                     INNER JOIN user_type ut ON um.usertype= ut.id
-#                     INNER JOIN department_mst dm ON um.department=dm.department_id
-#                     GROUP BY um.id, um.username, um.usertype, um.department,ut.user_type,dm.department_name
+#                     INNER JOIN  user_department ud ON um.id= ud.user_id
+#                     INNER JOIN department_mst dm ON ud.dept_id=dm.department_id
+#                     INNER JOIN user_area ua ON um.id=ua.user_id
+#                     INNER JOIN area_mst am ON ua.area_id = am.area_id
+#                     GROUP BY um.id, um.username, um.usertype,ut.user_type
 #                     ORDER BY um.id""")
 #             cloumns=[col[0] for col in cursor.description]
 #             rows=cursor.fetchall()
 #         data=[dict(zip(cloumns,row))for row in rows]   
+#         return JsonResponse(data, safe=False)
+
+# class Linemanageview(APIView):
+#     def get(self, requests):
+#         with connection.cursor() as cursor:
+#             cursor.execute("""
+#                 SELECT 
+#                     um.id AS user_id,
+#                     um.username,
+#                     um.usertype,
+#                     ut.user_type,
+#                     array_remove(array_agg(DISTINCT p.plant_name), NULL) AS plants,
+#                     array_remove(array_agg(DISTINCT l.line_name), NULL) AS lines,
+#                     array_remove(array_agg(DISTINCT up.plant_id), NULL) AS plant_id,
+#                     array_remove(array_agg(DISTINCT ul.line_id), NULL) AS line_id,
+#                     array_remove(array_agg(DISTINCT am.area_name), NULL) AS areas,
+#                     array_remove(array_agg(DISTINCT ua.area_id), NULL) AS area_id,
+#                     array_remove(array_agg(DISTINCT dm.department_name), NULL) AS departments,
+#                     array_remove(array_agg(DISTINCT ud.dept_id), NULL) AS department_id
+#                 FROM users_mst um
+#                 LEFT JOIN users_plants up ON um.id = up.user_id
+#                 LEFT JOIN plant_mst p ON up.plant_id = p.plant_id
+#                 LEFT JOIN users_lines ul ON um.id = ul.user_id
+#                 LEFT JOIN line_mst l ON ul.line_id = l.line_id
+#                 LEFT JOIN user_area ua ON um.id = ua.user_id
+#                 LEFT JOIN area_mst am ON ua.area_id = am.area_id
+#                 LEFT JOIN user_type ut ON um.usertype = ut.id
+#                 LEFT JOIN user_department ud ON um.id=ud.user_id
+#                 LEFT JOIN department_mst dm ON ud.user_id = dm.department_id
+#                 GROUP BY um.id, um.username, um.usertype, ut.user_type
+#                 ORDER BY um.id
+#             """)
+#             columns = [col[0] for col in cursor.description]
+#             rows = cursor.fetchall()
+#         data = [dict(zip(columns, row)) for row in rows]
 #         return JsonResponse(data, safe=False)
 
 class Linemanageview(APIView):
@@ -40,24 +82,24 @@ class Linemanageview(APIView):
                     um.username,
                     um.usertype,
                     ut.user_type,
-                    array_remove(array_agg(DISTINCT p.plant_name), NULL) AS plants,
-                    array_remove(array_agg(DISTINCT l.line_name), NULL) AS lines,
-                    array_remove(array_agg(DISTINCT up.plant_id), NULL) AS plant_id,
-                    array_remove(array_agg(DISTINCT ul.line_id), NULL) AS line_id,
-                    array_remove(array_agg(DISTINCT am.area_name), NULL) AS areas,
-                    array_remove(array_agg(DISTINCT ua.area_id), NULL) AS area_id,
-                    array_remove(array_agg(DISTINCT dm.department_name), NULL) AS departments,
-                    array_remove(array_agg(DISTINCT ud.dept_id), NULL) AS department_id
+                    COALESCE(array_agg(DISTINCT up.id), ARRAY[]::int[]) AS plant_id,
+                    COALESCE(array_agg(DISTINCT p.plant_name), ARRAY[]::text[]) AS plants,
+                    COALESCE(array_agg(DISTINCT l.line_name), ARRAY[]::text[]) AS lines,
+                    COALESCE(array_agg(DISTINCT ul.id), ARRAY[]::int[]) AS line_id,
+                    COALESCE(array_agg(DISTINCT dm.department_name), ARRAY[]::text[]) AS departments,
+                    COALESCE(array_agg(DISTINCT ud.id), ARRAY[]::int[]) AS department_id,
+                    COALESCE(array_agg(DISTINCT am.area_name), ARRAY[]::text[]) AS areas,
+                    COALESCE(array_agg(DISTINCT ua.id), ARRAY[]::int[]) AS area_id
                 FROM users_mst um
                 LEFT JOIN users_plants up ON um.id = up.user_id
                 LEFT JOIN plant_mst p ON up.plant_id = p.plant_id
                 LEFT JOIN users_lines ul ON um.id = ul.user_id
                 LEFT JOIN line_mst l ON ul.line_id = l.line_id
+                LEFT JOIN user_type ut ON um.usertype = ut.id
+                LEFT JOIN user_department ud ON um.id = ud.user_id
+                LEFT JOIN department_mst dm ON ud.dept_id = dm.department_id
                 LEFT JOIN user_area ua ON um.id = ua.user_id
                 LEFT JOIN area_mst am ON ua.area_id = am.area_id
-                LEFT JOIN user_type ut ON um.usertype = ut.id
-                LEFT JOIN user_department ud ON um.id=ud.user_id
-                LEFT JOIN department_mst dm ON ud.user_id = dm.department_id
                 GROUP BY um.id, um.username, um.usertype, ut.user_type
                 ORDER BY um.id
             """)
@@ -90,3 +132,50 @@ class AssignlineView(APIView):
 
 
 
+
+class LineByUserAreaId(APIView):
+    def post(self, request):
+        try:
+            data = request.data  
+            user_area_ids = data.get("user_area_ids")  
+
+            if not user_area_ids:
+                return JsonResponse(
+                    {"error": "user_area_ids is required"}, status=400
+                )
+
+            with connection.cursor() as cursor:
+                
+                cursor.execute(
+                    """
+                    SELECT area_id
+                    FROM user_area
+                    WHERE id = ANY(%s)
+                    """,
+                    [user_area_ids],
+                )
+                area_ids = [row[0] for row in cursor.fetchall()]
+
+                if not area_ids:
+                    return JsonResponse({"lines": []}, safe=False)
+
+            
+                cursor.execute(
+                    """
+                    SELECT l.line_id, l.line_name, l.area_id
+                    FROM line_mst l
+                    WHERE l.area_id = ANY(%s)
+                      AND l.is_active = true
+                    ORDER BY l.line_id ASC
+                    """,
+                    [area_ids],
+                )
+
+                columns = [col[0] for col in cursor.description]
+                rows = cursor.fetchall()
+
+            result = [dict(zip(columns, row)) for row in rows]
+            return JsonResponse(result, safe=False)
+
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=500)
