@@ -4,6 +4,7 @@ from .energy_dashboard import *
 
 urlpatterns = [
     path('todays_consumption', TodaysConsumption.as_view(), name="todays_consumption"),
+    path('monthly_consumption', MonthlyConsumption.as_view(), name="monthly_consumption")
 ]
 
 

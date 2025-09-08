@@ -24,3 +24,19 @@ class TodaysConsumption(APIView):
             "date": str(today),
             "consumption_kwh": round(consumption, 2)
         })
+
+class MonthlyConsumption(APIView):
+    """
+    API to calculate this month's energy consumption using raw SQL.
+    """
+
+    def get(self, request):
+        now = timezone.now()
+        start_of_month = timezone.make_aware(datetime(now.year, now.month, 1))
+
+        month_consumption = get_monthly_consumption(start_of_month)
+
+        return JsonResponse({
+            "month": now.strftime("%Y-%m"),
+            "consumption_kwh": round(month_consumption, 2)
+        })
