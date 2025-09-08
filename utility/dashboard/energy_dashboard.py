@@ -40,3 +40,59 @@ class MonthlyConsumption(APIView):
             "month": now.strftime("%Y-%m"),
             "consumption_kwh": round(month_consumption, 2)
         })
+
+
+class ShiftwiseConsumption(APIView):
+    """
+    API to calculate today's, monthly, and shift-wise consumption using raw SQL on shift_mst table.
+    """
+
+    def get(self, request):
+        now = timezone.now()
+        today = now.date()
+        start_of_month = today.replace(day=1)
+
+        # ✅ Total today
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT COALESCE(SUM(energy), 0)
+                FROM shift_mst
+                WHERE DATE(created_at) = %s
+            """, [today])
+            today_consumption = cursor.fetchone()[0]
+
+        # ✅ Total month
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT COALESCE(SUM(energy), 0)
+                FROM shift_mst
+                WHERE DATE(created_at) >= %s
+            """, [start_of_month])
+            month_consumption = cursor.fetchone()[0]
+
+        # ✅ Find all shifts (distinct shift_name)
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT DISTINCT shift_name FROM shift_mst")
+            all_shifts = [row[0] for row in cursor.fetchall()]
+
+        # ✅ Initialize shiftwise with all shifts = 0
+        shiftwise = {f"shift_{s.lower().replace(' ', '_')}": 0 for s in all_shifts}
+
+        # ✅ Get today’s shift values
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT shift_name, COALESCE(SUM(energy), 0) as total
+                FROM shift_mst
+                WHERE DATE(created_at) = %s
+                GROUP BY shift_name
+            """, [today])
+            today_shifts = cursor.fetchall()
+
+        for shift_name, total in today_shifts:
+            shiftwise[f"shift_{shift_name.lower().replace(' ', '_')}"] = total or 0
+
+        return JsonResponse({
+            "today_consumption": today_consumption,
+            "month_consumption": month_consumption,
+            "shiftwise": shiftwise
+        })
