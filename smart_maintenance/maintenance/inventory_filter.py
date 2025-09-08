@@ -65,7 +65,7 @@ class InventoryFilter(APIView):
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
             
-                
+              
 class InventoryMachine_Line(APIView):
     def post(self,request):
         try:

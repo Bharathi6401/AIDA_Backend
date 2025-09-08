@@ -82,14 +82,14 @@ class Linemanageview(APIView):
                     um.username,
                     um.usertype,
                     ut.user_type,
-                    COALESCE(array_agg(DISTINCT up.id), ARRAY[]::int[]) AS plant_id,
-                    COALESCE(array_agg(DISTINCT p.plant_name), ARRAY[]::text[]) AS plants,
-                    COALESCE(array_agg(DISTINCT l.line_name), ARRAY[]::text[]) AS lines,
-                    COALESCE(array_agg(DISTINCT ul.id), ARRAY[]::int[]) AS line_id,
-                    COALESCE(array_agg(DISTINCT dm.department_name), ARRAY[]::text[]) AS departments,
-                    COALESCE(array_agg(DISTINCT ud.id), ARRAY[]::int[]) AS department_id,
-                    COALESCE(array_agg(DISTINCT am.area_name), ARRAY[]::text[]) AS areas,
-                    COALESCE(array_agg(DISTINCT ua.id), ARRAY[]::int[]) AS area_id
+                    COALESCE(array_agg(DISTINCT up.id) FILTER (WHERE up.id IS NOT NULL), ARRAY[]::int[]) AS plant_id,
+                    COALESCE(array_agg(DISTINCT p.plant_name) FILTER (WHERE p.plant_name IS NOT NULL), ARRAY[]::text[]) AS plants,
+                    COALESCE(array_agg(DISTINCT ul.id) FILTER (WHERE ul.id IS NOT NULL), ARRAY[]::int[]) AS line_id,
+                    COALESCE(array_agg(DISTINCT l.line_name) FILTER (WHERE l.line_name IS NOT NULL), ARRAY[]::text[]) AS lines,
+                    COALESCE(array_agg(DISTINCT ua.id) FILTER (WHERE ua.id IS NOT NULL), ARRAY[]::int[]) AS area_id,
+                    COALESCE(array_agg(DISTINCT am.area_name) FILTER (WHERE am.area_name IS NOT NULL), ARRAY[]::text[]) AS areas,
+                    COALESCE(array_agg(DISTINCT dm.department_name) FILTER (WHERE dm.department_name IS NOT NULL), ARRAY[]::text[]) AS departments,
+                    COALESCE(array_agg(DISTINCT ud.id) FILTER (WHERE ud.id IS NOT NULL), ARRAY[]::int[]) AS department_id
                 FROM users_mst um
                 LEFT JOIN users_plants up ON um.id = up.user_id
                 LEFT JOIN plant_mst p ON up.plant_id = p.plant_id
@@ -107,6 +107,7 @@ class Linemanageview(APIView):
             rows = cursor.fetchall()
         data = [dict(zip(columns, row)) for row in rows]
         return JsonResponse(data, safe=False)
+
 
 
 class AssignlineView(APIView):

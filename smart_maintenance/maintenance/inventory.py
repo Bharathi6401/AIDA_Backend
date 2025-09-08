@@ -136,9 +136,6 @@ class InventoryAction(APIView):
             return JsonResponse({"status": "error", "message": str(e)}, status=500)
 
 
-    
-
-
     def post(self,request):
         data=request.data
         id=data.get("id")

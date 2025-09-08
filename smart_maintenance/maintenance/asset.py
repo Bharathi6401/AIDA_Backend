@@ -12,7 +12,6 @@ from maintenance.utils.asset_utils import *
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
 
-
 class ModelMasterView(APIView):
     def get(self, request):
         data = get_model_master_data()
