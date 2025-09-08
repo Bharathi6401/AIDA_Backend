@@ -117,3 +117,48 @@ class DailyConsumptionAPIView(APIView):
         ]
 
         return JsonResponse({"daily_data": data})
+    
+class DailyEnergyTableAPIView(APIView):
+    """
+    API to return daily energy readings with month total and cumulative energy using raw SQL.
+    """
+
+    def get(self, request):
+        start_date = timezone.now() - timedelta(days=30)
+        daily_table = get_daily_energy_table(start_date)
+
+        # Format response
+        rows = [
+            {
+                'date': row['date'].isoformat(),
+                'energy_kwh': round(row['daily_total'], 2),
+                'month_total_kwh': round(row['month_total'], 2),
+                'cumulative_kwh': round(row['cumulative_total'], 2),
+            }
+            for row in daily_table
+        ]
+
+        return JsonResponse({'rows': rows})
+    
+class ShiftwiseEnergyTableAPIView(APIView):
+    """
+    API to return shiftwise energy with cumulative totals using raw SQL.
+    """
+
+    def get(self, request):
+        shift_table = get_shiftwise_energy_table()
+
+        rows = [
+            {
+                "shift_id": row['id'],
+                "date": row['date'].isoformat(),
+                "shift": row['shift_name'],
+                "start_time": str(row['start_time']),
+                "end_time": str(row['end_time']),
+                "energy_kwh": round(row['energy'], 2),
+                "cumulative_kwh": round(row['cumulative'], 2),
+            }
+            for row in shift_table
+        ]
+
+        return JsonResponse({"rows": rows})

@@ -71,3 +71,70 @@ def get_daily_consumption(start_date):
     # Convert rows to list of dicts
     result = [{"date": row[0], "total": row[1]} for row in rows]
     return result
+
+def get_daily_energy_table(start_date):
+    """
+    Fetch daily energy readings with:
+    - daily total
+    - cumulative total
+    - month total for current month
+    """
+    sql = """
+        WITH daily AS (
+            SELECT 
+                DATE(timestamp) AS date,
+                SUM(value) AS daily_total
+            FROM asset_reading
+            WHERE timestamp >= %s
+            GROUP BY DATE(timestamp)
+            ORDER BY DATE(timestamp)
+        ),
+        cumulative AS (
+            SELECT 
+                date,
+                daily_total,
+                SUM(daily_total) OVER (ORDER BY date) AS cumulative_total,
+                SUM(CASE WHEN EXTRACT(MONTH FROM date) = EXTRACT(MONTH FROM CURRENT_DATE)
+                         THEN daily_total ELSE 0 END) OVER (ORDER BY date) AS month_total
+            FROM daily
+        )
+        SELECT *
+        FROM cumulative
+        ORDER BY date;
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(sql, [start_date])
+        rows = cursor.fetchall()
+        colnames = [desc[0] for desc in cursor.description]
+
+    # Convert rows to list of dicts
+    result = [dict(zip(colnames, row)) for row in rows]
+    return result
+
+
+
+def get_shiftwise_energy_table():
+    """
+    Fetch shiftwise energy with cumulative totals using raw SQL.
+    Skips shifts with 0 energy for cleaner dashboard.
+    """
+    sql = """
+        SELECT
+            id,
+            DATE(created_at) AS date,
+            shift_name,
+            start_time,
+            end_time,
+            energy,
+            SUM(energy) OVER (ORDER BY created_at, id) AS cumulative
+        FROM shift_mst
+        WHERE energy > 0
+        ORDER BY created_at, id;
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(sql)
+        rows = cursor.fetchall()
+        colnames = [desc[0] for desc in cursor.description]
+
+    result = [dict(zip(colnames, row)) for row in rows]
+    return result
