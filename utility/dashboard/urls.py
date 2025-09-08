@@ -1,5 +1,5 @@
 from django.urls import path
-from .utility_dashboard import *
+from .energy_dashboard import *
 
 
 urlpatterns = [
