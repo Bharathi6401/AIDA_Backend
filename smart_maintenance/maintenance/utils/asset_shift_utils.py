@@ -48,7 +48,7 @@ def get_shift_names():
 
 def get_machine_user_shift_data_filtered(usertype):
     with connection.cursor() as cursor:
-        if usertype == 4:  
+        if usertype in (1,4):  
             cursor.execute("""
                 SELECT 
                     mm.id AS id,
@@ -74,7 +74,7 @@ def get_machine_user_shift_data_filtered(usertype):
             line_ids = [r[0] for r in rows_user if r[0] is not None]
 
             if not line_ids:
-                        return JsonResponse([], safe=False)
+                        return [],[]
             
 
             if len(line_ids) == 1:
@@ -111,9 +111,12 @@ def get_machine_user_shift_data_filtered(usertype):
                     WHERE mm.model_line IN ({placeholders})
                 """
                 cursor.execute(query,line_ids)
-
+        
         rows = cursor.fetchall()
-        columns = [col[0] for col in cursor.description]
+        columns = [col[0] for col in cursor.description] if cursor.description else []
+        logger.info(f"Usertype after conversion: {usertype}")
+        logger.info(f"Fetched rows: {rows}")
+        logger.info(f"Columns: {columns}")
         return rows, columns
         
   
