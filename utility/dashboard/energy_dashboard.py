@@ -1,5 +1,5 @@
 from django.utils import timezone
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from django.http import JsonResponse
 from rest_framework.views import APIView
 from dashboard.utils.energry_dashboard_utils import *
@@ -96,3 +96,24 @@ class ShiftwiseConsumption(APIView):
             "month_consumption": month_consumption,
             "shiftwise": shiftwise
         })
+
+
+class DailyConsumptionAPIView(APIView):
+    """
+    API to return last N days of daily energy consumption using raw SQL.
+    """
+
+    def get(self, request):
+        # Get number of days from query params, default = 7
+        days = int(request.GET.get('days', 7))
+        start_date = timezone.now() - timedelta(days=days)
+
+        daily_consumption = get_daily_consumption(start_date)
+
+        # Format response
+        data = [
+            {"date": d['date'].isoformat(), "energy": round(d['total'], 2)}
+            for d in daily_consumption
+        ]
+
+        return JsonResponse({"daily_data": data})
