@@ -76,6 +76,10 @@ class MachineUserShiftView(APIView):
 
             if not usertype:
                 return JsonResponse({"status": "error", "message": "Missing X-USERTYPE header"}, status=401)
+            try:
+                usertype = int(usertype)   
+            except ValueError:
+                return JsonResponse({"status": "error", "message": "Invalid X-USERTYPE header"}, status=400)
 
 
            
