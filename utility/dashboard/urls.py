@@ -1,6 +1,6 @@
 from django.urls import path
 from .energy_dashboard import *
-from .utility_dashboard import *
+from .energy_dashboard import *
 from .PowerQualityMonitoring import *
 
 
