@@ -52,7 +52,7 @@ class ShiftwiseConsumption(APIView):
         today = now.date()
         start_of_month = today.replace(day=1)
 
-        # ✅ Total today
+        # Total today
         with connection.cursor() as cursor:
             cursor.execute("""
                 SELECT COALESCE(SUM(energy), 0)
@@ -61,7 +61,7 @@ class ShiftwiseConsumption(APIView):
             """, [today])
             today_consumption = cursor.fetchone()[0]
 
-        # ✅ Total month
+        # Total month
         with connection.cursor() as cursor:
             cursor.execute("""
                 SELECT COALESCE(SUM(energy), 0)
@@ -70,15 +70,15 @@ class ShiftwiseConsumption(APIView):
             """, [start_of_month])
             month_consumption = cursor.fetchone()[0]
 
-        # ✅ Find all shifts (distinct shift_name)
+        # Find all shifts (distinct shift_name)
         with connection.cursor() as cursor:
             cursor.execute("SELECT DISTINCT shift_name FROM shift_mst")
             all_shifts = [row[0] for row in cursor.fetchall()]
 
-        # ✅ Initialize shiftwise with all shifts = 0
+        # Initialize shiftwise with all shifts = 0
         shiftwise = {f"shift_{s.lower().replace(' ', '_')}": 0 for s in all_shifts}
 
-        # ✅ Get today’s shift values
+        # Get today’s shift values
         with connection.cursor() as cursor:
             cursor.execute("""
                 SELECT shift_name, COALESCE(SUM(energy), 0) as total
