@@ -1,10 +1,13 @@
 from django.urls import path
 from .energy_dashboard import *
+from .utility_dashboard import *
+from .PowerQualityMonitoring import *
 
 
 urlpatterns = [
     path('todays_consumption', TodaysConsumption.as_view(), name="todays_consumption"),
-    path('monthly_consumption', MonthlyConsumption.as_view(), name="monthly_consumption")
+    path('monthly_consumption', MonthlyConsumption.as_view(), name="monthly_consumption"),
+    path('AssetList', PowerQualityAPIView.as_view(), name="asset-list"),
 ]
 
 
