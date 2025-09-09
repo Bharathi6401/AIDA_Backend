@@ -2,7 +2,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from django.db import connection
-from .PowerQuality_Utils import fetch_latest_readings, fetch_latest_values, fetch_trends
+from .PowerQuality_Utils import fetch_latest_readings, fetch_latest_values, fetch_trends,fetch_readings
 
 # class PowerQualityAPIView(APIView):
 #     """
@@ -41,14 +41,16 @@ class AssetListAPIView(APIView):
 class LatestReadingsAPIView(APIView):
     def post(self, request):
         asset_id = request.data.get("asset_id")
+        granularity = request.data.get("granularity", "realtime")
+
         if not asset_id:
             return Response({"error": "asset_id required"}, status=400)
         
-        rows = fetch_latest_readings(asset_id)
+        rows = fetch_readings(asset_id, granularity)
 
         return Response([
-            {"parameter": p, "unit": u, "value": v, "timestamp": ts}
-            for p, u, v, ts in rows
+            {"parameter": p, "phase": ph, "unit": u, "value": v, "timestamp": ts}
+            for ts, p, ph, v, u in rows
         ])
 
 
@@ -56,58 +58,62 @@ class LatestReadingsAPIView(APIView):
 class AverageValuesAPIView(APIView):
     def post(self, request):
         asset_id = request.data.get("asset_id")
+        granularity = request.data.get("granularity", "realtime")
         if not asset_id:
             return Response({"error": "asset_id required"}, status=400)
 
-        rows = fetch_latest_values(asset_id)
+        rows = fetch_readings(asset_id, granularity)
 
-        avg_current = [val for name, val in rows if "Current" in name]
-        avg_voltage = [val for name, val in rows if "Voltage" in name]
+        avg_current = [v for _, p, _, v, _ in rows if "Current" in p]
+        avg_voltage = [v for _, p, _, v, _ in rows if "Voltage" in p]
 
         return Response({
-            "average_current": round(sum(avg_current) / len(avg_current), 2) if avg_current else None,
-            "average_voltage": round(sum(avg_voltage) / len(avg_voltage), 2) if avg_voltage else None,
+            "average_current": round(sum(avg_current)/len(avg_current), 2) if avg_current else None,
+            "average_voltage": round(sum(avg_voltage)/len(avg_voltage), 2) if avg_voltage else None,
         })
+
 
 
 
 class PhaseBreakdownAPIView(APIView):
     def post(self, request):
         asset_id = request.data.get("asset_id")
+        granularity = request.data.get("granularity", "realtime")
         if not asset_id:
             return Response({"error": "asset_id required"}, status=400)
 
-        rows = fetch_latest_values(asset_id)
+        rows = fetch_readings(asset_id, granularity)
 
         phase_data = {}
-        for param_name, value in rows:
+        for _, param_name, phase, value, _ in rows:
             if "Current" in param_name:
-                phase = param_name.replace("Current ", "")
                 phase_data.setdefault(phase, {})["current"] = value
             elif "Voltage" in param_name:
-                phase = param_name.replace("Voltage ", "")
                 phase_data.setdefault(phase, {})["voltage"] = value
 
         return Response(phase_data)
 
 
+
 class TrendsAPIView(APIView):
     def post(self, request):
         asset_id = request.data.get("asset_id")
+        granularity = request.data.get("granularity", "hourly")
         if not asset_id:
             return Response({"error": "asset_id required"}, status=400)
 
-        rows = fetch_trends(asset_id)
+        rows = fetch_trends(asset_id, granularity)
 
         trends = {}
-        for bucket, param, avg_val, unit in rows:
-            trends.setdefault(param, []).append({
+        for bucket, param, phase, avg_val, unit in rows:
+            trends.setdefault(param, {}).setdefault(phase, []).append({
                 "bucket": bucket,
                 "value": avg_val,
                 "unit": unit
             })
 
         return Response(trends)
+
 
 
 
