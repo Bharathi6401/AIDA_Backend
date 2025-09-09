@@ -1,8 +1,8 @@
-# from rest_framework.views import APIView
-# from rest_framework.response import Response
-# from rest_framework import status
-# from django.db import connection
-
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from django.db import connection
+from .PowerQuality_Utils import fetch_latest_readings, fetch_latest_values, fetch_trends
 
 # class PowerQualityAPIView(APIView):
 #     """
@@ -20,10 +20,96 @@
 #         return Response({"assets": assets}, status=status.HTTP_200_OK)
     
 
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
-from django.db import connection
+
+class AssetListAPIView(APIView):
+    """
+    Get list of all assets (id + name)
+    """
+    def get(self, request):
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT id, machine_name
+                FROM model_master
+                ORDER BY machine_name
+            """)
+            rows = cursor.fetchall()
+
+        assets = [{"id": r[0], "name": r[1]} for r in rows]
+        return Response(assets, status=status.HTTP_200_OK)
+
+
+class LatestReadingsAPIView(APIView):
+    def post(self, request):
+        asset_id = request.data.get("asset_id")
+        if not asset_id:
+            return Response({"error": "asset_id required"}, status=400)
+        
+        rows = fetch_latest_readings(asset_id)
+
+        return Response([
+            {"parameter": p, "unit": u, "value": v, "timestamp": ts}
+            for p, u, v, ts in rows
+        ])
+
+
+
+class AverageValuesAPIView(APIView):
+    def post(self, request):
+        asset_id = request.data.get("asset_id")
+        if not asset_id:
+            return Response({"error": "asset_id required"}, status=400)
+
+        rows = fetch_latest_values(asset_id)
+
+        avg_current = [val for name, val in rows if "Current" in name]
+        avg_voltage = [val for name, val in rows if "Voltage" in name]
+
+        return Response({
+            "average_current": round(sum(avg_current) / len(avg_current), 2) if avg_current else None,
+            "average_voltage": round(sum(avg_voltage) / len(avg_voltage), 2) if avg_voltage else None,
+        })
+
+
+
+class PhaseBreakdownAPIView(APIView):
+    def post(self, request):
+        asset_id = request.data.get("asset_id")
+        if not asset_id:
+            return Response({"error": "asset_id required"}, status=400)
+
+        rows = fetch_latest_values(asset_id)
+
+        phase_data = {}
+        for param_name, value in rows:
+            if "Current" in param_name:
+                phase = param_name.replace("Current ", "")
+                phase_data.setdefault(phase, {})["current"] = value
+            elif "Voltage" in param_name:
+                phase = param_name.replace("Voltage ", "")
+                phase_data.setdefault(phase, {})["voltage"] = value
+
+        return Response(phase_data)
+
+
+class TrendsAPIView(APIView):
+    def post(self, request):
+        asset_id = request.data.get("asset_id")
+        if not asset_id:
+            return Response({"error": "asset_id required"}, status=400)
+
+        rows = fetch_trends(asset_id)
+
+        trends = {}
+        for bucket, param, avg_val, unit in rows:
+            trends.setdefault(param, []).append({
+                "bucket": bucket,
+                "value": avg_val,
+                "unit": unit
+            })
+
+        return Response(trends)
+
+
 
 
 class PowerQualityAPIView(APIView):
