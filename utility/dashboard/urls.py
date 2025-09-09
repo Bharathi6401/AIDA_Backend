@@ -8,7 +8,7 @@ from .PowerQualityMonitoring import *
 
 urlpatterns = [
     path('todays_consumption', TodaysConsumption.as_view(), name="todays_consumption"),
-    path("single_line_reading", EnergyTreeAPIView.as_view(), name="single_line_reading"),
+   path("single_line_reading/<int:plant_id>/", EnergyTreeAPIView.as_view(), name="single_line_reading"),
    
 
     path('monthly_consumption', MonthlyConsumption.as_view(), name="monthly_consumption"),
@@ -17,6 +17,7 @@ urlpatterns = [
     path('daily-consumption', DailyConsumptionAPIView.as_view(), name="daily-consumption"),
     path('daily-energy-table', DailyEnergyTableAPIView.as_view(), name="daily-energy-table"),
     path('shiftwise-energy-table', ShiftwiseEnergyTableAPIView.as_view(), name="shiftwise-energy-table"),
+    
     
     
     
