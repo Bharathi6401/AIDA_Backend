@@ -24,6 +24,12 @@ urlpatterns = [
     path("asset_averages", AverageValuesAPIView.as_view(),name="averages"),
     path("asset_phase_breakdown", PhaseBreakdownAPIView.as_view(),name="phase_breakdown"),
     path("asset_trends", TrendsAPIView.as_view(),name="trends"),
+
+    
+    path("device_parameters", DeviceParametersAPIView.as_view(),name="device_parameters"),
+    path("device_average_values", DeviceAverageValuesAPIView.as_view(), name="device_average_values"),
+
+    
     # ===================================================== utility monitor =====================================================
     
     
@@ -38,10 +44,6 @@ urlpatterns = [
     path('companies/list/', get_companies_list_view, name='companies-list'),
 
 
-    path("device_parameters", DeviceParametersAPIView.as_view(),name="device_parameters"),
-    path("device_average_values", DeviceAverageValuesAPIView.as_view(), name="device_average_values"),
-
-    
     
     
 ]
