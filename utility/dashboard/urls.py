@@ -1,9 +1,13 @@
 from django.urls import path
 from .utility_dashboard import *
+from .single_line_reading import *
 
 
 urlpatterns = [
     path('todays_consumption', TodaysConsumption.as_view(), name="todays_consumption"),
+    path("single_line_reading", EnergyTreeAPIView.as_view(), name="single_line_reading"),
+   
+
 ]
 
 
