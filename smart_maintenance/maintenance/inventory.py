@@ -6,45 +6,24 @@ from django.utils import timezone
 import logging
 import jwt
 from django.conf import settings
-
-
-# class InventoryView(APIView):
-#     def get(self, request):
-#         with connection.cursor() as cursor:
-#             cursor.execute("""
-#                 SELECT 
-#                     im.id, 
-#                     im.machine_id,
-#                     mm.machine_name, 
-#                     im.part_id, 
-#                     im.part_name, 
-#                     im.department,
-#                     d.department_name,
-#                     im.count_no, 
-#                     im.is_active 
-#                 FROM inventory_mst im
-#                 INNER JOIN department_mst d ON im.department = d.department_id
-#                 INNER JOIN model_master mm ON im.machine_id = mm.id
-#             """)
-#             columns = [col[0] for col in cursor.description]
-#             rows = cursor.fetchall()
-
-#         data = [dict(zip(columns, row)) for row in rows]
-#         return JsonResponse(data, safe=False)
-
 import logging
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)  
+
 class InventoryAction(APIView):
     def get(self, request):
         try:
             usertype = request.META.get("HTTP_X_USERTYPE")
             if not usertype:
                 return JsonResponse({"status": "error", "message": "Missing X-USERTYPE header"}, status=401)
+            try:
+                    usertype = int(usertype)  
+            except ValueError:
+                    return JsonResponse({"status": "error", "message": "Invalid X-USERTYPE header"},status=400)
             
             with connection.cursor() as cursor:
-                if usertype == 4:  # Admin → all inventory
+                if usertype in (1,4): 
                     cursor.execute("""
                         SELECT 
                             im.id, 
@@ -102,7 +81,6 @@ class InventoryAction(APIView):
                             WHERE mm.model_line = %s
                         """, [line_ids[0]])
                     else:
-                        # dynamically expand placeholders for IN clause
                         placeholders = ",".join(["%s"] * len(line_ids))
                         query = f"""
                             SELECT 

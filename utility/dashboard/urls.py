@@ -8,7 +8,7 @@ from .PowerQualityMonitoring import *
 
 urlpatterns = [
     path('todays_consumption', TodaysConsumption.as_view(), name="todays_consumption"),
-    path("single_line_reading", EnergyTreeAPIView.as_view(), name="single_line_reading"),
+   path("single_line_reading/<int:plant_id>/", EnergyTreeAPIView.as_view(), name="single_line_reading"),
    
 
     path('monthly_consumption', MonthlyConsumption.as_view(), name="monthly_consumption"),
@@ -24,6 +24,18 @@ urlpatterns = [
     path("asset_averages", AverageValuesAPIView.as_view(),name="averages"),
     path("asset_phase_breakdown", PhaseBreakdownAPIView.as_view(),name="phase_breakdown"),
     path("asset_trends", TrendsAPIView.as_view(),name="trends"),
+    # ===================================================== utility monitor =====================================================
+    
+    
+    # ViewSet routes (includes company-list, plant-list, dashboard_data)
+    path('', include(router.urls)),
+    
+    
+    # Additional standalone endpoints
+    path('plants/<int:plant_id>/dashboard-data/', get_plant_dashboard_data, name='plant-dashboard-data'),
+    path('assets/<int:asset_id>/latest-values/', get_asset_latest_values, name='asset-latest-values'),
+    path('plants/list/', get_plants_list_view, name='plants-list'),
+    path('companies/list/', get_companies_list_view, name='companies-list'),
 
 
     path("device_parameters", DeviceParametersAPIView.as_view(),name="device_parameters"),

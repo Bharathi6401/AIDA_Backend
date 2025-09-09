@@ -126,13 +126,13 @@ class FilterUserView(APIView):
                 u.email, 
                 u.contact,
                 u.dob, 
-                ARRAY_AGG(DISTINCT li.line_name) AS line_name,
-                ARRAY_AGG(DISTINCT li.line_id) AS line_ids,
+                ARRAY_AGG(DISTINCT am.area_name) AS area_name,
+                ARRAY_AGG(DISTINCT am.area_id) AS area_ids,
                 u.employee_id,
                 ARRAY_AGG(DISTINCT pm.plant_name) AS plant_name,
                 ARRAY_AGG(DISTINCT pm.plant_id) AS plant_ids,
-                dm.department_id AS department,
-                dm.department_name AS department_name,
+                ARRAY_AGG(DISTINCT dm.department_name) AS department_name,
+                ARRAY_AGG(DISTINCT dm.department_id) AS department,
                 u.blood_group AS blood_group_id
 
             FROM 
@@ -143,9 +143,10 @@ class FilterUserView(APIView):
             LEFT JOIN employment_mst ue ON u.employment_type = ue.employment_id
             LEFT JOIN users_plants upl ON u.id = upl.user_id
             LEFT JOIN plant_mst pm ON upl.plant_id = pm.plant_id
-            LEFT JOIN users_lines uli ON u.id = uli.user_id
-            LEFT JOIN line_mst li ON uli.line_id = li.line_id
-            LEFT JOIN department_mst dm ON u.department = dm.department_id
+            LEFT JOIN user_area ua ON u.id = ua.user_id
+            LEFT JOIN area_mst am ON ua.area_id = am.area_id
+            LEFT JOIN user_department usd ON u.id =usd.user_id
+            LEFT JOIN department_mst dm ON usd.dept_id=dm.department_id
             WHERE 1=1
             """
 
@@ -156,7 +157,7 @@ class FilterUserView(APIView):
                 params.extend(plant)
 
             if line:
-                query += f" AND uli.line_id IN ({','.join(['%s'] * len(line))})"
+                query += f" AND ua.area_id IN ({','.join(['%s'] * len(line))})"
                 params.extend(line)
 
             if usertype:
@@ -168,7 +169,7 @@ class FilterUserView(APIView):
                 params.extend(isactive)
 
             if department:
-                query += f" AND u.department IN ({','.join(['%s'] * len(department))})"
+                query += f" AND usd.dept_id IN ({','.join(['%s'] * len(department))})"
                 params.extend(department)
 
             if username:
@@ -180,7 +181,7 @@ class FilterUserView(APIView):
             u.id, u.username, u.gender, u.isactive, ut.user_type, ut.id, 
             ud.designation_name, ud.designation_id, us.state_name, us.state_id,
             u.address, ue.employment_type, u.email, u.contact, 
-            u.employee_id, dm.department_id, dm.department_name, u.blood_group,u.dob
+            u.employee_id,u.blood_group,u.dob
         ORDER BY u.updated_at DESC
 """
 

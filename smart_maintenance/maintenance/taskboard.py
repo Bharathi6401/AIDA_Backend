@@ -71,8 +71,9 @@ class TaskBoardView(APIView):
                     {"status": "error", "message": "Missing X-USERTYPE or X-USER-ID header"},
                     status=401,
                 )
+            usertype = int(usertype)
 
-            if usertype == 4:
+            if usertype in(1,4):
                 tasks = get_all_tasks()
             else:
                 with connection.cursor() as cursor:
