@@ -98,19 +98,17 @@ class ShiftwiseConsumption(APIView):
         })
 
 
+def get_start_of_day(dt):
+    return dt.replace(hour=0, minute=0, second=0, microsecond=0)
+
 class DailyConsumptionAPIView(APIView):
-    """
-    API to return last N days of daily energy consumption using raw SQL.
-    """
-
     def get(self, request):
-        # Get number of days from query params, default = 7
         days = int(request.GET.get('days', 7))
-        start_date = timezone.now() - timedelta(days=days)
-
+        now = timezone.now()
+        start_date = get_start_of_day(now - timedelta(days=days))
+        
         daily_consumption = get_daily_consumption(start_date)
 
-        # Format response
         data = [
             {"date": d['date'].isoformat(), "energy": round(d['total'], 2)}
             for d in daily_consumption
