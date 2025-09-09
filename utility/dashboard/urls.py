@@ -13,10 +13,18 @@ urlpatterns = [
 
     path('monthly_consumption', MonthlyConsumption.as_view(), name="monthly_consumption"),
     path('shift-consumption', ShiftwiseConsumption.as_view(), name="monthly_consumption"),
-    path('assetList', PowerQualityAPIView.as_view(), name="asset-list"),
     path('daily-consumption', DailyConsumptionAPIView.as_view(), name="daily-consumption"),
     path('daily-energy-table', DailyEnergyTableAPIView.as_view(), name="daily-energy-table"),
     path('shiftwise-energy-table', ShiftwiseEnergyTableAPIView.as_view(), name="shiftwise-energy-table"),
+
+    # path('assetList', PowerQualityAPIView.as_view(), name="asset-list"),
+
+    path("assets_list", AssetListAPIView.as_view(),name="asset_list"),
+    path("asset_latest_readings", LatestReadingsAPIView.as_view(),name="latest_readings"),
+    path("asset_averages", AverageValuesAPIView.as_view(),name="averages"),
+    path("asset_phase_breakdown", PhaseBreakdownAPIView.as_view(),name="phase_breakdown"),
+    path("asset_trends", TrendsAPIView.as_view(),name="trends"),
+
     
     
     
