@@ -30,7 +30,7 @@ def get_taskboard_filter_data(
             pm.plant_name,
             lm.line_name,
             us.id AS user_id,
-            us.username AS assigned_to
+            us.username AS assigned_to 
         FROM task_board tb
         LEFT JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
         LEFT JOIN model_master mm ON tb.asset_master_id = mm.id

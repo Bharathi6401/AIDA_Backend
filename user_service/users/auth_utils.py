@@ -253,15 +253,15 @@ def get_modules_with_urls(user_id, usertype):
             ) u ON true
             WHERE m.is_active = true
             AND (
-            %s = 1 
-            OR %s=4
-            OR m.module_name != 'Settings'
+                %s IN (1, 4)  -- allow Settings for usertype 1 and 4
+                OR m.module_name != 'Settings'
             )
             """,
-            [user_id, usertype, usertype, user_id],
+            [user_id, usertype, usertype],
         )
         row = cursor.fetchone()
     return row[0]
+
 
 
 def check_user_exists(cursor, email, employee_id):
