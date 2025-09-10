@@ -360,6 +360,67 @@ class PowerQualityAPIView(APIView):
         return JsonResponse(data)
 
 
+class CurrentDataView(APIView):
+    def get(self, request, *args, **kwargs):
+        # Raw SQL to fetch the desired data
+        sql_query = """
+        SELECT ar.timestamp, ar.value, pm.phase_id, ph.name as phase_name
+        FROM asset_reading ar
+        JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+        JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+        LEFT JOIN phase_mst ph ON pm.phase_id = ph.id  
+        WHERE ap.id = 4
+        ORDER BY ar.timestamp
+        """
+        # Execute the SQL query
+        with connection.cursor() as cursor:
+            cursor.execute(sql_query)
+            rows = cursor.fetchall()
+
+        # Format the results into a response
+        data = []
+        for row in rows:
+            data.append({
+                "timestamp": row[0].isoformat(),  # Ensure the timestamp is formatted correctly
+                "value": row[1],
+                    "phase_id": row[2], 
+                "phase_name": row[3]
+            })
+
+        return JsonResponse(data, safe=False, status=status.HTTP_200_OK)
+    
+
+class VoltageDataView(APIView):
+    def get(self, request, *args, **kwargs):
+        # Raw SQL to fetch the voltage (VOLT) data
+        sql_query = """
+        SELECT ar.timestamp, ar.value, pm.phase_id, ph.name as phase_name
+        FROM asset_reading ar
+        JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+        JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+        LEFT JOIN phase_mst ph ON pm.phase_id = ph.id  
+        WHERE ap.id = 3
+        ORDER BY ar.timestamp
+        """
+        # Execute the SQL query
+        with connection.cursor() as cursor:
+            cursor.execute(sql_query)
+            rows = cursor.fetchall()
+        
+        # Format the results into a response
+        data = []
+        for row in rows:
+            data.append({
+                "timestamp": row[0],  # Ensure the timestamp is formatted correctly
+                "value": row[1],
+                "phase_id": row[2], 
+                "phase_name": row[3]
+            })
+
+        return JsonResponse(data, safe=False, status=status.HTTP_200_OK)
+    
+
+
 # class PowerQualityAPIView(APIView):
 #     """
 #     Fetch asset info + dynamic power quality details

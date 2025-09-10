@@ -29,6 +29,9 @@ urlpatterns = [
     
     path("device_parameters", DeviceParametersAPIView.as_view(),name="device_parameters"),
     path("device_average_values", DeviceAverageValuesAPIView.as_view(), name="device_average_values"),
+    path('current-chart', CurrentDataView.as_view(), name='phase_consumption'),
+    path('voltage-chart', VoltageDataView.as_view(), name='phase_consumption'),
+    
 
     
     # ===================================================== utility monitor =====================================================
