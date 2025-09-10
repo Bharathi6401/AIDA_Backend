@@ -7,7 +7,7 @@ from .energy_dashboard import *
 from .energy_dashboard import *
 from .PowerQualityMonitoring import *
 from .views import *
-from .power_quality_filter import *
+
 
 urlpatterns = [
     path('todays_consumption', TodaysConsumption.as_view(), name="todays_consumption"),
@@ -51,9 +51,6 @@ urlpatterns = [
 
     # ===================================================== utility monitor =====================================================
 
- 
-    #filters
-    # path("power_quality_filter",AssetReadingsAPIView.as_view(),name='power_quality_filter'),
     
     
 ]
