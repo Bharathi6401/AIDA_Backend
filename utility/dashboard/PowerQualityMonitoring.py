@@ -3,6 +3,8 @@ from rest_framework.response import Response
 from rest_framework import status
 from django.db import connection
 from django.http import JsonResponse
+from django.utils.timezone import localtime
+import pytz
 
 from .PowerQuality_Utils import fetch_trends,fetch_readings
 
@@ -243,6 +245,77 @@ class PhaseWiseTotalCurrentVoltageAPIView(APIView):
 
         return JsonResponse(data, status=status.HTTP_200_OK)
 
+
+
+
+
+
+class KvahHistoryAPIView(APIView):
+    """
+    Fetch last 5 readings for the latest parameter_mapping 
+    of a given device where parameter is KVAH
+    """
+
+    def post(self, request):
+        device_id = request.data.get("device_id")
+        if not device_id:
+            return JsonResponse(
+                {"error": "device_id is required"},
+                status=400
+            )
+
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT 
+                    ar.id,
+                    ar.value,
+                    ar.raw_value,
+                    ar.timestamp,
+                    ap.code,
+                    ap.name
+                FROM asset_reading ar
+                JOIN parameter_mapping pm 
+                    ON ar.parameter_mapping_id = pm.id
+                JOIN asset_parameter ap 
+                    ON pm.asset_parameter_id = ap.id
+                WHERE ap.device_id = %s
+                  AND (LOWER(ap.code) = 'kvah' OR LOWER(ap.name) = 'kvah')
+                  AND pm.id = (
+                      SELECT pm2.id 
+                      FROM parameter_mapping pm2
+                      JOIN asset_parameter ap2 ON pm2.asset_parameter_id = ap2.id
+                      WHERE ap2.device_id = %s
+                        AND (LOWER(ap2.code) = 'kvah' OR LOWER(ap2.name) = 'kvah')
+                      ORDER BY pm2.created_at DESC
+                      LIMIT 1
+                  )
+                ORDER BY ar.timestamp DESC
+                LIMIT 5;
+            """, [device_id, device_id])
+
+            rows = cursor.fetchall()
+
+        readings = []
+        parameter_name = None
+        ist = pytz.timezone("Asia/Kolkata")
+
+        for r_id, value, raw_value, ts, code, name in rows:
+            ts_local = ts.astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z")
+            readings.append({
+                "reading_id": r_id,
+                "value": float(value),
+                "raw_value": int(raw_value),
+                "timestamp": ts_local
+            })
+            if not parameter_name:
+                # Prefer code if present, else fall back to name
+                parameter_name = code or name
+
+        return JsonResponse({
+            "device_id": device_id,
+            "parameter": parameter_name,
+            "last_readings": readings
+        }, status=200)
 
 
 # class DeviceAverageValuesAPIView(APIView):
