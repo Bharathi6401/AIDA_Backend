@@ -103,7 +103,7 @@ class FilterUserView(APIView):
                 return []
 
             plant = extract_ids(filters.get("Plant"))
-            line = extract_ids(filters.get("Line"))
+            area = extract_ids(filters.get("Area"))
             usertype = extract_ids(filters.get("Type"))
             isactive = extract_ids(filters.get("Status"))
             department = extract_ids(filters.get("Department"))
@@ -156,9 +156,9 @@ class FilterUserView(APIView):
                 query += f" AND upl.plant_id IN ({','.join(['%s'] * len(plant))})"
                 params.extend(plant)
 
-            if line:
-                query += f" AND ua.area_id IN ({','.join(['%s'] * len(line))})"
-                params.extend(line)
+            if area:
+                query += f" AND ua.area_id IN ({','.join(['%s'] * len(area))})"
+                params.extend(area)
 
             if usertype:
                 query += f" AND u.usertype IN ({','.join(['%s'] * len(usertype))})"
