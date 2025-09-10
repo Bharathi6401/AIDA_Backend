@@ -33,7 +33,7 @@ urlpatterns = [
     # ===================================================== utility monitor =====================================================
     
     
-    # ViewSet routes (includes company-list, plant-list, dashboard_data)
+    ViewSet routes (includes company-list, plant-list, dashboard_data)
     path('', include(router.urls)),
     
     
