@@ -679,8 +679,26 @@ class VoltageDataView(APIView):
 
 
 
-
-
-
-
-
+class PowerFactor(APIView):
+    def get(self,request):
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """SELECT 
+                    ar.id,
+                    ar.value,
+                    ar.raw_value,
+                    ar.timestamp,
+                    pm.phase_id,
+                    phm.name AS phase
+                    FROM asset_reading ar
+                    INNER JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+                    INNER JOIN asset_parameter ap ON pm.asset_parameter_id=ap.id
+                    INNER JOIN phase_mst phm ON pm.phase_id=phm.id
+                    WHERE ap.id=%s
+                    """,[7]
+                )
+                columns=[col[0]for col in cursor.description]
+                rows=cursor.fetchall()
+            result=[dict(zip(columns,row))for row in rows]
+            return JsonResponse(result,safe=False)
+           
