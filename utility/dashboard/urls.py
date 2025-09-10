@@ -33,7 +33,8 @@ urlpatterns = [
     path("assets_list", AssetListAPIView.as_view(),name="asset_list"),
     path("device_parameters", DeviceParametersAPIView.as_view(),name="device_parameters"),
     path("device_average_values", DeviceAverageCurrentVoltageAPIView.as_view(), name="device_average_values"),
-    path("Phase_Wise_Total", PhaseWiseTotalCurrentVoltageAPIView.as_view(), name="Phase_Wise_Total"),
+    path("phase_wise_total", PhaseWiseTotalCurrentVoltageAPIView.as_view(), name="phase_wise_total"),
+    path("kvah_history", KvahHistoryAPIView.as_view(), name="kvah_history"),
 
     
     # ===================================================== utility monitor =====================================================
