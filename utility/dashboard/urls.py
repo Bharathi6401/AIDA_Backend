@@ -4,7 +4,7 @@ from .single_line_reading import *
 from .energy_dashboard import *
 from .energy_dashboard import *
 from .PowerQualityMonitoring import *
-
+from .views import *
 
 urlpatterns = [
     path('todays_consumption', TodaysConsumption.as_view(), name="todays_consumption"),
@@ -34,7 +34,7 @@ urlpatterns = [
     
     
     # ViewSet routes (includes company-list, plant-list, dashboard_data)
-    path('', include(router.urls)),
+
     
     
     # Additional standalone endpoints
