@@ -258,3 +258,94 @@ class KvahHistoryAPIView(APIView):
             "last_readings": readings
         }, status=200)
 
+
+
+
+
+
+
+class CurrentDataView(APIView):
+    def get(self, request, *args, **kwargs):
+        # Raw SQL to fetch the desired data
+        sql_query = """
+        SELECT ar.timestamp, ar.value, pm.phase_id, ph.name as phase_name
+        FROM asset_reading ar
+        JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+        JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+        LEFT JOIN phase_mst ph ON pm.phase_id = ph.id  
+        WHERE ap.id = 4
+        ORDER BY ar.timestamp
+        """
+        # Execute the SQL query
+        with connection.cursor() as cursor:
+            cursor.execute(sql_query)
+            rows = cursor.fetchall()
+
+        # Format the results into a response
+        data = []
+        for row in rows:
+            data.append({
+                "timestamp": row[0].isoformat(),  # Ensure the timestamp is formatted correctly
+                "value": row[1],
+                    "phase_id": row[2], 
+                "phase_name": row[3]
+            })
+
+        return JsonResponse(data, safe=False, status=status.HTTP_200_OK)
+    
+
+class VoltageDataView(APIView):
+    def get(self, request, *args, **kwargs):
+        # Raw SQL to fetch the voltage (VOLT) data
+        sql_query = """
+        SELECT ar.timestamp, ar.value, pm.phase_id, ph.name as phase_name
+        FROM asset_reading ar
+        JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+        JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+        LEFT JOIN phase_mst ph ON pm.phase_id = ph.id  
+        WHERE ap.id = 3
+        ORDER BY ar.timestamp
+        """
+        # Execute the SQL query
+        with connection.cursor() as cursor:
+            cursor.execute(sql_query)
+            rows = cursor.fetchall()
+        
+        # Format the results into a response
+        data = []
+        for row in rows:
+            data.append({
+                "timestamp": row[0],  # Ensure the timestamp is formatted correctly
+                "value": row[1],
+                "phase_id": row[2], 
+                "phase_name": row[3]
+            })
+
+        return JsonResponse(data, safe=False, status=status.HTTP_200_OK)
+    
+
+
+
+class PowerFactor(APIView):
+    def get(self,request):
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """SELECT 
+                    ar.id,
+                    ar.value,
+                    ar.raw_value,
+                    ar.timestamp,
+                    pm.phase_id,
+                    phm.name AS phase
+                    FROM asset_reading ar
+                    INNER JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+                    INNER JOIN asset_parameter ap ON pm.asset_parameter_id=ap.id
+                    INNER JOIN phase_mst phm ON pm.phase_id=phm.id
+                    WHERE ap.id=%s
+                    """,[7]
+                )
+                columns=[col[0]for col in cursor.description]
+                rows=cursor.fetchall()
+            result=[dict(zip(columns,row))for row in rows]
+            return JsonResponse(result,safe=False)
+           

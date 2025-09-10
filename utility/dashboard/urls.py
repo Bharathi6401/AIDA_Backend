@@ -1,14 +1,17 @@
-from django.urls import path
+# urls.py
+
+from django.urls import path, include
 from .energy_dashboard import *
 from .single_line_reading import *
 from .energy_dashboard import *
 from .energy_dashboard import *
 from .PowerQualityMonitoring import *
 from .views import *
+from .power_quality_filter import *
 
 urlpatterns = [
     path('todays_consumption', TodaysConsumption.as_view(), name="todays_consumption"),
-   path("single_line_reading/<int:plant_id>/", EnergyTreeAPIView.as_view(), name="single_line_reading"),
+    path("single_line_reading", EnergyTreeAPIView.as_view(), name="single_line_reading"),
    
 
     path('monthly_consumption', MonthlyConsumption.as_view(), name="monthly_consumption"),
@@ -24,7 +27,11 @@ urlpatterns = [
 
     path("assets_list", AssetListAPIView.as_view(),name="asset_list"),
     path("device_parameters", DeviceParametersAPIView.as_view(),name="device_parameters"),
+    path('current-chart', CurrentDataView.as_view(), name='phase_consumption'),
+    path('voltage-chart', VoltageDataView.as_view(), name='phase_consumption'),
+    
     path("device_average_values", DeviceAverageCurrentVoltageAPIView.as_view(), name="device_average_values"),
+    path("powerfactor",PowerFactor.as_view(),name="power_factor"),
     path("phase_wise_total", PhaseWiseTotalCurrentVoltageAPIView.as_view(), name="phase_wise_total"),
     path("kvah_history", KvahHistoryAPIView.as_view(), name="kvah_history"),
 
@@ -35,7 +42,6 @@ urlpatterns = [
     # ViewSet routes (includes company-list, plant-list, dashboard_data)
 
     
-    
     # Additional standalone endpoints
     path('plants/<int:plant_id>/dashboard-data/', get_plant_dashboard_data, name='plant-dashboard-data'),
     path('assets/<int:asset_id>/latest-values/', get_asset_latest_values, name='asset-latest-values'),
@@ -43,6 +49,11 @@ urlpatterns = [
     path('companies/list/', get_companies_list_view, name='companies-list'),
 
 
+    # ===================================================== utility monitor =====================================================
+
+ 
+    #filters
+    # path("power_quality_filter",AssetReadingsAPIView.as_view(),name='power_quality_filter'),
     
     
 ]
@@ -51,13 +62,3 @@ urlpatterns = [
 
 
 
-
-
-
-# from django.urls import path
-# from .views import DataListView, InsertDataFromIoT
-
-# urlpatterns = [
-#     path('data', DataListView.as_view(), name='data-list'),
-#     path('insert-iot-data', InsertDataFromIoT.as_view(), name='insert-iot-data'),
-# ]
