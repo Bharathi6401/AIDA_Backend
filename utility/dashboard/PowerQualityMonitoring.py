@@ -266,7 +266,6 @@ class AverageValuesAPIView(APIView):
 
 
 
-
 class PhaseBreakdownAPIView(APIView):
     def post(self, request):
         device_id = request.data.get("device_id")
