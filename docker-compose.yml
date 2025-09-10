@@ -131,40 +131,40 @@ services:
 
 
 # Fast API AI
-  # ai-extractor:
-  #   build: ./ai
-  #   container_name: ai-extractor
-  #   command: python main.py
-  #   env_file:
-  #     - .env
-  #   environment:
-  #     - AI_HOST=0.0.0.0
-  #     - AI_PORT=8005
-  #     - MEDIA_ROOT=/home/uploads
-  #     - LLM_MODEL_PATH=/app/model/Phi-3-mini-4k-instruct-q4.gguf
-  #   volumes:
-  #     - ./ai:/app
-  #     - ~/AIDA_Documents/uploads:/home/uploads
-  #   ports:
-  #     - "8005:8005"
-  #   depends_on:
-  #     - postgres
-  #   restart: always
+  ai-extractor:
+    build: ./ai
+    container_name: ai-extractor
+    command: python main.py
+    env_file:
+      - .env
+    environment:
+      - AI_HOST=0.0.0.0
+      - AI_PORT=8005
+      - MEDIA_ROOT=/home/uploads
+      - LLM_MODEL_PATH=/app/model/Phi-3-mini-4k-instruct-q4.gguf
+    volumes:
+      - ./ai:/app
+      - ~/AIDA_Documents/uploads:/home/uploads
+    ports:
+      - "8005:8005"
+    depends_on:
+      - postgres
+    restart: always
 
-  # ai-chat:
-  #   build: ./ai
-  #   container_name: ai-chat
-  #   command: python chat.py
-  #   env_file:
-  #     - .env
-  #   environment:
-  #     - CHAT_HOST=0.0.0.0
-  #     - CHAT_PORT=8004
-  #     - LLM_MODEL_PATH=/app/model/Phi-3-mini-4k-instruct-q4.gguf
-  #   volumes:
-  #     - ./ai:/app
-  #   ports:
-  #     - "8004:8004"
-  #   depends_on:
-  #     - ai-extractor
-  #   restart: always
+  ai-chat:
+    build: ./ai
+    container_name: ai-chat
+    command: python chat.py
+    env_file:
+      - .env
+    environment:
+      - CHAT_HOST=0.0.0.0
+      - CHAT_PORT=8004
+      - LLM_MODEL_PATH=/app/model/Phi-3-mini-4k-instruct-q4.gguf
+    volumes:
+      - ./ai:/app
+    ports:
+      - "8004:8004"
+    depends_on:
+      - ai-extractor
+    restart: always

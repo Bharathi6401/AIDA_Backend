@@ -20,18 +20,26 @@ urlpatterns = [
     path('shiftwise-energy-table', ShiftwiseEnergyTableAPIView.as_view(), name="shiftwise-energy-table"),
 
 
-    path("assets_list", AssetListAPIView.as_view(),name="asset_list"),
-    path("asset_latest_readings", LatestReadingsAPIView.as_view(),name="latest_readings"),
-    path("asset_averages", AverageValuesAPIView.as_view(),name="averages"),
-    path("asset_phase_breakdown", PhaseBreakdownAPIView.as_view(),name="phase_breakdown"),
-    path("asset_trends", TrendsAPIView.as_view(),name="trends"),
+    # ===================================================== Power Quality Monitoring =====================================================
 
-    
+    # path('assetList', PowerQualityAPIView.as_view(), name="asset-list"),
+
+    # path("asset_latest_readings", LatestReadingsAPIView.as_view(),name="latest_readings"),
+    # path("asset_averages", AverageValuesAPIView.as_view(),name="averages"),
+    # path("asset_phase_breakdown", PhaseBreakdownAPIView.as_view(),name="phase_breakdown"),
+    # path("asset_trends", TrendsAPIView.as_view(),name="trends"),
+    # path("device_average_values", DeviceAverageValuesAPIView.as_view(), name="device_average_values"),
+
+
+
+    path("assets_list", AssetListAPIView.as_view(),name="asset_list"),
     path("device_parameters", DeviceParametersAPIView.as_view(),name="device_parameters"),
-    path("device_average_values", DeviceAverageValuesAPIView.as_view(), name="device_average_values"),
     path('current-chart', CurrentDataView.as_view(), name='phase_consumption'),
     path('voltage-chart', VoltageDataView.as_view(), name='phase_consumption'),
     
+    path("device_average_values", DeviceAverageCurrentVoltageAPIView.as_view(), name="device_average_values"),
+    path("phase_wise_total", PhaseWiseTotalCurrentVoltageAPIView.as_view(), name="phase_wise_total"),
+    path("kvah_history", KvahHistoryAPIView.as_view(), name="kvah_history"),
 
     
     # ===================================================== utility monitor =====================================================
@@ -48,8 +56,7 @@ urlpatterns = [
 
 
     # ===================================================== utility monitor =====================================================
-    path("device_parameters", DeviceParametersAPIView.as_view(),name="device_parameters"),
-    path("device_average_values", DeviceAverageValuesAPIView.as_view(), name="device_average_values"),
+
  
     
     

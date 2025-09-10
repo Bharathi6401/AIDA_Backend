@@ -381,7 +381,7 @@ class AreabyPlant(APIView):
             return JsonResponse({"error":"Plant IDs are required"})
         if isinstance(plant, str):
             try:
-                plant = json.loads(plant)  # handle stringified JSON like "[1,2,3]"
+                plant = json.loads(plant)  
             except json.JSONDecodeError:
                 plant = [int(plant)] if plant.isdigit() else [plant]
         elif isinstance(plant, int):
@@ -408,3 +408,28 @@ class AreabyPlant(APIView):
             data=[dict(zip(columns,row))for row in rows]
             return JsonResponse(data, safe=False)
         
+    def put(self,request):
+        plant=request.data.get("plant",[])
+
+        if not isinstance(plant,list) or len(plant) == 0:
+            return JsonResponse([], safe=False)
+        
+        query="SELECT area_id, area_name FROM area_mst WHERE is_active=true"
+        params=[]
+
+        if plant:
+            query+=f" AND plant IN({','.join(['%s'] * len(plant))})"
+            params.extend(plant)
+
+        with connection.cursor()as cursor:
+            cursor.execute(query,params)
+            columns=[col[0] for col in cursor.description]
+            rows= cursor.fetchall()
+        
+        result=[dict(zip(columns,row)) for row in rows]
+        return JsonResponse(result,safe=False)
+
+
+
+
+
