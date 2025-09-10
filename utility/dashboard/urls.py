@@ -20,14 +20,6 @@ urlpatterns = [
 
     # ===================================================== Power Quality Monitoring =====================================================
 
-    # path('assetList', PowerQualityAPIView.as_view(), name="asset-list"),
-
-    # path("asset_latest_readings", LatestReadingsAPIView.as_view(),name="latest_readings"),
-    # path("asset_averages", AverageValuesAPIView.as_view(),name="averages"),
-    # path("asset_phase_breakdown", PhaseBreakdownAPIView.as_view(),name="phase_breakdown"),
-    # path("asset_trends", TrendsAPIView.as_view(),name="trends"),
-    # path("device_average_values", DeviceAverageValuesAPIView.as_view(), name="device_average_values"),
-
 
 
     path("assets_list", AssetListAPIView.as_view(),name="asset_list"),
