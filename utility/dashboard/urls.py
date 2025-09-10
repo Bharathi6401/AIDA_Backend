@@ -17,17 +17,23 @@ urlpatterns = [
     path('daily-energy-table', DailyEnergyTableAPIView.as_view(), name="daily-energy-table"),
     path('shiftwise-energy-table', ShiftwiseEnergyTableAPIView.as_view(), name="shiftwise-energy-table"),
 
+
+    # ===================================================== Power Quality Monitoring =====================================================
+
     # path('assetList', PowerQualityAPIView.as_view(), name="asset-list"),
 
-    path("assets_list", AssetListAPIView.as_view(),name="asset_list"),
-    path("asset_latest_readings", LatestReadingsAPIView.as_view(),name="latest_readings"),
-    path("asset_averages", AverageValuesAPIView.as_view(),name="averages"),
-    path("asset_phase_breakdown", PhaseBreakdownAPIView.as_view(),name="phase_breakdown"),
-    path("asset_trends", TrendsAPIView.as_view(),name="trends"),
+    # path("asset_latest_readings", LatestReadingsAPIView.as_view(),name="latest_readings"),
+    # path("asset_averages", AverageValuesAPIView.as_view(),name="averages"),
+    # path("asset_phase_breakdown", PhaseBreakdownAPIView.as_view(),name="phase_breakdown"),
+    # path("asset_trends", TrendsAPIView.as_view(),name="trends"),
+    # path("device_average_values", DeviceAverageValuesAPIView.as_view(), name="device_average_values"),
 
-    
+
+
+    path("assets_list", AssetListAPIView.as_view(),name="asset_list"),
     path("device_parameters", DeviceParametersAPIView.as_view(),name="device_parameters"),
-    path("device_average_values", DeviceAverageValuesAPIView.as_view(), name="device_average_values"),
+    path("device_average_values", DeviceAverageCurrentVoltageAPIView.as_view(), name="device_average_values"),
+    path("Phase_Wise_Total", PhaseWiseTotalCurrentVoltageAPIView.as_view(), name="Phase_Wise_Total"),
 
     
     # ===================================================== utility monitor =====================================================
