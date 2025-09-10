@@ -5,6 +5,7 @@ from .energy_dashboard import *
 from .energy_dashboard import *
 from .PowerQualityMonitoring import *
 from .views import *
+from .power_quality_filter import *
 
 urlpatterns = [
     path('todays_consumption', TodaysConsumption.as_view(), name="todays_consumption"),
@@ -34,6 +35,7 @@ urlpatterns = [
     path("device_parameters", DeviceParametersAPIView.as_view(),name="device_parameters"),
     path("device_average_values", DeviceAverageCurrentVoltageAPIView.as_view(), name="device_average_values"),
     path("Phase_Wise_Total", PhaseWiseTotalCurrentVoltageAPIView.as_view(), name="Phase_Wise_Total"),
+    path("powerfactor",PowerFactor.as_view(),name="power_factor"),
 
     
     # ===================================================== utility monitor =====================================================
@@ -49,7 +51,8 @@ urlpatterns = [
     path('plants/list/', get_plants_list_view, name='plants-list'),
     path('companies/list/', get_companies_list_view, name='companies-list'),
 
-
+    #filters
+    # path("power_quality_filter",AssetReadingsAPIView.as_view(),name='power_quality_filter'),
     
     
 ]
