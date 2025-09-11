@@ -80,10 +80,11 @@ def get_transformer_assets(plant_id):
     with connection.cursor() as cursor:
         cursor.execute("""
             SELECT mm.id, mm.machine_name AS name,
-                   ast.display_name as status_name
+                   COALESCE(ast.display_name, 'Unknown') as status_name
             FROM model_master mm
-            INNER JOIN asset_status ast ON mm.current_status_id = ast.id
-            WHERE mm.plant_id = %s 
+            LEFT JOIN device_mst dm ON mm.id = dm.asset_id
+            LEFT JOIN asset_status ast ON dm.current_status_id = ast.id
+            WHERE dm.plant_id = %s 
             AND mm.status = TRUE
             AND (LOWER(mm.machine_name) LIKE '%%transformer%%' OR LOWER(mm.machine_name) LIKE '%%eb%%')
             ORDER BY mm.machine_name
@@ -98,10 +99,11 @@ def get_dg_assets(plant_id):
     with connection.cursor() as cursor:
         cursor.execute("""
             SELECT mm.id, mm.machine_name AS name,
-                   ast.display_name as status_name
+                   COALESCE(ast.display_name, 'Unknown') as status_name
             FROM model_master mm
-            INNER JOIN asset_status ast ON mm.current_status_id = ast.id
-            WHERE mm.plant_id = %s 
+            LEFT JOIN device_mst dm ON mm.id = dm.asset_id
+            LEFT JOIN asset_status ast ON dm.current_status_id = ast.id
+            WHERE dm.plant_id = %s 
             AND mm.status = TRUE
             AND (LOWER(mm.machine_name) LIKE '%%dg%%' OR LOWER(mm.machine_name) LIKE '%%generator%%')
             ORDER BY mm.machine_name
@@ -114,21 +116,58 @@ def get_dg_assets(plant_id):
 def get_asset_energy_reading(asset_id):
     """Get latest energy reading for an asset"""
     with connection.cursor() as cursor:
-        # First try from asset_current_value
+        # 1) Prefer latest Power (kW) via device linkage
         cursor.execute("""
-            SELECT acv.value, ap.unit
+            SELECT ar.value
+            FROM device_mst dm
+            JOIN asset_connection ac ON ac.device_id = dm.id
+            JOIN parameter_mapping pm ON pm.asset_connection_id = ac.id
+            JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+            JOIN asset_reading ar ON ar.parameter_mapping_id = pm.id
+            WHERE dm.asset_id = %s
+              AND (
+                LOWER(ap.name) LIKE '%%power%%' OR LOWER(COALESCE(ap.unit,'')) = 'kw'
+              )
+            ORDER BY ar.timestamp DESC
+            LIMIT 1
+        """, [asset_id])
+        row = cursor.fetchone()
+        if row:
+            return row[0]
+
+        # 2) Fallback: latest Power (kW) via asset_id linkage
+        cursor.execute("""
+            SELECT ar.value
+            FROM asset_connection ac
+            JOIN parameter_mapping pm ON pm.asset_connection_id = ac.id
+            JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+            JOIN asset_reading ar ON ar.parameter_mapping_id = pm.id
+            WHERE ac.asset_id = %s
+              AND (
+                LOWER(ap.name) LIKE '%%power%%' OR LOWER(COALESCE(ap.unit,'')) = 'kw'
+              )
+            ORDER BY ar.timestamp DESC
+            LIMIT 1
+        """, [asset_id])
+        row = cursor.fetchone()
+        if row:
+            return row[0]
+
+        # 3) Next try Energy (kWh) from asset_current_value (legacy)
+        cursor.execute("""
+            SELECT acv.value
             FROM asset_current_value acv
             JOIN asset_parameter ap ON acv.parameter_id = ap.id
             WHERE acv.asset_id = %s 
-            AND LOWER(ap.name) LIKE '%%energy%%'
+              AND (LOWER(ap.name) LIKE '%%energy%%' OR LOWER(COALESCE(ap.unit,'')) = 'kwh')
             ORDER BY acv.timestamp DESC
             LIMIT 1
         """, [asset_id])
         row = cursor.fetchone()
         if row:
-            return row[0]  # value
-        
-        # Fallback to asset_reading
+            return row[0]
+
+        # 4) Final fallback: Energy (kWh) via asset_id linkage
         cursor.execute("""
             SELECT ar.value
             FROM asset_reading ar
@@ -136,7 +175,7 @@ def get_asset_energy_reading(asset_id):
             JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
             JOIN asset_connection ac ON pm.asset_connection_id = ac.id
             WHERE ac.asset_id = %s 
-            AND LOWER(ap.name) LIKE '%%energy%%'
+              AND (LOWER(ap.name) LIKE '%%energy%%' OR LOWER(COALESCE(ap.unit,'')) = 'kwh')
             ORDER BY ar.timestamp DESC
             LIMIT 1
         """, [asset_id])
@@ -149,12 +188,13 @@ def get_daily_energy_consumption(plant_id, target_date):
         try:
             cursor.execute("""
                 SELECT SUM(ta.sum_value) as total_energy
-                FROM timeseriesaggregate ta
+                FROM timeseries_aggregate ta
                 JOIN parameter_mapping pm ON ta.parameter_mapping_id = pm.id
                 JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
                 JOIN asset_connection ac ON pm.asset_connection_id = ac.id
                 JOIN model_master mm ON ac.asset_id = mm.id
-                WHERE mm.plant_id = %s 
+                LEFT JOIN device_mst dm ON mm.id = dm.asset_id
+                WHERE dm.plant_id = %s 
                 AND LOWER(ap.unit) LIKE '%%kwh%%'
                 AND DATE(ta.bucket) = %s
                 AND ta.granularity = 'daily'
@@ -169,7 +209,8 @@ def get_daily_energy_consumption(plant_id, target_date):
                 JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
                 JOIN asset_connection ac ON pm.asset_connection_id = ac.id
                 JOIN model_master mm ON ac.asset_id = mm.id
-                WHERE mm.plant_id = %s 
+                LEFT JOIN device_mst dm ON mm.id = dm.asset_id
+                WHERE dm.plant_id = %s 
                 AND LOWER(ap.unit) LIKE '%%kwh%%'
                 AND DATE(dc.bucket) = %s
             """, [plant_id, target_date])
@@ -182,12 +223,13 @@ def get_monthly_energy_consumption(plant_id, month_start):
         try:
             cursor.execute("""
                 SELECT SUM(ta.sum_value) as total_energy
-                FROM timeseriesaggregate ta
+                FROM timeseries_aggregate ta
                 JOIN parameter_mapping pm ON ta.parameter_mapping_id = pm.id
                 JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
                 JOIN asset_connection ac ON pm.asset_connection_id = ac.id
                 JOIN model_master mm ON ac.asset_id = mm.id
-                WHERE mm.plant_id = %s 
+                LEFT JOIN device_mst dm ON mm.id = dm.asset_id
+                WHERE dm.plant_id = %s 
                 AND LOWER(ap.unit) LIKE '%%kwh%%'
                 AND DATE(ta.bucket) >= %s
                 AND ta.granularity = 'daily'
@@ -202,7 +244,8 @@ def get_monthly_energy_consumption(plant_id, month_start):
                 JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
                 JOIN asset_connection ac ON pm.asset_connection_id = ac.id
                 JOIN model_master mm ON ac.asset_id = mm.id
-                WHERE mm.plant_id = %s 
+                LEFT JOIN device_mst dm ON mm.id = dm.asset_id
+                WHERE dm.plant_id = %s 
                 AND LOWER(ap.unit) LIKE '%%kwh%%'
                 AND DATE(dc.bucket) >= %s
             """, [plant_id, month_start])
@@ -216,8 +259,9 @@ def get_online_meters_count(plant_id):
             SELECT COUNT(*) as meter_count
             FROM asset_connection ac
             JOIN model_master mm ON ac.asset_id = mm.id
-            INNER JOIN asset_category cat ON mm.asset_category_id = cat.id
-            WHERE mm.plant_id = %s 
+            LEFT JOIN device_mst dm ON mm.id = dm.asset_id
+            LEFT JOIN asset_category cat ON dm.asset_category_id = cat.id
+            WHERE dm.plant_id = %s 
             AND ac.is_active = TRUE
             AND (LOWER(mm.machine_name) LIKE '%%meter%%' OR LOWER(cat.name) LIKE '%%meter%%')
         """, [plant_id])
@@ -232,12 +276,13 @@ def get_dg_diesel_consumption(plant_id, target_date):
                 SELECT mm.machine_name as dg_name,
                        COALESCE(SUM(ta.sum_value), 0) as consumption
                 FROM model_master mm
+                LEFT JOIN device_mst dm ON mm.id = dm.asset_id
                 INNER JOIN asset_connection ac ON mm.id = ac.asset_id
                 INNER JOIN parameter_mapping pm ON ac.id = pm.asset_connection_id
                 INNER JOIN timeseriesaggregate ta ON pm.id = ta.parameter_mapping_id AND DATE(ta.bucket) = %s AND ta.granularity = 'daily'
                 INNER JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
-                INNER JOIN asset_category cat ON mm.asset_category_id = cat.id
-                WHERE mm.plant_id = %s 
+                LEFT JOIN asset_category cat ON dm.asset_category_id = cat.id
+                WHERE dm.plant_id = %s 
                 AND mm.status = TRUE
                 AND (LOWER(mm.machine_name) LIKE '%%dg%%' OR LOWER(cat.name) LIKE '%%generator%%')
                 AND LOWER(ap.unit) LIKE '%%l%%'
@@ -250,12 +295,13 @@ def get_dg_diesel_consumption(plant_id, target_date):
                 SELECT mm.machine_name as dg_name,
                        COALESCE(SUM(dc.sum_value), 0) as consumption
                 FROM model_master mm
+                LEFT JOIN device_mst dm ON mm.id = dm.asset_id
                 INNER JOIN asset_connection ac ON mm.id = ac.asset_id
                 INNER JOIN parameter_mapping pm ON ac.id = pm.asset_connection_id
                 INNER JOIN daily_consumption dc ON pm.id = dc.parameter_mapping_id AND DATE(dc.bucket) = %s
                 INNER JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
-                INNER JOIN asset_category cat ON mm.asset_category_id = cat.id
-                WHERE mm.plant_id = %s 
+                LEFT JOIN asset_category cat ON dm.asset_category_id = cat.id
+                WHERE dm.plant_id = %s 
                 AND mm.status = TRUE
                 AND (LOWER(mm.machine_name) LIKE '%%dg%%' OR LOWER(cat.name) LIKE '%%generator%%')
                 AND LOWER(ap.unit) LIKE '%%l%%'
@@ -279,7 +325,8 @@ def get_plant_diesel_summary(plant_id, target_date):
                 JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
                 JOIN asset_connection ac ON pm.asset_connection_id = ac.id
                 JOIN model_master mm ON ac.asset_id = mm.id
-                WHERE mm.plant_id = %s 
+                LEFT JOIN device_mst dm ON mm.id = dm.asset_id
+                WHERE dm.plant_id = %s 
                 AND LOWER(ap.unit) LIKE '%%l%%'
                 AND DATE(ta.bucket) = %s
                 AND ta.granularity = 'daily'
@@ -294,7 +341,8 @@ def get_plant_diesel_summary(plant_id, target_date):
                 JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
                 JOIN asset_connection ac ON pm.asset_connection_id = ac.id
                 JOIN model_master mm ON ac.asset_id = mm.id
-                WHERE mm.plant_id = %s 
+                LEFT JOIN device_mst dm ON mm.id = dm.asset_id
+                WHERE dm.plant_id = %s 
                 AND LOWER(ap.unit) LIKE '%%l%%'
                 AND (LOWER(mm.machine_name) LIKE '%%inlet%%' OR LOWER(mm.machine_name) LIKE '%%tank%%')
                 AND ta.granularity = 'daily'
@@ -309,7 +357,8 @@ def get_plant_diesel_summary(plant_id, target_date):
                 JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
                 JOIN asset_connection ac ON pm.asset_connection_id = ac.id
                 JOIN model_master mm ON ac.asset_id = mm.id
-                WHERE mm.plant_id = %s 
+                LEFT JOIN device_mst dm ON mm.id = dm.asset_id
+                WHERE dm.plant_id = %s 
                 AND LOWER(ap.unit) LIKE '%%l%%'
                 AND (LOWER(mm.machine_name) LIKE '%%outlet%%' OR LOWER(mm.machine_name) LIKE '%%supply%%')
                 AND ta.granularity = 'daily'
@@ -324,7 +373,8 @@ def get_plant_diesel_summary(plant_id, target_date):
                 JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
                 JOIN asset_connection ac ON pm.asset_connection_id = ac.id
                 JOIN model_master mm ON ac.asset_id = mm.id
-                WHERE mm.plant_id = %s 
+                LEFT JOIN device_mst dm ON mm.id = dm.asset_id
+                WHERE dm.plant_id = %s 
                 AND LOWER(ap.unit) LIKE '%%l%%'
                 AND DATE(dc.bucket) = %s
             """, [plant_id, target_date])
@@ -337,7 +387,8 @@ def get_plant_diesel_summary(plant_id, target_date):
                 JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
                 JOIN asset_connection ac ON pm.asset_connection_id = ac.id
                 JOIN model_master mm ON ac.asset_id = mm.id
-                WHERE mm.plant_id = %s 
+                LEFT JOIN device_mst dm ON mm.id = dm.asset_id
+                WHERE dm.plant_id = %s 
                 AND LOWER(ap.unit) LIKE '%%l%%'
                 AND (LOWER(mm.machine_name) LIKE '%%inlet%%' OR LOWER(mm.machine_name) LIKE '%%tank%%')
             """, [plant_id])
@@ -350,7 +401,8 @@ def get_plant_diesel_summary(plant_id, target_date):
                 JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
                 JOIN asset_connection ac ON pm.asset_connection_id = ac.id
                 JOIN model_master mm ON ac.asset_id = mm.id
-                WHERE mm.plant_id = %s 
+                LEFT JOIN device_mst dm ON mm.id = dm.asset_id
+                WHERE dm.plant_id = %s 
                 AND LOWER(ap.unit) LIKE '%%l%%'
                 AND (LOWER(mm.machine_name) LIKE '%%outlet%%' OR LOWER(mm.machine_name) LIKE '%%supply%%')
             """, [plant_id])
@@ -371,9 +423,10 @@ def get_compressor_assets(plant_id):
                    COALESCE(ast.display_name, 'Unknown') AS status_name,
                    COALESCE(ag.display_order, 0) AS group_order
             FROM model_master mm
-            LEFT JOIN asset_status ast ON mm.current_status_id = ast.id
-            LEFT JOIN asset_group ag ON mm.asset_group_id = ag.id
-            WHERE mm.plant_id = %s 
+            LEFT JOIN device_mst dm ON mm.id = dm.asset_id
+            LEFT JOIN asset_status ast ON dm.current_status_id = ast.id
+            LEFT JOIN asset_group ag ON dm.asset_group_id = ag.id
+            WHERE dm.plant_id = %s 
               AND mm.status = TRUE
               AND (LOWER(mm.machine_name) LIKE '%%compressor%%' OR LOWER(mm.machine_name) LIKE '%%dryer%%')
             ORDER BY COALESCE(ag.display_order, 0), mm.machine_name
@@ -386,45 +439,82 @@ def get_compressor_assets(plant_id):
 def get_asset_parameter_values(asset_id):
     """Get current parameter values for an asset"""
     with connection.cursor() as cursor:
-        # First try asset_current_value
+        # First try asset_current_value (legacy path)
         cursor.execute("""
-            SELECT ap.name as parameter_name, 
-                   ap.unit,
+            SELECT ap.name as parameter_name,
+                   CASE
+                     WHEN ap.unit IS NULL OR ap.unit = '' OR LOWER(ap.unit) IN ('n/a','na') THEN pm.raw_unit
+                     ELSE ap.unit
+                   END AS unit,
                    acv.value,
                    acv.timestamp
             FROM asset_current_value acv
             JOIN asset_parameter ap ON acv.parameter_id = ap.id
+            LEFT JOIN parameter_mapping pm ON pm.asset_parameter_id = ap.id
             WHERE acv.asset_id = %s
             ORDER BY ap.name
         """, [asset_id])
         current_values = cursor.fetchall()
-        
+
         if current_values:
             columns = [col[0] for col in cursor.description]
             return [dict(zip(columns, row)) for row in current_values]
-        
-        # Fallback to latest readings
+
+        # Fallback to latest readings via device_mst linkage (preferred path)
         cursor.execute("""
-            SELECT ap.name as parameter_name,
-                   ap.unit,
+            SELECT ap.name AS parameter_name,
+                   CASE
+                     WHEN ap.unit IS NULL OR ap.unit = '' OR LOWER(ap.unit) IN ('n/a','na') THEN pm.raw_unit
+                     ELSE ap.unit
+                   END AS unit,
                    ar.value,
                    ar.timestamp
-            FROM asset_reading ar
-            JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+            FROM device_mst dm
+            JOIN asset_connection ac ON ac.device_id = dm.id
+            JOIN parameter_mapping pm ON pm.asset_connection_id = ac.id
             JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
-            JOIN asset_connection ac ON pm.asset_connection_id = ac.id
-            WHERE ac.asset_id = %s
-            AND ar.timestamp = (
+            JOIN asset_reading ar ON ar.parameter_mapping_id = pm.id
+            WHERE dm.asset_id = %s
+              AND ar.timestamp = (
                 SELECT MAX(ar2.timestamp)
                 FROM asset_reading ar2
                 JOIN parameter_mapping pm2 ON ar2.parameter_mapping_id = pm2.id
                 WHERE pm2.asset_parameter_id = pm.asset_parameter_id
-                AND pm2.asset_connection_id = pm.asset_connection_id
-            )
+                  AND pm2.asset_connection_id = pm.asset_connection_id
+              )
             ORDER BY ap.name
         """, [asset_id])
         readings = cursor.fetchall()
-        
+
+        if readings:
+            columns = [col[0] for col in cursor.description]
+            return [dict(zip(columns, row)) for row in readings]
+
+        # Final fallback: latest readings joined by asset_connection.asset_id (no device linkage)
+        cursor.execute("""
+            SELECT ap.name AS parameter_name,
+                   CASE
+                     WHEN ap.unit IS NULL OR ap.unit = '' OR LOWER(ap.unit) IN ('n/a','na') THEN pm.raw_unit
+                     ELSE ap.unit
+                   END AS unit,
+                   ar.value,
+                   ar.timestamp
+            FROM asset_connection ac
+            JOIN parameter_mapping pm ON pm.asset_connection_id = ac.id
+            JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+            JOIN asset_reading ar ON ar.parameter_mapping_id = pm.id
+            WHERE ac.asset_id = %s
+              AND ar.timestamp = (
+                SELECT MAX(ar2.timestamp)
+                FROM asset_reading ar2
+                JOIN parameter_mapping pm2 ON ar2.parameter_mapping_id = pm2.id
+                WHERE pm2.asset_parameter_id = pm.asset_parameter_id
+                  AND pm2.asset_connection_id = pm.asset_connection_id
+              )
+            ORDER BY ap.name
+        """, [asset_id])
+        readings = cursor.fetchall()
+
         columns = [col[0] for col in cursor.description]
         return [dict(zip(columns, row)) for row in readings]
 
@@ -433,8 +523,9 @@ def get_plant_asset_count(plant_id):
     with connection.cursor() as cursor:
         cursor.execute("""
             SELECT COUNT(*) as asset_count
-            FROM model_master 
-            WHERE plant_id = %s AND status = true
+            FROM model_master mm
+            LEFT JOIN device_mst dm ON mm.id = dm.asset_id
+            WHERE dm.plant_id = %s AND mm.status = true
         """, [plant_id])
         row = cursor.fetchone()
         return row[0] if row else 0

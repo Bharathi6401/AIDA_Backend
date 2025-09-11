@@ -9,6 +9,24 @@ from .PowerQualityMonitoring import *
 from .views import *
 
 
+from .views import UtilityDashboardViewSet
+
+
+
+from rest_framework.routers import DefaultRouter
+from .views import (
+    UtilityDashboardViewSet,
+    get_plant_dashboard_data,
+    get_asset_latest_values,
+    get_plants_list_view,
+    get_companies_list_view,
+)
+
+# Create router and register viewsets
+router = DefaultRouter()
+router.register(r'utility-dashboard', UtilityDashboardViewSet, basename='utility-dashboard')
+
+
 urlpatterns = [
     path("energy-monitoring",EnergyDashboardAPIView.as_view(), name="energy"),
 
@@ -32,12 +50,14 @@ urlpatterns = [
     path("power_quality_dashboard", PowerQualityDashboardAPIView.as_view(), name="power_quality_dashboard"),
 
     
-    # ===================================================== utility monitor =================================================
-    
-    
-    # ViewSet routes (includes company-list, plant-list, dashboard_data)
 
-    
+
+    # ===================================================== utility monitor =====================================================
+
+
+    # ViewSet routes (includes company-list, plant-list, dashboard_data)
+    path('', include(router.urls)),
+
     # Additional standalone endpoints
     path('plants/<int:plant_id>/dashboard-data/', get_plant_dashboard_data, name='plant-dashboard-data'),
     path('assets/<int:asset_id>/latest-values/', get_asset_latest_values, name='asset-latest-values'),
@@ -46,7 +66,6 @@ urlpatterns = [
 
 
     # ===================================================== utility monitor =====================================================
-
     
     
 ]

@@ -346,7 +346,7 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
     
     def _add_compressor_parameters(self, parameter_values, asset_data):
         """Add compressor-specific parameters from database"""
-        param_dict = {param['parameter_name'].lower().replace(' ', '_'): param 
+        param_dict = {self._normalize_param_key(param['parameter_name']): param 
                      for param in parameter_values}
         
         # Air Temperature
@@ -367,11 +367,11 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
         cfm_keys = ['cfm', 'flow_rate', 'air_flow', 'flow']
         for key in cfm_keys:
             if key in param_dict:
-                asset_data['cfm'] = f"{param_dict[key]['value']:.0f}"
+                asset_data['cfm'] = f"{param_dict[key]['value']:.0f} CFM"
                 break
         
         # Air Pressure
-        pressure_keys = ['air_pressure', 'pressure', 'bar_pressure']
+        pressure_keys = ['air_pressure', 'pressure', 'bar_pressure', 'airpressure']
         for key in pressure_keys:
             if key in param_dict:
                 unit = param_dict[key]['unit']
@@ -380,7 +380,7 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
     
     def _add_dryer_parameters(self, parameter_values, asset_data):
         """Add dryer-specific parameters from database"""
-        param_dict = {param['parameter_name'].lower().replace(' ', '_'): param 
+        param_dict = {self._normalize_param_key(param['parameter_name']): param 
                      for param in parameter_values}
         
         # Dew Point
@@ -391,7 +391,7 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
                 break
         
         # Air Pressure Outlet
-        outlet_keys = ['air_pressure_outlet', 'outlet_pressure', 'pressure_outlet']
+        outlet_keys = ['air_pressure_outlet', 'outlet_pressure', 'pressure_outlet', 'airpressureoutlet']
         for key in outlet_keys:
             if key in param_dict:
                 unit = param_dict[key]['unit']
@@ -399,7 +399,7 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
                 break
         
         # Air Pressure Inlet  
-        inlet_keys = ['air_pressure_inlet', 'inlet_pressure', 'pressure_inlet']
+        inlet_keys = ['air_pressure_inlet', 'inlet_pressure', 'pressure_inlet', 'airpressureinlet']
         for key in inlet_keys:
             if key in param_dict:
                 unit = param_dict[key]['unit']
@@ -412,6 +412,19 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
             if key in param_dict:
                 asset_data['cfm'] = f"{param_dict[key]['value']:.0f} CFM"
                 break
+
+    def _normalize_param_key(self, name):
+        """Normalize parameter names: camelCase -> snake_case, lowercased."""
+        try:
+            text = name or ''
+            # insert underscores before capitals then lower and replace spaces and hyphens
+            normalized = ''.join(['_' + c.lower() if c.isupper() else c for c in text]).lstrip('_')
+            normalized = normalized.replace(' ', '_').replace('-', '_')
+            while '__' in normalized:
+                normalized = normalized.replace('__', '_')
+            return normalized.lower()
+        except Exception:
+            return (name or '').lower().replace(' ', '_')
 
 
 # Additional helper endpoints
