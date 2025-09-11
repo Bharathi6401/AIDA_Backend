@@ -5,7 +5,7 @@ from django.db import connection
 from django.http import JsonResponse
 from django.utils.timezone import localtime
 import pytz
-
+from datetime import datetime, timedelta
 from .PowerQuality_Utils import fetch_trends,fetch_readings
 
 
@@ -25,8 +25,6 @@ class AssetListAPIView(APIView):
 
         data = [{"id": row[0], "name": row[1]} for row in rows]
         return Response(data, status=status.HTTP_200_OK)
-
-
 
 
 
@@ -189,10 +187,6 @@ class PhaseWiseTotalCurrentVoltageAPIView(APIView):
         return JsonResponse(data, status=status.HTTP_200_OK)
 
 
-
-
-
-
 class KvahHistoryAPIView(APIView):
     """
     Fetch last 5 readings for the latest parameter_mapping 
@@ -262,10 +256,6 @@ class KvahHistoryAPIView(APIView):
 
 
 
-
-
-
-
 class CurrentDataView(APIView):
     def get(self, request, *args, **kwargs):
         # Raw SQL to fetch the desired data
@@ -324,9 +314,7 @@ class VoltageDataView(APIView):
             })
 
         return JsonResponse(data, safe=False, status=status.HTTP_200_OK)
-    
-
-
+  
 
 class PowerFactor(APIView):
     def get(self,request):
@@ -351,3 +339,451 @@ class PowerFactor(APIView):
             result=[dict(zip(columns,row))for row in rows]
             return JsonResponse(result,safe=False)
            
+#--------Without Filter----------
+
+# class PowerQualityDashboardAPIView(APIView):
+#     """
+#     Unified API:
+#     - List all devices (GET)
+#     - Fetch detailed dashboard for one device (POST)
+#       Includes:
+#         * Device info
+#         * Parameters (latest phase-wise values)
+#         * Average current & voltage
+#         * Phase-wise totals
+#         * KVAH history (last 5 readings)
+#         * Current trend
+#         * Voltage trend
+#         * Power factor
+#     """
+
+#     def get(self, request):
+#         """List all devices"""
+#         with connection.cursor() as cursor:
+#             cursor.execute("""
+#                 SELECT id, name
+#                 FROM device_mst
+#                 ORDER BY id
+#             """)
+#             rows = cursor.fetchall()
+
+#         devices = [{"id": row[0], "name": row[1]} for row in rows]
+#         return JsonResponse({"devices": devices}, status=status.HTTP_200_OK)
+
+#     def post(self, request):
+#         """Fetch full dashboard for a given device"""
+#         device_id = request.data.get("device_id")
+#         if not device_id:
+#             return JsonResponse({"error": "device_id is required"}, status=400)
+
+#         data = {"device_id": device_id}
+
+#         with connection.cursor() as cursor:
+#             # 1. Device info
+#             cursor.execute("SELECT id, name FROM device_mst WHERE id = %s", [device_id])
+#             row = cursor.fetchone()
+#             if not row:
+#                 return JsonResponse({"error": "Device not found"}, status=404)
+#             data["device"] = {"id": row[0], "name": row[1]}
+
+#             # 2. Parameters (latest phase-wise values)
+#             cursor.execute("""
+#                 SELECT ap.id, ap.name, ap.unit, ph.name, ar.value, ar.timestamp
+#                 FROM asset_parameter ap
+#                 JOIN parameter_mapping pm ON ap.id = pm.asset_parameter_id
+#                 JOIN phase_mst ph ON pm.phase_id = ph.id
+#                 JOIN asset_reading ar ON ar.parameter_mapping_id = pm.id
+#                 WHERE ap.device_id = %s
+#                   AND ar.timestamp = (
+#                       SELECT MAX(ar2.timestamp)
+#                       FROM asset_reading ar2
+#                       WHERE ar2.parameter_mapping_id = pm.id
+#                   )
+#                 ORDER BY ph.name, ap.name
+#             """, [device_id])
+#             rows = cursor.fetchall()
+#             data["parameters"] = [
+#                 {
+#                     "parameter_id": r[0],
+#                     "name": r[1],
+#                     "unit": r[2],
+#                     "phase": r[3],
+#                     "value": r[4],
+#                     "timestamp": r[5]
+#                 } for r in rows
+#             ]
+
+#             # 3. Average current & voltage
+#             cursor.execute("""
+#                 SELECT
+#                     AVG(CASE WHEN ap.code = 'CURR' THEN ar.value END),
+#                     AVG(CASE WHEN ap.code = 'VOLT' THEN ar.value END)
+#                 FROM asset_reading ar
+#                 JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+#                 JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+#                 WHERE ap.device_id = %s
+#             """, [device_id])
+#             row = cursor.fetchone()
+#             data["averages"] = {
+#                 "avg_current": round(float(row[0]), 2) if row[0] else None,
+#                 "avg_voltage": round(float(row[1]), 2) if row[1] else None,
+#             }
+
+#             # 4. Phase-wise totals
+#             cursor.execute("""
+#                 SELECT ph.name,
+#                        SUM(CASE WHEN ap.code = 'CURR' THEN ar.value END),
+#                        SUM(CASE WHEN ap.code = 'VOLT' THEN ar.value END)
+#                 FROM asset_reading ar
+#                 JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+#                 JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+#                 JOIN phase_mst ph ON pm.phase_id = ph.id
+#                 WHERE ap.device_id = %s
+#                 GROUP BY ph.name
+#                 ORDER BY ph.name
+#             """, [device_id])
+#             rows = cursor.fetchall()
+#             data["phase_totals"] = [
+#                 {"phase": r[0], "total_current": float(r[1]) if r[1] else None,
+#                  "total_voltage": float(r[2]) if r[2] else None}
+#                 for r in rows
+#             ]
+
+#             # 5. KVAH last 5 readings
+#             cursor.execute("""
+#                 SELECT ar.id, ar.value, ar.raw_value, ar.timestamp, ap.code, ap.name
+#                 FROM asset_reading ar
+#                 JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+#                 JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+#                 WHERE ap.device_id = %s
+#                   AND (LOWER(ap.code) = 'kvah' OR LOWER(ap.name) = 'kvah')
+#                   AND pm.id = (
+#                       SELECT pm2.id
+#                       FROM parameter_mapping pm2
+#                       JOIN asset_parameter ap2 ON pm2.asset_parameter_id = ap2.id
+#                       WHERE ap2.device_id = %s
+#                         AND (LOWER(ap2.code) = 'kvah' OR LOWER(ap2.name) = 'kvah')
+#                       ORDER BY pm2.created_at DESC
+#                       LIMIT 1
+#                   )
+#                 ORDER BY ar.timestamp DESC
+#                 LIMIT 5
+#             """, [device_id, device_id])
+#             rows = cursor.fetchall()
+#             readings, parameter_name = [], None
+#             ist = pytz.timezone("Asia/Kolkata")
+#             for r in rows:
+#                 ts_local = r[3].astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z")
+#                 readings.append({
+#                     "reading_id": r[0], "value": float(r[1]),
+#                     "raw_value": int(r[2]), "timestamp": ts_local
+#                 })
+#                 parameter_name = parameter_name or r[4] or r[5]
+#             data["kvah_history"] = {
+#                 "parameter": parameter_name, "last_readings": readings
+#             }
+
+#             # 6. Current trend (ap.id = 4)
+#             cursor.execute("""
+#                 SELECT ar.timestamp, ar.value, pm.phase_id, ph.name
+#                 FROM asset_reading ar
+#                 JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+#                 JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+#                 LEFT JOIN phase_mst ph ON pm.phase_id = ph.id
+#                 WHERE ap.id = 4
+#                 ORDER BY ar.timestamp
+#             """)
+#             rows = cursor.fetchall()
+#             ist = pytz.timezone("Asia/Kolkata")
+
+#             data["current_trend"] = [
+#                 {"timestamp": r[0].astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z"),
+#                 "value": r[1],
+#                  "phase_id": r[2], "phase_name": r[3]}
+#                 for r in rows
+#             ]
+
+#             # 7. Voltage trend (ap.id = 3)
+#             cursor.execute("""
+#                 SELECT ar.timestamp, ar.value, pm.phase_id, ph.name
+#                 FROM asset_reading ar
+#                 JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+#                 JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+#                 LEFT JOIN phase_mst ph ON pm.phase_id = ph.id
+#                 WHERE ap.id = 3
+#                 ORDER BY ar.timestamp
+#             """)
+#             rows = cursor.fetchall()
+#             ist = pytz.timezone("Asia/Kolkata")
+#             data["voltage_trend"] = [
+#                 {"timestamp": r[0].astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z"),
+#                   "value": r[1],
+#                  "phase_id": r[2], "phase_name": r[3]}
+#                 for r in rows
+#             ]
+
+#             # 8. Power Factor (ap.id = 7)
+            
+
+#             cursor.execute("""
+#                 SELECT 
+#                     ar.id,
+#                     ar.value,
+#                     ar.raw_value,
+#                     ar.timestamp,
+#                     pm.phase_id,
+#                     phm.name AS phase
+#                 FROM asset_reading ar
+#                 INNER JOIN parameter_mapping pm 
+#                     ON ar.parameter_mapping_id = pm.id
+#                 INNER JOIN asset_parameter ap 
+#                     ON pm.asset_parameter_id = ap.id
+#                 INNER JOIN phase_mst phm 
+#                     ON pm.phase_id = phm.id
+#                 WHERE ap.device_id = %s
+#                   AND (LOWER(ap.code) = 'pf' OR LOWER(ap.name) = 'power factor')
+#                 ORDER BY ar.timestamp DESC
+#                 LIMIT 50;   -- limit for performance
+#             """, [device_id])
+
+#             rows = cursor.fetchall()
+#             columns = [col[0] for col in cursor.description]
+
+#         # Convert to dict with IST timestamp formatting
+#         data["power_factor"] = []
+#         ist = pytz.timezone("Asia/Kolkata")   
+
+#         for r in rows:
+#             row_dict = dict(zip(columns, r))
+#             if row_dict["timestamp"]:
+#                 ts_local = row_dict["timestamp"].astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z")
+#                 row_dict["timestamp"] = ts_local
+#             data["power_factor"].append(row_dict)
+
+#         return JsonResponse(data, status=200)
+
+#--------With Filter----------
+
+class PowerQualityDashboardAPIView(APIView):
+    """
+    Power Quality Dashboard API with filters:
+    - GET → List devices
+    - POST → Dashboard data
+      * filter_type: today, weekly, monthly, yearly, hourly
+      * OR from_date & to_date (custom range)
+    """
+
+    def get(self, request):
+        """List all devices"""
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT id, name FROM device_mst ORDER BY id")
+            rows = cursor.fetchall()
+        devices = [{"id": r[0], "name": r[1]} for r in rows]
+        return JsonResponse({"devices": devices}, status=200)
+
+    def post(self, request):
+        device_id = request.data.get("device_id")
+        filter_type = request.data.get("filter_type", "").lower()
+        from_date = request.data.get("from_date")
+        to_date = request.data.get("to_date")
+
+        if not device_id:
+            return JsonResponse({"error": "device_id is required"}, status=400)
+
+        # --- Date Range Logic ---
+        now = datetime.now(pytz.UTC)  # always in UTC
+
+        if from_date and to_date:  # custom range overrides filter_type
+            start_date = datetime.fromisoformat(from_date).astimezone(pytz.UTC)
+            end_date = datetime.fromisoformat(to_date).astimezone(pytz.UTC)
+            filter_label = "custom"
+        elif filter_type == "today":
+            start_date = now.replace(hour=0, minute=0, second=0, microsecond=0)
+            end_date = now
+            filter_label = "today"
+        elif filter_type == "weekly":
+            start_date = now - timedelta(days=7)
+            end_date = now
+            filter_label = "weekly"
+        elif filter_type == "monthly":
+            start_date = now - timedelta(days=30)
+            end_date = now
+            filter_label = "monthly"
+        elif filter_type == "yearly":
+            start_date = now - timedelta(days=365)
+            end_date = now
+            filter_label = "yearly"
+        elif filter_type == "hourly":
+            start_date = now - timedelta(hours=1)
+            end_date = now
+            filter_label = "hourly"
+        else:
+            return JsonResponse(
+                {"error": "Provide filter_type (today, weekly, monthly, yearly, hourly) OR from_date & to_date"},
+                status=400,
+            )
+
+        ist = pytz.timezone("Asia/Kolkata")
+        data = {
+            "device_id": device_id,
+            "filter": filter_label,
+            "from_date": start_date.astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z"),
+            "to_date": end_date.astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z"),
+        }
+
+        with connection.cursor() as cursor:
+            # ---- Device Info ----
+            cursor.execute("SELECT id, name FROM device_mst WHERE id = %s", [device_id])
+            row = cursor.fetchone()
+            if not row:
+                return JsonResponse({"error": "Device not found"}, status=404)
+            data["device"] = {"id": row[0], "name": row[1]}
+
+            # ---- Parameters (latest value per phase) ----
+            cursor.execute("""
+                SELECT ap.id, ap.name, ap.unit, ph.name, ar.value, ar.timestamp
+                FROM asset_parameter ap
+                JOIN parameter_mapping pm ON ap.id = pm.asset_parameter_id
+                JOIN phase_mst ph ON pm.phase_id = ph.id
+                JOIN asset_reading ar ON ar.parameter_mapping_id = pm.id
+                WHERE ap.device_id = %s
+                  AND ar.timestamp = (
+                      SELECT MAX(ar2.timestamp)
+                      FROM asset_reading ar2
+                      WHERE ar2.parameter_mapping_id = pm.id
+                        AND ar2.timestamp BETWEEN %s AND %s
+                  )
+                ORDER BY ph.name, ap.name
+            """, [device_id, start_date, end_date])
+            rows = cursor.fetchall()
+            data["parameters"] = [
+                {"parameter_id": r[0], "name": r[1], "unit": r[2], "phase": r[3],
+                 "value": r[4],
+                 "timestamp": r[5].astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z") if r[5] else None}
+                for r in rows
+            ]
+
+            # ---- Average Current & Voltage ----
+            cursor.execute("""
+                SELECT
+                    AVG(CASE WHEN ap.code = 'CURR' THEN ar.value END),
+                    AVG(CASE WHEN ap.code = 'VOLT' THEN ar.value END)
+                FROM asset_reading ar
+                JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+                JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+                WHERE ap.device_id = %s
+                  AND ar.timestamp BETWEEN %s AND %s
+            """, [device_id, start_date, end_date])
+            row = cursor.fetchone()
+            data["averages"] = {
+                "avg_current": round(float(row[0]), 2) if row[0] else None,
+                "avg_voltage": round(float(row[1]), 2) if row[1] else None,
+            }
+
+            # ---- Phase Totals ----
+            cursor.execute("""
+                SELECT ph.name,
+                       SUM(CASE WHEN ap.code = 'CURR' THEN ar.value END),
+                       SUM(CASE WHEN ap.code = 'VOLT' THEN ar.value END)
+                FROM asset_reading ar
+                JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+                JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+                JOIN phase_mst ph ON pm.phase_id = ph.id
+                WHERE ap.device_id = %s
+                  AND ar.timestamp BETWEEN %s AND %s
+                GROUP BY ph.name
+                ORDER BY ph.name
+            """, [device_id, start_date, end_date])
+            rows = cursor.fetchall()
+            data["phase_totals"] = [
+                {"phase": r[0],
+                 "total_current": float(r[1]) if r[1] else None,
+                 "total_voltage": float(r[2]) if r[2] else None}
+                for r in rows
+            ]
+
+            # ---- KVAH History ----
+            cursor.execute("""
+                SELECT ar.id, ar.value, ar.raw_value, ar.timestamp, ap.code, ap.name
+                FROM asset_reading ar
+                JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+                JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+                WHERE ap.device_id = %s
+                  AND (LOWER(ap.code) = 'kvah' OR LOWER(ap.name) = 'kvah')
+                  AND ar.timestamp BETWEEN %s AND %s
+                ORDER BY ar.timestamp DESC
+                LIMIT 5
+            """, [device_id, start_date, end_date])
+            rows = cursor.fetchall()
+            readings, parameter_name = [], None
+            for r in rows:
+                ts_local = r[3].astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z")
+                readings.append({"reading_id": r[0], "value": float(r[1]),
+                                 "raw_value": int(r[2]), "timestamp": ts_local})
+                parameter_name = parameter_name or r[4] or r[5]
+            data["kvah_history"] = {"parameter": parameter_name, "last_readings": readings}
+
+            # ---- Current Trend ----
+            cursor.execute("""
+                SELECT ar.timestamp, ar.value, pm.phase_id, ph.name
+                FROM asset_reading ar
+                JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+                JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+                LEFT JOIN phase_mst ph ON pm.phase_id = ph.id
+                WHERE ap.device_id = %s
+                  AND (LOWER(ap.code) = 'curr' OR LOWER(ap.name) = 'current')
+                  AND ar.timestamp BETWEEN %s AND %s
+                ORDER BY ar.timestamp
+            """, [device_id, start_date, end_date])
+            rows = cursor.fetchall()
+            data["current_trend"] = [
+                {"timestamp": r[0].astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z"),
+                 "value": r[1], "phase_id": r[2], "phase_name": r[3]}
+                for r in rows
+            ]
+
+            # ---- Voltage Trend ----
+            cursor.execute("""
+                SELECT ar.timestamp, ar.value, pm.phase_id, ph.name
+                FROM asset_reading ar
+                JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+                JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+                LEFT JOIN phase_mst ph ON pm.phase_id = ph.id
+                WHERE ap.device_id = %s
+                  AND (LOWER(ap.code) = 'volt' OR LOWER(ap.name) = 'voltage')
+                  AND ar.timestamp BETWEEN %s AND %s
+                ORDER BY ar.timestamp
+            """, [device_id, start_date, end_date])
+            rows = cursor.fetchall()
+            data["voltage_trend"] = [
+                {"timestamp": r[0].astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z"),
+                 "value": r[1], "phase_id": r[2], "phase_name": r[3]}
+                for r in rows
+            ]
+
+            # ---- Power Factor ----
+            cursor.execute("""
+                SELECT ar.id, ar.value, ar.raw_value, ar.timestamp, pm.phase_id, phm.name
+                FROM asset_reading ar
+                INNER JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+                INNER JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+                INNER JOIN phase_mst phm ON pm.phase_id = phm.id
+                WHERE ap.device_id = %s
+                  AND (LOWER(ap.code) = 'pf' OR LOWER(ap.name) = 'power factor')
+                  AND ar.timestamp BETWEEN %s AND %s
+                ORDER BY ar.timestamp DESC
+                LIMIT 50
+            """, [device_id, start_date, end_date])
+            rows = cursor.fetchall()
+            columns = [col[0] for col in cursor.description]
+            data["power_factor"] = []
+            for r in rows:
+                row_dict = dict(zip(columns, r))
+                if row_dict["timestamp"]:
+                    ts_local = row_dict["timestamp"].astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z")
+                    row_dict["timestamp"] = ts_local
+                data["power_factor"].append(row_dict)
+
+        return JsonResponse(data, status=200)
+
+

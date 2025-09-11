@@ -4,6 +4,7 @@ from django.http import JsonResponse
 from rest_framework.views import APIView
 from django.db import connection
 from dashboard.utils.energry_dashboard_utils import *
+from rest_framework import status
 
 
 class EnergyDashboardAPIView(APIView):
@@ -56,7 +57,6 @@ class EnergyDashboardAPIView(APIView):
 
         start_dt = datetime.combine(start_date, time.min)
         end_dt = datetime.combine(end_date, time.max)
-
 
         # ---- SHIFT filter clause ----
         shift_clause = ""
@@ -274,3 +274,44 @@ class EnergyDashboardAPIView(APIView):
             "daily_energy_table": daily_table_rows,
             "shiftwise_energy_table": shift_table_rows,
         })
+
+
+class ShiftByPlant(APIView):
+    def post(self, request, *args, **kwargs):
+        plant_id = request.data.get('plant_id')  # Get plant_id from request body
+
+        if not plant_id:
+            return JsonResponse({"error": "Plant ID is required"}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT id, shift_name
+                    FROM shift_mst
+                    WHERE plant = %s
+                      AND is_active = true
+                """, [plant_id])
+
+                shifts = cursor.fetchall()
+
+            shift_data = [
+                {"shift_id": shift[0], "shift_name": shift[1]}
+                for shift in shifts
+            ]
+
+            return JsonResponse({"shifts": shift_data}, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            # Optionally log the error before returning
+            return JsonResponse({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        
+class plantDropDown(APIView):
+    def get(self, request):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT plant_id, plant_name FROM plant_mst WHERE is_active = true ORDER BY plant_name ASC"
+            )
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+        data = [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(data, safe=False)
