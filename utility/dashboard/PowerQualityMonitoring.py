@@ -133,8 +133,10 @@ class DeviceAverageCurrentVoltageAPIView(APIView):
 
         data = {
             "device_id": device_id,
-            "avg_current": float(row[0]) if row[0] is not None else None,
-            "avg_voltage": float(row[1]) if row[1] is not None else None
+            "avg_current": round(float(row[0]), 2) if row[0] is not None else None,  # 2 decimal places
+            "avg_voltage": round(float(row[1]), 2) if row[1] is not None else None,
+            # "avg_current": float(row[0]) if row[0] is not None else None,
+            # "avg_voltage": float(row[1]) if row[1] is not None else None
         }
 
         return JsonResponse(data, status=status.HTTP_200_OK)
