@@ -2,83 +2,209 @@ from django.utils import timezone
 from datetime import datetime, time, timedelta
 from django.http import JsonResponse
 from rest_framework.views import APIView
+from django.db import connection
 from dashboard.utils.energry_dashboard_utils import *
 
 
-class TodaysConsumption(APIView):
-    """
-    API to calculate today's energy consumption using raw SQL.
-    """
+class EnergyDashboardAPIView(APIView):
+    
+    def post(self, request):
+        """
+        Filtered energy dashboard (multi-shift + time period).
+        
+        Example body:
+        {
+            "shift_id": [77, 78],
+            "period_type": "week",   # options: day, week, month, year, custom
+            "start_date": "2025-09-01",
+            "end_date": "2025-09-11"
+        }
+        """
+        body = request.data
+        shift_ids = body.get("shift_id", [])
+        period_type = body.get("period_type", "day")  # default = today
+        start_date = body.get("start_date")
+        end_date = body.get("end_date")
+
+        now = timezone.now().date()
+
+        # ---- Time Period Handling ----
+        if not start_date or not end_date:
+            if period_type == "day":
+                start_date = end_date = now
+            elif period_type == "week":
+                start_date = now - timedelta(days=now.weekday())  # Monday
+                end_date = start_date + timedelta(days=6)
+            elif period_type == "month":
+                start_date = now.replace(day=1)
+                # next month - 1 day
+                next_month = (now.replace(day=28) + timedelta(days=4)).replace(day=1)
+                end_date = next_month - timedelta(days=1)
+            elif period_type == "year":
+                start_date = date(now.year, 1, 1)
+                end_date = date(now.year, 12, 31)
+            else:
+                # fallback custom: require user input
+                raise ValueError("Custom range requires start_date and end_date")
+
+        # Convert to datetime for queries
+        # Ensure start_date / end_date are date objects
+        if isinstance(start_date, str):
+            start_date = datetime.strptime(start_date, "%Y-%m-%d").date()
+        if isinstance(end_date, str):
+            end_date = datetime.strptime(end_date, "%Y-%m-%d").date()
+
+        start_dt = datetime.combine(start_date, time.min)
+        end_dt = datetime.combine(end_date, time.max)
+
+
+        # ---- SHIFT filter clause ----
+        shift_clause = ""
+        shift_params = []
+        if shift_ids:
+            if isinstance(shift_ids, list):
+                placeholders = ",".join(["%s"] * len(shift_ids))
+                shift_clause = f"AND sm.id IN ({placeholders})"
+                shift_params.extend(shift_ids)
+            else:
+                shift_clause = "AND sm.id = %s"
+                shift_params.append(shift_ids)
+
+        # ---- Daily Consumption (filtered by shifts & date range) ----
+        sql_daily = f"""
+            SELECT DATE(ar.timestamp) AS date, SUM(ar.value) AS total
+            FROM asset_reading ar
+            JOIN shift_mst sm ON DATE(ar.timestamp) = DATE(sm.created_at)
+            WHERE ar.timestamp BETWEEN %s AND %s {shift_clause}
+            GROUP BY DATE(ar.timestamp)
+            ORDER BY DATE(ar.timestamp)
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql_daily, [start_dt, end_dt] + shift_params)
+            rows = cursor.fetchall()
+        daily_consumption = [{"date": r[0].isoformat(), "energy": round(r[1], 2)} for r in rows]
+
+        # ---- Daily Energy Table ----
+        sql_daily_table = f"""
+            WITH daily AS (
+                SELECT 
+                    DATE(ar.timestamp) AS date,
+                    SUM(ar.value) AS daily_total
+                FROM asset_reading ar
+                JOIN shift_mst sm ON DATE(ar.timestamp) = DATE(sm.created_at)
+                WHERE ar.timestamp BETWEEN %s AND %s {shift_clause}
+                GROUP BY DATE(ar.timestamp)
+                ORDER BY DATE(ar.timestamp)
+            ),
+            cumulative AS (
+                SELECT 
+                    date,
+                    daily_total,
+                    SUM(daily_total) OVER (ORDER BY date) AS cumulative_total,
+                    SUM(daily_total) OVER (PARTITION BY EXTRACT(MONTH FROM date)) AS month_total
+                FROM daily
+            )
+            SELECT * FROM cumulative ORDER BY date;
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql_daily_table, [start_dt, end_dt] + shift_params)
+            rows = cursor.fetchall()
+            colnames = [desc[0] for desc in cursor.description]
+        daily_energy_table = [dict(zip(colnames, row)) for row in rows]
+        daily_energy_table = [
+            {
+                'date': row['date'].isoformat(),
+                'energy_kwh': round(row['daily_total'], 2),
+                'month_total_kwh': round(row['month_total'], 2),
+                'cumulative_kwh': round(row['cumulative_total'], 2),
+            }
+            for row in daily_energy_table
+        ]
+
+        # ---- Shiftwise Energy Table ----
+        sql_shift = f"""
+            SELECT
+                sm.id,
+                DATE(sm.created_at) AS date,
+                sm.shift_name,
+                sm.start_time,
+                sm.end_time,
+                sm.energy,
+                SUM(sm.energy) OVER (ORDER BY sm.created_at, sm.id) AS cumulative
+            FROM shift_mst sm
+            WHERE sm.created_at BETWEEN %s AND %s
+            {shift_clause}
+            ORDER BY sm.created_at, sm.id;
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql_shift, [start_dt, end_dt] + shift_params)
+            rows = cursor.fetchall()
+            colnames = [desc[0] for desc in cursor.description]
+        shiftwise_energy_table = [dict(zip(colnames, row)) for row in rows]
+        shiftwise_energy_table = [
+            {
+                "shift_id": row['id'],
+                "date": row['date'].isoformat(),
+                "shift": row['shift_name'],
+                "start_time": str(row['start_time']),
+                "end_time": str(row['end_time']),
+                "energy_kwh": round(row['energy'], 2),
+                "cumulative_kwh": round(row['cumulative'], 2),
+            }
+            for row in shiftwise_energy_table
+        ]
+
+        return JsonResponse({
+            "filters": {
+                "shift_id": shift_ids,
+                "period_type": period_type,
+                "start_date": str(start_date),
+                "end_date": str(end_date)
+            },
+            "daily_consumption": daily_consumption,
+            "daily_energy_table": daily_energy_table,
+            "shiftwise_energy_table": shiftwise_energy_table
+        })
+
 
     def get(self, request):
+        now = timezone.now()
         today = timezone.localdate()
-        start = datetime.combine(today, time.min)
-        end = datetime.combine(today, time.max)
-
-        before_today_value = get_last_reading_before(start)
-        today_latest_value = get_latest_reading_between(start, end)
-
-        consumption = max(0, today_latest_value - before_today_value)
-
-        return JsonResponse({
-            "date": str(today),
-            "consumption_kwh": round(consumption, 2)
-        })
-
-class MonthlyConsumption(APIView):
-    """
-    API to calculate this month's energy consumption using raw SQL.
-    """
-
-    def get(self, request):
-        now = timezone.now()
-        start_of_month = timezone.make_aware(datetime(now.year, now.month, 1))
-
-        month_consumption = get_monthly_consumption(start_of_month)
-
-        return JsonResponse({
-            "month": now.strftime("%Y-%m"),
-            "consumption_kwh": round(month_consumption, 2)
-        })
-
-
-class ShiftwiseConsumption(APIView):
-    """
-    API to calculate today's, monthly, and shift-wise consumption using raw SQL on shift_mst table.
-    """
-
-    def get(self, request):
-        now = timezone.now()
-        today = now.date()
+        start_of_day = datetime.combine(today, time.min)
+        end_of_day = datetime.combine(today, time.max)
         start_of_month = today.replace(day=1)
 
-        # Total today
+        # ---- Today's consumption ----
+        before_today_value = get_last_reading_before(start_of_day)
+        today_latest_value = get_latest_reading_between(start_of_day, end_of_day)
+        today_consumption = max(0, today_latest_value - before_today_value)
+
+        # ---- Monthly consumption ----
+        start_of_month_dt = timezone.make_aware(datetime(now.year, now.month, 1))
+        month_consumption = get_monthly_consumption(start_of_month_dt)
+
+        # ---- Shiftwise totals ----
         with connection.cursor() as cursor:
             cursor.execute("""
                 SELECT COALESCE(SUM(energy), 0)
                 FROM shift_mst
                 WHERE DATE(created_at) = %s
             """, [today])
-            today_consumption = cursor.fetchone()[0]
+            shift_today_total = cursor.fetchone()[0]
 
-        # Total month
         with connection.cursor() as cursor:
             cursor.execute("""
                 SELECT COALESCE(SUM(energy), 0)
                 FROM shift_mst
                 WHERE DATE(created_at) >= %s
             """, [start_of_month])
-            month_consumption = cursor.fetchone()[0]
+            shift_month_total = cursor.fetchone()[0]
 
-        # Find all shifts (distinct shift_name)
         with connection.cursor() as cursor:
             cursor.execute("SELECT DISTINCT shift_name FROM shift_mst")
             all_shifts = [row[0] for row in cursor.fetchall()]
 
-        # Initialize shiftwise with all shifts = 0
         shiftwise = {f"shift_{s.lower().replace(' ', '_')}": 0 for s in all_shifts}
-
-        # Get today’s shift values
         with connection.cursor() as cursor:
             cursor.execute("""
                 SELECT shift_name, COALESCE(SUM(energy), 0) as total
@@ -87,46 +213,24 @@ class ShiftwiseConsumption(APIView):
                 GROUP BY shift_name
             """, [today])
             today_shifts = cursor.fetchall()
-
         for shift_name, total in today_shifts:
             shiftwise[f"shift_{shift_name.lower().replace(' ', '_')}"] = total or 0
 
-        return JsonResponse({
-            "today_consumption": today_consumption,
-            "month_consumption": month_consumption,
-            "shiftwise": shiftwise
-        })
-
-
-def get_start_of_day(dt):
-    return dt.replace(hour=0, minute=0, second=0, microsecond=0)
-
-class DailyConsumptionAPIView(APIView):
-    def get(self, request):
+        # ---- Daily consumption ----
         days = int(request.GET.get('days', 7))
-        now = timezone.now()
-        start_date = get_start_of_day(now - timedelta(days=days))
-        
-        daily_consumption = get_daily_consumption(start_date)
+        start_date = now - timedelta(days=days)
+        start_date = start_date.replace(hour=0, minute=0, second=0, microsecond=0)
 
-        data = [
+        daily_consumption = get_daily_consumption(start_date)
+        daily_data = [
             {"date": d['date'].isoformat(), "energy": round(d['total'], 2)}
             for d in daily_consumption
         ]
 
-        return JsonResponse({"daily_data": data})
-    
-class DailyEnergyTableAPIView(APIView):
-    """
-    API to return daily energy readings with month total and cumulative energy using raw SQL.
-    """
-
-    def get(self, request):
-        start_date = timezone.now() - timedelta(days=30)
-        daily_table = get_daily_energy_table(start_date)
-
-        # Format response
-        rows = [
+        # ---- Daily energy table ----
+        start_date_30 = now - timedelta(days=30)
+        daily_table = get_daily_energy_table(start_date_30)
+        daily_table_rows = [
             {
                 'date': row['date'].isoformat(),
                 'energy_kwh': round(row['daily_total'], 2),
@@ -136,17 +240,9 @@ class DailyEnergyTableAPIView(APIView):
             for row in daily_table
         ]
 
-        return JsonResponse({'rows': rows})
-    
-class ShiftwiseEnergyTableAPIView(APIView):
-    """
-    API to return shiftwise energy with cumulative totals using raw SQL.
-    """
-
-    def get(self, request):
+        # ---- Shiftwise energy table ----
         shift_table = get_shiftwise_energy_table()
-
-        rows = [
+        shift_table_rows = [
             {
                 "shift_id": row['id'],
                 "date": row['date'].isoformat(),
@@ -159,4 +255,22 @@ class ShiftwiseEnergyTableAPIView(APIView):
             for row in shift_table
         ]
 
-        return JsonResponse({"rows": rows})
+        # ---- Final Response ----
+        return JsonResponse({
+            "today": {
+                "date": str(today),
+                "consumption_kwh": round(today_consumption, 2)
+            },
+            "month": {
+                "month": now.strftime("%Y-%m"),
+                "consumption_kwh": round(month_consumption, 2)
+            },
+            "shiftwise_summary": {
+                "today_consumption": shift_today_total,
+                "month_consumption": shift_month_total,
+                "shiftwise": shiftwise
+            },
+            "daily_consumption": daily_data,
+            "daily_energy_table": daily_table_rows,
+            "shiftwise_energy_table": shift_table_rows,
+        })
