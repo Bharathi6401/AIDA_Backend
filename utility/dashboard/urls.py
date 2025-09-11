@@ -67,6 +67,10 @@ urlpatterns = [
 
     # ===================================================== utility monitor =====================================================
     
+    path('shift-by-plant', ShiftByPlant.as_view(), name='shift-by-plant'),
+    path('plant', plantDropDown.as_view(), name='shift-by-plant'),
+    
+    
     
 ]
 
