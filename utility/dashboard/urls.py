@@ -21,9 +21,7 @@ urlpatterns = [
     path('shiftwise-energy-table', ShiftwiseEnergyTableAPIView.as_view(), name="shiftwise-energy-table"),
 
 
-    # ===================================================== Power Quality Monitoring =====================================================
-
-
+    # ===================================================== Power Quality Monitoring =====================================
 
     path("assets_list", AssetListAPIView.as_view(),name="asset_list"),
     path("device_parameters", DeviceParametersAPIView.as_view(),name="device_parameters"),
@@ -34,9 +32,15 @@ urlpatterns = [
     path("powerfactor",PowerFactor.as_view(),name="power_factor"),
     path("phase_wise_total", PhaseWiseTotalCurrentVoltageAPIView.as_view(), name="phase_wise_total"),
     path("kvah_history", KvahHistoryAPIView.as_view(), name="kvah_history"),
+    
+
+
+    #------ Merge Into Single Api For PowerQuality MonitoringDashboard-------------------------------------------
+    
+    path("power_quality_dashboard", PowerQualityDashboardAPIView.as_view(), name="power_quality_dashboard"),
 
     
-    # ===================================================== utility monitor =====================================================
+    # ===================================================== utility monitor =================================================
     
     
     # ViewSet routes (includes company-list, plant-list, dashboard_data)
