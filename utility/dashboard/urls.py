@@ -11,6 +11,7 @@ from .views import *
 
 urlpatterns = [
     path("energy-monitoring",EnergyDashboardAPIView.as_view(), name="energy"),
+    path("single_line_reading/<int:plant_id>",EnergyTreeAPIView.as_view(),name="single_line_reading"),
 
 
     # ===================================================== Power Quality Monitoring =====================================================
