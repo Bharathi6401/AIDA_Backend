@@ -84,7 +84,7 @@ class ReportFilterView(APIView):
             machine_ids = [m["id"] for m in machines] if machines else []
 
             
-            if usertype != 4:
+            if usertype not in [1,4]:
                 with connection.cursor() as cursor:
                     cursor.execute("SELECT line_id FROM users_lines WHERE user_id = %s", [usertype])
                     rows = cursor.fetchall()
