@@ -389,9 +389,16 @@ class PowerQualityDashboardAPIView(APIView):
             filter_label = "hourly"
         else:
             # ✅ Default to current/latest data if no filter given
-            start_date = now - timedelta(minutes=10)  # last 10 minutes (safe window)
+            
+            start_date = now - timedelta(days=14)
             end_date = now
             filter_label = "current"
+
+            
+            
+            # start_date = now - timedelta(minutes=10)  # last 10 minutes (safe window)
+            # end_date = now
+            # filter_label = "current"
 
         ist = pytz.timezone("Asia/Kolkata")
         data = {
