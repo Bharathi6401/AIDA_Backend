@@ -239,9 +239,9 @@ class lineByArea(APIView):
                 SELECT l.line_id, l.line_name
                 FROM line_mst l
                 INNER JOIN area_mst a ON l.area_id=a.area_id
-                WHERE area_id = %s
-                  AND l.is_active = true
-                  AND a.is_active= true
+                WHERE l.area_id = %s
+                AND l.is_active = true
+                AND a.is_active= true
                 """,
                 [area],
             )

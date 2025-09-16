@@ -25,32 +25,36 @@ class TaskBoardFilterView(APIView):
             status_ids, _ = extract_ids_and_names("Status")
             reason_ids, reason_names = extract_ids_and_names("Reason")
             plant_ids, plant_names = extract_ids_and_names("Plant")
+            area_ids, area_names = extract_ids_and_names("Area")
             line_ids, line_names = extract_ids_and_names("Line")
             user_ids, _ = extract_ids_and_names("User")
             machine_ids, machine_names = extract_ids_and_names("Machine")
 
  
-            if usertype != 4:
+            if usertype not in (1, 4):  
                 if not line_ids and not line_names:  
-                    with connection.cursor()as cursor:
-                        cursor.execute("""
-                          SELECT line_id FROM users_lines WHERE user_id=%s""",[user_id]) 
-                        row_user=cursor.fetchall()
-                        line_ids=[r[0]for r in row_user if r[0]is not None]
+                    with connection.cursor() as cursor:
+                        cursor.execute("SELECT line_id FROM users_lines WHERE user_id=%s", [user_id])
+                        row_user = cursor.fetchall()
+                        line_ids = [int(r[0]) for r in row_user if r[0] is not None]
+
 
 
             result = get_taskboard_filter_data(
-                status_ids,
-                reason_ids,
-                reason_names,
-                plant_ids,
-                plant_names,
-                line_ids,
-                line_names,
-                user_ids,
-                machine_ids,
-                machine_names
-            )
+            status_ids,
+            reason_ids,
+            reason_names,
+            plant_ids,
+            plant_names,
+            area_ids,
+            area_names,
+            line_ids,
+            line_names,
+            user_ids,
+            machine_ids,
+            machine_names
+        )
+
 
             return JsonResponse(result, safe=False)
 
