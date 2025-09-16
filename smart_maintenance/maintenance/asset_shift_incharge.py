@@ -77,7 +77,8 @@ class MachineUserShiftView(APIView):
 
             rows, columns = get_machine_user_shift_data_filtered(usertype)
 
-
+            print("COLUMNS---------------:", columns)   # or logger.info
+            print("SAMPLE ROW----------------------:", rows[:5])
             machines = {}
             for row in rows:
                 record = dict(zip(columns, row))
@@ -87,6 +88,8 @@ class MachineUserShiftView(APIView):
                     machines[machine_id] = {
                         "id": record["id"],
                         "model_id": record["model_id"],
+                        "plant_id": record["plantid"],
+                        "plant_name": record.get("plantname"),
                         "machine_name": record["machine_name"],
                         "child": [],
                     }
