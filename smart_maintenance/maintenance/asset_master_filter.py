@@ -44,6 +44,7 @@ class MachineFilter(APIView):
 
             plant = extract_ids(filters.get("Plant"))
             line = extract_ids(filters.get("Line"))
+            area=extract_ids(filters.get("Area"))
             machine = extract_ids(filters.get("Machine"))
             status = extract_ids(filters.get("Status"))
             department = extract_ids(filters.get("Department"))
@@ -52,10 +53,11 @@ class MachineFilter(APIView):
                 SELECT 
                     mm.id, mm.model_id, mm.machine_name, mm.department,
                     dm.department_name, mm.status, mm.model_plant, mm.model_line,mm.oem, mm.oem_contact,
-                    up.plant_name, li.line_name
+                    up.plant_name, li.line_name,mm.area_id, am.area_name
                 FROM model_master mm
                 LEFT JOIN plant_mst up ON mm.model_plant = up.plant_id
                 LEFT JOIN line_mst li ON mm.model_line = li.line_id
+                LEFT JOIN area_mst am ON mm.area_id =am.area_id
                 LEFT JOIN department_mst dm ON mm.department = dm.department_id
                 WHERE 1=1
             """)
@@ -68,6 +70,10 @@ class MachineFilter(APIView):
             if line:
                 query += f" AND mm.model_line IN ({','.join(['%s'] * len(line))})"
                 params.extend(line)
+                
+            if area:
+                query+=f"AND mm.area_id IN ({','.join(['%s']*len(area))})"
+                params.extend(area)
 
             if machine:
                 query += f" AND mm.id IN ({','.join(['%s'] * len(machine))})"

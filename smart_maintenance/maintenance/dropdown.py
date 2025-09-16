@@ -278,30 +278,29 @@ class lineByArea(APIView):
         return JsonResponse(result, safe=False)
 
 
-class UsersByLineView(APIView):
+class UsersByAreaView(APIView):
     def post(self, request):
-        line_ids = request.data.get("line")
+        area_ids = request.data.get("area")
         dept = request.data.get("dept")
-        print(line_ids)
+        print(area_ids)
         print(dept)
         # print(dept)
 
-        if not line_ids:
-            return JsonResponse({"error": "Line(s) are required"}, status=400)
+        if not area_ids:
+            return JsonResponse({"error": "Area(s) are required"}, status=400)
 
-        if not isinstance(line_ids, list):
-            line_ids = [line_ids]
-        print(line_ids, "111")
+        if not isinstance(area_ids, list):
+            area_ids = [area_ids]
         with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT u.id, u.username, u.email, u.designation
+            cursor.execute("""
+                SELECT u.id, u.username, u.email, u.designation, ua.area_id, am.area_name
                 FROM users_mst u
-                INNER JOIN users_lines ul ON ul.user_id = u.id
-                WHERE ul.line_id = ANY(%s) AND u.department = %s AND u.isactive= true
-                ORDER BY u.username ASC
-            """,
-                [line_ids, dept],
+                INNER JOIN user_area ua ON ua.user_id = u.id
+                INNER JOIN area_mst am ON ua.area_id = am.area_id
+                INNER JOIN user_department ud ON ud.user_id=u.id
+                WHERE ua.area_id = ANY(%s) AND ud.dept_id=%s AND u.isactive= true
+                ORDER BY u.username ASC""",
+                [area_ids, dept],
             )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
@@ -310,26 +309,26 @@ class UsersByLineView(APIView):
         return JsonResponse(users, safe=False)
 
     def put(self, request):
-        line = request.data.get("line", [])
+        area = request.data.get("area", [])
 
-        if not isinstance(line, list):
+        if not isinstance(area, list):
             return JsonResponse(
                 {"error": "line must be a list of integers"}, status=400
             )
 
-        if not line:
+        if not area:
             return JsonResponse([], safe=False)
 
         query = """
             SELECT u.id, u.username, email
             FROM users_mst u 
-            INNER JOIN users_lines ul ON ul.user_id = u.id
-            INNER JOIN line_mst lm ON lm.line_id = ul.line_id
-            WHERE ul.line_id = ANY(%s) AND u.isactive= true
+            INNER JOIN user_area ua ON ua.user_id = u.id
+            INNER JOIN area_mst am ON am.area_id = ua.area_id
+            WHERE ua.area_id = ANY(%s) AND u.isactive= true
         """
 
         with connection.cursor() as cursor:
-            cursor.execute(query, [line])
+            cursor.execute(query, [area])
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
 
