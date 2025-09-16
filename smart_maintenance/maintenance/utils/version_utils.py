@@ -15,6 +15,8 @@ def get_machine_pdf_versions():
                 lm.line_name,
                 mm.model_line,
                 mm.status,
+                mm.area_id,
+                am.area_name,
                 COALESCE(
                     json_agg(
                         json_build_object(
@@ -31,7 +33,8 @@ def get_machine_pdf_versions():
             LEFT JOIN file_manager fm ON fm.asset_id = mm.id
             LEFT JOIN plant_mst pm ON mm.model_plant = pm.plant_id
             LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
-            GROUP BY mm.id, mm.machine_name, mm.model_id, mm.model_plant, pm.plant_name, mm.model_line, lm.line_name, mm.status
+            LEFT JOIN area_mst am ON mm.area_id = am.area_id
+            GROUP BY mm.id, mm.machine_name, mm.model_id, mm.model_plant, pm.plant_name, mm.model_line, lm.line_name, mm.status,mm.area_id, am.area_name
             ORDER BY mm.machine_name
         """
         )
@@ -49,7 +52,9 @@ def get_machine_pdf_versions():
             "line_name": row[5],
             "line_id": row[6],
             "status": row[7],
-            "pdf_files": row[8],
+            "area_id":row[8],
+            "area_name":row[9],
+            "pdf_files": row[10],
         }
         )
     return result
