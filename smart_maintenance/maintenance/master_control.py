@@ -1,91 +1,3 @@
-# from rest_framework.views import APIView
-# from django.http import JsonResponse
-# from django.db import DatabaseError
-# from dashboards.utils.master_control_util import *
-
-# class DepartmentView(APIView):
-#     def post(self, request):
-#         data = request.data
-#         department_id = data.get("department_id")
-#         department_name = data.get("department_name")
-#         is_active = self.parse_bool(data.get("is_active"))
-#         created_by = data.get("created_by")
-
-#         if not department_name or created_by is None:
-#             return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
-
-#         try:
-#             result = upsert_department(department_id, department_name, is_active, created_by)
-#             if result == "updated":
-#                 return JsonResponse({"status": "success", "message": "Department updated"}, status=200)
-#             elif result == "inserted":
-#                 return JsonResponse({"status": "success", "message": "Department inserted successfully"}, status=201)
-#             else:
-#                 return JsonResponse({"status": "error", "message": "Department ID not found"}, status=404)
-#         except DatabaseError as e:
-#             return JsonResponse({"status": "error", "message": "Database error", "data": str(e)}, status=500)
-
-#     def parse_bool(self, value):
-#         if isinstance(value, str):
-#             return value.strip().lower() in ["true", "1", "yes"]
-#         return bool(value)
-
-
-# class DesignationView(APIView):
-#     def post(self, request):
-#         data = request.data
-#         designation_id = data.get("designation_id")
-#         designation_name = data.get("designation_name")
-#         user_type_id = data.get("user_type_id")
-#         is_active = data.get("is_active")
-#         created_by = data.get("created_by")
-
-#         if not designation_name or created_by is None:
-#             return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
-
-#         try:
-#             result = upsert_designation(designation_id, designation_name, user_type_id, is_active, created_by)
-#             if result == "updated":
-#                 return JsonResponse({"status": "success", "message": "Designation updated"}, status=200)
-#             elif result == "inserted":
-#                 return JsonResponse({"status": "success", "message": "Designation inserted successfully"}, status=201)
-#             else:
-#                 return JsonResponse({"status": "error", "message": "Designation ID not found"}, status=404)
-#         except DatabaseError as e:
-#             return JsonResponse({"status": "error", "message": "Database error", "data": str(e)}, status=500)
-
-
-# class EmploymentView(APIView):
-#     def post(self, request):
-#         data = request.data
-#         employment_id = data.get("employment_id")
-#         employment_type = data.get("employment_type")
-#         is_active = self.parse_bool(data.get("is_active"))
-#         created_by = data.get("created_by")
-
-#         if not employment_type or created_by is None:
-#             return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
-
-#         try:
-#             result = upsert_employment(employment_id, employment_type, is_active, created_by)
-#             if result == "updated":
-#                 return JsonResponse({"status": "success", "message": "Employment updated"}, status=200)
-#             elif result == "inserted":
-#                 return JsonResponse({"status": "success", "message": "Employment inserted successfully"}, status=201)
-#             else:
-#                 return JsonResponse({"status": "error", "message": "Employment ID not found"}, status=404)
-#         except DatabaseError as e:
-#             return JsonResponse({"status": "error", "message": "Database error", "details": str(e)}, status=500)
-
-#     def parse_bool(self, value):
-#         if isinstance(value, str):
-#             return value.strip().lower() in ["true", "1", "yes"]
-#         return bool(value)
-
-
-
-
-
 from django.db import connection,DatabaseError
 from rest_framework.views import APIView
 from django.http import JsonResponse
@@ -163,11 +75,6 @@ class DepartmentView(APIView):
 
         except Exception as e:
             return JsonResponse({"status": "error", "message": "Unexpected error", "data": str(e)}, status=500)
-
-
-
-
-
 
 class DesignationView(APIView):
     def post(self,request):
@@ -768,8 +675,6 @@ class PlantMasterView(APIView):
         except Exception as e:
             return JsonResponse({"status": "error", "message": "Database error", "details": str(e)}, status=500)
 
-
-
 class BaseUrlMasterView(APIView):
     def post(self, request):
         data = request.data
@@ -864,9 +769,7 @@ class BaseUrlMasterView(APIView):
                 "message": "Unexpected error",
                 "details": str(e)
             }, status=500)
-
-
-
+        
 class FaultView(APIView):
     def post(self, request):
         data = request.data
@@ -960,7 +863,6 @@ class FaultView(APIView):
                 "data": str(e)
             }, status=500)
 
-
 class PlanttypeView(APIView):
     def post(self, request):
         data = request.data
@@ -1024,11 +926,7 @@ class PlanttypeView(APIView):
 
         except Exception as e:
             return JsonResponse({"status": "error","message": "Unexpected error","details": str(e)}, status=500)
-
-
-
-
-        
+       
 class AreaView(APIView):
     def post(self, request):
         data = request.data

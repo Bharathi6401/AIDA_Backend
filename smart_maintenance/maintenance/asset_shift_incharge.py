@@ -3,7 +3,6 @@ from django.http import JsonResponse
 from django.db import transaction
 from maintenance.utils.asset_shift_utils import *
 import logging
-import jwt
 from django.conf import settings
 
 logger = logging.getLogger(__name__)
@@ -57,17 +56,6 @@ logging.basicConfig(level=logging.DEBUG)
 #             final_result.append(machine)
 
 #         return JsonResponse(final_result, safe=False)
-
-
-import jwt
-from django.conf import settings
-from django.http import JsonResponse
-from rest_framework.views import APIView
-from django.db import connection
-import logging
-
-logger = logging.getLogger(__name__)
-
 
 class MachineUserShiftView(APIView):
     def get(self, request):

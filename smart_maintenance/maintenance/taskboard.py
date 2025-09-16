@@ -1,10 +1,7 @@
-# taskboard.py
-
 from rest_framework.views import APIView
 from django.http import JsonResponse
 from maintenance.utils.taskboard_util import *
 import json
-import jwt
 from django.conf import settings
 
      
