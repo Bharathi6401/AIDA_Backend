@@ -126,8 +126,6 @@ class MachineUserShiftView(APIView):
             return JsonResponse({"status": "error", "message": str(e)}, status=500)
 
 
-
-
 class MachineShiftInsertView(APIView):
     def post(self, request):
         data = request.data

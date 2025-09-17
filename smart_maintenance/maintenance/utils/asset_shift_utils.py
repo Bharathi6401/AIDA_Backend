@@ -63,7 +63,7 @@ def get_machine_user_shift_data_filtered(usertype):
                 FROM model_master mm
                 LEFT JOIN asset_shift_incharge asa ON asa.asset_master_id = mm.id
                 LEFT JOIN shift_mst sm ON asa.shift_id = sm.id
-                LEFT JOIN plant_mst pm on sm.plant = pm.plant_id                    
+                LEFT JOIN plant_mst pm on pm.plant_id = mm.model_plant                     
                 LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
             """)
         else:
@@ -95,7 +95,7 @@ def get_machine_user_shift_data_filtered(usertype):
                     FROM model_master mm
                     LEFT JOIN asset_shift_incharge asa ON asa.asset_master_id = mm.id
                     LEFT JOIN shift_mst sm ON asa.shift_id = sm.id
-                    LEFT JOIN plant_mst pm on sm.plant = pm.plant_id           
+                    LEFT JOIN plant_mst pm on pm.plant_id = mm.model_plant                                
                     LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
                     WHERE mm.model_line = %s
                 """, [line_ids[0]])
@@ -115,7 +115,7 @@ def get_machine_user_shift_data_filtered(usertype):
                     FROM model_master mm
                     LEFT JOIN asset_shift_incharge asa ON asa.asset_master_id = mm.id
                     LEFT JOIN shift_mst sm ON asa.shift_id = sm.id
-                    LEFT JOIN plant_mst pm on sm.plant = pm.plant_id           
+                    LEFT JOIN plant_mst pm on pm.plant_id = mm.model_plant           
                     LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
                     WHERE mm.model_line IN ({placeholders})
                 """
