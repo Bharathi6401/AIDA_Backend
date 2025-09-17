@@ -371,7 +371,7 @@ class Shiftbyplant(APIView):
                            INNER JOIN plant_mst pm ON sm.plant= pm.plant_id
                            WHERE sm.plant=%s
                             AND sm.is_active=true
-                            AND pm.is_active=tre""",[plant])
+                            AND pm.is_active=true""",[plant])
             columns=[col[0] for col in cursor.description]
             rows=cursor.fetchall()
             data=[dict(zip(columns,row)) for row in rows]

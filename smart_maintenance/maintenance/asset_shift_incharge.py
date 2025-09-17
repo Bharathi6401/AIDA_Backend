@@ -69,9 +69,6 @@ class MachineUserShiftView(APIView):
             except ValueError:
                 return JsonResponse({"status": "error", "message": "Invalid X-USERTYPE header"}, status=400)
 
-
-           
-
             shift_names = get_shift_names()
 
 
@@ -124,6 +121,8 @@ class MachineUserShiftView(APIView):
         except Exception as e:
             logger.error(f"Error in MachineUserShiftView: {str(e)}")
             return JsonResponse({"status": "error", "message": str(e)}, status=500)
+
+
 
 
 class MachineShiftInsertView(APIView):
