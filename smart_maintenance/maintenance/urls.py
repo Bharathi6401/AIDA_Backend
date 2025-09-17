@@ -189,7 +189,9 @@ urlpatterns = [
     path("shiftbyplant",Shiftbyplant.as_view(),name="Shiftbyplant"),
     path("areabyplant",AreabyPlant.as_view(),name="AreabyPlant"),
     path("get_machine_by_id", MachineDetailView.as_view(), name="machine-detail"),
-    path("linebyuserarea",LineByUserAreaId.as_view(),name="linebyuserarea")
+    path("linebyuserarea",LineByUserAreaId.as_view(),name="linebyuserarea"),
+    path("userbyline",UserbyLine.as_view(), name="userbyline"),
+    path("machinebyarea",Machinebyarea.as_view(),name="machinebyarea"),
    
 
     

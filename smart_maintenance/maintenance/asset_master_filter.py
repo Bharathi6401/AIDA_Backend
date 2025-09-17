@@ -7,17 +7,13 @@ class LinebyMachine(APIView):
     def post(self,request):
         try:
             line=request.data.get("line",[])
-
-
             if not line:
                 return JsonResponse([],safe=False)
-            query="SELECT id, model_id, machine_name,department, department_name FROM model_master mm INNER JOIN department_mst dm  ON dm.department_id=mm.department" 
+            query="SELECT mm.id, mm.model_id, mm.machine_name,mm.department, dm.department_name FROM model_master mm INNER JOIN department_mst dm  ON dm.department_id=mm.department" 
             params=[]
-
             if line:
                 query+=f" WHERE mm.model_line IN  ({','.join(['%s']*len(line))})"
-                params.extend(line)
-            
+                params.extend(line)    
             with connection.cursor() as cursor:
                 cursor.execute(query,params)
                 columns=[col[0] for col in cursor.description]
@@ -99,3 +95,59 @@ class MachineFilter(APIView):
 
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
+
+
+class UserbyLine(APIView):
+    def post(self,request):
+        try:
+            line=request.data.get("line",[])
+
+            if not line:
+                return JsonResponse([],safe=False)
+            query="""SELECT  u.id,u.username FROM users_mst u 
+            INNER JOIN users_lines ul ON u.id=ul.user_id
+            """
+            params=[]
+
+            if line:
+                query+=f"WHERE ul.line_id IN({','.join(['%s']*len(line))})"
+                params.extend(line)
+            with connection.cursor() as cursor:
+                cursor.execute(query,params)
+                columns=[col[0] for col in cursor.description]
+                rows=cursor.fetchall()
+            
+            result=[dict(zip(columns,row)) for row in rows]
+            return JsonResponse(result,safe=False)
+        except Exception as e:
+            return JsonResponse({"error":str(e)},status=500)
+
+   
+class Machinebyarea(APIView):
+    def post(self,request):
+        try:
+            area=request.data.get("area",[])
+
+            if not isinstance(area,list):
+                return JsonResponse({"error":"area must be a list of integers"})
+
+            if not area:
+                return JsonResponse([],safe=False)
+            
+            query="""SELECT mm.id, mm.model_id, mm.machine_name, mm.area_id, am.area_name FROM model_master mm 
+            INNER JOIN area_mst am ON mm.area_id=am.area_id"""
+            params=[]
+
+            if area:
+                query+=f" WHERE mm.area_id IN ({','.join(['%s']*len(area))})"
+                params.extend(area)
+            with connection.cursor() as cursor:
+                cursor.execute(query,params)
+                columns=[col[0] for col in cursor.description]
+                rows=cursor.fetchall()
+            
+            result=[dict(zip(columns,row)) for row in rows]
+            return JsonResponse(result,safe=False)
+        except Exception as e:
+            return JsonResponse({"error":str(e)},status=500)
+        

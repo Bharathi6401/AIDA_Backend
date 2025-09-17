@@ -2,7 +2,7 @@ from django.db import connection
 from datetime import datetime
 
 
-def get_report_filter_data(status, reason, plants, lines, users, machines, from_date=None, to_date=None):
+def get_report_filter_data(status, reason, plants,areas, lines, users, machines, from_date=None, to_date=None):
     query = """
         SELECT 
         tb.status,
@@ -15,6 +15,8 @@ def get_report_filter_data(status, reason, plants, lines, users, machines, from_
         tb.assigned_at,
         mt.service_name as reason,
         mm.model_plant,
+        mm.area_id,
+        am.area_name,
         mm.model_line,
         pm.plant_name,
         lm.line_name,
@@ -26,6 +28,7 @@ def get_report_filter_data(status, reason, plants, lines, users, machines, from_
         LEFT JOIN plant_mst pm ON mm.model_plant = pm.plant_id
         LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
         LEFT JOIN users_mst us ON tb.assigned_to = us.id
+        LEFT JOIN area_mst am ON mm.area_id = am.area_id
         WHERE 1=1
     """
     params = []
@@ -56,6 +59,14 @@ def get_report_filter_data(status, reason, plants, lines, users, machines, from_
             placeholders = ','.join(['%s'] * len(plants))
             query += f" AND mm.model_plant IN ({placeholders})"
             params.extend(plants)
+    if areas:
+        if len(areas)==1:
+            query+=" AND mm.area_id=%s"
+            params.append(areas[0])
+        else:
+            placeholders=','.join(['%s']*len(areas))
+            query+=f" AND mm.area_id IN ({placeholders})"
+            params.extend(areas)
 
     if lines:
         if len(lines) == 1:

@@ -313,7 +313,7 @@ class UsersByAreaView(APIView):
 
         if not isinstance(area, list):
             return JsonResponse(
-                {"error": "line must be a list of integers"}, status=400
+                {"error": "area must be a list of integers"}, status=400
             )
 
         if not area:
