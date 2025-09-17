@@ -6,7 +6,21 @@ import pytz
 from datetime import datetime, timedelta
 
 
+class AssetListAPIView(APIView):
+    """
+    Fetch all devices
+    """
+    def get(self, request):
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT id, name
+                FROM device_mst
+                ORDER BY id
+            """)
+            rows = cursor.fetchall()
 
+        data = [{"id": row[0], "name": row[1]} for row in rows]
+        return JsonResponse(data, status=200)
 
 
 
@@ -318,23 +332,17 @@ class PowerFactor(APIView):
 
 #--------With Filter----------
 
-
-class AssetListAPIView(APIView):
+    
+class DeviceListAPIView(APIView):
     """
-    Fetch all devices
+    GET → List all devices
     """
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("""
-                SELECT id, name
-                FROM phase_mst
-                ORDER BY id
-            """)
+            cursor.execute("SELECT id, name FROM device_mst ORDER BY id")
             rows = cursor.fetchall()
-
-        data = [{"id": row[0], "name": row[1]} for row in rows]
-        return JsonResponse(data, status=200)
-    
+        devices = [{"id": r[0], "name": r[1]} for r in rows]
+        return JsonResponse({"devices": devices}, status=200)    
 
 class TotalPhaseListAPIView(APIView):
     """
