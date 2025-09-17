@@ -20,6 +20,7 @@ class RaiseTicketView(APIView):
         data = request.data
 
         plant_id = data.get("plant_id")
+        area_id=data.get("area_id")
         line_id = data.get("line_id")
         machine_id = data.get("machine_id")
         maintenance_type = data.get("maintenance_type")
@@ -41,7 +42,7 @@ class RaiseTicketView(APIView):
         # else:
         #  maintenance_type_id = maintenance_type
 
-        if not all([plant_id, line_id, machine_id, maintenance_type]):
+        if not all([plant_id, area_id, line_id, machine_id, maintenance_type]):
             return JsonResponse({"error": "Missing required fields"}, status=400)
         if not fault_id and not fault_description:
             return JsonResponse(
@@ -68,14 +69,24 @@ class RaiseTicketView(APIView):
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
-                    SELECT id FROM public.users_mst where department = 1 and usertype = 1
-                    """,
-                    [shift_id, asset_master_id],
+                    SELECT u.id 
+                    FROM public.users_mst u
+                    INNER JOIN public.user_department ud ON ud.user_id = u.id
+                    WHERE ud.dept_id = 1 AND u.usertype = 4
+                    LIMIT 1
+                    """
                 )
                 adminId = cursor.fetchone()
-                assigned_to = adminId[0]
+                if not adminId:
+                    return JsonResponse(
+                        {"error": "No incharge or admin user found for assignment"},
+                        status=400,
+                    )
+                assigned_to = adminId[0] if adminId else None
+
         else:
             assigned_to = user[0]
+
 
         fault_text = fault_description
         if not fault_text and fault_id:

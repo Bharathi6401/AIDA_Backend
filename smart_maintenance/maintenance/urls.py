@@ -93,7 +93,7 @@ urlpatterns = [
     path("verifyotp", VerifyOtpView.as_view(), name="verify_otp"),
     path("updatepassword", UpdatePasswordView.as_view(), name="update-password"),
     path("linebyarea", lineByArea.as_view(), name="linebyarea"),
-    path("userbyline", UsersByLineView.as_view(), name="userbyline"),
+    path("userbyarea", UsersByAreaView.as_view(), name="userbyarea"),
     path("user_activity_log", userActivityLog.as_view(), name="user_activity_log"),
     path("version", MachinePDFVersionView.as_view(), name="MachinePDFVersionView"),
     path("pdf_file", FileView.as_view(), name="FileView"),
@@ -188,8 +188,10 @@ urlpatterns = [
     path("assign_line",AssignlineView.as_view(),name="assignline"),
     path("shiftbyplant",Shiftbyplant.as_view(),name="Shiftbyplant"),
     path("areabyplant",AreabyPlant.as_view(),name="AreabyPlant"),
-    path("get_machine_by_id/<int:machine_id>/", MachineDetailView.as_view(), name="machine-detail"),
-    path("linebyuserarea",LineByUserAreaId.as_view(),name="linebyuserarea")
+    path("get_machine_by_id", MachineDetailView.as_view(), name="machine-detail"),
+    path("linebyuserarea",LineByUserAreaId.as_view(),name="linebyuserarea"),
+    path("userbyline",UserbyLine.as_view(), name="userbyline"),
+    path("machinebyarea",Machinebyarea.as_view(),name="machinebyarea"),
    
 
     

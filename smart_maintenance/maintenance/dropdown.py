@@ -58,7 +58,7 @@ class plantLocationDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT state_id, state_name FROM state_mst ORDER BY state_name ASC"
+                "SELECT state_id, state_name FROM state_mst WHERE is_active=true ORDER BY state_name ASC"
             )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
@@ -81,7 +81,7 @@ class lineDropDown(APIView):
 class genderDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("SELECT gender_id, gender FROM gender_mst")
+            cursor.execute("SELECT gender_id, gender FROM gender_mst WHERE is_active=true")
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
         data = [dict(zip(columns, row)) for row in rows]
@@ -99,6 +99,7 @@ class AreaDropDown(APIView):
                     plant,
                     area_supervisor
                 FROM area_mst
+                WHERE is_active=true
                 ORDER BY area_name ASC
                 """
             )
@@ -147,7 +148,7 @@ class UserInfoDropDown(APIView):
 class MachineInfoDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("SELECT id, model_id,machine_name FROM public.model_master")
+            cursor.execute("SELECT id, model_id,machine_name FROM public.model_master WHERE status=true")
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
         data = [dict(zip(columns, row)) for row in rows]
@@ -158,7 +159,7 @@ class ReasonDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT service_id, service_name FROM public.maintanence_type_mst"
+                "SELECT service_id, service_name FROM public.maintanence_type_mst WHERE is_active=true "
             )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
@@ -235,10 +236,12 @@ class lineByArea(APIView):
         with connection.cursor() as cursor:
             cursor.execute(
                 """ 
-                SELECT line_id, line_name
-                FROM line_mst
-                WHERE area_id = %s
-                  AND is_active = true
+                SELECT l.line_id, l.line_name
+                FROM line_mst l
+                INNER JOIN area_mst a ON l.area_id=a.area_id
+                WHERE l.area_id = %s
+                AND l.is_active = true
+                AND a.is_active= true
                 """,
                 [area],
             )
@@ -275,30 +278,29 @@ class lineByArea(APIView):
         return JsonResponse(result, safe=False)
 
 
-class UsersByLineView(APIView):
+class UsersByAreaView(APIView):
     def post(self, request):
-        line_ids = request.data.get("line")
+        area_ids = request.data.get("area")
         dept = request.data.get("dept")
-        print(line_ids)
+        print(area_ids)
         print(dept)
         # print(dept)
 
-        if not line_ids:
-            return JsonResponse({"error": "Line(s) are required"}, status=400)
+        if not area_ids:
+            return JsonResponse({"error": "Area(s) are required"}, status=400)
 
-        if not isinstance(line_ids, list):
-            line_ids = [line_ids]
-        print(line_ids, "111")
+        if not isinstance(area_ids, list):
+            area_ids = [area_ids]
         with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT u.id, u.username, u.email, u.designation
+            cursor.execute("""
+                SELECT u.id, u.username, u.email, u.designation, ua.area_id, am.area_name
                 FROM users_mst u
-                INNER JOIN users_lines ul ON ul.user_id = u.id
-                WHERE ul.line_id = ANY(%s) AND u.department = %s
-                ORDER BY u.username ASC
-            """,
-                [line_ids, dept],
+                INNER JOIN user_area ua ON ua.user_id = u.id
+                INNER JOIN area_mst am ON ua.area_id = am.area_id
+                INNER JOIN user_department ud ON ud.user_id=u.id
+                WHERE ua.area_id = ANY(%s) AND ud.dept_id=%s AND u.isactive= true
+                ORDER BY u.username ASC""",
+                [area_ids, dept],
             )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
@@ -307,26 +309,26 @@ class UsersByLineView(APIView):
         return JsonResponse(users, safe=False)
 
     def put(self, request):
-        line = request.data.get("line", [])
+        area = request.data.get("area", [])
 
-        if not isinstance(line, list):
+        if not isinstance(area, list):
             return JsonResponse(
-                {"error": "line must be a list of integers"}, status=400
+                {"error": "area must be a list of integers"}, status=400
             )
 
-        if not line:
+        if not area:
             return JsonResponse([], safe=False)
 
         query = """
             SELECT u.id, u.username, email
             FROM users_mst u 
-            INNER JOIN users_lines ul ON ul.user_id = u.id
-            INNER JOIN line_mst lm ON lm.line_id = ul.line_id
-            WHERE ul.line_id = ANY(%s)
+            INNER JOIN user_area ua ON ua.user_id = u.id
+            INNER JOIN area_mst am ON am.area_id = ua.area_id
+            WHERE ua.area_id = ANY(%s) AND u.isactive= true
         """
 
         with connection.cursor() as cursor:
-            cursor.execute(query, [line])
+            cursor.execute(query, [area])
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
 
@@ -338,7 +340,7 @@ class PlantType(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT id, plant_type, is_active FROM plant_type ORDER BY id ASC"
+                "SELECT id, plant_type, is_active FROM plant_type WHERE is_active=true ORDER BY id ASC"
             )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
@@ -367,7 +369,9 @@ class Shiftbyplant(APIView):
                            pm.end_time AS shift_end
                            FROM shift_mst sm
                            INNER JOIN plant_mst pm ON sm.plant= pm.plant_id
-                           WHERE plant=%s""",[plant])
+                           WHERE sm.plant=%s
+                            AND sm.is_active=true
+                            AND pm.is_active=true""",[plant])
             columns=[col[0] for col in cursor.description]
             rows=cursor.fetchall()
             data=[dict(zip(columns,row)) for row in rows]
@@ -402,7 +406,9 @@ class AreabyPlant(APIView):
                            FROM area_mst am
                            INNER JOIN plant_mst pm ON am.plant= pm.plant_id
                            INNER JOIN state_mst sm ON pm.state=sm.state_id
-                           WHERE plant=ANY(%s)""",[plant])
+                           WHERE am.plant=ANY(%s)
+                           AND am.is_active=true
+                           AND pm.is_active=true""",[plant])
             columns=[col[0] for col in cursor.description]
             rows=cursor.fetchall()
             data=[dict(zip(columns,row))for row in rows]

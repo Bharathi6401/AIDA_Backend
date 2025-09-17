@@ -63,6 +63,7 @@ class ReportFilterView(APIView):
             status = data.get("Status", [])
             reasons = data.get("Reason", [])
             plants = data.get("Plant", [])
+            areas=data.get("Area",[])
             lines = data.get("Line", [])
             users = data.get("User", [])
             machines = data.get("Machine", [])
@@ -79,6 +80,7 @@ class ReportFilterView(APIView):
             status_ids = [s["id"] for s in status] if status else []
             reason_ids = [r["id"] for r in reasons] if reasons else []
             plant_ids = [p["id"] for p in plants] if plants else []
+            area_ids=[a["id"] for a in areas] if areas else []
             line_ids = [l["id"] for l in lines] if lines else []
             user_ids = [u["id"] for u in users] if users else []
             machine_ids = [m["id"] for m in machines] if machines else []
@@ -91,7 +93,7 @@ class ReportFilterView(APIView):
                     line_ids = [r[0] for r in rows if r[0] is not None]
 
             result = get_report_filter_data(
-                status_ids, reason_ids, plant_ids, line_ids,
+                status_ids, reason_ids, plant_ids, area_ids, line_ids,
                 user_ids, machine_ids,
                 from_date=from_date, to_date=to_date
             )
