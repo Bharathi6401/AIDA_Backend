@@ -2,6 +2,34 @@ from django.db import connection
 from datetime import date, datetime, timedelta
 
 
+def get_today_consumption(start: datetime, end: datetime) -> float:
+    """
+    Calculate today's consumption by summing all positive increments.
+    """
+    sql = """
+        SELECT value
+        FROM asset_reading
+        WHERE timestamp >= %s AND timestamp <= %s
+        ORDER BY timestamp ASC
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(sql, [start, end])
+        rows = [r[0] for r in cursor.fetchall()]
+
+    if not rows:
+        return 0.0
+
+    total = 0.0
+    prev = rows[0]
+    for val in rows[1:]:
+        delta = val - prev
+        if delta > 0:
+            total += delta
+        prev = val
+
+    return total
+
+
 def get_last_reading_before(date: datetime) -> float:
     """
     Fetch the last value reading before the given date.
@@ -72,6 +100,7 @@ def get_daily_consumption(start_date):
     result = [{"date": row[0], "total": row[1]} for row in rows]
     return result
 
+
 def get_daily_energy_table(start_date):
     """
     Fetch daily energy readings with:
@@ -83,7 +112,7 @@ def get_daily_energy_table(start_date):
         WITH daily AS (
             SELECT 
                 DATE(timestamp) AS date,
-                SUM(value) AS daily_total
+                SUM(value) AS daily_total 
             FROM asset_reading
             WHERE timestamp >= %s
             GROUP BY DATE(timestamp)
@@ -112,24 +141,39 @@ def get_daily_energy_table(start_date):
     return result
 
 
-
 def get_shiftwise_energy_table():
     """
-    Fetch shiftwise energy with cumulative totals using raw SQL.
-    Skips shifts with 0 energy for cleaner dashboard.
+    Fetch shiftwise energy from asset_reading using shift_mst shift timings.
+    Uses created_at::date + start_time/end_time to build timestamp ranges.
     """
     sql = """
-        SELECT
-            id,
-            DATE(created_at) AS date,
-            shift_name,
-            start_time,
-            end_time,
-            energy,
-            SUM(energy) OVER (ORDER BY created_at, id) AS cumulative
-        FROM shift_mst
+        WITH shift_energy AS (
+            SELECT sm.id,
+                   DATE(sm.created_at) AS shift_date,
+                   sm.shift_name,
+                   sm.start_time,
+                   sm.end_time,
+                   COALESCE(SUM(ar.value), 0) AS energy
+            FROM shift_mst sm
+            LEFT JOIN asset_reading ar
+                ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
+               AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
+            GROUP BY sm.id, DATE(sm.created_at), sm.shift_name, sm.start_time, sm.end_time
+        ),
+        cumulative AS (
+            SELECT id,
+                   shift_date,
+                   shift_name,
+                   start_time,
+                   end_time,
+                   energy,
+                   SUM(energy) OVER (ORDER BY shift_date, start_time, id) AS cumulative
+            FROM shift_energy
+        )
+        SELECT id, shift_date AS date, shift_name, start_time, end_time, energy, cumulative
+        FROM cumulative
         WHERE energy > 0
-        ORDER BY created_at, id;
+        ORDER BY shift_date, start_time, id;
     """
     with connection.cursor() as cursor:
         cursor.execute(sql)
