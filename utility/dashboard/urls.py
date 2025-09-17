@@ -34,7 +34,6 @@ urlpatterns = [
 
     # ===================================================== Power Quality Monitoring =====================================
 
-    path("assets_list", AssetListAPIView.as_view(),name="asset_list"),
     path("device_parameters", DeviceParametersAPIView.as_view(),name="device_parameters"),
     path('current-chart', CurrentDataView.as_view(), name='phase_consumption'),
     path('voltage-chart', VoltageDataView.as_view(), name='phase_consumption'),
@@ -47,8 +46,10 @@ urlpatterns = [
 
 
     #------ Merge Into Single Api For PowerQuality MonitoringDashboard-------------------------------------------
-    
+   
+    path("device_list", DeviceListAPIView.as_view(),name="device_list"),
     path("power_quality_dashboard", PowerQualityDashboardAPIView.as_view(), name="power_quality_dashboard"),
+    path("total_phase_list", TotalPhaseListAPIView.as_view(), name="total_phase_list"),
 
     
 
