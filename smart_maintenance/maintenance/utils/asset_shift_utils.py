@@ -11,44 +11,14 @@ def dictfetchall(cursor):
     columns = [col[0] for col in cursor.description]
     return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
-
-# def get_shift_names():
-#     with connection.cursor() as cursor:
-#         cursor.execute("SELECT id,shift_name FROM shift_mst ORDER BY id")
-#         return dictfetchall(cursor)
-
-
-# def get_machine_user_shift_data():
-#     with connection.cursor() as cursor:
-#         cursor.execute(
-#             """
-#             SELECT 
-#                 mm.id AS id,
-#                 mm.model_id,
-#                 mm.machine_name,
-#                 sm.id AS shiftid,
-#                 sm.shift_name AS shift,
-#                 um.id AS userid,
-#                 um.username
-#             FROM model_master mm
-#             LEFT JOIN asset_shift_incharge asa ON asa.asset_master_id = mm.id
-#             LEFT JOIN shift_mst sm ON asa.shift_id = sm.id
-#             LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
-#         """
-#         )
-#         rows = cursor.fetchall()
-#         columns = [col[0] for col in cursor.description]
-#         return rows, columns
-
 def get_shift_names():
     with connection.cursor() as cursor:
         cursor.execute("SELECT id, shift_name FROM shift_mst ORDER BY id")
         return [{"id": row[0], "shift_name": row[1]} for row in cursor.fetchall()]
 
-
-def get_machine_user_shift_data_filtered(usertype):
+def get_machine_user_shift_data_filtered(user_id, usertype):
     with connection.cursor() as cursor:
-        if usertype in (1,4):  
+        if usertype in (1, 4):
             cursor.execute("""
                 SELECT 
                     mm.id AS id,
@@ -68,67 +38,41 @@ def get_machine_user_shift_data_filtered(usertype):
             """)
         else:
             cursor.execute("""
-                        SELECT line_id 
-                        FROM users_lines
-                        WHERE user_id = %s
-                    """, [usertype])
+                SELECT line_id 
+                FROM users_lines
+                WHERE user_id = %s
+            """, [user_id])
             rows_user = cursor.fetchall()
-
             line_ids = [r[0] for r in rows_user if r[0] is not None]
 
             if not line_ids:
-                        return [],[]
-            
+                return [], []
 
-            if len(line_ids) == 1:
-                cursor.execute("""
-                    SELECT 
-                        mm.id AS id,
-                        mm.model_id,
-                        mm.machine_name,
-                        sm.id AS shiftid,
-                        pm.plant_id  as plantid, 
-                        pm.plant_name AS plantname,
-                        sm.shift_name AS shift,
-                        um.id AS userid,
-                        um.username
-                    FROM model_master mm
-                    LEFT JOIN asset_shift_incharge asa ON asa.asset_master_id = mm.id
-                    LEFT JOIN shift_mst sm ON asa.shift_id = sm.id
-                    LEFT JOIN plant_mst pm on sm.plant = pm.plant_id           
-                    LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
-                    WHERE mm.model_line = %s
-                """, [line_ids[0]])
-            else:
-                placeholders = ",".join(["%s"] * len(line_ids))
-                query=f"""
-                    SELECT 
-                        mm.id AS id,
-                        mm.model_id,
-                        mm.machine_name,
-                        sm.id AS shiftid,
-                        pm.plant_id as plantid,
-                        pm.plant_name AS plantname, 
-                        sm.shift_name AS shift,
-                        um.id AS userid,
-                        um.username
-                    FROM model_master mm
-                    LEFT JOIN asset_shift_incharge asa ON asa.asset_master_id = mm.id
-                    LEFT JOIN shift_mst sm ON asa.shift_id = sm.id
-                    LEFT JOIN plant_mst pm on sm.plant = pm.plant_id           
-                    LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
-                    WHERE mm.model_line IN ({placeholders})
-                """
-                cursor.execute(query,line_ids)
-        
+            placeholders = ",".join(["%s"] * len(line_ids))
+            query = f"""
+                SELECT 
+                    mm.id AS id,
+                    mm.model_id,
+                    mm.machine_name,
+                    sm.id AS shiftid,
+                    pm.plant_id as plantid,
+                    pm.plant_name AS plantname, 
+                    sm.shift_name AS shift,
+                    um.id AS userid,
+                    um.username
+                FROM model_master mm
+                LEFT JOIN asset_shift_incharge asa ON asa.asset_master_id = mm.id
+                LEFT JOIN shift_mst sm ON asa.shift_id = sm.id
+                LEFT JOIN plant_mst pm on sm.plant = pm.plant_id           
+                LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
+                WHERE mm.model_line IN ({placeholders})
+            """
+            cursor.execute(query, line_ids)
+
         rows = cursor.fetchall()
         columns = [col[0] for col in cursor.description] if cursor.description else []
-        logger.info(f"Usertype after conversion: {usertype}")
-        logger.info(f"Fetched rows: {rows}")
-        logger.info(f"Columns: {columns}")
         return rows, columns
-        
-  
+
         
 
 def get_shift_id_by_name(id):
@@ -193,3 +137,4 @@ def is_valid_machine_id(machine_id):
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1 FROM model_master WHERE id = %s", [machine_id])
         return cursor.fetchone() is not None
+
