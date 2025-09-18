@@ -1,5 +1,8 @@
 from django.db import connection
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, time
+from django.utils import timezone
+from django.utils.timezone import make_aware
+
 
 
 def get_today_consumption(start: datetime, end: datetime) -> float:
@@ -182,3 +185,154 @@ def get_shiftwise_energy_table():
 
     result = [dict(zip(colnames, row)) for row in rows]
     return result
+
+def get_period_range(period_type, start_date=None, end_date=None):
+    """Return start_date and end_date for a given period type."""
+    today = timezone.localdate()
+    if not start_date or not end_date:
+        if period_type == "day":
+            start_date = end_date = today
+        elif period_type == "week":
+            start_date = today - timedelta(days=today.weekday())
+            end_date = start_date + timedelta(days=6)
+        elif period_type == "month":
+            start_date = today.replace(day=1)
+            next_month = (today.replace(day=28) + timedelta(days=4)).replace(day=1)
+            end_date = next_month - timedelta(days=1)
+        elif period_type == "year":
+            start_date = date(today.year, 1, 1)
+            end_date = date(today.year, 12, 31)
+    if isinstance(start_date, str):
+        start_date = datetime.strptime(start_date, "%Y-%m-%d").date()
+    if isinstance(end_date, str):
+        end_date = datetime.strptime(end_date, "%Y-%m-%d").date()
+    return start_date, end_date
+
+
+def fetch_all(sql, params=None):
+    """Run raw SQL and return rows + column names."""
+    with connection.cursor() as cursor:
+        cursor.execute(sql, params or [])
+        rows = cursor.fetchall()
+        colnames = [desc[0] for desc in cursor.description]
+    return rows, colnames
+
+
+def build_cumulative(rows, label, key_format=str):
+    """Build cumulative energy table with running total."""
+    cumulative = 0
+    table = []
+    for r in rows:
+        key = key_format(r[0])
+        value = round(r[1], 2)
+        cumulative += value
+        table.append({
+            "date": key,
+            "energy_kwh": value,
+            f"{label}_total_kwh": value,
+            "cumulative_kwh": cumulative,
+        })
+    return table
+
+
+def get_shiftwise(start_dt, end_dt, shift_clause="", shift_params=None):
+    """Return shiftwise energy table for given date range."""
+    sql_shift = f"""
+        WITH shift_energy AS (
+            SELECT
+                sm.id,
+                DATE(sm.created_at) AS shift_date,
+                sm.shift_name,
+                sm.start_time,
+                sm.end_time,
+                COALESCE(SUM(ar.value), 0) AS energy
+            FROM shift_mst sm
+            LEFT JOIN asset_reading ar
+                ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
+               AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
+            WHERE sm.created_at BETWEEN %s AND %s {shift_clause}
+            GROUP BY sm.id, DATE(sm.created_at), sm.shift_name, sm.start_time, sm.end_time
+        )
+        SELECT
+            id,
+            shift_date AS date,
+            shift_name,
+            start_time,
+            end_time,
+            energy,
+            SUM(energy) OVER (ORDER BY shift_date, start_time, id) AS cumulative
+        FROM shift_energy
+        ORDER BY shift_date, start_time, id;
+    """
+    rows, colnames = fetch_all(sql_shift, [start_dt, end_dt] + (shift_params or []))
+    return [
+        {
+            "shift_id": row[0],
+            "date": row[1].isoformat(),
+            "shift": row[2],
+            "start_time": str(row[3]),
+            "end_time": str(row[4]),
+            "energy_kwh": round(row[5], 2),
+            "cumulative_kwh": round(row[6], 2),
+        }
+        for row in rows
+    ]
+
+def get_today_consumption(today):
+    """Return today's consumption (00:00–23:59)."""
+    start_of_day = make_aware(datetime.combine(today, time.min))
+    end_of_day = make_aware(datetime.combine(today, time.max))
+    before_today = get_last_reading_before(start_of_day)
+    latest_today = get_latest_reading_between(start_of_day, end_of_day)
+    return max(0, latest_today - before_today)
+
+
+def get_shift_summary(today):
+    """Return today’s and month’s shift totals + shiftwise dict."""
+    # Today total
+    rows, _ = fetch_all(
+        """SELECT COALESCE(SUM(ar.value), 0)
+           FROM shift_mst sm
+           LEFT JOIN asset_reading ar
+             ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
+            AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
+           WHERE DATE(sm.created_at) = %s""",
+        [today],
+    )
+    shift_today_total = rows[0][0]
+
+    # Month total
+    rows, _ = fetch_all(
+        """SELECT COALESCE(SUM(ar.value), 0)
+           FROM shift_mst sm
+           LEFT JOIN asset_reading ar
+             ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
+            AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
+           WHERE DATE(sm.created_at) >= %s""",
+        [today.replace(day=1)],
+    )
+    shift_month_total = rows[0][0]
+
+    # Today by shift
+    rows, _ = fetch_all(
+        """SELECT sm.shift_name, COALESCE(SUM(ar.value), 0)
+           FROM shift_mst sm
+           LEFT JOIN asset_reading ar
+             ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
+            AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
+           WHERE DATE(sm.created_at) = %s
+           GROUP BY sm.shift_name""",
+        [today],
+    )
+    today_shifts = rows
+
+    # All shift names
+    rows, _ = fetch_all("SELECT DISTINCT shift_name FROM shift_mst")
+    all_shifts = [r[0] for r in rows]
+
+    # Build dict with 0 default
+    shiftwise = {f"shift_{s.lower().replace(' ', '_')}": 0 for s in all_shifts}
+    for shift_name, total in today_shifts:
+        shiftwise[f"shift_{shift_name.lower().replace(' ', '_')}"] = total or 0
+
+    return shift_today_total, shift_month_total, shiftwise
