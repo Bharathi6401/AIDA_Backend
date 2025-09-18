@@ -29,7 +29,8 @@ router.register(r'utility-dashboard', UtilityDashboardViewSet, basename='utility
 
 urlpatterns = [
     path("energy-monitoring",EnergyDashboardAPIView.as_view(), name="energy"),
-    path("single_line_reading/<int:plant_id>",EnergyTreeAPIView.as_view(),name="single_line_reading"),
+    path("plant/full-readings", PlantFullReadingView.as_view()),
+
 
 
     # ===================================================== Power Quality Monitoring =====================================

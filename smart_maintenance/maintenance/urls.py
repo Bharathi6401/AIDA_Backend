@@ -192,6 +192,8 @@ urlpatterns = [
     path("linebyuserarea",LineByUserAreaId.as_view(),name="linebyuserarea"),
     path("userbyline",UserbyLine.as_view(), name="userbyline"),
     path("machinebyarea",Machinebyarea.as_view(),name="machinebyarea"),
+    path("asset-shift-filter",AssetShiftInchargeFilter.as_view(),name="asset-shift-filter"),
+    path("line-filter",Linefilter.as_view(),name="line-filter"),
    
 
     

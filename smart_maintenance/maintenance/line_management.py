@@ -2,7 +2,12 @@ from django.db import connection
 from rest_framework.views import APIView
 from django.http import JsonResponse
 import json
+import logging
 
+
+
+logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.DEBUG)
 
 # class Linemanageview(APIView):
 #     def get(self, request):
@@ -180,3 +185,80 @@ class LineByUserAreaId(APIView):
 
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
+
+
+class Linefilter(APIView):
+    def post(self,request):
+        try:
+            filters=request.data
+
+            def extract_ids(value):
+                if isinstance(value,list):
+                    return[
+                        v["id"] if isinstance(v,dict) and "id" in v else v for v in value
+                    ]
+                elif isinstance(value,dict) and "id"in value:
+                    return[value["id"]]
+                elif value is not None:
+                    return[value]
+                return[]
+            plant=extract_ids(filters.get("Plant"))
+            area=extract_ids(filters.get("Area"))
+            usertype=extract_ids(filters.get("Type"))
+            department=extract_ids(filters.get("Department"))
+            username=extract_ids(filters.get("User"))
+
+            query="""
+                SELECT 
+    u.id,
+    u.username,
+    ut.user_type AS usertype,
+    ARRAY_AGG(DISTINCT pm.plant_id) AS plant_ids,
+    ARRAY_AGG(DISTINCT pm.plant_name) AS plants,
+    ARRAY_AGG(DISTINCT am.area_id) AS area_ids,
+    ARRAY_AGG(DISTINCT am.area_name) AS areas,
+    ARRAY_AGG(DISTINCT dm.department_id) AS department_ids,
+    ARRAY_AGG(DISTINCT dm.department_name) AS departments
+FROM users_mst u
+INNER JOIN users_plants upl ON u.id = upl.user_id
+INNER JOIN plant_mst pm ON upl.plant_id = pm.plant_id
+INNER JOIN user_area ua ON u.id = ua.user_id
+INNER JOIN area_mst am ON am.area_id = ua.area_id
+INNER JOIN user_department ud ON u.id = ud.user_id
+INNER JOIN department_mst dm ON ud.dept_id = dm.department_id
+INNER JOIN user_type ut ON u.usertype = ut.id
+WHERE 1=1
+                """
+            params=[]
+
+            if plant:
+                query+=f" AND upl.plant_id IN ({','.join(['%s']*len(plant))})"
+                params.extend(plant)
+            if area:
+                query+=f" AND ua.area_id IN ({','.join(['%s']*len(area))})"
+                params.extend(area)
+            if usertype:
+                query+=f" AND u.usertype IN ({','.join(['%s']*len(usertype))})"
+                params.extend(usertype)
+            if department:
+                query+=f"AND ud.dept_id IN({','.join(['%s']*len(department))})"
+                params.extend(department)
+            if username:
+                query+=f" AND u.id IN ({','.join(['%s']*len(username))})"
+                params.extend(username)
+            query+="""GROUP BY 
+                        u.id, u.username,ut.user_type
+                    ORDER BY u.updated_at DESC
+            """
+            
+            with connection.cursor() as cursor:
+                cursor.execute(query, params)
+                columns = [col[0] for col in cursor.description]
+                rows = cursor.fetchall()
+
+            result = [dict(zip(columns, row)) for row in rows]
+            return JsonResponse(result, safe=False, status=200)
+        except Exception as e:
+            logger.error(f"Error in FilterUserView API: {str(e)}", exc_info=True)
+            return JsonResponse({"error": str(e)}, status=500)
+       

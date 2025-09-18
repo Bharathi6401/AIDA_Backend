@@ -35,56 +35,6 @@ class UserListView(APIView):
             logger.error(f"Error in UserListView API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
 
-
-# class UserCreateView(APIView):
-#     def post(self, request):
-#         try:
-#             data = json.loads(request.body.decode("utf-8"))
-#         except json.JSONDecodeError:
-#             logger.error("Invalid JSON format in request body", exc_info=True)
-#             return JsonResponse({"error": "Invalid JSON format"}, status=400)
-
-#         # Get current user from headers
-#         user_id = request.META.get("HTTP_X_USER_ID")
-#         username = request.META.get("HTTP_X_USERNAME")
-
-#         if not user_id or not username:
-#             logger.warning("Missing authentication headers: HTTP_X_USER_ID or HTTP_X_USERNAME")
-#             return JsonResponse({"error": "Missing required authentication headers."}, status=401)
-
-#         logger.info(f"User {user_id} ({username}) is performing user upsert")
-
-#         line = data.get("line")
-#         plant = data.get("plant")
-
-#         if not line or not plant:
-#             logger.warning(f"Missing 'line' or 'plant' in request payload by user {user_id}")
-#             return JsonResponse(
-#                 {"error": "Both line and plant must be provided."},
-#                 status=400
-#             )
-
-#         try:
-#             with connection.cursor() as cursor:
-#                 cursor.execute("""
-#                     SELECT 1 FROM line_mst
-#                     WHERE line_id = %s AND plant = %s
-#                 """, [line, plant])
-#                 if not cursor.fetchone():
-#                     logger.info(f"Validation failed: Line {line} does not belong to Plant {plant}")
-#                     return JsonResponse(
-#                         {"error": "Selected line does not belong to the selected plant."},
-#                         status=400
-#                     )
-
-#             target_user_id = data.get("id")
-
-#             response, status_code = upsert_user(data, user_id=target_user_id, current_user={"id": user_id, "username": username})
-#             return JsonResponse(response, status=status_code)
-
-#         except Exception as e:
-#             return JsonResponse({"error": str(e)}, status=500)
-
 class FilterUserView(APIView):
     def post(self, request):
         try:
@@ -521,7 +471,6 @@ class OtherDocumentView(APIView):
                 {"error": "An error occurred while serving the file"}, status=500
             )
 
-
 class MedDocView(APIView):
     def post(self, request):
         user_id = request.data.get("user_id")
@@ -571,52 +520,6 @@ class MedDocView(APIView):
                 {"error": "An error occurred while serving the file"}, status=500
             )
 
-
-# class PlantLineLocation(APIView):
-#     def post(self, request):
-#         data = json.loads(request.body)
-#         plants = data.get("plants")
-
-#         if not plants or not isinstance(plants, list) or len(plants) == 0:
-#             return JsonResponse(
-#                 {"error": "A list of plant IDs is required"}, status=400
-#             )
-
-#         with connection.cursor() as cursor:
-#             cursor.execute(
-#                 """
-#                 SELECT 
-#                     p.plant_id,
-#                     p.plant_name,
-#                     l.line_id,
-#                     l.line_name,
-#                     p.state,
-#                     s.state_name,
-#                     s.country_id
-#                 FROM 
-#                     public.plant_mst p
-#                 JOIN 
-#                     public.line_mst l ON l.plant = p.plant_id
-#                 JOIN 
-#                     public.state_mst s ON s.state_id = p.state
-#                 WHERE 
-#                     p.plant_id = ANY(%s) AND l.is_active = true AND s.is_active = true
-#                 """,
-#                 [plants],
-#             )
-
-#             columns = [col[0] for col in cursor.description]
-#             rows = cursor.fetchall()
-
-#         if not rows:
-#             return JsonResponse(
-#                 {"message": "No data found for the provided plant IDs"}, status=404
-#             )
-
-#         result = [dict(zip(columns, row)) for row in rows]
-#         return JsonResponse(result, safe=False)
-
-
 class BloodGroupApi(APIView):
     def get(self, request):
         try:
@@ -627,3 +530,53 @@ class BloodGroupApi(APIView):
         except Exception as e:
             logger.error(f"Error in BloodGroup API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
+
+
+# class UserCreateView(APIView):
+#     def post(self, request):
+#         try:
+#             data = json.loads(request.body.decode("utf-8"))
+#         except json.JSONDecodeError:
+#             logger.error("Invalid JSON format in request body", exc_info=True)
+#             return JsonResponse({"error": "Invalid JSON format"}, status=400)
+
+#         # Get current user from headers
+#         user_id = request.META.get("HTTP_X_USER_ID")
+#         username = request.META.get("HTTP_X_USERNAME")
+
+#         if not user_id or not username:
+#             logger.warning("Missing authentication headers: HTTP_X_USER_ID or HTTP_X_USERNAME")
+#             return JsonResponse({"error": "Missing required authentication headers."}, status=401)
+
+#         logger.info(f"User {user_id} ({username}) is performing user upsert")
+
+#         line = data.get("line")
+#         plant = data.get("plant")
+
+#         if not line or not plant:
+#             logger.warning(f"Missing 'line' or 'plant' in request payload by user {user_id}")
+#             return JsonResponse(
+#                 {"error": "Both line and plant must be provided."},
+#                 status=400
+#             )
+
+#         try:
+#             with connection.cursor() as cursor:
+#                 cursor.execute("""
+#                     SELECT 1 FROM line_mst
+#                     WHERE line_id = %s AND plant = %s
+#                 """, [line, plant])
+#                 if not cursor.fetchone():
+#                     logger.info(f"Validation failed: Line {line} does not belong to Plant {plant}")
+#                     return JsonResponse(
+#                         {"error": "Selected line does not belong to the selected plant."},
+#                         status=400
+#                     )
+
+#             target_user_id = data.get("id")
+
+#             response, status_code = upsert_user(data, user_id=target_user_id, current_user={"id": user_id, "username": username})
+#             return JsonResponse(response, status=status_code)
+
+#         except Exception as e:
+#             return JsonResponse({"error": str(e)}, status=500)
