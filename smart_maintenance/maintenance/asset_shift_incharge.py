@@ -8,71 +8,24 @@ from django.conf import settings
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
 
-
-# class MachineUserShiftView(APIView):
-#     def get(self, request):
-#         shift_names = get_shift_names()
-#         logger.info(shift_names)
-#         rows, columns = get_machine_user_shift_data()
-
-#         machines = {}
-
-#         for row in rows:
-#             record = dict(zip(columns, row))
-#             machine_id = record["id"]
-
-#             if machine_id not in machines:
-#                 machines[machine_id] = {
-#                     "id": record["id"],
-#                     "model_id": record["model_id"],
-#                     "machine_name": record["machine_name"],
-#                     "child": [],
-#                 }
-
-#             if record["shift"]:
-#                 machines[machine_id]["child"].append(
-#                     {
-#                         "shiftId": record["shiftid"],
-#                         "shift": record["shift"],
-#                         "userId": record["userid"],
-#                         "username": record["username"],
-#                     }
-#                 )
-
-#         final_result = []
-#         for machine in machines.values():
-#             existing_shifts = {c["shift"] for c in machine["child"]}
-#             for shift in shift_names:
-#                 if shift["shift_name"] not in existing_shifts:
-#                     machine["child"].append(
-#                         {
-#                             "shiftId": shift["id"],
-#                             "shift": shift["shift_name"],
-#                             "userId": None,
-#                             "username": None,
-#                         }
-#                     )
-#             machine["child"].sort(key=lambda x: x["shiftId"])
-#             final_result.append(machine)
-
-#         return JsonResponse(final_result, safe=False)
-
 class MachineUserShiftView(APIView):
     def get(self, request):
         try:
             usertype=request.META.get("HTTP_X_USERTYPE")
+            user_id=request.META.get("HTTP_X_USER_ID")
 
-            if not usertype:
-                return JsonResponse({"status": "error", "message": "Missing X-USERTYPE header"}, status=401)
+            if not usertype or not user_id:
+                return JsonResponse({"status": "error", "message": "Missing X-USERTYPE or X-USERID header"}, status=401)
             try:
-                usertype = int(usertype)   
+                usertype = int(usertype) 
+                user_id=int(user_id)  
             except ValueError:
                 return JsonResponse({"status": "error", "message": "Invalid X-USERTYPE header"}, status=400)
 
             shift_names = get_shift_names()
 
 
-            rows, columns = get_machine_user_shift_data_filtered(usertype)
+            rows, columns = get_machine_user_shift_data_filtered(user_id,usertype)
 
             print("COLUMNS---------------:", columns)   # or logger.info
             print("SAMPLE ROW----------------------:", rows[:5])
