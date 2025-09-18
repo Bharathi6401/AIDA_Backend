@@ -374,17 +374,9 @@ class PowerQualityDashboardAPIView(APIView):
       * OR from_date & to_date (custom range)
     """
 
-    def get(self, request):
-        """List all devices"""
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT id, name FROM device_mst ORDER BY id")
-            rows = cursor.fetchall()
-        devices = [{"id": r[0], "name": r[1]} for r in rows]
-        return JsonResponse({"devices": devices}, status=200)
-
+    
     def post(self, request):
         device_id = request.data.get("device_id")
-        filter_type = request.data.get("filter_type", "").lower()
         from_date = request.data.get("from_date")
         to_date = request.data.get("to_date")
         phase_id = request.data.get("phase_id")
@@ -392,41 +384,46 @@ class PowerQualityDashboardAPIView(APIView):
         if not device_id:
             return JsonResponse({"error": "device_id is required"}, status=400)
 
+        def parse_date_safe(date_str, is_end=False):
+            """
+            Safely parse date string. Supports:
+            - "YYYY-MM-DD"
+            - "YYYY-MM-DDTHH:MM:SS"
+            """
+            try:
+                # Case 1: Full datetime provided
+                dt = datetime.fromisoformat(date_str)
+            except ValueError:
+                # Case 2: Only date (YYYY-MM-DD)
+                dt = datetime.strptime(date_str, "%Y-%m-%d")
+                if is_end:
+                    # For end date → set to 23:59:59
+                    dt = dt.replace(hour=23, minute=59, second=59)
+                else:
+                    # For start date → set to 00:00:00
+                    dt = dt.replace(hour=0, minute=0, second=0)
+
+            # Ensure timezone aware
+            if dt.tzinfo is None:
+                dt = pytz.UTC.localize(dt)
+            else:
+                dt = dt.astimezone(pytz.UTC)
+
+            return dt
+
         # --- Date Range Logic ---
         now = datetime.now(pytz.UTC)
-        if from_date and to_date:  
-            start_date = datetime.fromisoformat(from_date).astimezone(pytz.UTC)
-            end_date = datetime.fromisoformat(to_date).astimezone(pytz.UTC)
-            filter_label = "custom"
-        elif filter_type == "today":
+
+        if from_date and to_date:
+            start_date = parse_date_safe(from_date, is_end=False)
+            end_date = parse_date_safe(to_date, is_end=True)
+        else:
             start_date = now.replace(hour=0, minute=0, second=0, microsecond=0)
             end_date = now
-            filter_label = "today"
-        elif filter_type == "weekly":
-            start_date = now - timedelta(days=7)
-            end_date = now
-            filter_label = "weekly"
-        elif filter_type == "monthly":
-            start_date = now - timedelta(days=30)
-            end_date = now
-            filter_label = "monthly"
-        elif filter_type == "yearly":
-            start_date = now - timedelta(days=365)
-            end_date = now
-            filter_label = "yearly"
-        elif filter_type == "hourly":
-            start_date = now - timedelta(hours=1)
-            end_date = now
-            filter_label = "hourly"
-        else:
-            start_date = now - timedelta(days=14)
-            end_date = now
-            filter_label = "current"
 
         ist = pytz.timezone("Asia/Kolkata")
         data = {
             "device_id": device_id,
-            "filter": filter_label,
             "from_date": start_date.astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z"),
             "to_date": end_date.astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z"),
         }
@@ -504,44 +501,67 @@ class PowerQualityDashboardAPIView(APIView):
 
             # ---- Phase Totals ----
 
+
             query = """
-                SELECT ph.name,
-                    SUM(CASE WHEN LOWER(ap.code) = 'curr' THEN ar.value END),
-                    SUM(CASE WHEN LOWER(ap.code) = 'volt' THEN ar.value END)
+                SELECT 
+                    ph.name,
+                    SUM(CASE WHEN LOWER(ap.code) = 'curr' THEN ar.value END) AS total_current,
+                    SUM(CASE WHEN LOWER(ap.code) = 'volt' THEN ar.value END) AS total_voltage
                 FROM asset_reading ar
-                JOIN device_parameter_mst dpm ON ar.parameter_id = dpm.parameter_id
-                JOIN asset_parameter ap ON ar.parameter_id = ap.id
-                JOIN phase_mst ph ON dpm.phase_id = ph.id
+                JOIN device_parameter_mst dpm 
+                    ON ar.device_parameter_id = dpm.id        
+                JOIN asset_parameter ap 
+                    ON dpm.parameter_id = ap.id               
+                JOIN phase_mst ph 
+                    ON dpm.phase_id = ph.id 
                 WHERE dpm.device_id = %s
                 AND ar.timestamp BETWEEN %s AND %s
             """
+
             params = [device_id, start_date, end_date]
 
             if phase_id:
-                query += " AND dpm.phase_id = %s"
-                params.append(phase_id)
+                if isinstance(phase_id, list):   
+                    placeholders = ",".join(["%s"] * len(phase_id))
+                    query += f" AND dpm.phase_id IN ({placeholders})"
+                    params.extend(phase_id)
+                else:  
+                    query += " AND dpm.phase_id = %s"
+                    params.append(phase_id)
 
             query += " GROUP BY ph.name ORDER BY ph.name"
 
+
+           
             cursor.execute(query, params)
             rows = cursor.fetchall()
+
+            print("111111111111111111111111111111",rows)
+
             data["phase_totals"] = [
                 {
                     "phase": r[0],
-                    "total_current": round(float(r[1]), 2) if r[1] is not None else None,
-                    "total_voltage": round(float(r[2]), 2) if r[2] is not None else None
+                    "total_current": float(r[1]) if r[1] is not None else None,
+                    "total_voltage": float(r[2]) if r[2] is not None else None
                 }
                 for r in rows
             ]
+
+
+            print(data,'data----------------6')
+
+
             
 
 
             # ---- Trends: Current ----
+            
+            # ✅ Current Trend (supports single + multiple phase_id)
             query = """
                 SELECT ar.timestamp, ar.value, dpm.phase_id, ph.name
                 FROM asset_reading ar
-                JOIN asset_parameter ap ON ar.parameter_id = ap.id
-                JOIN device_parameter_mst dpm ON dpm.parameter_id = ap.id
+                JOIN device_parameter_mst dpm ON ar.device_parameter_id = dpm.id
+                JOIN asset_parameter ap ON dpm.parameter_id = ap.id
                 LEFT JOIN phase_mst ph ON dpm.phase_id = ph.id
                 WHERE dpm.device_id = %s
                 AND (LOWER(ap.code) = 'curr' OR LOWER(ap.name) = 'current')
@@ -550,13 +570,20 @@ class PowerQualityDashboardAPIView(APIView):
             params = [device_id, start_date, end_date]
 
             if phase_id:
-                query += " AND dpm.phase_id = %s"
-                params.append(phase_id)
+                if isinstance(phase_id, list):   # ✅ multiple phases
+                    placeholders = ",".join(["%s"] * len(phase_id))
+                    query += f" AND dpm.phase_id IN ({placeholders})"
+                    params.extend(phase_id)
+                else:   # ✅ single phase
+                    query += " AND dpm.phase_id = %s"
+                    params.append(phase_id)
 
             query += " ORDER BY ar.timestamp"
 
+           
             cursor.execute(query, params)
             rows = cursor.fetchall()
+
             data["current_trend"] = [
                 {
                     "timestamp": r[0].astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z"),
@@ -568,15 +595,17 @@ class PowerQualityDashboardAPIView(APIView):
             ]
 
 
+
             print('-------------------6',data)
 
 
             # ---- Trends: Voltage ----
+            
             query = """
                 SELECT ar.timestamp, ar.value, dpm.phase_id, ph.name
                 FROM asset_reading ar
+                JOIN device_parameter_mst dpm ON ar.device_parameter_id = dpm.id
                 JOIN asset_parameter ap ON ar.parameter_id = ap.id
-                JOIN device_parameter_mst dpm ON dpm.parameter_id = ap.id
                 LEFT JOIN phase_mst ph ON dpm.phase_id = ph.id
                 WHERE dpm.device_id = %s
                 AND (LOWER(ap.code) = 'volt' OR LOWER(ap.name) = 'voltage')
@@ -585,8 +614,13 @@ class PowerQualityDashboardAPIView(APIView):
             params = [device_id, start_date, end_date]
 
             if phase_id:
-                query += " AND dpm.phase_id = %s"
-                params.append(phase_id)
+                if isinstance(phase_id, list):   # ✅ multiple phases
+                    placeholders = ",".join(["%s"] * len(phase_id))
+                    query += f" AND dpm.phase_id IN ({placeholders})"
+                    params.extend(phase_id)
+                else:   # ✅ single phase
+                    query += " AND dpm.phase_id = %s"
+                    params.append(phase_id)
 
             query += " ORDER BY ar.timestamp"
 
@@ -605,6 +639,8 @@ class PowerQualityDashboardAPIView(APIView):
 
 
             # ---- KVAH History ----
+            
+            
             cursor.execute("""
                 SELECT ar.id, ar.value, ar.raw_value, ar.timestamp, ap.code, ap.name
                 FROM asset_reading ar
@@ -630,6 +666,7 @@ class PowerQualityDashboardAPIView(APIView):
 
 
             # ---- Power Factor ----
+            
             query = """
                 SELECT ar.id, ar.value, ar.raw_value, ar.timestamp, ap.code, ap.name
                 FROM asset_reading ar
@@ -642,8 +679,13 @@ class PowerQualityDashboardAPIView(APIView):
             params = [device_id, start_date, end_date]
 
             if phase_id:
-                query += " AND dpm.phase_id = %s"
-                params.append(phase_id)
+                if isinstance(phase_id, list):   # ✅ multiple phases
+                    placeholders = ",".join(["%s"] * len(phase_id))
+                    query += f" AND dpm.phase_id IN ({placeholders})"
+                    params.extend(phase_id)
+                else:   # ✅ single phase
+                    query += " AND dpm.phase_id = %s"
+                    params.append(phase_id)
 
             query += " ORDER BY ar.timestamp DESC LIMIT 50"
 
