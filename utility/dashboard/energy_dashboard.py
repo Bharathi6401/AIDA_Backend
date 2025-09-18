@@ -37,19 +37,39 @@ class EnergyDashboardAPIView(APIView):
 
         # --- Period specific queries
         if period_type == "day":
-            sql_hourly = """
-                SELECT EXTRACT(HOUR FROM ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS hour,
-                       SUM(ar.value) AS total
-                FROM asset_reading ar
-                WHERE ar.timestamp BETWEEN %s AND %s
-                GROUP BY EXTRACT(HOUR FROM ar.timestamp AT TIME ZONE 'Asia/Kolkata')
-                ORDER BY hour;
-            """
-            rows, _ = fetch_all(sql_hourly, [start_dt, end_dt])
-            daily_consumption = [{"hour": int(r[0]), "energy": round(r[1], 2)} for r in rows]
-            daily_energy_table = build_cumulative(
-                rows, "day", key_format=lambda h: f"{today} {int(h):02d}:00"
-            )
+            if body.get("start_date") and body.get("end_date"):  # date range → daily totals
+                sql_daily_range = f"""
+                    SELECT DATE(ar.timestamp) AS date, SUM(ar.value) AS total
+                    FROM asset_reading ar
+                    LEFT JOIN shift_mst sm ON DATE(ar.timestamp) = DATE(sm.created_at)
+                    WHERE ar.timestamp BETWEEN %s AND %s {shift_clause}
+                    GROUP BY DATE(ar.timestamp)
+                    ORDER BY DATE(ar.timestamp)
+                """
+                rows, _ = fetch_all(sql_daily_range, [start_dt, end_dt] + shift_params)
+                daily_consumption = [
+                    {"date": r[0].strftime("%Y-%m-%d"), "energy": round(r[1], 2)} for r in rows
+                ]
+                daily_energy_table = build_cumulative(
+                    rows, "day", key_format=lambda d: d.strftime("%Y-%m-%d")
+                )
+            else:  # single day → hourly breakdown
+                sql_hourly = """
+                    SELECT EXTRACT(HOUR FROM ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS hour,
+                           SUM(ar.value) AS total
+                    FROM asset_reading ar
+                    WHERE ar.timestamp BETWEEN %s AND %s
+                    GROUP BY EXTRACT(HOUR FROM ar.timestamp AT TIME ZONE 'Asia/Kolkata')
+                    ORDER BY hour;
+                """
+                rows, _ = fetch_all(sql_hourly, [start_dt, end_dt])
+                daily_consumption = [
+                    {"hour": int(r[0]), "energy": round(r[1], 2)} for r in rows
+                ]
+                daily_energy_table = build_cumulative(
+                    rows, "day", key_format=lambda h: f"{today} {int(h):02d}:00"
+                )
+
 
         elif period_type == "week":
             sql_weekly = f"""
