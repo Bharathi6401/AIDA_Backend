@@ -38,20 +38,18 @@ def get_shift_incharge(shift_id, asset_master_id):
         return cursor.fetchone()
 
 
-from django.utils import timezone
-from django.db import connection
 
-def insert_task(asset_master_id, assigned_to,description, current_date, maintenance_type=1,priority=None):
+def insert_task(asset_master_id, assigned_to,description, current_date,created_by, maintenance_type=1,priority=None):
     assigned_at = timezone.now().isoformat()
     with connection.cursor() as cursor:
         cursor.execute(
             """
             INSERT INTO task_board 
-            (asset_master_id, assigned_to, assigned_at, description, is_active, is_scheduled, date, status, maintanence_type, priority)
-            VALUES (%s, %s, %s,%s, TRUE, FALSE, %s, 0, %s, %s)
+            (asset_master_id, assigned_to, assigned_at, description, is_active, is_scheduled, date, status, maintanence_type, priority,created_by)
+            VALUES (%s, %s, %s,%s, TRUE, FALSE, %s, 0, %s, %s,%s)
             RETURNING task_id
             """,
-            [asset_master_id, assigned_to, assigned_at, description, current_date, maintenance_type, priority],
+            [asset_master_id, assigned_to, assigned_at, description, current_date, maintenance_type, priority,created_by],
         )
         row = cursor.fetchone()
         if row:

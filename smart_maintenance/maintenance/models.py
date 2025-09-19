@@ -295,6 +295,15 @@ class BloodGroup(models.Model):
     class Meta:
         managed = False
         db_table = 'blood_group'
+    def save(self, *args, **kwargs):
+        # If this is a new instance and created_by is not set
+        if not self.pk and not self.created_by:
+            # You can get the current user from the request context
+            # This requires passing the user when calling save()
+            user = kwargs.pop('user', None)
+            if user:
+                self.created_by = user
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.blood_group_name

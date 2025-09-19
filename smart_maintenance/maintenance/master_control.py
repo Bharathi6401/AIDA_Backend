@@ -24,6 +24,8 @@ class DepartmentView(APIView):
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
 
+        created_by = user_id
+
         if not department_name or created_by is None:
             return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
 

@@ -31,16 +31,9 @@ class RaiseTicketView(APIView):
 
         user_id = request.META.get("HTTP_X_USER_ID")
         username = request.META.get("HTTP_X_USERNAME", "unknown")
+        
+        created_by = int(user_id) if user_id else None
 
-        # if isinstance(maintenance_type, str):
-        #   if maintenance_type.lower() == "breakdown":
-        #     maintenance_type_id = 1
-        #   elif maintenance_type.lower() == "regular":
-        #    maintenance_type_id = 2
-        #   else:
-        #     return JsonResponse({"error": "Invalid maintenance type"}, status=400)
-        # else:
-        #  maintenance_type_id = maintenance_type
 
         if not all([plant_id, area_id, line_id, machine_id, maintenance_type]):
             return JsonResponse({"error": "Missing required fields"}, status=400)
@@ -113,8 +106,10 @@ class RaiseTicketView(APIView):
             assigned_to=assigned_to,
             description=fault_text,
             current_date=current_date,
+            created_by=created_by,
             maintenance_type=maintenance_type,
             priority=priority,
+            
         )
 
         image_ids = []
@@ -155,6 +150,7 @@ class RaiseTicketView(APIView):
                                 True,
                                 now,
                                 asset_master_id,
+                                
                             ),
                         )
                 except Exception as e:
