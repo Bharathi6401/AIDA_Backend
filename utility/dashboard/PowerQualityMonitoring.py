@@ -4,6 +4,9 @@ from django.http import JsonResponse
 from django.utils.timezone import localtime
 import pytz
 from datetime import datetime, timedelta
+from collections import defaultdict
+from statistics import mean
+
 
 
 class AssetListAPIView(APIView):
@@ -486,7 +489,7 @@ class PowerQualityDashboardAPIView(APIView):
             rows = cursor.fetchall()
             print('-------------------3',data)
 
-            data["parameters"] = [
+            raw_parameters = [
                 {
                     "device_id": r[0],
                     "parameter_id": r[1],
@@ -497,6 +500,32 @@ class PowerQualityDashboardAPIView(APIView):
                 }
                 for r in rows
             ]
+
+            # Group parameters by name
+            param_groups = defaultdict(list)
+            for p in raw_parameters:
+                param_groups[p["name"]].append(p)
+
+            merged_parameters = []
+            for name, plist in param_groups.items():
+                if len(plist) > 1:  # same param exists in multiple devices
+                    values = [p["value"] for p in plist if p["value"] is not None]
+                    avg_val = mean(values) if values else None
+                    merged_parameters.append({
+                        "name": name,
+                        "unit": plist[0]["unit"],
+                        "value": avg_val,
+                        "timestamp": None  # merged, so timestamp is ambiguous
+                    })
+                else:  # unique param → keep as-is
+                    merged_parameters.append({
+                        "name": plist[0]["name"],
+                        "unit": plist[0]["unit"],
+                        "value": plist[0]["value"],
+                        "timestamp": plist[0]["timestamp"]
+                    })
+
+            data["parameters"] = merged_parameters
             print('-------------------4',data,'----------------------')
 
             # ---- Average Current & Voltage ----
@@ -518,71 +547,83 @@ class PowerQualityDashboardAPIView(APIView):
             rows = cursor.fetchall()
             print(rows, "row-------------")
 
-            data["averages"] = [
+            raw_averages = [
                 {
                     "device_id": r[0],
-                    "avg_current": round(float(r[1]), 2) if r[1] is not None else None,
-                    "avg_voltage": round(float(r[2]), 2) if r[2] is not None else None,
+                    "avg_current": float(r[1]) if r[1] is not None else None,
+                    "avg_voltage": float(r[2]) if r[2] is not None else None,
                 }
-                for r in rows
+                for r in rows  # <-- second query result
             ]
 
+            if len(raw_averages) > 1:  # multiple devices → merge
+                currents = [a["avg_current"] for a in raw_averages if a["avg_current"] is not None]
+                voltages = [a["avg_voltage"] for a in raw_averages if a["avg_voltage"] is not None]
+                data["averages"] = [{
+                    "avg_current": round(mean(currents), 2) if currents else None,
+                    "avg_voltage": round(mean(voltages), 2) if voltages else None,
+                }]
+            else:  # single device → keep as-is
+                data["averages"] = raw_averages
 
 
 
-            print('-------------------5',data)
+
+            print('-------------------5',data,'------------')
 
 
             # ---- Phase Totals ----
 
 
-            # query = """
-            #     SELECT 
-            #         ph.name,
-            #         SUM(CASE WHEN LOWER(ap.code) = 'curr' THEN ar.value END) AS total_current,
-            #         SUM(CASE WHEN LOWER(ap.code) = 'volt' THEN ar.value END) AS total_voltage
-            #     FROM asset_reading ar
-            #     JOIN device_parameter_mst dpm 
-            #         ON ar.device_parameter_id = dpm.id        
-            #     JOIN asset_parameter ap 
-            #         ON dpm.parameter_id = ap.id               
-            #     JOIN phase_mst ph 
-            #         ON dpm.phase_id = ph.id 
-            #     WHERE dpm.device_id = %s
-            #     AND ar.timestamp BETWEEN %s AND %s
-            # """
+            query = f"""
+                SELECT 
+                    dpm.device_id,
+                    ph.name,
+                    SUM(CASE WHEN LOWER(ap.code) = 'curr' THEN ar.value END) AS total_current,
+                    SUM(CASE WHEN LOWER(ap.code) = 'volt' THEN ar.value END) AS total_voltage
+                FROM asset_reading ar
+                JOIN device_parameter_mst dpm 
+                    ON ar.device_parameter_id = dpm.id        
+                JOIN asset_parameter ap 
+                    ON dpm.parameter_id = ap.id               
+                JOIN phase_mst ph 
+                    ON dpm.phase_id = ph.id 
+                WHERE dpm.device_id IN ({placeholders})
+                AND ar.timestamp BETWEEN %s AND %s
+            """
 
-            # params = [device_id, start_date, end_date]
+            params = [*device_ids, start_date, end_date]
 
-            # if phase_id:
-            #     if isinstance(phase_id, list):   
-            #         placeholders = ",".join(["%s"] * len(phase_id))
-            #         query += f" AND dpm.phase_id IN ({placeholders})"
-            #         params.extend(phase_id)
-            #     else:  
-            #         query += " AND dpm.phase_id = %s"
-            #         params.append(phase_id)
+            if phase_id:
+                if isinstance(phase_id, list):   
+                    placeholders = ",".join(["%s"] * len(phase_id))
+                    query += f" AND dpm.phase_id IN ({placeholders})"
+                    params.extend(phase_id)
+                else:  
+                    query += " AND dpm.phase_id = %s"
+                    params.append(phase_id)
 
-            # query += " GROUP BY ph.name ORDER BY ph.name"
+            query += " GROUP BY dpm.device_id, ph.name ORDER BY dpm.device_id, ph.name"
 
 
            
-            # cursor.execute(query, params)
-            # rows = cursor.fetchall()
+            cursor.execute(query, params)
+            rows = cursor.fetchall()
 
-            # print("111111111111111111111111111111",rows)
+            print("111111111111111111111111111111",rows)
 
-            # data["phase_totals"] = [
-            #     {
-            #         "phase": r[0],
-            #         "total_current": float(r[1]) if r[1] is not None else None,
-            #         "total_voltage": float(r[2]) if r[2] is not None else None
-            #     }
-            #     for r in rows
-            # ]
+            data["phase_totals"] = [
+                {
+                    "device_id": r[0],
+                    "phase": r[1],
+                    "total_current": float(r[2]) if r[2] is not None else None,
+                    "total_voltage": float(r[3]) if r[3] is not None else None
+                }
+                for r in rows
+            ]
 
 
-            # print(data,'data----------------6')
+            print(data,'data----------------6')
 
 
             
