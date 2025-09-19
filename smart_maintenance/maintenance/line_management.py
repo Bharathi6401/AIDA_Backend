@@ -188,74 +188,116 @@ class LineByUserAreaId(APIView):
 
 
 class Linefilter(APIView):
-    def post(self,request):
+    def post(self, request):
         try:
-            filters=request.data
+            filters = request.data
 
             def extract_ids(value):
-                if isinstance(value,list):
-                    return[
-                        v["id"] if isinstance(v,dict) and "id" in v else v for v in value
+                if isinstance(value, list):
+                    return [
+                        v["id"] if isinstance(v, dict) and "id" in v else v for v in value
                     ]
-                elif isinstance(value,dict) and "id"in value:
-                    return[value["id"]]
+                elif isinstance(value, dict) and "id" in value:
+                    return [value["id"]]
                 elif value is not None:
-                    return[value]
-                return[]
-            plant=extract_ids(filters.get("Plant"))
-            area=extract_ids(filters.get("Area"))
-            usertype=extract_ids(filters.get("Type"))
-            department=extract_ids(filters.get("Department"))
-            username=extract_ids(filters.get("User"))
+                    return [value]
+                return []
 
-            query="""
+            plant = extract_ids(filters.get("Plant"))
+            area = extract_ids(filters.get("Area"))
+            usertype = extract_ids(filters.get("Type"))
+            department = extract_ids(filters.get("Department"))
+            username = extract_ids(filters.get("User"))
+
+            # Corrected query using LEFT JOIN with subqueries
+            query = """
                 SELECT 
-    u.id,
-    u.username,
-    ut.user_type AS usertype,
-    ARRAY_AGG(DISTINCT pm.plant_id) AS plant_ids,
-    ARRAY_AGG(DISTINCT pm.plant_name) AS plants,
-    ARRAY_AGG(DISTINCT am.area_id) AS area_ids,
-    ARRAY_AGG(DISTINCT am.area_name) AS areas,
-    ARRAY_AGG(DISTINCT dm.department_id) AS department_ids,
-    ARRAY_AGG(DISTINCT dm.department_name) AS departments,
-    ARRAY_AGG(DISTINCT lm.line_id) AS line_ids,
-    ARRAY_AGG(DISTINCT lm.line_name) AS lines
+                    u.id,
+                    u.username,
+                    ut.user_type AS usertype,
+                    COALESCE(plant_data.plant_ids, ARRAY[]::INTEGER[]) AS plant_ids,
+                    COALESCE(plant_data.plants, ARRAY[]::TEXT[]) AS plants,
+                    COALESCE(area_data.area_ids, ARRAY[]::INTEGER[]) AS area_ids,
+                    COALESCE(area_data.areas, ARRAY[]::TEXT[]) AS areas,
+                    COALESCE(dept_data.department_ids, ARRAY[]::INTEGER[]) AS department_ids,
+                    COALESCE(dept_data.departments, ARRAY[]::TEXT[]) AS departments,
+                    COALESCE(line_data.line_ids, ARRAY[]::INTEGER[]) AS line_ids,
+                    COALESCE(line_data.lines, ARRAY[]::TEXT[]) AS lines
 
-FROM users_mst u
-INNER JOIN users_plants upl ON u.id = upl.user_id
-INNER JOIN plant_mst pm ON upl.plant_id = pm.plant_id
-INNER JOIN user_area ua ON u.id = ua.user_id
-INNER JOIN area_mst am ON am.area_id = ua.area_id
-INNER JOIN user_department ud ON u.id = ud.user_id
-INNER JOIN users_lines ul ON u.id = ul.user_id
-INNER JOIN line_mst lm ON lm.line_id = ul.line_id
-INNER JOIN department_mst dm ON ud.dept_id = dm.department_id
+                FROM users_mst u
+                INNER JOIN user_type ut ON u.usertype = ut.id
 
-INNER JOIN user_type ut ON u.usertype = ut.id
-WHERE 1=1
-                """
-            params=[]
+                -- Plants subquery
+                LEFT JOIN (
+                    SELECT 
+                        upl.user_id,
+                        ARRAY_AGG(DISTINCT pm.plant_id) AS plant_ids,
+                        ARRAY_AGG(DISTINCT pm.plant_name) AS plants
+                    FROM users_plants upl
+                    INNER JOIN plant_mst pm ON upl.plant_id = pm.plant_id
+                    GROUP BY upl.user_id
+                ) plant_data ON u.id = plant_data.user_id
 
-            if plant:
-                query+=f" AND upl.plant_id IN ({','.join(['%s']*len(plant))})"
-                params.extend(plant)
-            if area:
-                query+=f" AND ua.area_id IN ({','.join(['%s']*len(area))})"
-                params.extend(area)
-            if usertype:
-                query+=f" AND u.usertype IN ({','.join(['%s']*len(usertype))})"
-                params.extend(usertype)
-            if department:
-                query+=f"AND ud.dept_id IN({','.join(['%s']*len(department))})"
-                params.extend(department)
-            if username:
-                query+=f" AND u.id IN ({','.join(['%s']*len(username))})"
-                params.extend(username)
-            query+="""GROUP BY 
-                        u.id, u.username,ut.user_type
-                    ORDER BY u.updated_at DESC
+                -- Areas subquery
+                LEFT JOIN (
+                    SELECT 
+                        ua.user_id,
+                        ARRAY_AGG(DISTINCT am.area_id) AS area_ids,
+                        ARRAY_AGG(DISTINCT am.area_name) AS areas
+                    FROM user_area ua
+                    INNER JOIN area_mst am ON am.area_id = ua.area_id
+                    GROUP BY ua.user_id
+                ) area_data ON u.id = area_data.user_id
+
+                -- Departments subquery
+                LEFT JOIN (
+                    SELECT 
+                        ud.user_id,
+                        ARRAY_AGG(DISTINCT dm.department_id) AS department_ids,
+                        ARRAY_AGG(DISTINCT dm.department_name) AS departments
+                    FROM user_department ud
+                    INNER JOIN department_mst dm ON ud.dept_id = dm.department_id
+                    GROUP BY ud.user_id
+                ) dept_data ON u.id = dept_data.user_id
+
+                -- Lines subquery (LEFT JOIN allows users without lines)
+                LEFT JOIN (
+                    SELECT 
+                        ul.user_id,
+                        ARRAY_AGG(DISTINCT lm.line_id) AS line_ids,
+                        ARRAY_AGG(DISTINCT lm.line_name) AS lines
+                    FROM users_lines ul
+                    INNER JOIN line_mst lm ON lm.line_id = ul.line_id
+                    GROUP BY ul.user_id
+                ) line_data ON u.id = line_data.user_id
+
+                WHERE 1=1
             """
+            
+            params = []
+            
+            # Apply filters using subqueries to avoid excluding users
+            if plant:
+                query += " AND u.id IN (SELECT user_id FROM users_plants WHERE plant_id IN (" + ','.join(['%s'] * len(plant)) + "))"
+                params.extend(plant)
+            
+            if area:
+                query += " AND u.id IN (SELECT user_id FROM user_area WHERE area_id IN (" + ','.join(['%s'] * len(area)) + "))"
+                params.extend(area)
+                
+            if usertype:
+                query += " AND u.usertype IN (" + ','.join(['%s'] * len(usertype)) + ")"
+                params.extend(usertype)
+                
+            if department:
+                query += " AND u.id IN (SELECT user_id FROM user_department WHERE dept_id IN (" + ','.join(['%s'] * len(department)) + "))"
+                params.extend(department)
+                
+            if username:
+                query += " AND u.id IN (" + ','.join(['%s'] * len(username)) + ")"
+                params.extend(username)
+                
+            query += " ORDER BY u.updated_at DESC"
             
             with connection.cursor() as cursor:
                 cursor.execute(query, params)
@@ -264,7 +306,7 @@ WHERE 1=1
 
             result = [dict(zip(columns, row)) for row in rows]
             return JsonResponse(result, safe=False, status=200)
+            
         except Exception as e:
             logger.error(f"Error in FilterUserView API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
-       

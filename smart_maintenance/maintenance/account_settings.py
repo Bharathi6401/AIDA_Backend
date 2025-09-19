@@ -106,7 +106,7 @@ class AccountDetailView(APIView):
         logger.info(f"User {modifier_id} ({modifier_name}) is updating user ID {user_data.get('id')}")
 
         required_fields = [
-            "id", "username", "gender", "designation", "state", "address",
+            "id", "username", "gender", "designation", "address",
             "employment_type", "email", "contact",  "areas", "plants", "lines"
         ]
         missing = [field for field in required_fields if field not in user_data]
@@ -120,7 +120,7 @@ class AccountDetailView(APIView):
 
         changed_fields = []
         for key in [
-            "username", "gender", "designation", "state", "address",
+            "username", "gender", "designation", "address",
             "employment_type", "email", "contact",  "areas", "lines","plants"
         ]:
             old_val = str(old_data.get(key)) if old_data.get(key) is not None else "Null"
@@ -149,7 +149,7 @@ class AccountDetailView(APIView):
         fields = [
             "id", "username", "gender", "gender_name", "isactive",
             "usertype", "usertype_name", "designation", "designation_name",
-            "state", "state_name", "address", "employment_type", "employment_type_name",
+            "address", "employment_type", "employment_type_name",
             "email", "contact", "line", "line_name", "employee_id",
             "plant", "plant_name", "area","area_name", "department", "department_name"
         ]

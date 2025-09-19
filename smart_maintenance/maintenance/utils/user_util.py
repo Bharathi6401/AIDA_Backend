@@ -5,8 +5,8 @@ from django.core.mail import send_mail
 from django.conf import settings
 from datetime import datetime
 import uuid
-
 import re
+import json
 
 import logging
 
@@ -280,7 +280,7 @@ def fetch_all_users():
 
 #             return {"message": "User inserted successfully"}, 201
 
-import json
+
 
 # def upsert_user(data, user_id=None, current_user=None, files=None, save_file=None):
 #     password = hash_password("User@123")

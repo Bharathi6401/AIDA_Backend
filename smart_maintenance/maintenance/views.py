@@ -69,8 +69,6 @@ class FilterUserView(APIView):
                 ut.id AS userTypeId,
                 ud.designation_name AS designation,
                 ud.designation_id AS designationId,
-                us.state_name AS state_name,
-                us.state_id AS state_id,
                 u.address, 
                 ue.employment_type AS employment_type,
                 u.email, 
@@ -89,7 +87,6 @@ class FilterUserView(APIView):
                 users_mst u
             LEFT JOIN user_type ut ON u.usertype = ut.id
             LEFT JOIN designation_mst ud ON u.designation = ud.designation_id
-            LEFT JOIN state_mst us ON u.state = us.state_id
             LEFT JOIN employment_mst ue ON u.employment_type = ue.employment_id
             LEFT JOIN users_plants upl ON u.id = upl.user_id
             LEFT JOIN plant_mst pm ON upl.plant_id = pm.plant_id
@@ -129,7 +126,7 @@ class FilterUserView(APIView):
             query += """
         GROUP BY 
             u.id, u.username, u.gender, u.isactive, ut.user_type, ut.id, 
-            ud.designation_name, ud.designation_id, us.state_name, us.state_id,
+            ud.designation_name, ud.designation_id,
             u.address, ue.employment_type, u.email, u.contact, 
             u.employee_id,u.blood_group,u.dob
         ORDER BY u.updated_at DESC
@@ -532,51 +529,3 @@ class BloodGroupApi(APIView):
             return JsonResponse({"error": str(e)}, status=500)
 
 
-# class UserCreateView(APIView):
-#     def post(self, request):
-#         try:
-#             data = json.loads(request.body.decode("utf-8"))
-#         except json.JSONDecodeError:
-#             logger.error("Invalid JSON format in request body", exc_info=True)
-#             return JsonResponse({"error": "Invalid JSON format"}, status=400)
-
-#         # Get current user from headers
-#         user_id = request.META.get("HTTP_X_USER_ID")
-#         username = request.META.get("HTTP_X_USERNAME")
-
-#         if not user_id or not username:
-#             logger.warning("Missing authentication headers: HTTP_X_USER_ID or HTTP_X_USERNAME")
-#             return JsonResponse({"error": "Missing required authentication headers."}, status=401)
-
-#         logger.info(f"User {user_id} ({username}) is performing user upsert")
-
-#         line = data.get("line")
-#         plant = data.get("plant")
-
-#         if not line or not plant:
-#             logger.warning(f"Missing 'line' or 'plant' in request payload by user {user_id}")
-#             return JsonResponse(
-#                 {"error": "Both line and plant must be provided."},
-#                 status=400
-#             )
-
-#         try:
-#             with connection.cursor() as cursor:
-#                 cursor.execute("""
-#                     SELECT 1 FROM line_mst
-#                     WHERE line_id = %s AND plant = %s
-#                 """, [line, plant])
-#                 if not cursor.fetchone():
-#                     logger.info(f"Validation failed: Line {line} does not belong to Plant {plant}")
-#                     return JsonResponse(
-#                         {"error": "Selected line does not belong to the selected plant."},
-#                         status=400
-#                     )
-
-#             target_user_id = data.get("id")
-
-#             response, status_code = upsert_user(data, user_id=target_user_id, current_user={"id": user_id, "username": username})
-#             return JsonResponse(response, status=status_code)
-
-#         except Exception as e:
-#             return JsonResponse({"error": str(e)}, status=500)
