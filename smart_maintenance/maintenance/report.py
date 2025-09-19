@@ -144,7 +144,10 @@ def get_all_reports():
                 t.assigned_at,
                 t.completed_at,
                 t.approved_at, 
-                EXTRACT(EPOCH FROM (t.approved_at - t.completed_at)) AS time_taken
+                (TRUNC(EXTRACT(EPOCH FROM (t.completed_at - t.started_at)) / 86400) || 'd ' ||
+ TO_CHAR(justify_hours(justify_days(t.completed_at - t.started_at)), 'HH24"h" MI"m"')
+) AS time_taken
+
             FROM task_board t
             INNER JOIN model_master am ON am.id = t.asset_master_id
             LEFT JOIN line_mst lm ON am.model_line = lm.line_id
@@ -180,7 +183,10 @@ def get_reports_for_lines(line_ids):
                     t.assigned_at,
                     t.completed_at,
                     t.approved_at, 
-                    EXTRACT(EPOCH FROM (t.approved_at - t.completed_at)) AS time_taken
+                    (TRUNC(EXTRACT(EPOCH FROM (t.completed_at - t.started_at)) / 86400) || 'd ' ||
+ TO_CHAR(justify_hours(justify_days(t.completed_at - t.started_at)), 'HH24"h" MI"m"')
+) AS time_taken
+
                 FROM task_board t
                 INNER JOIN model_master am ON am.id = t.asset_master_id
                 LEFT JOIN line_mst lm ON am.model_line = lm.line_id
@@ -205,7 +211,10 @@ def get_reports_for_lines(line_ids):
                     t.assigned_at,
                     t.completed_at,
                     t.approved_at, 
-                    EXTRACT(EPOCH FROM (t.approved_at - t.completed_at)) AS time_taken
+                    (TRUNC(EXTRACT(EPOCH FROM (t.completed_at - t.started_at)) / 86400) || 'd ' ||
+ TO_CHAR(justify_hours(justify_days(t.completed_at - t.started_at)), 'HH24"h" MI"m"')
+) AS time_taken
+
                 FROM task_board t
                 INNER JOIN model_master am ON am.id = t.asset_master_id
                 LEFT JOIN line_mst lm ON am.model_line = lm.line_id

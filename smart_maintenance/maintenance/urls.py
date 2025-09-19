@@ -114,6 +114,7 @@ urlpatterns = [
     path("employment_conf", Employment.as_view(), name="employment"),
     path('fault',Fault.as_view(),name="fault"),
     path('area_config',Area.as_view(),name="area"),
+    path("planttype_conf",Planttype.as_view(),name="planttype"),
 
     # URLs for master tables insert and update
     path("department/", DepartmentView.as_view(), name="department"),

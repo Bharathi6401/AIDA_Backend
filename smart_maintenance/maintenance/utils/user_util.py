@@ -63,8 +63,7 @@ def fetch_all_users():
                 ut.user_type AS usertype,
                 ut.id AS userTypeId,
                 ud.designation_name AS designation,
-                ud.designation_id AS designationId,
-                us.state_name AS state,  
+                ud.designation_id AS designationId, 
                 u.address, 
                 ue.employment_type AS employment_type,
                 u.email, 
@@ -88,7 +87,6 @@ def fetch_all_users():
                 users_mst u
             LEFT JOIN user_type ut ON u.usertype = ut.id
             LEFT JOIN designation_mst ud ON u.designation = ud.designation_id
-            LEFT JOIN state_mst us ON u.state = us.state_id
             LEFT JOIN employment_mst ue ON u.employment_type = ue.employment_id
             LEFT JOIN blood_group bg ON u.blood_group = bg.id
                        
@@ -107,7 +105,7 @@ def fetch_all_users():
 
             GROUP BY 
                 u.id, ut.user_type, ut.id, ud.designation_name, ud.designation_id,
-                us.state_name, ue.employment_type,bg.blood_group_name, bg.id
+                ue.employment_type,bg.blood_group_name, bg.id
 
             ORDER BY u.updated_at DESC
         """)

@@ -340,7 +340,7 @@ class PlantType(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT id, plant_type, is_active FROM plant_type WHERE is_active=true ORDER BY id ASC"
+                "SELECT id, plant_type FROM plant_type WHERE is_active=true ORDER BY plant_type ASC"
             )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
