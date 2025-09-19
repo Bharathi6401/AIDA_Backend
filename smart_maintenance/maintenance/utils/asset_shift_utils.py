@@ -25,7 +25,7 @@ def get_machine_user_shift_data_filtered(user_id, usertype):
                     mm.model_id,
                     mm.machine_name,
                     sm.id AS shiftid,
-                    pm.plant_id as plantid,  
+                    mm.model_plant as plantid,  
                     pm.plant_name AS plantname,     
                     sm.shift_name AS shift,
                     um.id AS userid,
@@ -33,7 +33,7 @@ def get_machine_user_shift_data_filtered(user_id, usertype):
                 FROM model_master mm
                 LEFT JOIN asset_shift_incharge asa ON asa.asset_master_id = mm.id
                 LEFT JOIN shift_mst sm ON asa.shift_id = sm.id
-                LEFT JOIN plant_mst pm on sm.plant = pm.plant_id                    
+                LEFT JOIN plant_mst pm on mm.model_plant = pm.plant_id                    
                 LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
             """)
         else:

@@ -38,13 +38,6 @@ from rest_framework.views import APIView
 #         return JsonResponse(roots, safe=False)
 
 
-from django.db import connection
-from django.http import JsonResponse
-from rest_framework.views import APIView
-
-from django.db import connection
-from django.http import JsonResponse
-from rest_framework.views import APIView
 
 class PlantFullReadingView(APIView):
     def post(self, request):
@@ -74,7 +67,7 @@ class PlantFullReadingView(APIView):
             cursor.execute(query, [plant_id])
             rows = cursor.fetchall()
 
-        # group in Python
+        
         plant_total = 0
         area_map = {}
 
