@@ -14,9 +14,7 @@ def get_user_details(user_id):
                 u.usertype, 
                 ut.user_type AS usertype_name,
                 u.designation, 
-                dsg.designation_name,
-                u.state, 
-                sm.state_name,
+                dsg.designation_name, 
                 u.address, 
                 u.employment_type, 
                 em.employment_type AS employment_type_name,
@@ -35,7 +33,6 @@ def get_user_details(user_id):
             INNER JOIN gender_mst gm ON u.gender = gm.gender_id
             INNER JOIN user_type ut ON u.usertype = ut.id
             INNER JOIN designation_mst dsg ON u.designation = dsg.designation_id
-            INNER JOIN state_mst sm ON u.state = sm.state_id
             INNER JOIN employment_mst em ON u.employment_type = em.employment_id
             LEFT JOIN users_lines ul ON u.id = ul.user_id
             LEFT JOIN line_mst lm ON ul.line_id = lm.line_id
@@ -47,7 +44,7 @@ def get_user_details(user_id):
             LEFT JOIN department_mst dept ON ud.dept_id = dept.department_id
             WHERE u.id = %s
             GROUP BY 
-                u.id, gm.gender, ut.user_type, dsg.designation_name, sm.state_name, 
+                u.id, gm.gender, ut.user_type, dsg.designation_name, 
                 em.employment_type
         """, [user_id])
         return cursor.fetchone()

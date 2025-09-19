@@ -7,6 +7,7 @@ from datetime import datetime
 import logging
 import os
 from maintenance.utils.asset_utils import *
+from django.db import connection
 
 
 logger = logging.getLogger(__name__)
@@ -79,10 +80,20 @@ class ModelMasterUploadView(APIView):
     def parse_date(self, date_str):
         return datetime.strptime(date_str, "%Y-%m-%d").date() if date_str else None
 
+    def parse_int_field(self, value):
+        """Helper function to convert empty strings to None for integer fields"""
+        if value == "" or value is None:
+            return None
+        try:
+            return int(value)
+        except (ValueError, TypeError):
+            return None
+
     def post(self, request):
         try:
             data = request.data
             id = data.get("id")
+            
             parsed_data = {
                 "model_id": str(data.get("model_id")),
                 "machine_name": data.get("machine_name"),
@@ -95,17 +106,17 @@ class ModelMasterUploadView(APIView):
                 "warranty_renewal_date": self.parse_date(
                     data.get("warranty_renewal_date")
                 ),
-                "model_plant": data.get("model_plant"),
-                "model_line": data.get("model_line"),
+                "model_plant": self.parse_int_field(data.get("model_plant")),
+                "model_line": self.parse_int_field(data.get("model_line")),
                 "location": data.get("location"),
                 "status": data.get("status", "true").lower() == "true",
                 "department": data.get("department"),
-                "area":data.get("area"),
+                "area_id": self.parse_int_field(data.get("area_id")),  # Fixed: Handle empty string
             }
 
             pdf_file = request.FILES.get("pdf_file")
 
-            if pdf_file.size > settings.MAX_MANUAL_SIZE:
+            if pdf_file and pdf_file.size > settings.MAX_MANUAL_SIZE:
                 return JsonResponse(
                     {"message": "File is too large, contact admin."}, status=400
                 )
@@ -158,6 +169,7 @@ class ModelMasterUploadView(APIView):
         except Exception as e:
             logger.exception("Error in ModelMasterUploadView")
             return JsonResponse({"status": "error", "message": str(e)}, status=400)
+
 
 
 class MachineDetailView(APIView):

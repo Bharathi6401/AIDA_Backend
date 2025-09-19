@@ -22,7 +22,7 @@ class AccountRetrieveView(APIView):
         fields = [
             "id", "username", "gender", "gender_name", "isactive",
             "usertype", "usertype_name", "designation", "designation_name",
-            "state", "state_name", "address", "employment_type", "employment_type_name",
+            "address", "employment_type", "employment_type_name",
             "email", "contact", "lines", "line_names", "employee_id",
             "plants", "plant_names", "areas", "area_names", "department", "department_name"
         ]

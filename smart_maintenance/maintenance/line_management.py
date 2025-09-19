@@ -218,14 +218,20 @@ class Linefilter(APIView):
     ARRAY_AGG(DISTINCT am.area_id) AS area_ids,
     ARRAY_AGG(DISTINCT am.area_name) AS areas,
     ARRAY_AGG(DISTINCT dm.department_id) AS department_ids,
-    ARRAY_AGG(DISTINCT dm.department_name) AS departments
+    ARRAY_AGG(DISTINCT dm.department_name) AS departments,
+    ARRAY_AGG(DISTINCT lm.line_id) AS line_ids,
+    ARRAY_AGG(DISTINCT lm.line_name) AS lines
+
 FROM users_mst u
 INNER JOIN users_plants upl ON u.id = upl.user_id
 INNER JOIN plant_mst pm ON upl.plant_id = pm.plant_id
 INNER JOIN user_area ua ON u.id = ua.user_id
 INNER JOIN area_mst am ON am.area_id = ua.area_id
 INNER JOIN user_department ud ON u.id = ud.user_id
+INNER JOIN users_lines ul ON u.id = ul.user_id
+INNER JOIN line_mst lm ON lm.line_id = ul.line_id
 INNER JOIN department_mst dm ON ud.dept_id = dm.department_id
+
 INNER JOIN user_type ut ON u.usertype = ut.id
 WHERE 1=1
                 """
