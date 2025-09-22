@@ -155,7 +155,7 @@ class MaintenanceDashboard(APIView):
                 Q(maintanence_type__service_name__iexact="breakdown"), is_active=True
             ).count()
             regular_maintenance_machines = TaskBoard.objects.filter(
-                Q(maintanence_type__service_name__iexact="regular maintenance"),
+                Q(maintanence_type__service_name__iexact="Preventive  Maintenance"),
                 is_active=True,
             ).count()
 
@@ -174,17 +174,22 @@ class MaintenanceDashboard(APIView):
                 if week_end > current_month_end:
                     week_end = current_month_end
 
+                    print(week_end,'week_end-------')
+
                 weekly_breakdowns = TaskBoard.objects.filter(
                     maintanence_type__service_name__iexact="breakdown",
                     date__range=[week_start, week_end],
                     is_active=True,
                 ).count()
+                print(weekly_breakdowns,'weekly_breakdowns')
 
                 weekly_regular_maintenance = TaskBoard.objects.filter(
-                    maintanence_type__service_name__iexact="regular maintenance",
+                    maintanence_type__service_name__iexact="Preventive  Maintenance",
                     date__range=[week_start, week_end],
                     is_active=True,
                 ).count()
+
+                print(weekly_regular_maintenance,'weekly_regular_maintenance')
 
                 weekly_data.append(
                     {
@@ -195,6 +200,8 @@ class MaintenanceDashboard(APIView):
                         "regular_maintenance_machines": weekly_regular_maintenance,
                     }
                 )
+
+                print(weekly_data,'weekly_data')
                 week_number += 1
                 week_start = week_end + timedelta(days=1)
 
@@ -231,7 +238,7 @@ class MaintenanceDashboard(APIView):
             year = today.year
 
             breakdown_mttr_map = get_mttr_map("breakdown", year)
-            regular_mttr_map = get_mttr_map("regular maintenance", year)
+            regular_mttr_map = get_mttr_map("preventive  maintenance", year)
 
             mttr_result = []
             for m in range(1, 13):
