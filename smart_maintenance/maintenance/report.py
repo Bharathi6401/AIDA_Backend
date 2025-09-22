@@ -60,7 +60,8 @@ def get_all_reports():
                 am.model_line AS line_id,
                 lm.line_name,
                 t.date AS date_of_service,
-                t.maintanence_type AS reason,
+                t.maintanence_type AS reason_id,
+                mt.service_name AS reason,
                 t.status,
                 um.username AS assigned_to,
                 t.description,
@@ -73,6 +74,7 @@ def get_all_reports():
             FROM task_board t
             INNER JOIN model_master am ON am.id = t.asset_master_id
             LEFT JOIN line_mst lm ON am.model_line = lm.line_id
+            INNER JOIN maintanence_type_mst mt ON t.maintanence_type=mt.service_id
             INNER JOIN users_mst um ON um.id = t.assigned_to
             WHERE t.is_active = TRUE
             ORDER BY t.date DESC
