@@ -10,7 +10,7 @@ from .views import *
 
 
 from .views import UtilityDashboardViewSet
-
+from .Air_monitoring import *
 
 
 from rest_framework.routers import DefaultRouter
@@ -72,7 +72,8 @@ urlpatterns = [
     
     path('shift-by-plant', ShiftByPlant.as_view(), name='shift-by-plant'),
     path('plant', plantDropDown.as_view(), name='shift-by-plant'),
-    
+    path("air-monitoring", AirMonitoringAPIView.as_view(), name="air-monitoring"),
+
     
     
 ]
