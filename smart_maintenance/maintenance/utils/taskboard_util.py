@@ -80,7 +80,7 @@ def get_all_tasks_for_user(user_id):
             WHERE tb.is_active = true
               AND mm.model_plant = ANY(%s)
               AND mm.model_line = ANY(%s)
-            ORDER BY u.updated_at DESC
+            ORDER BY tb.assigned_at DESC
         """, [user_plant_ids, user_line_ids])
 
         columns = [col[0] for col in cursor.description]
@@ -218,7 +218,7 @@ def get_all_tasks():
             INNER JOIN model_master mm ON tb.asset_master_id=mm.id
             LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
             WHERE tb.is_active = true
-            ORDER BY u.updated_at DESC
+            ORDER BY tb.assigned_at DESC
         """)
         columns = [col[0] for col in cursor.description]
         return [dict(zip(columns, row)) for row in cursor.fetchall()]
@@ -259,7 +259,7 @@ def get_all_tasks_for_line(line_ids):
                 LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
                 WHERE tb.is_active = true
                   AND mm.model_line = %s
-                ORDER BY u.updated_at DESC
+                ORDER BY tb.assigned_at DESC
             """, [line_ids[0]])
         else:
 
@@ -287,7 +287,7 @@ def get_all_tasks_for_line(line_ids):
                 LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
                 WHERE tb.is_active = true
                   AND mm.model_line IN %s
-                ORDER BY u.updated_at DESC
+                ORDER BY tb.assigned_at DESC
             """, [tuple(line_ids)])
 
         columns = [col[0] for col in cursor.description]
