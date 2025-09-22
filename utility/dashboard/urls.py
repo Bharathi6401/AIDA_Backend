@@ -10,21 +10,29 @@ from .views import *
 
 
 from .views import UtilityDashboardViewSet
-
+from .Air_monitoring import *
 
 
 from rest_framework.routers import DefaultRouter
+
 from .views import (
     UtilityDashboardViewSet,
     get_plant_dashboard_data,
     get_asset_latest_values,
+    get_asset_devices_hierarchy,
     get_plants_list_view,
     get_companies_list_view,
+    get_machine_details,
+    get_live_data_stream,
+    health
 )
+
 
 # Create router and register viewsets
 router = DefaultRouter()
 router.register(r'utility-dashboard', UtilityDashboardViewSet, basename='utility-dashboard')
+
+
 
 
 urlpatterns = [
@@ -58,21 +66,46 @@ urlpatterns = [
     # ===================================================== utility monitor =====================================================
 
 
-    # ViewSet routes (includes company-list, plant-list, dashboard_data)
+    # Health check
+    path('health/', health, name='utility-health'),
+    
+    # ===================================================== 
+    # UTILITY MONITOR - New Schema Routes
+    # Plant -> Machine -> Device -> Parameters -> Data flow
+    # =====================================================
+    
+    # ViewSet routes (includes company-list, plant-list, dashboard_data, plant-hierarchy)
     path('', include(router.urls)),
-
-    # Additional standalone endpoints
-    path('plants/<int:plant_id>/dashboard-data/', get_plant_dashboard_data, name='plant-dashboard-data'),
-    path('assets/<int:asset_id>/latest-values/', get_asset_latest_values, name='asset-latest-values'),
+    
+    # ===== PLANT LEVEL ENDPOINTS =====
     path('plants/list/', get_plants_list_view, name='plants-list'),
+    path('plants/dashboard-data/', get_plant_dashboard_data, name='plant-dashboard-data'),
+
+    path('utility-dashboard/enhanced-data/', UtilityDashboardViewSet.as_view({'get': 'enhanced_dashboard_data'})),
+    path('plants/enhanced-data/', get_enhanced_plant_data),
+    path('plants/energy-analysis/', get_plant_energy_analysis),
+    path('assets/performance-report/', get_asset_performance_report),
+    
+    # ===== COMPANY LEVEL ENDPOINTS =====
     path('companies/list/', get_companies_list_view, name='companies-list'),
+    
+    # ===== MACHINE LEVEL ENDPOINTS =====  
+    path('machines/details/', get_machine_details, name='machine-details'),
+    
+    # ===== ASSET LEVEL ENDPOINTS =====
+    path('assets/latest-values/', get_asset_latest_values, name='asset-latest-values'),
+    path('assets/devices-hierarchy/', get_asset_devices_hierarchy, name='asset-devices-hierarchy'),
+    
+    # ===== LIVE DATA STREAMING =====
+    path('live-data-stream/', get_live_data_stream, name='live-data-stream'),
 
 
     # ===================================================== utility monitor =====================================================
     
     path('shift-by-plant', ShiftByPlant.as_view(), name='shift-by-plant'),
     path('plant', plantDropDown.as_view(), name='shift-by-plant'),
-    
+    path("air-monitoring", AirMonitoringAPIView.as_view(), name="air-monitoring"),
+
     
     
 ]
