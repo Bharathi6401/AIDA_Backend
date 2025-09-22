@@ -455,7 +455,7 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
 
     
     if not data.get("email"):
-        return {"error": "Email and Employee ID are required."}, 400
+        return {"error": "Email ID required."}, 400
 
     with connection.cursor() as cursor:
 

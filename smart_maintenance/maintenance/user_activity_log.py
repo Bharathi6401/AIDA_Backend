@@ -22,7 +22,7 @@ class userActivityLog(APIView):
                     FROM user_activity_log al
                     INNER JOIN users_mst um ON um.id = al.user_id
                     WHERE al.user_id = %s 
-                    AND al.updated_at BETWEEN %s AND %s;
+                    AND al.updated_at BETWEEN %s AND %s ORDER BY al.id DESC
                 """,
                 [user_id, fromDate, toDate],
             )

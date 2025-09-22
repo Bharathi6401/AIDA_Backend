@@ -5,23 +5,28 @@ from datetime import datetime
 def get_report_filter_data(status, reason, plants,areas, lines, users, machines, from_date=None, to_date=None):
     query = """
         SELECT 
-        tb.status,
-        tb.task_id,
-        mm.id as machine_pk,
-        mm.model_id as model_number,
-        mm.machine_name, 
-        tb.date as date_of_service,
-        tb.description,
-        tb.assigned_at,
-        mt.service_name as reason,
-        mm.model_plant,
-        mm.area_id,
-        am.area_name,
-        mm.model_line,
-        pm.plant_name,
-        lm.line_name,
-        us.id as user_id,
-        us.username as assigned_to
+            tb.status,
+            tb.task_id,
+            mm.id as machine_pk,
+            mm.model_id as model_number,
+            mm.machine_name, 
+            tb.date as date_of_service,
+            tb.description,
+            tb.assigned_at,
+            tb.completed_at,
+            tb.approved_at,
+            (TRUNC(EXTRACT(EPOCH FROM (tb.completed_at - tb.started_at)) / 86400) || 'd ' ||
+             TO_CHAR(justify_hours(justify_days(tb.completed_at - tb.started_at)), 'HH24"h" MI"m"')
+            ) AS time_taken,
+            mt.service_name as reason,
+            mm.model_plant,
+            mm.area_id,
+            am.area_name,
+            mm.model_line,
+            pm.plant_name,
+            lm.line_name,
+            us.id as user_id,
+            us.username as assigned_to
         FROM task_board tb 
         LEFT JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
         LEFT JOIN model_master mm ON tb.asset_master_id = mm.id
@@ -29,8 +34,9 @@ def get_report_filter_data(status, reason, plants,areas, lines, users, machines,
         LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
         LEFT JOIN users_mst us ON tb.assigned_to = us.id
         LEFT JOIN area_mst am ON mm.area_id = am.area_id
-        WHERE 1=1
+        WHERE tb.is_active = TRUE
     """
+        
     params = []
 
     if status:

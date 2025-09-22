@@ -3,6 +3,8 @@ from rest_framework.views import APIView
 from django.http import JsonResponse
 from django.utils import timezone
 from maintenance.utils.master_control_util import *
+from datetime import datetime
+
 
 
 class DepartmentView(APIView):
@@ -551,6 +553,21 @@ class ShiftMasterView(APIView):
 
         if not all([shift_name, start_time, end_time, created_by]):
             return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
+        
+
+        try:
+            fmt = "%H:%M:%S" if len(start_time.split(":")) == 3 else "%H:%M"
+            start_dt = datetime.strptime(start_time, fmt).time()
+            end_dt = datetime.strptime(end_time, fmt).time()
+        except ValueError:
+            return JsonResponse({"status": "error", "message": "Invalid time format, expected HH:MM or HH:MM:SS"}, status=400)
+
+       
+        if not (datetime.strptime("00:00:00", "%H:%M:%S").time() <= start_dt <= datetime.strptime("23:59:59", "%H:%M:%S").time()):
+            return JsonResponse({"status": "error", "message": "Start time must be within 24 hours"}, status=400)
+
+        if not (datetime.strptime("00:00:00", "%H:%M:%S").time() <= end_dt <= datetime.strptime("23:59:59", "%H:%M:%S").time()):
+            return JsonResponse({"status": "error", "message": "End time must be within 24 hours"}, status=400)
 
         updated_at = timezone.now()
 
@@ -634,6 +651,22 @@ class PlantMasterView(APIView):
 
         if not plant_name or created_by is None:
             return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
+        if start_time and end_time:
+            try:
+                fmt = "%H:%M:%S" if len(start_time.split(":")) == 3 else "%H:%M"
+                start_dt = datetime.strptime(start_time, fmt).time()
+                end_dt = datetime.strptime(end_time, fmt).time()
+            except ValueError:
+                return JsonResponse(
+                    {"status": "error", "message": "Start time and End time must be within 24 hours (00:00:00 - 23:59:59)"},
+                    status=400
+                )
+
+            if not (datetime.strptime("00:00:00", "%H:%M:%S").time() <= start_dt <= datetime.strptime("23:59:59", "%H:%M:%S").time()):
+                return JsonResponse({"status": "error", "message": "Start time must be within 24 hours"}, status=400)
+
+            if not (datetime.strptime("00:00:00", "%H:%M:%S").time() <= end_dt <= datetime.strptime("23:59:59", "%H:%M:%S").time()):
+                return JsonResponse({"status": "error", "message": "End time must be within 24 hours"}, status=400)
 
         updated_at = timezone.now()
 
