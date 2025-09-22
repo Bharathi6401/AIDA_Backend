@@ -201,7 +201,7 @@ def update_model_master(data, id, logger_user="System", logger_user_id=None):
                 amc_start_date = %s, amc_end_date = %s, renewal_date = %s,
                 oem_visit_date = %s, warranty_renewal_date = %s,
                 model_plant = %s, model_line = %s,
-                location = %s, status = %s, department=%s, area_id=%s
+                status = %s, department=%s, area_id=%s
             WHERE id = %s
         """, [
             data["oem"],
@@ -213,7 +213,6 @@ def update_model_master(data, id, logger_user="System", logger_user_id=None):
             data["warranty_renewal_date"],
             data["model_plant"],
             data["model_line"],
-            data["location"],
             data["status"],
             data["department"],
             data["area_id"],
@@ -246,8 +245,8 @@ def insert_model_master(data, logger_user="System", logger_user_id=None):
                 amc_start_date, amc_end_date, renewal_date,
                 oem_visit_date, warranty_renewal_date,
                 model_plant, model_line,
-                location, status, department, area_id, created_by
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                status, department, area_id, created_by
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
         """, [
             data["model_id"],
@@ -261,7 +260,6 @@ def insert_model_master(data, logger_user="System", logger_user_id=None):
             data["warranty_renewal_date"],
             data["model_plant"],
             data["model_line"],
-            data["location"],
             data["status"],
             data["department"],
             data["area_id"],

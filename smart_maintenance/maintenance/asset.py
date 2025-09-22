@@ -108,7 +108,7 @@ class ModelMasterUploadView(APIView):
                 ),
                 "model_plant": self.parse_int_field(data.get("model_plant")),
                 "model_line": self.parse_int_field(data.get("model_line")),
-                "location": data.get("location"),
+                # "location": data.get("location"),
                 "status": data.get("status", "true").lower() == "true",
                 "department": data.get("department"),
                 "area_id": self.parse_int_field(data.get("area_id")),  # Fixed: Handle empty string
