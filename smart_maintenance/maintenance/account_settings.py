@@ -106,8 +106,8 @@ class AccountDetailView(APIView):
         logger.info(f"User {modifier_id} ({modifier_name}) is updating user ID {user_data.get('id')}")
 
         required_fields = [
-            "id", "username", "gender", "designation", "address",
-            "employment_type", "email", "contact",  "areas", "plants", "lines"
+            "id", "username", "gender", "address",
+             "contact"
         ]
         missing = [field for field in required_fields if field not in user_data]
         if missing:
@@ -120,8 +120,8 @@ class AccountDetailView(APIView):
 
         changed_fields = []
         for key in [
-            "username", "gender", "designation", "address",
-            "employment_type", "email", "contact",  "areas", "lines","plants"
+            "username", "gender",  "address",
+             "contact"
         ]:
             old_val = str(old_data.get(key)) if old_data.get(key) is not None else "Null"
             new_val = str(user_data.get(key)) if user_data.get(key) is not None else "Null"
@@ -134,9 +134,9 @@ class AccountDetailView(APIView):
         update_user_details(user_data)
 
         # Update mapping tables
-        update_user_plants(user_id, user_data["plants"])
-        update_user_lines(user_id, user_data["lines"])
-        update_user_areas(user_id, user_data["areas"])
+        # update_user_plants(user_id, user_data["plants"])
+        # update_user_lines(user_id, user_data["lines"])
+        # update_user_areas(user_id, user_data["areas"])
 
         if changed_fields:
             activity_message = "; ".join(changed_fields)
