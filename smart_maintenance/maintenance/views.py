@@ -154,6 +154,9 @@ class MaintenanceDashboard(APIView):
             breakdown_machines = TaskBoard.objects.filter(
                 Q(maintanence_type__service_name__iexact="breakdown"), is_active=True
             ).count()
+
+            Pending_Count = TaskBoard.objects.filter(Q(status = 0)).count()
+
             regular_maintenance_machines = TaskBoard.objects.filter(
                 Q(maintanence_type__service_name__iexact="Preventive  Maintenance"),
                 is_active=True,
@@ -344,6 +347,7 @@ class MaintenanceDashboard(APIView):
             data = {
                 "total_employees": total_users,
                 "total_machines": total_machines,
+                "Pending_Count": Pending_Count,
                 "total_breakdown_machines": breakdown_machines,
                 "total_regular_maintenance_machines": regular_maintenance_machines,
                 "weekly_maintenance_report": weekly_data,
