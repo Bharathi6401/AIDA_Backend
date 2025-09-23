@@ -22,6 +22,7 @@ class MaintenanceProcedureView(APIView):
     def post(self, request):
         machine_id = request.data.get("machine_id")
         procedure_id = request.data.get("procedure_id")
+        schedule_category = request.data.get("schedule_category")
         is_active = request.data.get("is_active") 
 
         if not machine_id:
@@ -42,25 +43,32 @@ class MaintenanceProcedureView(APIView):
                     WHERE machine_id = %s AND procedure_id = %s
                 """, [is_active_value, machine_id, procedure_id])
 
+        query = """
+            SELECT 
+                mp.procedure_id,
+                mp.description,
+                mp.schedule_category,
+                mp.created_at AS procedure_created_at,
+                tb.created_at AS task_created_at,
+                mm.id as machine_id,
+                mm.model_id,
+                mm.machine_name,
+                mp.is_active
+            FROM maintenance_procedures mp
+            JOIN model_master mm ON mp.machine_id = mm.id
+            LEFT JOIN task_board tb 
+                   ON mp.description = tb.description
+            WHERE mp.machine_id = %s
+        """
+        params = [machine_id]
+
+        if schedule_category:
+            query += " AND mp.schedule_category = %s"
+            params.append(schedule_category)
+
 
         with connection.cursor() as cursor:
-            cursor.execute("""
-                SELECT 
-                    mp.procedure_id,
-                    mp.description,
-                    mp.schedule_category,
-                    mp.created_at AS procedure_created_at,
-                    tb.created_at AS task_created_at,
-                    mm.id as machine_id,
-                    mm.model_id,
-                    mm.machine_name,
-                    mp.is_active
-                FROM maintenance_procedures mp
-                JOIN model_master mm ON mp.machine_id = mm.id
-                LEFT JOIN task_board tb 
-                       ON mp.description = tb.description
-                WHERE mp.machine_id = %s
-            """, [machine_id])
+            cursor.execute(query, params)
             rows = cursor.fetchall()
 
         if not rows:
@@ -112,3 +120,22 @@ class MaintenanceProcedureView(APIView):
             })
 
         return JsonResponse({"procedures": procedures}, safe=False)
+    
+
+class ScheduleCategoryListView(APIView):
+    def get(self, request):
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT DISTINCT schedule_category
+                FROM maintenance_procedures
+                WHERE schedule_category IS NOT NULL
+            """)
+            rows = cursor.fetchall()
+
+        # Convert list of tuples to list of strings
+        categories = [row[0] for row in rows]
+
+        if not categories:
+            return JsonResponse({"message": "No schedule categories found"}, status=404)
+
+        return JsonResponse({"schedule_categories": categories}, safe=False)
