@@ -186,6 +186,7 @@ urlpatterns = [
 
     path("machines-list", MachineListView.as_view(), name="machine-list"),
     path("machines/procedures", MaintenanceProcedureView.as_view(), name="maintenance-procedures"),
+    path("schedule_category_list", ScheduleCategoryListView.as_view(), name="schedule_category_list"),
     path("line_manage", Linemanageview.as_view(), name="line_manage"),
     path("assign_line",AssignlineView.as_view(),name="assignline"),
     path("shiftbyplant",Shiftbyplant.as_view(),name="Shiftbyplant"),

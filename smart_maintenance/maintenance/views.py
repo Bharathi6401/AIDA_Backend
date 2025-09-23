@@ -154,6 +154,9 @@ class MaintenanceDashboard(APIView):
             breakdown_machines = TaskBoard.objects.filter(
                 Q(maintanence_type__service_name__iexact="breakdown"), is_active=True
             ).count()
+
+            Pending_Count = TaskBoard.objects.filter(Q(status = 0)).count()
+
             regular_maintenance_machines = TaskBoard.objects.filter(
                 Q(maintanence_type__service_name__iexact="Preventive  Maintenance"),
                 is_active=True,
@@ -205,35 +208,61 @@ class MaintenanceDashboard(APIView):
                 week_number += 1
                 week_start = week_end + timedelta(days=1)
 
-            # top 3 machines
-            top_3_machines_raw = (
-                TaskBoard.objects.filter(
-                    maintanence_type__service_name__iexact="breakdown",
-                    started_at__isnull=False,
-                    completed_at__isnull=False,
-                )
-                .annotate(
-                    duration=ExpressionWrapper(
-                        F("completed_at") - F("started_at"),
-                        output_field=DurationField(),
-                    )
-                )
-                .values("asset_master__model_id", "asset_master__machine_name")
-                .annotate(total_breakdown=Sum("duration"))
-                .order_by("total_breakdown")[:3]
-            )
+            # # top 3 machines
+            # top_3_machines_raw = (
+            #     TaskBoard.objects.filter(
+            #         maintanence_type__service_name__iexact="breakdown",
+            #         started_at__isnull=False,
+            #         completed_at__isnull=False,
+            #     )
+            #     .annotate(
+            #         duration=ExpressionWrapper(
+            #             F("completed_at") - F("started_at"),
+            #             output_field=DurationField(),
+            #         )
+            #     )
+            #     .values("asset_master__model_id", "asset_master__machine_name")
+            #     .annotate(total_breakdown=Sum("duration"))
+            #     .order_by("-total_breakdown")[:3]
+            # )
 
-            top_3_machines = []
-            for machine in top_3_machines_raw:
-                top_3_machines.append(
-                    {
-                        "asset_master__model_id": machine["asset_master__model_id"],
-                        "asset_master__machine_name": machine[
-                            "asset_master__machine_name"
-                        ],
-                        "total_breakdown": format_duration(machine["total_breakdown"]),
-                    }
-                )
+            # top_3_machines = []
+            # for machine in top_3_machines_raw:
+            #     top_3_machines.append(
+            #         {
+            #             "asset_master__model_id": machine["asset_master__model_id"],
+            #             "asset_master__machine_name": machine[
+            #                 "asset_master__machine_name"
+            #             ],
+            #             "total_breakdown": format_duration(machine["total_breakdown"]),
+            #         }
+            #     )
+            
+                        # --- TOP 3 MACHINES USING RAW SQL ---
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT 
+                        mm.id AS machine_id,
+                        mm.model_id,
+                        mm.machine_name,
+                        SUM(tb.completed_at - tb.started_at) AS total_breakdown_time
+                    FROM task_board tb
+                    JOIN model_master mm ON tb.asset_master_id = mm.id
+                    WHERE tb.completed_at IS NOT NULL
+                    GROUP BY mm.id, mm.model_id, mm.machine_name
+                    ORDER BY total_breakdown_time DESC
+                    LIMIT 3;
+                """)
+                rows = cursor.fetchall()
+                top_3_machines = []
+                for row in rows:
+                    machine_id, model_id, machine_name, total_breakdown_time = row
+                    top_3_machines.append({
+                        "asset_master_id": machine_id,
+                        "asset_master__model_id": model_id,
+                        "asset_master__machine_name": machine_name,
+                        "total_breakdown": format_duration(total_breakdown_time),
+                    })
 
             year = today.year
 
@@ -259,16 +288,74 @@ class MaintenanceDashboard(APIView):
                 mtbf_result.append(
                     {"month": month_name, "breakdown_mtbf": mtbf_map.get(m, "00:00:00")}
                 )
+              #top fault 
+            query = """
+                SELECT
+                    fm.fault_id,
+                    fm.fault_name,
+                    COUNT(tb.task_id) AS fault_count
+                FROM task_board tb
+                JOIN fault_mst fm ON tb.description = fm.fault_name
+                WHERE tb.description IS NOT NULL
+                  AND fm.is_active = TRUE
+                GROUP BY fm.fault_id, fm.fault_name
+                ORDER BY fault_count DESC
+                LIMIT 10;
+            """
+
+            with connection.cursor() as cursor:
+                cursor.execute(query)
+                rows = cursor.fetchall()
+                # rows = [(fault_id, fault_name, fault_count), ...]
+                top_faults = []
+                for row in rows:
+                    fault_id, fault_name, fault_count = row
+                    top_faults.append({
+                        "fault_id": fault_id,
+                        "fault_name": fault_name,
+                        "fault_count": fault_count
+                    })
+                # top 3 aging tickets
+                
+                    with connection.cursor() as cursor:
+                        cursor.execute("""
+                            SELECT 
+                                task_id, 
+                                description, 
+                                status, 
+                                assigned_at, 
+                                priority,
+                                EXTRACT(EPOCH FROM (NOW() - assigned_at)) / 86400 AS aging_days
+                            FROM task_board
+                            WHERE status = 0
+                            ORDER BY assigned_at ASC
+                            LIMIT 3
+                        """)
+                        rows = cursor.fetchall()
+
+                        # get column names
+                        columns = [col[0] for col in cursor.description]
+
+                    # convert to list of dicts
+                    aging_tickets = []
+                    for row in rows:
+                        record = dict(zip(columns, row))
+                        # round aging_days to 2 decimal places
+                        record["aging_days"] = round(record["aging_days"], 2) if record["aging_days"] is not None else 0
+                        aging_tickets.append(record)
 
             data = {
                 "total_employees": total_users,
                 "total_machines": total_machines,
+                "pending_count": Pending_Count,
                 "total_breakdown_machines": breakdown_machines,
                 "total_regular_maintenance_machines": regular_maintenance_machines,
                 "weekly_maintenance_report": weekly_data,
                 "top_3_machines_least_breakdown_time": top_3_machines,
                 "mttr_value": mttr_result,
                 "mtbf_value": mtbf_result,
+                "top_faults": top_faults,
+                "aging_tickets": aging_tickets
             }
 
             return JsonResponse(data, status=200)
@@ -536,3 +623,40 @@ class BloodGroupApi(APIView):
             return JsonResponse({"error": str(e)}, status=500)
 
 
+# class TopFaultsDashboard(APIView):
+#     """
+#     API endpoint to return top 10 most raised faults for dashboard chart.
+#     """
+#     def get(self, request):
+#         try:
+#             query = """
+#                 SELECT
+#                     fm.fault_id,
+#                     fm.fault_name,
+#                     COUNT(tb.task_id) AS fault_count
+#                 FROM task_board tb
+#                 JOIN fault_mst fm ON tb.description = fm.fault_name
+#                 WHERE tb.description IS NOT NULL
+#                   AND fm.is_active = TRUE
+#                 GROUP BY fm.fault_id, fm.fault_name
+#                 ORDER BY fault_count DESC
+#                 LIMIT 10;
+#             """
+
+#             with connection.cursor() as cursor:
+#                 cursor.execute(query)
+#                 rows = cursor.fetchall()
+#                 # rows = [(fault_id, fault_name, fault_count), ...]
+#                 top_faults = []
+#                 for row in rows:
+#                     fault_id, fault_name, fault_count = row
+#                     top_faults.append({
+#                         "fault_id": fault_id,
+#                         "fault_name": fault_name,
+#                         "fault_count": fault_count
+#                     })
+
+#             return JsonResponse({"top_10_faults": top_faults}, status=200)
+
+#         except Exception as e:
+#             return JsonResponse({"error": str(e)}, status=500)
