@@ -249,7 +249,7 @@ def get_modules_with_urls(user_id, usertype):
                     ON ua.url_id = b.id AND ua.user_id = %s
                 WHERE b.module_id = m.id
                 AND b.base_url != '/account-setting'
-                AND (%s = 1 OR (ua.read = true))
+                AND (%s IN (1, 4) OR (ua.read = true))
             ) u ON true
             WHERE m.is_active = true
             AND (
