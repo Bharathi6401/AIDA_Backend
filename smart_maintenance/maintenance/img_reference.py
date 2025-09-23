@@ -386,3 +386,16 @@ class GetFiles(APIView):
 
         data = get_machineWise_img_ref(machine_id)
         return JsonResponse(data, safe=False)
+
+class UpdateKeyStatus(APIView):
+    def post(self,request):
+        id=request.data.get("id")
+        is_completed=request.data.get("is_completed")
+
+        if id is None or is_completed is None:
+            return JsonResponse({"error":"Missing fields"},status=400)
+        with connection.cursor() as cursor:
+            cursor.execute("""UPDATE public.image_reference
+                           SET is_completed=%s
+                           WHERE id=%s""",[is_completed,id])
+        return JsonResponse({"success":True})
