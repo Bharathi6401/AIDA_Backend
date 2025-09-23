@@ -347,7 +347,7 @@ class MaintenanceDashboard(APIView):
             data = {
                 "total_employees": total_users,
                 "total_machines": total_machines,
-                "Pending_Count": Pending_Count,
+                "pending_count": Pending_Count,
                 "total_breakdown_machines": breakdown_machines,
                 "total_regular_maintenance_machines": regular_maintenance_machines,
                 "weekly_maintenance_report": weekly_data,
