@@ -52,6 +52,7 @@ from maintenance.mobile_app.task_status import *
 from maintenance.mobile_app.task_summary import *
 from .maintenace_procedure import *
 from .line_management import *
+from maintenance.mobile_app.account_settings import*
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
@@ -121,6 +122,7 @@ urlpatterns = [
     # URLs for master tables insert and update
     path("department/", DepartmentView.as_view(), name="department"),
     path("designation/", DesignationView.as_view(), name="designation"),
+    path("asset_category", AssetCategoryView.as_view(), name="asset_category"),
     path("employment/", EmploymentView.as_view(), name="employment"),
     path("gender/", GenderView.as_view(), name="gender"),
     path("line/", LineView.as_view(), name="line"),
@@ -172,6 +174,11 @@ urlpatterns = [
     path('tasksummary',TaskSummary.as_view(),name="tasksummary"),
     path('machine_by_task',MachineTasksById.as_view(),name="machine_task"),
     path('inventory_filter',InventoryStatusAPI.as_view(),name="inventory_filter"),
+    path("getuserdetails",GetUserDetails.as_view(),name="getuserdtails"),
+    path("change_password",ChangePasswordView.as_view,name="change_password"),
+    path("upload_profile",UserProfileImageUploadView.as_view(),name="upload_profile"),
+    
+    
 
 
 
@@ -198,7 +205,8 @@ urlpatterns = [
     path("machinebyarea",Machinebyarea.as_view(),name="machinebyarea"),
     path("asset-shift-filter",AssetShiftInchargeFilter.as_view(),name="asset-shift-filter"),
     path("line-filter",Linefilter.as_view(),name="line-filter"),
-    path('asset-category', AssetCategoryDropdownView.as_view(), name="assetCategory")
+    path('asset-category', AssetCategoryDropdownView.as_view(), name="assetCategory"),
+    path('user-by-plant', UserByPlant.as_view(), name='user-by-plant')
     
 
 

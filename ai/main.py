@@ -1,3 +1,5 @@
+# main.py
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import logging
@@ -486,7 +488,7 @@ CONFIG = {
     "debug_mode": os.getenv("DEBUG_MODE", "true").lower() == "true",
     "max_retries": int(os.getenv("MAX_RETRIES", "3")),
     "start_page": int(os.getenv("START_PAGE", "36")),
-    "end_page": int(os.getenv("END_PAGE", "75")),
+    "end_page": int(os.getenv("END_PAGE", "80")),
 }
 
 def insert_procedures_to_db(json_path: str):
@@ -885,75 +887,6 @@ async def extraction_status():
         "last_error": _extraction_last_error,
         "last_result_summary": _extraction_last_result.get("message") if _extraction_last_result else None,
     }
-# @app.get("/api/v1/file_manager")
-# async def get_file_manager_data():
-#     """
-#     Fetch asset_id and file_path from DB (extraction_status = 0),
-#     read PDF content, and process each PDF using process_pdf_with_asset.
-#     """
-#     try:
-#         conn = psycopg2.connect(
-#             dbname=os.getenv("DB_NAME", DB_CONFIG["dbname"]),
-#             user=os.getenv("DB_USER", DB_CONFIG["user"]),
-#             password=os.getenv("DB_PASSWORD", DB_CONFIG["password"]),
-#             host=os.getenv("DB_HOST", DB_CONFIG["host"]),
-#             port=os.getenv("DB_PORT", DB_CONFIG["port"]),
-#         )
-#         cur = conn.cursor()
-#         cur.execute("""
-#             SELECT asset_id, file_path
-#             FROM public.file_manager
-#             WHERE extraction_status = 0
-#         """)
-#         rows = cur.fetchall()
-#         cur.close()
-#         conn.close()
-
-#         result = []
-#         for asset_id, file_path in rows:
-#             # Get full path
-#             full_path = os.path.normpath(
-#                 file_path if os.path.isabs(file_path)
-#                 else os.path.join(MEDIA_ROOT, file_path)
-#             )
-
-#             # Read PDF content
-#             pdf_content = ""
-#             try:
-#                 if os.path.exists(full_path):
-#                     logger.info(f"Reading PDF: {full_path}")
-#                     with fitz.open(full_path) as doc:
-#                         for page in doc:
-#                             pdf_content += page.get_text("text").strip() + "\n"
-#                     logger.info(f"PDF read success: {file_path}")
-#                 else:
-#                     logger.warning(f"PDF not found: {full_path}")
-#                     pdf_content = f"PDF not found at: {full_path}"
-#             except Exception as e:
-#                 logger.error(f"Error reading PDF {file_path}: {str(e)}")
-#                 pdf_content = f"Error reading PDF: {str(e)}"
-
-#             # Process PDF using your function
-#             processed_result = process_pdf_with_asset(asset_id, file_path)
-
-#             result.append({
-#                 "asset_id": asset_id,
-#                 "file_path": file_path,
-#                 "contact_email": "rathnamajay3@gmail.com",
-#                 "processed_data": processed_result
-#             })
-
-#         return {
-#             "status": "success",
-#             "message": f"Retrieved {len(result)} rows from file_manager table with extraction_status = 0",
-#             "data": result
-#         }
-
-#     except Exception as e:
-#         logger.error(f"Error fetching data from file_manager table: {str(e)}")
-#         raise HTTPException(status_code=500, detail=str(e))
-
-
 
 
 
@@ -964,3 +897,6 @@ if __name__ == "__main__":
     port = int(os.getenv("AI_PORT", 8005))
     
     uvicorn.run(app, host=host, port=port)
+
+
+

@@ -91,3 +91,35 @@ class TaskDetails(APIView):
             data=[dict(zip(columns, row))for row in rows]
             return JsonResponse(data,safe=False)
             
+
+class ApprovedorReject(APIView):
+    def post(self,request):
+        task_id=request.data.get("task_id")
+        status=request.data.get("status")
+        note1=request.data.get("note1")
+        note2=request.data.get("note2")
+        created_by=request.data.get("created_by")
+
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
+
+        created_by=user_id
+
+        if not task_id or not status:
+            return JsonResponse({"error":"Task id required"},status=400)
+        
+        row=get_task_status(task_id)
+        if not row:
+            return JsonResponse({"error":"Task not found"}, status=400)
+        
+        try:
+            update_task_status(task_id, int(status), [note1, note2],created_by)
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=500)
+        
+        if int(status) == 3:
+            return JsonResponse({"message": "Task Approved  successfully"}, status=200)
+        elif int(status) == 4:
+            return JsonResponse({"message": "Task rejected successfully"}, status=200)
+        else:
+            return JsonResponse({"message": "Task status updated"}, status=200)
