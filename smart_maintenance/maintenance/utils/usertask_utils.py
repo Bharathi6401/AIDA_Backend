@@ -1,24 +1,85 @@
 from django.db import connection
 
 
+# def get_user_tasks_by_assignee(user_id):
+#     with connection.cursor() as cursor:
+#         cursor.execute(
+#             """
+#             SELECT 
+#             tb.*,
+#             mm.machine_name,
+#             um.username,
+#             mt.service_name
+#             FROM task_board tb
+#             INNER JOIN model_master mm on tb.asset_master_id = mm.id
+#             INNER JOIN users_mst um on tb.assigned_to = um.id
+#             INNER JOIN maintanence_type_mst mt on tb.maintanence_type = mt.service_id
+#             WHERE assigned_to = %s
+#             """,
+#             [user_id],
+#         )
+#         columns = [col[0] for col in cursor.description]
+#         return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+
+
 def get_user_tasks_by_assignee(user_id):
     with connection.cursor() as cursor:
-        cursor.execute(
-            """
-            SELECT 
-            tb.*,
-            mm.machine_name,
-            um.username,
-            mt.service_name
-            FROM task_board tb
-            INNER JOIN model_master mm on tb.asset_master_id = mm.id
-            INNER JOIN users_mst um on tb.assigned_to = um.id
-            INNER JOIN maintanence_type_mst mt on tb.maintanence_type = mt.service_id
-            WHERE assigned_to = %s
-            """,
-            [user_id],
-        )
+        print(user_id,'user_id-------')
+        # Fetch the usertype
+        cursor.execute("SELECT usertype FROM users_mst WHERE id = %s", [user_id])
+        print(cursor,'cursor-----')
+        row = cursor.fetchone()
+        if not row:
+            return []
+        usertype = row[0]
+
+        print(usertype,'usertype------')
+        print(row,'row-------')
+
+        order_by_col = "tb.task_id"  # replace with the real PK if different
+
+        if usertype in(1, 4):  # Admin or Manager → fetch all tasks
+            cursor.execute(
+                f"""
+                SELECT 
+                    tb.*,
+                    mm.machine_name,
+                    um.username,
+                    mt.service_name,
+                    ut.user_type 
+                FROM task_board tb
+                INNER JOIN model_master mm ON tb.asset_master_id = mm.id
+                INNER JOIN users_mst um ON tb.assigned_to = um.id
+                INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+                INNER JOIN user_type ut ON um.usertype = ut.id
+                ORDER BY {order_by_col} DESC
+                """
+            )
+            print(cursor,'cursor')
+        else:  # Only fetch tasks assigned to that user
+            cursor.execute(
+                f"""
+                SELECT 
+                    tb.*,
+                    mm.machine_name,
+                    um.username,
+                    mt.service_name,
+                    ut.user_type 
+                FROM task_board tb
+                INNER JOIN model_master mm ON tb.asset_master_id = mm.id
+                INNER JOIN users_mst um ON tb.assigned_to = um.id
+                INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+                INNER JOIN user_type ut ON um.usertype = ut.id
+                WHERE tb.assigned_to = %s
+                ORDER BY {order_by_col} DESC
+                """,
+                [user_id],
+            )
+            print(cursor,'cursor')
+
         columns = [col[0] for col in cursor.description]
+        print(columns,'columns-------')
         return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
 
