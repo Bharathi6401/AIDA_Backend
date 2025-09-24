@@ -139,3 +139,347 @@
             "code": "B-7",
             "title": "Inspect the Tires and Wheels",
             "description": "Maintaining the tires and wheels in good condition is essential to safe operation and good performance. Tire and/ Written by: Katie Kuehn, Ph.D. | Published: April 2021 | Last Updated: April 2021 | Topics: Health, Wellness, Nutrition, Exercise, Mental Health, Stress Management, Self-Care, Self-Improvement, Self-Love, Self-Esteem, Self-Worth, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self Written by: Katie Kuehn, Ph.D. | Published: April
+{
+    "procedures": [
+        {
+            "code": "A-17",
+            "title": "Replace the Fuel Filters - Ford Models",
+            "description": "Replacing the gasoline fuel filter...",
+            "steps": [
+                "Locate the fuel system components mounted undernee the engine pivot plate (viewed from bottom of engine pivot plate).",
+                "At the pre-filter, disconnect and plug the fuel hose that goes to the fuel tank.",
+                "Disconnect the fuel hose from the fuel pre-filter to the fuel pump, then remove the pre-filter.",
+                "Install the new fuel pre-filter (Genie part number 52179) and connect the fuel hoses to the filter.",
+                "Clean up any fuel that may have spilled during the installation procedure."
+            ],
+            "notes": "Perform this procedure with the engine off...",
+            "time_interval": 250,
+            "day_interval": 90,
+            "month_interval": 3,
+            "schedule_category": "Quarterly"
+        },
+        {
+            "code": "A-1",
+            "title": "Check the Tire Pressure",
+            "description": "Ensuring proper tire pressure for optimal performance and safety.",
+            "steps": [
+                "Check the Tire Pressure 4 - 10"
+            ],
+            "notes": "",
+            "time_interval": 8,
+            "day_interval": 1,
+            "month_interval": 0,
+            "schedule_category": "Daily"
+        },
+        {
+            "code": "A-2",
+            "title": "Test the Oscillate Axle (if equipped)",
+            "description": "Ensuring the proper functioning of the oscillate axle.",
+            "steps": [
+                "Test the Oscillate Axle (if equipped) 4 - 11"
+            ],
+            "notes": "",
+            "time_interval": 8,
+            "day_interval": 1,
+            "month_interval": 0,
+            "schedule_category": "Daily"
+        },
+        {
+            "code": "A-3",
+            "title": "Test the Platform and Ground Controls",
+            "description": "Ensuring the proper functioning of the platform and ground controls.",
+            "steps": [
+                "Test the Platform and Ground Controls 4 - 11"
+            ],
+            "notes": "",
+            "time_interval": 8,
+            "day_interval": 1,
+            "month_interval": 0,
+            "schedule_category": "Daily"
+        },
+        {
+            "code": "A-4",
+            "title": "Test the Auxiliary Power Operation",
+            "description": "Ensuring the proper functioning of the auxiliary power operation.",
+            "steps": [
+                "Test the Auxiliary Power Operation 4 - 12"
+            ],
+            "notes": "",
+            "time_interval": 8,
+            "day_interval": 1,
+            "month_interval": 0,
+            "schedule_category": "Daily"
+        },
+        {
+            "code": "A-5",
+            "title": "Test the Tilt Sensor",
+            "description": "Ensuring the proper functioning of the tilt sensor.",
+            "steps": [
+                "Test the Tilt Sensor 4 - 13"
+            ],
+            "notes": "",
+            "time_interval": 8,
+            "day_interval": 1,
+            "month_interval": 0,
+            "schedule_category": "Daily"
+        },
+        {
+            "code": "A-6",
+            "title": "Test the Engine Belt - Perkins Diesel Models",
+            "description": "Ensure the engine belt is in good condition.",
+            "steps": [
+                "Check the Engine Belt - Perkins Diesel Models 4 - 10"
+            ],
+            "time_interval: 100 hours"
+        :
+        "Check the Engine Belt - 1100
+{
+    "procedures": [
+        {
+            "code": "B-9",
+            "title": "Check the Oil Level in the Drive Hubs",
+            "description": "Check the Oil Level in the Drive Hubs",
+            "steps": [
+                "Check the Oil Level in the Drive Hubs"
+            ],
+            "notes": "",
+            "time_interval": 250,
+            "day_interval": 90,
+            "month_interval": 3,
+            "schedule_category": "Quarterly"
+        },
+        {
+            "code": "B-10",
+            "title": "Check and Adjust the Engine RPM - Ford and Deutz Diesel Models",
+            "description": "Check and Adjust the Engine RPM - Ford and Deutz Diesel Models",
+            "steps": [
+                "Check and Adjust the Engine RPM - Ford and Deutz Diesel Models"
+            ],
+            "notes": "",
+            "time_interval": 250,
+            "day_interval": 90,
+            "month_interval": 3,
+            "schedule_category": "Quarterly"
+        },
+        {
+            "code": "B-11",
+            "title": "Test the Key Switch",
+            "description": "Test the Key Switch",
+            "steps": [
+                "Test the Key Switch"
+            ],
+            "notes": "",
+            "time_interval": 250,
+            "day_interval": 90,
+            "month_interval": 3,
+            "schedule_category": "Quarterly"
+        },
+        {
+            "code": "B-12",
+            "title": "Test the Emergency Stop Buttons",
+            "description": "Test the Emergency Stop Buttons",
+            "steps": [
+                "Test the Emergency Stop Buttons"
+            ],
+            "notes": "",
+            "time_interval": 250,
+            "day_interval": 90,
+            "month_interval": 3,
+            "schedule_category": "Quarterly"
+        },
+        {
+            "code": "B-13",
+            "title": "Test the Ground Control Override",
+            "description": "Test the Ground Control Override",
+            "steps": [
+                "Test the Ground Control Override"
+            ],
+            "notes": "",
+            "time_interval": 250,
+            "day_interval": 90,
+            "month_interval": 3,
+            "schedule_category": "Quarterly"
+        },
+        {
+            "code": "B-14",
+            "title": "Check the Directional Valve Linkage",
+            "description": "Check the Directional Valve Linkage",
+            "steps": [
+                "Check the Directional Valve Linkage"
+            ],
+            "notes": "",
+            "time_interval": 250,
+            "day_interval": 90,
+            "month_interval": 3,
+            "schedule_category": "Quarterly"
+        },
+        {
+            "code": "B-15",
+            "title": "Test the Platform Self-leveling",
+            "description": "Test the Platform Self-leveling",
+            "steps": [
+                "Test the Platform Self-leveling"
+            ],
+            "notes": "",
+            "time_interval": 250,
+            "day_interval": 90,
+            "month_interval": 3,
+            "schedule_category": "Quarterly"
+        },
+        {
+            "code": "B-16",
+            "title": "Test the Horn",
+            "description": "Test the Horn",
+            "steps": [
+                "Test the Horn"
+            ],
+            "notes": "",
+            "time_interval": 250,
+            "day_interval": 90,
+            "month_interval": 3,
+            "schedule_category": "Quarterly"
+        },
+        {
+            "code": "B-17",
+            "title": "Test the Engine Idle Select 4 - 30
+{
+    "procedures": [
+        {
+            "code": "A-14",
+            "title": "Test the Limit Switches",
+            "description": "Detecting limit switch malfunctions is essential to safe machine operation. The drive limit switches are used to restrict drive speed when the boom is raised or extended. An improperly functioning drive limit switch will allow the machine to operate at an unsafe drive speed.",
+            "steps": [
+                "Remove the hose and cable cover from the rear of the upper mid-pivot.",
+                "Locate the primary boom drive limit switch located on the inside of the upper mid-pivot.",
+                "Visually inspect primary boom drive limit switch for the following:",
+                    "Broken or missing roller or arm",
+                    "Missing fasteners",
+                    "Loose wiring"
+                ],
+                "Manually activate the primary boom drive limit switch. Result: The primary boom drive limit switch arm should move freely and spring return to center. A distinct click should be felt and heard."
+                				: "Locate the secondary boom drive limit switch located at the platform end of the lower secondary boom.",
+                "Visually inspect secondary boom drive limit switch for the following: Broken or missing roller or arm, Missing fasteners, Loose wiring"
+               				: "Manually activate the secondary boom drive limit switch. Result: The secondary boom drive limit switch arm should move freely and spring return to center. A distinct click should be felt and heard."
+            },
+            "notes"
+            ,
+            "time_interval"
+            ,
+            "day_interval"
+            ,
+            "month_interval"
+            ,
+            "schedule_category"
+       													,
+        {
+            "code": "A",
+            "title": "Test the Limit Switches",
+            "description": "Detecting limit switch malfunctions is essential to safe machine operation. The drive limit switches are used to restrict drive speed when the boom is raised or extended. An improperly functioning drive limit switch will allow the machine to operate at an unsafe drive speed.",
+            "steps": [
+                "Remove the hose and cable cover from the rear of the upper mid-pivot.",
+                "Locate the primary boom drive limit switch located on the inside of the upper mid-pivot.",
+                "Visually inspect primary boom drive limit switch for the following:",
+                    "Broken or missing roller or arm",
+                    "Missing fasteners",
+                    "Loose wiring"
+                ],
+                "Manually activate the primary boom drive limit switch. Result: The primary boom drive limit switch arm should move freely and spring return to center. A distinct click should be felt and heard."
+               				: "Locate the secondary boom drive limit switch located at the platform end of the lower secondary boom.",
+                "Visually inspect secondary boom drive limit switch for the following: Broken or missing roller or arm, Missing fasteners, Loose wiring"
+               				: "Manually activate the secondary boom drive limit switch. Result: The secondary boom drive limit switch arm should move freely and spring return to center. A distinct click should be felt and heard."
+            },
+            "notes"
+            ,
+            "time_interval"
+            ,
+            "day_interval"
+            ,
+            "month_interval"
+            ,
+            "schedule_category"
+       													,
+        {
+            "code": "A",
+            "title": "Test the Limit Switches",
+            "description": "Detecting limit switch malfunctions is essential to safe machine operation. The drive limit switches are used to restrict drive speed when the boom is raised or extended. An improperly functioning drive limit switch will allow the machine to operate at an unsafe drive speed.",
+            "steps": [
+                "Remove the hose and cable cover from the rear of the upper mid-pivot.",
+                "Locate the primary boom drive limit switch located on the inside of the upper mid-pivot.",
+                "Visually inspect primary boom drive limit switch for the following:",
+                    "Broken or missing roller or arm",
+                   
+{
+    "procedures": [
+        {
+            "code": "B-3",
+            "title": "Check the Radiator - Ford Models",
+            "description": "Maintaining the radiator in good condition is essential for good engine performance. Operating a machine with a damaged or leaking radiator may result in engine damage. Also, restricting air flow through the radiator (i.e., dirt or debris) will affect the performance of the cooling system. A frequent check allows the inspector to identify changes in the condition of the radiator that might indicate cooling system problems.",
+            "steps": [
+                "Check the Radiator - Ford Models",
+                "Do not inspect while the engine is running. Remove the key to secure from operation.",
+                "Burn hazard. Beware of hot engine parts and coolant. Contact with hot engine parts and/or coolant may result in severe burns.",
+                "Remove the safety pin (if equipped) from the engine pivot plate latch.",
+                "The engine pivot plate latch is located under the engine turntable pivot plate at the counterweight end of the machine.",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+                "Check the Radiator - Ford Models",
+{
+    "procedures": [
+        {
+            "code": "B-7",
+            "title": "Inspect the Tires and Wheels",
+            "description": "Maintaining the tires and wheels in good condition is essential to safe operation and good performance. Tire and/ Written by: Katie Kuehn, Ph.D. | Published: April 2021 | Last Updated: April 2021 | Topics: Health, Wellness, Nutrition, Exercise, Mental Health, Stress Management, Self-Care, Self-Improvement, Self-Love, Self-Esteem, Self-Worth, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self-Care, Self Written by: Katie Kuehn, Ph.D. | Published: April

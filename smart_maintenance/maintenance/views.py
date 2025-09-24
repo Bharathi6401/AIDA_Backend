@@ -35,6 +35,7 @@ class UserListView(APIView):
             logger.error(f"Error in UserListView API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
 
+
 class FilterUserView(APIView):
     def post(self, request):
         try:
@@ -145,22 +146,70 @@ class FilterUserView(APIView):
             return JsonResponse({"error": str(e)}, status=500)
 
 
-
 class MaintenanceDashboard(APIView):
-    def get(self, request):
+    def post(self, request):
         try:
-            total_users = UsersMst.objects.filter(isactive=True).count()
-            total_machines = ModelMaster.objects.all().count()
-            breakdown_machines = TaskBoard.objects.filter(
-                Q(maintanence_type__service_name__iexact="breakdown"), is_active=True
-            ).count()
+            # get plant_id from request body
+            plant_id = request.data.get("plant_id")
 
-            Pending_Count = TaskBoard.objects.filter(Q(status = 0)).count()
+            if not plant_id:
+                return JsonResponse(
+                    {"error": "plant_id is required in request body"}, status=400
+                )
 
-            regular_maintenance_machines = TaskBoard.objects.filter(
-                Q(maintanence_type__service_name__iexact="Preventive  Maintenance"),
-                is_active=True,
-            ).count()
+            # total users (no plant filter)
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT COUNT(*) FROM users_mst WHERE isactive = TRUE;")
+                total_users = cursor.fetchone()[0]
+
+                # total machines
+                cursor.execute(
+                    "SELECT COUNT(*) FROM model_master WHERE model_plant = %s;", [plant_id]
+                )
+                total_machines = cursor.fetchone()[0]
+
+                # breakdown machines
+                cursor.execute(
+                    """
+                    SELECT COUNT(*)
+                    FROM task_board tb
+                    JOIN model_master mm ON tb.asset_master_id = mm.id
+                    JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+                    WHERE LOWER(mt.service_name) = 'breakdown'
+                    AND tb.is_active = TRUE
+                    AND mm.model_plant = %s;
+                """,
+                    [plant_id],
+                )
+                breakdown_machines = cursor.fetchone()[0]
+
+                # pending
+                cursor.execute(
+                    """
+                    SELECT COUNT(*)
+                    FROM task_board tb
+                    JOIN model_master mm ON tb.asset_master_id = mm.id
+                    WHERE tb.status = 0
+                    AND mm.model_plant = %s;
+                """,
+                    [plant_id],
+                )
+                pending_count = cursor.fetchone()[0]
+
+                # regular maintenance
+                cursor.execute(
+                    """
+                    SELECT COUNT(*)
+                    FROM task_board tb
+                    JOIN model_master mm ON tb.asset_master_id = mm.id
+                    JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+                    WHERE LOWER(mt.service_name) = 'preventive  maintenance'
+                    AND tb.is_active = TRUE
+                    AND mm.model_plant = %s;
+                """,
+                    [plant_id],
+                )
+                regular_maintenance_machines = cursor.fetchone()[0]
 
             today = timezone.now().date()
             current_month_start = today.replace(day=1)
@@ -177,22 +226,38 @@ class MaintenanceDashboard(APIView):
                 if week_end > current_month_end:
                     week_end = current_month_end
 
-                    print(week_end,'week_end-------')
+                with connection.cursor() as cursor:
+                    # weekly breakdown
+                    cursor.execute(
+                        """
+                        SELECT COUNT(*)
+                        FROM task_board tb
+                        JOIN model_master mm ON tb.asset_master_id = mm.id
+                        JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+                        WHERE LOWER(mt.service_name) = 'breakdown'
+                        AND tb.is_active = TRUE
+                        AND tb.date BETWEEN %s AND %s
+                        AND mm.model_plant = %s;
+                    """,
+                        [week_start, week_end, plant_id],
+                    )
+                    weekly_breakdowns = cursor.fetchone()[0]
 
-                weekly_breakdowns = TaskBoard.objects.filter(
-                    maintanence_type__service_name__iexact="breakdown",
-                    date__range=[week_start, week_end],
-                    is_active=True,
-                ).count()
-                print(weekly_breakdowns,'weekly_breakdowns')
-
-                weekly_regular_maintenance = TaskBoard.objects.filter(
-                    maintanence_type__service_name__iexact="Preventive  Maintenance",
-                    date__range=[week_start, week_end],
-                    is_active=True,
-                ).count()
-
-                print(weekly_regular_maintenance,'weekly_regular_maintenance')
+                    # weekly preventive maintenance
+                    cursor.execute(
+                        """
+                        SELECT COUNT(*)
+                        FROM task_board tb
+                        JOIN model_master mm ON tb.asset_master_id = mm.id
+                        JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+                        WHERE LOWER(mt.service_name) = 'preventive  maintenance'
+                        AND tb.is_active = TRUE
+                        AND tb.date BETWEEN %s AND %s
+                        AND mm.model_plant = %s;
+                    """,
+                        [week_start, week_end, plant_id],
+                    )
+                    weekly_regular_maintenance = cursor.fetchone()[0]
 
                 weekly_data.append(
                     {
@@ -204,43 +269,13 @@ class MaintenanceDashboard(APIView):
                     }
                 )
 
-                print(weekly_data,'weekly_data')
                 week_number += 1
                 week_start = week_end + timedelta(days=1)
 
-            # # top 3 machines
-            # top_3_machines_raw = (
-            #     TaskBoard.objects.filter(
-            #         maintanence_type__service_name__iexact="breakdown",
-            #         started_at__isnull=False,
-            #         completed_at__isnull=False,
-            #     )
-            #     .annotate(
-            #         duration=ExpressionWrapper(
-            #             F("completed_at") - F("started_at"),
-            #             output_field=DurationField(),
-            #         )
-            #     )
-            #     .values("asset_master__model_id", "asset_master__machine_name")
-            #     .annotate(total_breakdown=Sum("duration"))
-            #     .order_by("-total_breakdown")[:3]
-            # )
-
-            # top_3_machines = []
-            # for machine in top_3_machines_raw:
-            #     top_3_machines.append(
-            #         {
-            #             "asset_master__model_id": machine["asset_master__model_id"],
-            #             "asset_master__machine_name": machine[
-            #                 "asset_master__machine_name"
-            #             ],
-            #             "total_breakdown": format_duration(machine["total_breakdown"]),
-            #         }
-            #     )
-            
-                        # --- TOP 3 MACHINES USING RAW SQL ---
+            # top 3 machines
             with connection.cursor() as cursor:
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT 
                         mm.id AS machine_id,
                         mm.model_id,
@@ -249,46 +284,43 @@ class MaintenanceDashboard(APIView):
                     FROM task_board tb
                     JOIN model_master mm ON tb.asset_master_id = mm.id
                     WHERE tb.completed_at IS NOT NULL
+                    AND mm.model_plant = %s
                     GROUP BY mm.id, mm.model_id, mm.machine_name
                     ORDER BY total_breakdown_time DESC
                     LIMIT 3;
-                """)
+                """,
+                    [plant_id],
+                )
                 rows = cursor.fetchall()
-                top_3_machines = []
-                for row in rows:
-                    machine_id, model_id, machine_name, total_breakdown_time = row
-                    top_3_machines.append({
-                        "asset_master_id": machine_id,
-                        "asset_master__model_id": model_id,
-                        "asset_master__machine_name": machine_name,
-                        "total_breakdown": format_duration(total_breakdown_time),
-                    })
+                top_3_machines = [
+                    {
+                        "asset_master_id": r[0],
+                        "asset_master__model_id": r[1],
+                        "asset_master__machine_name": r[2],
+                        "total_breakdown": format_duration(r[3]),
+                    }
+                    for r in rows
+                ]
 
             year = today.year
-
             breakdown_mttr_map = get_mttr_map("breakdown", year)
             regular_mttr_map = get_mttr_map("preventive  maintenance", year)
-
-            mttr_result = []
-            for m in range(1, 13):
-                month_name = datetime.date(year, m, 1).strftime("%B %Y")
-                mttr_result.append(
-                    {
-                        "month": month_name,
-                        "breakdown_mttr": breakdown_mttr_map.get(m, "00:00:00"),
-                        "regular_maintenance_mttr": regular_mttr_map.get(m, "00:00:00"),
-                    }
-                )
+            mttr_result = [
+                {
+                    "month": datetime.date(year, m, 1).strftime("%B %Y"),
+                    "breakdown_mttr": breakdown_mttr_map.get(m, "00:00:00"),
+                    "regular_maintenance_mttr": regular_mttr_map.get(m, "00:00:00"),
+                }
+                for m in range(1, 13)
+            ]
 
             mtbf_map = get_mtbf_map(year)
+            mtbf_result = [
+                {"month": datetime.date(year, m, 1).strftime("%B %Y"), "breakdown_mtbf": mtbf_map.get(m, "00:00:00")}
+                for m in range(1, 13)
+            ]
 
-            mtbf_result = []
-            for m in range(1, 13):
-                month_name = datetime.date(year, m, 1).strftime("%B %Y")
-                mtbf_result.append(
-                    {"month": month_name, "breakdown_mtbf": mtbf_map.get(m, "00:00:00")}
-                )
-              #top fault 
+            # top faults
             query = """
                 SELECT
                     fm.fault_id,
@@ -296,58 +328,51 @@ class MaintenanceDashboard(APIView):
                     COUNT(tb.task_id) AS fault_count
                 FROM task_board tb
                 JOIN fault_mst fm ON tb.description = fm.fault_name
+                JOIN model_master mm ON tb.asset_master_id = mm.id
                 WHERE tb.description IS NOT NULL
-                  AND fm.is_active = TRUE
+                AND fm.is_active = TRUE
+                AND mm.model_plant = %s
                 GROUP BY fm.fault_id, fm.fault_name
                 ORDER BY fault_count DESC
                 LIMIT 10;
             """
-
             with connection.cursor() as cursor:
-                cursor.execute(query)
-                rows = cursor.fetchall()
-                # rows = [(fault_id, fault_name, fault_count), ...]
-                top_faults = []
-                for row in rows:
-                    fault_id, fault_name, fault_count = row
-                    top_faults.append({
-                        "fault_id": fault_id,
-                        "fault_name": fault_name,
-                        "fault_count": fault_count
-                    })
-                # top 3 aging tickets
-                
-                    with connection.cursor() as cursor:
-                        cursor.execute("""
-                            SELECT 
-                                task_id, 
-                                description, 
-                                status, 
-                                assigned_at, 
-                                priority,
-                                EXTRACT(EPOCH FROM (NOW() - assigned_at)) / 86400 AS aging_days
-                            FROM task_board
-                            WHERE status = 0
-                            ORDER BY assigned_at ASC
-                            LIMIT 3
-                        """)
-                        rows = cursor.fetchall()
+                cursor.execute(query, [plant_id])
+                top_faults = [
+                    {"fault_id": r[0], "fault_name": r[1], "fault_count": r[2]}
+                    for r in cursor.fetchall()
+                ]
 
-                        # get column names
-                        columns = [col[0] for col in cursor.description]
+            # aging tickets
+            last_7_days_start = today - timedelta(days=6)
+            two_to_three_weeks_start = today - timedelta(days=21)
+            two_to_three_weeks_end = today - timedelta(days=7)
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT tb.assigned_at
+                    FROM task_board tb
+                    JOIN model_master mm ON tb.asset_master_id = mm.id
+                    WHERE tb.status = 0
+                    AND mm.model_plant = %s;
+                """,
+                    [plant_id],
+                )
+                ticket_dates = [r[0].date() for r in cursor.fetchall()]
 
-                    # convert to list of dicts
-                    aging_tickets = []
-                    for row in rows:
-                        record = dict(zip(columns, row))
-                        # round aging_days to 2 decimal places
-                        record["aging_days"] = round(record["aging_days"], 2) if record["aging_days"] is not None else 0
-                        aging_tickets.append(record)
+            aging_ticket_counts = {"less_than_a_week": 0, "two_to_three_weeks": 0, "more_than_three_weeks": 0, "total_pending": len(ticket_dates)}
+            for d in ticket_dates:
+                if d >= last_7_days_start:
+                    aging_ticket_counts["less_than_a_week"] += 1
+                elif two_to_three_weeks_start <= d < two_to_three_weeks_end:
+                    aging_ticket_counts["two_to_three_weeks"] += 1
+                elif d < two_to_three_weeks_start:
+                    aging_ticket_counts["more_than_three_weeks"] += 1
 
             data = {
                 "total_employees": total_users,
                 "total_machines": total_machines,
-                "pending_count": Pending_Count,
+                "pending_count": pending_count,
                 "total_breakdown_machines": breakdown_machines,
                 "total_regular_maintenance_machines": regular_maintenance_machines,
                 "weekly_maintenance_report": weekly_data,
@@ -355,7 +380,7 @@ class MaintenanceDashboard(APIView):
                 "mttr_value": mttr_result,
                 "mtbf_value": mtbf_result,
                 "top_faults": top_faults,
-                "aging_tickets": aging_tickets
+                "aging_ticket_counts": aging_ticket_counts,
             }
 
             return JsonResponse(data, status=200)
@@ -363,6 +388,7 @@ class MaintenanceDashboard(APIView):
         except Exception as e:
             logger.error(f"Error in MaintenanceDashboard API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
+
 
 
 def create_dummy_breakdown_tasks(request):
@@ -467,7 +493,7 @@ class UserCreateView(APIView):
         logger.info(f"User {user_id} ({username}) is performing user upsert")
 
         plant = data.get("plant", [])
-        area=data.get("area",[])
+        area = data.get("area", [])
         if isinstance(area, str):
             try:
                 area = json.loads(area)
@@ -476,8 +502,6 @@ class UserCreateView(APIView):
                     {"error": "Invalid format for 'area'. Expected a JSON array."},
                     status=400,
                 )
-
-
 
         if isinstance(plant, str):
             try:
@@ -494,7 +518,6 @@ class UserCreateView(APIView):
                 status=400,
             )
         try:
-
 
             target_user_id = data.get("id")
 
@@ -562,6 +585,7 @@ class OtherDocumentView(APIView):
                 {"error": "An error occurred while serving the file"}, status=500
             )
 
+
 class MedDocView(APIView):
     def post(self, request):
         user_id = request.data.get("user_id")
@@ -610,6 +634,7 @@ class MedDocView(APIView):
             return JsonResponse(
                 {"error": "An error occurred while serving the file"}, status=500
             )
+
 
 class BloodGroupApi(APIView):
     def get(self, request):
