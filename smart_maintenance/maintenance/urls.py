@@ -121,6 +121,7 @@ urlpatterns = [
     # URLs for master tables insert and update
     path("department/", DepartmentView.as_view(), name="department"),
     path("designation/", DesignationView.as_view(), name="designation"),
+    path("asset_category", AssetCategoryView.as_view(), name="asset_category"),
     path("employment/", EmploymentView.as_view(), name="employment"),
     path("gender/", GenderView.as_view(), name="gender"),
     path("line/", LineView.as_view(), name="line"),
@@ -203,8 +204,8 @@ urlpatterns = [
     path("machinebyarea",Machinebyarea.as_view(),name="machinebyarea"),
     path("asset-shift-filter",AssetShiftInchargeFilter.as_view(),name="asset-shift-filter"),
     path("line-filter",Linefilter.as_view(),name="line-filter"),
-   
-
+    path('asset-category', AssetCategoryDropdownView.as_view(), name="assetCategory"),
+    path('user-by-plant', UserByPlant.as_view(), name='user-by-plant')
     
 
 

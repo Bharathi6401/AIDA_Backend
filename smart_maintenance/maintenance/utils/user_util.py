@@ -443,7 +443,7 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
     plant_ids = data.get("plant", [])
     area_ids=data.get("area",[])
     department_ids = data.get("department", [])
-
+    creator_id = current_user.get("id")
 
     try:
         plant_ids = json.loads(data.get("plant", "[]")) if isinstance(data.get("plant"), str) else data.get("plant", [])
@@ -544,14 +544,14 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
                 INSERT INTO users_mst (
                     username, gender, isactive, usertype, designation, address,
                     employment_type, email, contact,
-                    employee_id, password, dob, blood_group
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    employee_id, password, dob, blood_group, created_by
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
             """, [
                 data["username"], data["gender"], data["isactive"],
                 data["usertype"], data["designation"], data["address"],
                 data["employment_type"], data["email"], data["contact"],
-                employee_id, password, data["dob"], data["blood_group"]
+                employee_id, password, data["dob"], data["blood_group"], creator_id
             ])
             new_user_id = cursor.fetchone()[0]
 

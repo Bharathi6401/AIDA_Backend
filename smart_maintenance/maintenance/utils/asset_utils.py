@@ -160,6 +160,7 @@ def get_model_master_data():
                 li.line_name,
                 pm.plant_name,
                 am.area_name,
+                ac.name AS asset_category,
                 fm.file_name AS pdf_file_name,
                 fm.file_path AS pdf_file_path
             FROM model_master mm
@@ -167,6 +168,7 @@ def get_model_master_data():
             LEFT JOIN line_mst li 
                 ON mm.model_line=li.line_id 
             LEFT JOIN area_mst am ON mm.area_id=am.area_id
+            LEFT JOIN asset_category ac ON mm.asset_category_id =  ac.id
             LEFT JOIN plant_mst pm 
                 ON mm.model_plant = pm.plant_id
             WHERE fm.isactive = TRUE
@@ -201,7 +203,7 @@ def update_model_master(data, id, logger_user="System", logger_user_id=None):
                 amc_start_date = %s, amc_end_date = %s, renewal_date = %s,
                 oem_visit_date = %s, warranty_renewal_date = %s,
                 model_plant = %s, model_line = %s,
-                status = %s, department=%s, area_id=%s
+                status = %s, department=%s, area_id=%s, asset_category_id = %s
             WHERE id = %s
         """, [
             data["oem"],
@@ -216,6 +218,7 @@ def update_model_master(data, id, logger_user="System", logger_user_id=None):
             data["status"],
             data["department"],
             data["area_id"],
+            data["asset_category_id"],
             id,
         ])
 
@@ -245,8 +248,8 @@ def insert_model_master(data, logger_user="System", logger_user_id=None):
                 amc_start_date, amc_end_date, renewal_date,
                 oem_visit_date, warranty_renewal_date,
                 model_plant, model_line,
-                status, department, area_id, created_by
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                status, department, area_id,asset_category_id, created_by
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
         """, [
             data["model_id"],
@@ -263,6 +266,7 @@ def insert_model_master(data, logger_user="System", logger_user_id=None):
             data["status"],
             data["department"],
             data["area_id"],
+            data["asset_category_id"],
             logger_user_id,   # <<---- NEW
         ])
         inserted_id = cursor.fetchone()[0]

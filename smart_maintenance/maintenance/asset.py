@@ -111,7 +111,8 @@ class ModelMasterUploadView(APIView):
                 # "location": data.get("location"),
                 "status": data.get("status", "true").lower() == "true",
                 "department": data.get("department"),
-                "area_id": self.parse_int_field(data.get("area_id")),  # Fixed: Handle empty string
+                "area_id": self.parse_int_field(data.get("area_id")),  # Fixed: Handle empty string,
+                "asset_category_id": self.parse_int_field(data.get("asset_category_id"))
             }
 
             pdf_file = request.FILES.get("pdf_file")

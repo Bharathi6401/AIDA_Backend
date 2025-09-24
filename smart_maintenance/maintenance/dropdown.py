@@ -435,5 +435,48 @@ class AreabyPlant(APIView):
 
 
 
+class AssetCategoryDropdownView(APIView):
+    def get(self, request):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT id, name 
+                    FROM asset_category WHERE is_active = true
+                    ORDER BY id ASC
+                """)
+                rows = cursor.fetchall()
+                data = [{"id": row[0], "asset_category": row[1]} for row in rows]
 
+            return JsonResponse(data, safe=False)
 
+        except Exception as e:
+            return JsonResponse({"status": "error", "message": str(e)}, status=400)
+        
+class UserByPlant(APIView):
+    def get(self, request):
+        try:
+            user_id = request.META.get("HTTP_X_USER_ID")
+
+            if not user_id:
+                return JsonResponse({"error": "user_id is required"}, status=400)
+
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT p.plant_id, p.plant_name
+                    FROM users_plants up
+                    JOIN plant_mst p ON up.plant_id = p.plant_id
+                    WHERE up.user_id = %s
+                    ORDER BY p.plant_name ASC;
+                    """,
+                    [user_id],
+                )
+                rows = cursor.fetchall()
+
+            # Build response list
+            plants = [{"plant_id": r[0], "plant_name": r[1]} for r in rows]
+
+            return JsonResponse({"user_id": user_id, "plants": plants}, status=200)
+
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=500)

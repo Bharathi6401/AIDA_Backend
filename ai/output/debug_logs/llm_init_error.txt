@@ -7,3 +7,4 @@ LLM initialization failed: Model path does not exist: models/Phi-3-mini-4k-instr
 LLM initialization failed: Model path does not exist: models/Phi-3-mini-4k-instruct-q4.gguf
 LLM initialization failed: Model path does not exist: models/Phi-3-mini-4k-instruct-q4.gguf
 LLM initialization failed: Model path does not exist: models/Phi-3-mini-4k-instruct-q4.gguf
+LLM initialization failed: Model path does not exist: model/Phi-3-mini-4k-instruct-q4.gguf
