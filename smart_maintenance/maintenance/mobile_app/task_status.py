@@ -12,27 +12,27 @@ import datetime
 import os
 from maintenance.mobile_app.utils.task_status_utils import *
 
-class ApprovedorReject(APIView):
-    def post(self,request):
-        task_id=request.data.get("task_id")
-        action=request.data.get("action")
+# class ApprovedorReject(APIView):
+#     def post(self,request):
+#         task_id=request.data.get("task_id")
+#         action=request.data.get("action")
 
-        if not task_id or not action:
-            return JsonResponse({"error":"Task id required"},status=400)
+#         if not task_id or not action:
+#             return JsonResponse({"error":"Task id required"},status=400)
         
-        row=get_task_status(task_id)
-        if not row:
-            return JsonResponse({"error":"Task not found"}, status=400)
+#         row=get_task_status(task_id)
+#         if not row:
+#             return JsonResponse({"error":"Task not found"}, status=400)
         
-        if action.lower()=='approve':
-            update_task_status(task_id, 3)
-            return JsonResponse({"message":"Task completed successfully"},status=200)
+#         if action.lower()=='approve':
+#             update_task_status(task_id, 3)
+#             return JsonResponse({"message":"Task completed successfully"},status=200)
 
-        elif action.lower()== 'reject':
-            update_task_status(task_id, 4)
-            return JsonResponse({"message":"Task Rejected successfully"},status=200)
-        else:
-            return JsonResponse({"error": "Invalid action. Use 'approve' or 'reject'."}, status=400)
+#         elif action.lower()== 'reject':
+#             update_task_status(task_id, 4)
+#             return JsonResponse({"message":"Task Rejected successfully"},status=200)
+#         else:
+#             return JsonResponse({"error": "Invalid action. Use 'approve' or 'reject'."}, status=400)
 
 
         
