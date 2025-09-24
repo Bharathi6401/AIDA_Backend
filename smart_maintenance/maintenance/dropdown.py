@@ -445,7 +445,7 @@ class AssetCategoryDropdownView(APIView):
                     ORDER BY id ASC
                 """)
                 rows = cursor.fetchall()
-                data = [{"id": row[0], "name": row[1]} for row in rows]
+                data = [{"id": row[0], "asset_category": row[1]} for row in rows]
 
             return JsonResponse(data, safe=False)
 
