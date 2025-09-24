@@ -103,6 +103,7 @@ urlpatterns = [
     path("imageview", ImageView.as_view(), name="imageview"),
     path("keys", GetKeys.as_view(), name="keys"),
     path("getfiles", GetFiles.as_view(), name="getfiles"),
+    path("updatekey_status",UpdateKeyStatus.as_view(),name="updatekeystatus"),
     # maintanence dashboard
     path("summary", DashboardSummary.as_view(), name="summary"),
     # config

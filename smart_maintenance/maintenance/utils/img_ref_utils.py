@@ -169,6 +169,7 @@ def get_machineWise_img_ref(machine_id):
                 ir.id,
                 ir.description,
                 ir.key,
+                ir.is_completed,
                 jsonb_agg(
                     jsonb_build_object(
                         'id', fm.id,
@@ -183,7 +184,7 @@ def get_machineWise_img_ref(machine_id):
             LEFT JOIN public.img_filemanager fm 
                 ON fm.reference_id = ir.id
             WHERE ir.machine_id = %s AND fm.isactive = TRUE
-            GROUP BY ir.id, ir.description, ir.key
+            GROUP BY ir.id, ir.description, ir.key,ir.is_completed
             ORDER BY ir.id
             """,
             [machine_id],

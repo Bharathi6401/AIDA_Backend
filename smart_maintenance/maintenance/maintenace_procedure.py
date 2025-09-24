@@ -23,6 +23,7 @@ class MaintenanceProcedureView(APIView):
         machine_id = request.data.get("machine_id")
         procedure_id = request.data.get("procedure_id")
         schedule_category = request.data.get("schedule_category")
+        description_search = request.data.get("description")
         is_active = request.data.get("is_active") 
 
         if not machine_id:
@@ -66,6 +67,9 @@ class MaintenanceProcedureView(APIView):
             query += " AND mp.schedule_category = %s"
             params.append(schedule_category)
 
+        if description_search:
+            query += "AND LOWER(mp.description) LIKE %s"
+            params.append(f"%{description_search.lower()}%")
 
         with connection.cursor() as cursor:
             cursor.execute(query, params)
