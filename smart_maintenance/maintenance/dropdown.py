@@ -440,12 +440,13 @@ class AssetCategoryDropdownView(APIView):
         try:
             with connection.cursor() as cursor:
                 cursor.execute("""
-                    SELECT id, name 
+                    SELECT id, name,
+                        is_active
                     FROM asset_category WHERE is_active = true
                     ORDER BY id ASC
                 """)
                 rows = cursor.fetchall()
-                data = [{"id": row[0], "asset_category": row[1]} for row in rows]
+                data = [{"id": row[0], "asset_category": row[1], "is_active":row[2]} for row in rows]
 
             return JsonResponse(data, safe=False)
 
