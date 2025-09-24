@@ -197,8 +197,7 @@ urlpatterns = [
     path("machinebyarea",Machinebyarea.as_view(),name="machinebyarea"),
     path("asset-shift-filter",AssetShiftInchargeFilter.as_view(),name="asset-shift-filter"),
     path("line-filter",Linefilter.as_view(),name="line-filter"),
-   
-
+    path('asset-category', AssetCategoryDropdownView.as_view(), name="assetCategory")
     
 
 

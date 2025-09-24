@@ -435,5 +435,19 @@ class AreabyPlant(APIView):
 
 
 
+class AssetCategoryDropdownView(APIView):
+    def get(self, request):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT id, name 
+                    FROM asset_category WHERE is_active = true
+                    ORDER BY id ASC
+                """)
+                rows = cursor.fetchall()
+                data = [{"id": row[0], "name": row[1]} for row in rows]
 
+            return JsonResponse(data, safe=False)
 
+        except Exception as e:
+            return JsonResponse({"status": "error", "message": str(e)}, status=400)
