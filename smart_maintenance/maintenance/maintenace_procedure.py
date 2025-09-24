@@ -113,8 +113,8 @@ class MaintenanceProcedureView(APIView):
                 "description": description,
                 "schedule_category": schedule_category,
                 # ✅ If no task match, show procedure_created_at but no schedule
-                "created_at": base_date if base_date else procedure_created_at,
-                "next_schedule_at": next_schedule_at if base_date else "Not Scheduled",
+                "created_at": (base_date if base_date else procedure_created_at).strftime("%Y-%m-%d"),
+                "next_schedule_at": next_schedule_at.strftime("%Y-%m-%d") if next_schedule_at else "Not Scheduled",
                 "machine": {
                     "id": machine_id,
                     "model_id": model_id,
@@ -122,6 +122,7 @@ class MaintenanceProcedureView(APIView):
                 },
                 "is_active": is_active,
             })
+
 
         return JsonResponse({"procedures": procedures}, safe=False)
     
