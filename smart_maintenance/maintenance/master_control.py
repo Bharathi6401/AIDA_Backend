@@ -1093,7 +1093,7 @@ class AssetCategoryView(APIView):
         try:
             with connection.cursor() as cursor:
                 if asset_id:
-                    cursor.execute("SELECT name FROM asset_category WHERE asset_id=%s",[asset_id])
+                    cursor.execute("SELECT name FROM asset_category WHERE id=%s",[asset_id])
                     result=cursor.fetchone()
                     if result:
                         old_assetCatg=result[0]
@@ -1103,8 +1103,8 @@ class AssetCategoryView(APIView):
                                 is_active = %s,
                                 updated_at = %s,
                                 updated_by = %s
-                            WHERE asset_id = %s
-                        """, [asset_name, is_active, updated_at,updated_by, asset_id])
+                            WHERE id = %s
+                        """, [asset_name, is_active, updated_at,user_id, asset_id])
                         log_msg=f"{username} updated designation from '{old_assetCatg}' to '{asset_name}'"
                         user_activity_log(user_id,log_msg)
                         return JsonResponse({"status": "success","message": "Asset Category updated"}, status=200)
@@ -1127,9 +1127,9 @@ class AssetCategoryView(APIView):
                     cursor.execute("""
                         INSERT INTO asset_category 
                         (name, is_active, created_at, updated_at,created_by)
-                        VALUES (%s, %s, %s, %s, %s)
+                        VALUES (%s, %s, %s, %s,%s)
                         RETURNING id
-                    """, [asset_name, is_active,created_at, updated_at, created_by])
+                    """, [asset_name, is_active,created_at, updated_at,user_id])
                     print(cursor,'cursor--------')
                     new_id = cursor.fetchone()[0]
                     log_msg=f"{username} created new Asset Category'{asset_name}'"
