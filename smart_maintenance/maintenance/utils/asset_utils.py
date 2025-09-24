@@ -160,6 +160,7 @@ def get_model_master_data():
                 li.line_name,
                 pm.plant_name,
                 am.area_name,
+                ac.name AS asset_category,
                 fm.file_name AS pdf_file_name,
                 fm.file_path AS pdf_file_path
             FROM model_master mm
@@ -167,6 +168,7 @@ def get_model_master_data():
             LEFT JOIN line_mst li 
                 ON mm.model_line=li.line_id 
             LEFT JOIN area_mst am ON mm.area_id=am.area_id
+            LEFT JOIN asset_category ac ON mm.asset_category_id =  ac.id
             LEFT JOIN plant_mst pm 
                 ON mm.model_plant = pm.plant_id
             WHERE fm.isactive = TRUE
