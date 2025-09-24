@@ -176,3 +176,21 @@ class Planttype(APIView):
             rows=cursor.fetchall()
         data=[dict(zip(columns,row))for row in rows]
         return JsonResponse(data,safe=False)
+    
+class Assetcategory(APIView):
+    def get(self, request):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT id, name,
+                        is_active
+                    FROM asset_category
+                    ORDER BY id ASC
+                """)
+                rows = cursor.fetchall()
+                data = [{"id": row[0], "asset_category": row[1], "is_active":row[2]} for row in rows]
+
+            return JsonResponse(data, safe=False)
+
+        except Exception as e:
+            return JsonResponse({"status": "error", "message": str(e)}, status=400)
