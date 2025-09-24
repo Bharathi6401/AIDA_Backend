@@ -80,6 +80,8 @@ class DepartmentView(APIView):
         except Exception as e:
             return JsonResponse({"status": "error", "message": "Unexpected error", "data": str(e)}, status=500)
 
+
+
 class DesignationView(APIView):
     def post(self,request):
         data=request.data
@@ -150,6 +152,9 @@ class DesignationView(APIView):
         except Exception as e:
             return JsonResponse({
                 "status": "error","message": "Unexpected error","data": str(e)}, status=500)
+
+
+
 
 
 class EmploymentView(APIView):
@@ -1059,3 +1064,297 @@ class AreaView(APIView):
                 "message": "Unexpected error",
                 "details": str(e)
             }, status=500)
+
+class AssetCategoryView(APIView):
+    def post(self,request):
+        data=request.data
+
+        print(data,'data-----')
+
+        asset_id = data.get("asset_id")  
+        asset_name = data.get("asset_name")
+        is_active = data.get("is_active")
+        created_by = data.get("created_by")
+        updated_by = data.get("updated_by")
+
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
+
+        print(username,'username')
+        print(user_id,'user_id')
+
+        if not asset_name:
+            return JsonResponse({"status":"error","message":"Missing required fields",},status=400)
+        
+        updated_at=timezone.now()
+        now = timezone.now()
+
+
+        try:
+            with connection.cursor() as cursor:
+                if asset_id:
+                    cursor.execute("SELECT name FROM asset_category WHERE asset_id=%s",[asset_id])
+                    result=cursor.fetchone()
+                    if result:
+                        old_assetCatg=result[0]
+                        cursor.execute("""
+                             UPDATE asset_category
+                            SET name = %s,
+                                is_active = %s,
+                                updated_at = %s,
+                                updated_by = %s
+                            WHERE asset_id = %s
+                        """, [asset_name, is_active, updated_at,updated_by, asset_id])
+                        log_msg=f"{username} updated designation from '{old_assetCatg}' to '{asset_name}'"
+                        user_activity_log(user_id,log_msg)
+                        return JsonResponse({"status": "success","message": "Asset Category updated"}, status=200)
+                    else:
+                        return JsonResponse({
+                            "status": "error", "message": "Asset ID not found"}, status=404)
+                else:
+                    print('jjjjjjjjj')
+                    created_at = timezone.now()
+                    updated_at = timezone.now()
+                    cursor.execute(""" 
+                            SELECT id FROM asset_category
+                            WHERE LOWER(name)=LOWER(%s)""",[asset_name])
+                    duplicate=cursor.fetchone()
+
+                    if duplicate:
+                        return JsonResponse({"status":"error","message":f"Designation '{asset_name}' already exists"},status=409)
+                    
+                    
+                    cursor.execute("""
+                        INSERT INTO asset_category 
+                        (name, is_active, created_at, updated_at,created_by)
+                        VALUES (%s, %s, %s, %s, %s)
+                        RETURNING id
+                    """, [asset_name, is_active,created_at, updated_at, created_by])
+                    print(cursor,'cursor--------')
+                    new_id = cursor.fetchone()[0]
+                    log_msg=f"{username} created new Asset Category'{asset_name}'"
+                    user_activity_log(user_id,log_msg)
+
+
+                    return JsonResponse({
+                        "status": "success","message": "Asset Category inserted successfully","asset_id":new_id}, status=201)
+
+        except DatabaseError as e:
+            return JsonResponse({"status": "error","message": "Database error","data": str(e)}, status=500)
+
+        except Exception as e:
+            return JsonResponse({
+                "status": "error","message": "Unexpected error","data": str(e)}, status=500)
+
+
+
+
+# class AssetCategoryView(APIView):
+#     def post(self,request):
+#         data=request.data
+
+#         print(data,'data-----')
+
+#         asset_id = data.get("asset_id")  
+#         asset_name = data.get("asset_name")
+#         is_active = data.get("is_active")
+#         created_by = data.get("created_by")
+#         updated_by = data.get("updated_by")
+
+#         username = request.META.get("HTTP_X_USERNAME", "unknown")
+#         user_id = request.META.get("HTTP_X_USER_ID")
+
+#         print(username,'username')
+#         print(user_id,'user_id')
+
+#         if not asset_name or created_by is None:
+#             return JsonResponse({"status":"error","message":"Missing required fields",},status=400)
+        
+#         updated_at=timezone.now()
+
+#         try:
+#             with connection.cursor() as cursor:
+#                 if asset_id:
+#                     cursor.execute("SELECT name FROM asset_category WHERE asset_id=%s",[asset_id])
+#                     result=cursor.fetchone()
+#                     if result:
+#                         old_assetCatg=result[0]
+#                         cursor.execute("""
+#                              UPDATE asset_category
+#                             SET name = %s,
+#                                 is_active = %s,
+#                                 updated_at = %s,
+#                                 updated_by = %s
+#                             WHERE asset_id = %s
+#                         """, [asset_name, is_active, updated_at,updated_by, asset_id])
+#                         log_msg=f"{username} updated designation from '{old_assetCatg}' to '{asset_name}'"
+#                         user_activity_log(user_id,log_msg)
+#                         return JsonResponse({"status": "success","message": "Asset Category updated"}, status=200)
+#                     else:
+#                         return JsonResponse({
+#                             "status": "error", "message": "Asset ID not found"}, status=404)
+#                 else:
+#                     print('jjjjjjjjj')
+#                     created_at = timezone.now()
+#                     cursor.execute(""" 
+#                             SELECT id FROM asset_category
+#                             WHERE LOWER(name)=LOWER(%s)""",[asset_name])
+#                     duplicate=cursor.fetchone()
+
+#                     if duplicate:
+#                         return JsonResponse({"status":"error","message":f"Designation '{asset_name}' already exists"},status=409)
+                    
+                    
+#                     cursor.execute("""
+#                         INSERT INTO asset_category 
+#                         (name, is_active, created_at, updated_at,created_by,updated_by)
+#                         VALUES (%s, %s, %s, %s, %s, %s)
+                       
+#                     """, [asset_name, is_active,created_at, updated_at, created_by,updated_by])
+#                     print(cursor,'cursor--------')
+#                     new_id = cursor.fetchone()[0]
+#                     log_msg=f"{username} created new Asset Category'{asset_name}'"
+#                     user_activity_log(user_id,log_msg)
+
+
+#                     return JsonResponse({
+#                         "status": "success","message": "Asset Category inserted successfully",}, status=201)
+
+#         except DatabaseError as e:
+#             return JsonResponse({"status": "error","message": "Database error","data": str(e)}, status=500)
+
+#         except Exception as e:
+#             return JsonResponse({
+#                 "status": "error","message": "Unexpected error","data": str(e)}, status=500)
+
+
+
+# class AssetCategoryView(APIView):
+#     def post(self, request):
+#         data = request.data if hasattr(request, "data") else request.POST
+
+#         asset_id = data.get("asset_id")
+#         asset_name = data.get("asset_name")
+#         is_active = data.get("is_active")
+#         created_by = data.get("created_by")
+#         updated_by = data.get("updated_by")
+
+#         username = request.META.get("HTTP_X_USERNAME", "unknown")
+#         user_id = request.META.get("HTTP_X_USER_ID")
+
+#         # Cast user_id to int if not None
+#         if user_id is not None:
+#             try:
+#                 user_id = int(user_id)
+#             except ValueError:
+#                 return JsonResponse(
+#                     {"status": "error", "message": "Invalid user ID"}, status=400
+#                 )
+
+#         if not asset_name or created_by is None:
+#             return JsonResponse(
+#                 {"status": "error", "message": "Missing required fields"}, status=400
+#             )
+
+#         updated_at = timezone.now()
+
+#         try:
+#             with connection.cursor() as cursor:
+#                 if asset_id:
+#                     # --- UPDATE FLOW ---
+#                     cursor.execute(
+#                         "SELECT name FROM asset_category WHERE asset_id = %s", [asset_id]
+#                     )
+#                     result = cursor.fetchone()
+#                     if result:
+#                         old_assetCatg = result[0]
+#                         cursor.execute(
+#                             """
+#                             UPDATE asset_category
+#                             SET name = %s,
+#                                 is_active = %s,
+#                                 updated_at = %s,
+#                                 updated_by = %s
+#                             WHERE asset_id = %s
+#                             """,
+#                             [asset_name, is_active, updated_at, updated_by, asset_id],
+#                         )
+
+#                         # safe check if user_activity_log exists
+#                         if "user_activity_log" in globals():
+#                             log_msg = f"{username} updated asset category from '{old_assetCatg}' to '{asset_name}'"
+#                             user_activity_log(user_id, log_msg)
+
+#                         return JsonResponse(
+#                             {"status": "success", "message": "Asset Category updated"},
+#                             status=200,
+#                         )
+#                     else:
+#                         return JsonResponse(
+#                             {"status": "error", "message": "Asset ID not found"},
+#                             status=404,
+#                         )
+#                 else:
+#                     # --- INSERT FLOW ---
+#                     created_at = timezone.now()
+#                     cursor.execute(
+#                         """
+#                         SELECT asset_id FROM asset_category
+#                         WHERE LOWER(name) = LOWER(%s)
+#                         """,
+#                         [asset_name],
+#                     )
+#                     duplicate = cursor.fetchone()
+
+#                     if duplicate:
+#                         return JsonResponse(
+#                             {
+#                                 "status": "error",
+#                                 "message": f"Designation '{asset_name}' already exists",
+#                             },
+#                             status=409,
+#                         )
+
+#                     try:
+#                         cursor.execute(
+#                             """
+#                             INSERT INTO asset_category 
+#                             (name, is_active, created_at, updated_at, created_by, updated_by)
+#                             VALUES (%s, %s, %s, %s, %s, %s)
+#                             RETURNING asset_id
+#                             """,
+#                             [asset_name, is_active, created_at, updated_at, created_by, updated_by],
+#                         )
+#                         new_id = cursor.fetchone()[0]
+#                     except Exception:
+#                         # Fallback for MySQL/SQLite (no RETURNING support)
+#                         new_id = cursor.lastrowid
+
+#                     if "user_activity_log" in globals():
+#                         log_msg = f"{username} created new Asset Category '{asset_name}'"
+#                         user_activity_log(user_id, log_msg)
+
+#                     return JsonResponse(
+#                         {
+#                             "status": "success",
+#                             "message": "Asset Category inserted successfully",
+#                             "asset_id": new_id,
+#                         },
+#                         status=201,
+#                     )
+
+#         except DatabaseError as e:
+#             return JsonResponse(
+#                 {"status": "error", "message": "Database error", "data": str(e)}, status=500
+#             )
+#         except Exception as e:
+#             return JsonResponse(
+#                 {"status": "error", "message": "Unexpected error", "data": str(e)},
+#                 status=500,
+#             )
+
+
+
+
+
+

@@ -120,6 +120,7 @@ urlpatterns = [
     # URLs for master tables insert and update
     path("department/", DepartmentView.as_view(), name="department"),
     path("designation/", DesignationView.as_view(), name="designation"),
+    path("asset_category", AssetCategoryView.as_view(), name="asset_category"),
     path("employment/", EmploymentView.as_view(), name="employment"),
     path("gender/", GenderView.as_view(), name="gender"),
     path("line/", LineView.as_view(), name="line"),
