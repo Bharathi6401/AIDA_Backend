@@ -20,8 +20,8 @@ SERVICE_MAPPING = {
     "maintenance": os.getenv("SMART_MAINTENANCE_URL", "http://smart_maintenance:8000"),
     "utility": os.getenv("UTILITY_SERVICE_URL", "http://utility:8000"),   
      # AI services - Using port 8000 for internal communication
-    "ai_chat": os.getenv("AI_CHAT_URL", "http://ai-chat:8004"),
-    "ai_extractor": os.getenv("AI_EXTRACTOR_URL", "http://ai-extractor:8005"),
+    "ai_chat": os.getenv("AI_CHAT_URL", "http://ai-chat:8000"),
+    "ai_extractor": os.getenv("AI_EXTRACTOR_URL", "http://ai-extractor:8000"),
 }
 
 

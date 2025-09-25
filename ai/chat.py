@@ -511,7 +511,7 @@ class ChatRequest(BaseModel):
     task_message: Optional[str] = None
 
 
-@app.post("/api/v1/chat/ask")
+@app.post("/v1/chat/ask")
 async def chat(query: ChatRequest):
     global search_system
     try:
@@ -849,7 +849,14 @@ async def detect_text_language(text: str):
 if __name__ == "__main__":
     import uvicorn
     # Get host and port from environment variables
+
     host = os.getenv("CHAT_HOST", "0.0.0.0")
-    port = int(os.getenv("CHAT_PORT", 8004))
-    
+    port = int(os.getenv("CHAT_PORT", 8000))
     uvicorn.run(app, host=host, port=port)
+
+
+
+    # host = os.getenv("CHAT_HOST", "0.0.0.0")
+    # port = int(os.getenv("CHAT_PORT", 8004))
+    
+    # uvicorn.run(app, host=host, port=port)

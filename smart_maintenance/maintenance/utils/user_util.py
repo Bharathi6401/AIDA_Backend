@@ -7,6 +7,7 @@ from datetime import datetime
 import uuid
 import re
 import json
+from django.http import JsonResponse
 
 import logging
 
@@ -540,6 +541,19 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
         else:
             
             employee_id = generate_employee_id(cursor)
+            if employee_id:
+                cursor.execute("""
+                    SELECT employee_id FROM users_mst WHERE id=%s
+                """,[data["employment_type"]])
+                duplicate = cursor.fetchone()
+
+                if duplicate:
+                    return  JsonResponse({
+                            "status": "error",
+                            "message":f"'Employee Id already exist"
+                        },status=409)
+
+
             cursor.execute("""
                 INSERT INTO users_mst (
                     username, gender, isactive, usertype, designation, address,

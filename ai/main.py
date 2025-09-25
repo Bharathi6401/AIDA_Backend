@@ -730,7 +730,7 @@ def process_pdf_with_asset(asset_id: int, file_path: str, contact_email: Optiona
         }
         
 
-@app.get("/api/v1/file_manager")
+@app.get("/v1/file_manager")
 async def get_file_manager_data():
     """
     Fetch asset_id, file_path, and user email (via joins)
@@ -809,6 +809,8 @@ async def get_file_manager_data():
     except Exception as e:
         logger.error(f"Error fetching data from file_manager table: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
 
 def _run_extraction_job():
     global _extraction_running, _extraction_last_finished_at, _extraction_last_result, _extraction_last_error
@@ -893,10 +895,16 @@ async def extraction_status():
 if __name__ == "__main__":
     import uvicorn
     # Get host and port from environment variables
+
     host = os.getenv("AI_HOST", "0.0.0.0")
-    port = int(os.getenv("AI_PORT", 8005))
-    
+    port = int(os.getenv("AI_PORT", 8000))
     uvicorn.run(app, host=host, port=port)
+
+
+    # host = os.getenv("AI_HOST", "0.0.0.0")
+    # port = int(os.getenv("AI_PORT", 8005))
+    
+    # uvicorn.run(app, host=host, port=port)
 
 
 

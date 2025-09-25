@@ -164,6 +164,19 @@ class InventoryAction(APIView):
                     else:
                         return JsonResponse({"status": "error", "message": " ID not found"}, status=404)
                 else:
+                    cursor.execute("""
+                        SELECT part_id, part_name
+                        FROM inventory_mst
+                        WHERE part_id = %s OR LOWER(part_name) = LOWER(%s)
+                    """, [part_id, part_name])
+                    duplicate = cursor.fetchone()
+
+                    if duplicate:
+                        return  JsonResponse({
+                            "status": "error",
+                            "message":f"'{part_id,part_name}' already exist"
+                        },status=409)
+                    
                     created_at=timezone.now()
                     cursor.execute("""
                            INSERT INTO inventory_mst
