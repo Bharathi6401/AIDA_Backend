@@ -54,6 +54,7 @@ def get_all_reports():
     with connection.cursor() as cursor:
         cursor.execute("""
             SELECT  
+                t.task_id,
                 t.asset_master_id AS machine_id,
                 am.machine_name,
                 am.model_id AS model_number,
@@ -70,14 +71,20 @@ def get_all_reports():
                 t.approved_at, 
                 (TRUNC(EXTRACT(EPOCH FROM (t.completed_at - t.started_at)) / 86400) || 'd ' ||
                 TO_CHAR(justify_hours(justify_days(t.completed_at - t.started_at)), 'HH24"h" MI"m"')
-                ) AS time_taken
+                ) AS time_taken,
+                COALESCE(json_agg(tn.note) FILTER (WHERE tn.id IS NOT NULL), '[]') AS notes
             FROM task_board t
             INNER JOIN model_master am ON am.id = t.asset_master_id
             LEFT JOIN line_mst lm ON am.model_line = lm.line_id
             INNER JOIN maintanence_type_mst mt ON t.maintanence_type=mt.service_id
             INNER JOIN users_mst um ON um.id = t.assigned_to
+            LEFT JOIN task_notes tn ON t.task_id=tn.task_id
             WHERE t.is_active = TRUE
-            ORDER BY t.date DESC
+            GROUP BY 
+    t.task_id,t.asset_master_id, am.machine_name, am.model_id, am.model_line, lm.line_name,
+    t.date, t.maintanence_type, mt.service_name, t.status, um.username, 
+    t.description, t.assigned_at, t.completed_at, t.approved_at, t.started_at
+ORDER BY t.date DESC;
         """)
         rows = cursor.fetchall()
         columns = [col[0] for col in cursor.description]
@@ -94,6 +101,7 @@ def get_reports_for_lines(line_ids):
         if len(line_ids) == 1:
             cursor.execute("""
                 SELECT  
+                    t.task_id,
                     t.asset_master_id AS machine_id,
                     am.machine_name,
                     am.model_id AS model_number,
@@ -109,18 +117,25 @@ def get_reports_for_lines(line_ids):
                     t.approved_at, 
                     (TRUNC(EXTRACT(EPOCH FROM (t.completed_at - t.started_at)) / 86400) || 'd ' ||
                     TO_CHAR(justify_hours(justify_days(t.completed_at - t.started_at)), 'HH24"h" MI"m"')
-                    ) AS time_taken
+                    ) AS time_taken,
+                    COALESCE(json_agg(tn.note) FILTER (WHERE tn.id IS NOT NULL), '[]') AS notes
                 FROM task_board t
                 INNER JOIN model_master am ON am.id = t.asset_master_id
                 LEFT JOIN line_mst lm ON am.model_line = lm.line_id
                 INNER JOIN users_mst um ON um.id = t.assigned_to
+                LEFT JOIN task_notes tn ON t.task_id=tn.task_id
                 WHERE t.is_active = TRUE
                   AND am.model_line = %s
+                GROUP BY 
+                    t.task_id, t.asset_master_id, am.machine_name, am.model_id, am.model_line, lm.line_name,
+                    t.date, t.maintanence_type, t.status, um.username, t.description, 
+                    t.assigned_at, t.completed_at, t.approved_at, t.started_at
                 ORDER BY t.date DESC
             """, [line_ids[0]])
         else:
             cursor.execute("""
                 SELECT  
+                     t.task_id,
                     t.asset_master_id AS machine_id,
                     am.machine_name,
                     am.model_id AS model_number,
@@ -136,13 +151,18 @@ def get_reports_for_lines(line_ids):
                     t.approved_at, 
                     (TRUNC(EXTRACT(EPOCH FROM (t.completed_at - t.started_at)) / 86400) || 'd ' ||
                     TO_CHAR(justify_hours(justify_days(t.completed_at - t.started_at)), 'HH24"h" MI"m"')
-                    ) AS time_taken
+                    ) AS time_taken,
+                     COALESCE(json_agg(tn.note) FILTER (WHERE tn.id IS NOT NULL), '[]') AS notes
                 FROM task_board t
                 INNER JOIN model_master am ON am.id = t.asset_master_id
                 LEFT JOIN line_mst lm ON am.model_line = lm.line_id
                 INNER JOIN users_mst um ON um.id = t.assigned_to
                 WHERE t.is_active = TRUE
                   AND am.model_line = ANY(%s)
+                GROUP BY 
+                    t.task_id, t.asset_master_id, am.machine_name, am.model_id, am.model_line, lm.line_name,
+                    t.date, t.maintanence_type, t.status, um.username, t.description, 
+                    t.assigned_at, t.completed_at, t.approved_at, t.started_at
                 ORDER BY t.date DESC
             """, [line_ids])
 
