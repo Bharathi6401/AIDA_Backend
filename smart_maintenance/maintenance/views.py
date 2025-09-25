@@ -197,6 +197,43 @@ class MaintenanceDashboard(APIView):
                 )
                 pending_count = cursor.fetchone()[0]
 
+                def seconds_to_hours(seconds):
+                    return round(seconds / 3600, 2)  # 2 decimal places
+
+                # MTBF
+                cursor.execute("""
+                    WITH failures AS (
+                        SELECT 
+                            tb.asset_master_id,
+                            tb.assigned_at,
+                            LEAD(tb.assigned_at) OVER (PARTITION BY tb.asset_master_id ORDER BY tb.assigned_at) AS next_assigned
+                        FROM task_board tb
+                        JOIN model_master mm ON tb.asset_master_id = mm.id
+                        WHERE mm.model_plant = %s
+                    )
+                    SELECT AVG(EXTRACT(EPOCH FROM (next_assigned - assigned_at))) AS mtbf_hours
+                    FROM failures
+                    WHERE next_assigned IS NOT NULL;
+                """, [plant_id])
+                mtbf_seconds = cursor.fetchone()[0]
+
+                mtbf_value = seconds_to_hours(float(mtbf_seconds)) if mtbf_seconds else 0
+                # mtbf_value = str(timedelta(seconds=float(mtbf_seconds))) if mtbf_seconds else "00:00:00"
+
+
+                # MTTR
+                cursor.execute("""
+                    SELECT AVG(EXTRACT(EPOCH FROM (tb.completed_at - tb.assigned_at))) AS mttr_hours
+                    FROM task_board tb
+                    JOIN model_master mm ON tb.asset_master_id = mm.id
+                    WHERE mm.model_plant = %s
+                    AND tb.completed_at IS NOT NULL;
+                """, [plant_id])
+                mttr_seconds = cursor.fetchone()[0]
+                mttr_value = seconds_to_hours(float(mttr_seconds)) if mttr_seconds else 0
+                # mttr_value = str(timedelta(seconds=float(mttr_seconds))) if mttr_seconds else "00:00:00"
+
+
                 # regular maintenance
                 cursor.execute(
                     """
@@ -382,6 +419,10 @@ class MaintenanceDashboard(APIView):
                 "total_employees": total_users,
                 "total_machines": total_machines,
                 "pending_count": pending_count,
+                "mtbf_target": 100,
+                "mtbf_actual": mtbf_value,
+                "mttr_target": 100,
+                "mttr_actual": mttr_value,
                 "total_breakdown_machines": breakdown_machines,
                 "total_regular_maintenance_machines": regular_maintenance_machines,
                 "weekly_maintenance_report": weekly_data,

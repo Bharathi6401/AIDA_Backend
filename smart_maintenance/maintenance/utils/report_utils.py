@@ -26,7 +26,14 @@ def get_report_filter_data(status, reason, plants,areas, lines, users, machines,
             pm.plant_name,
             lm.line_name,
             us.id as user_id,
-            us.username as assigned_to
+            us.username as assigned_to,
+            COALESCE(
+                json_agg(
+                    json_build_object(
+                        'note', tn.note
+                    )
+                ) FILTER (WHERE tn.id IS NOT NULL), '[]'
+            ) AS notes
         FROM task_board tb 
         LEFT JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
         LEFT JOIN model_master mm ON tb.asset_master_id = mm.id
@@ -34,6 +41,7 @@ def get_report_filter_data(status, reason, plants,areas, lines, users, machines,
         LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
         LEFT JOIN users_mst us ON tb.assigned_to = us.id
         LEFT JOIN area_mst am ON mm.area_id = am.area_id
+        LEFT JOIN task_notes tn ON tb.task_id = tn.task_id
         WHERE tb.is_active = TRUE
     """
         
@@ -105,6 +113,14 @@ def get_report_filter_data(status, reason, plants,areas, lines, users, machines,
         query += " AND tb.date BETWEEN %s AND %s"
         params.extend([from_date, to_date])
 
+    query += """
+        GROUP BY 
+            tb.status, tb.task_id, mm.id, mm.model_id, mm.machine_name, 
+            tb.date, tb.description, tb.assigned_at, tb.completed_at, tb.approved_at, tb.started_at,
+            mt.service_name, mm.model_plant, mm.area_id, am.area_name, mm.model_line, 
+            pm.plant_name, lm.line_name, us.id, us.username
+        ORDER BY tb.date DESC
+    """
     with connection.cursor() as cursor:
         cursor.execute(query, params)
         columns = [col[0] for col in cursor.description]

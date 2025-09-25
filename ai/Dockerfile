@@ -21,9 +21,9 @@ COPY . /app
 
 # Default environment (override in compose)
 ENV AI_HOST=0.0.0.0 \
-    AI_PORT=8005 \
+    AI_PORT=8000 \
     CHAT_HOST=0.0.0.0 \
-    CHAT_PORT=8004 \
+    CHAT_PORT=8000 \
     MEDIA_ROOT=/home/uploads \
     DB_HOST=postgres \
     DB_PORT=5432 \
@@ -31,7 +31,7 @@ ENV AI_HOST=0.0.0.0 \
     DB_USER=postgres \
     DB_PASSWORD=postgres
 
-EXPOSE 8004 8005
+EXPOSE 8000 8000
 
 # By default run extractor; override CMD to run chat: `python chat.py`
 CMD ["python", "main.py"]

@@ -1121,7 +1121,7 @@ class AssetCategoryView(APIView):
                     duplicate=cursor.fetchone()
 
                     if duplicate:
-                        return JsonResponse({"status":"error","message":f"Designation '{asset_name}' already exists"},status=409)
+                        return JsonResponse({"status":"error","message":f"Asset'{asset_name}' already exists"},status=409)
                     
                     
                     cursor.execute("""
