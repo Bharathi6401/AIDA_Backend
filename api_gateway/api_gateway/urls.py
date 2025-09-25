@@ -1,4 +1,3 @@
-
 from django.urls import path
 from ninja import NinjaAPI
 from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
@@ -19,8 +18,8 @@ def health_check(request):
 SERVICE_MAPPING = {
     "users": os.getenv("USER_SERVICE_URL", "http://user-service:8000"),
     "maintenance": os.getenv("SMART_MAINTENANCE_URL", "http://smart_maintenance:8000"),
-    "utility": os.getenv("UTILITY_SERVICE_URL", "http://utility:8000"),   
-     # AI services - Using port 8000 for internal communication
+    "utility": os.getenv("UTILITY_SERVICE_URL", "http://utility:8000"),
+    # AI services - Using port 8000 for internal communication
     "ai_chat": os.getenv("AI_CHAT_URL", "http://ai-chat:8000"),
     "ai_extractor": os.getenv("AI_EXTRACTOR_URL", "http://ai-extractor:8000"),
 }
@@ -66,9 +65,15 @@ def forward_request(service_name: str, path: str, request):
         #     if k.lower() not in ["host", "x-auth-token"]
         # }
 
-        hop_by_hop = {"host", "x-auth-token", "content-length", "transfer-encoding", "connection"}
-        headers = {k: v for k, v in request.headers.items() if k.lower() not in hop_by_hop}
+        # hop_by_hop = {"host", "x-auth-token", "content-length", "transfer-encoding", "connection"}
+        # headers = {k: v for k, v in request.headers.items() if k.lower() not in hop_by_hop}
 
+        hop_by_hop = {"host", "x-auth-token", "connection"}
+
+        # Keep Content-Length and Transfer-Encoding so file uploads work
+        headers = {
+            k: v for k, v in request.headers.items() if k.lower() not in hop_by_hop
+        }
 
         if hasattr(request, "user_info"):
             user_info = request.user_info
@@ -80,16 +85,11 @@ def forward_request(service_name: str, path: str, request):
             headers["X-Usertype"] = str(user_info.get("usertype", ""))
             headers["X-Line"] = json.dumps(user_info.get("line_ids", []))
 
-
-
-
-
-
         session = get_retry_session()
 
         method = request.method.upper()
         request_kwargs = {
-            "method": method, 
+            "method": method,
             "url": f"{service_url}/{path}",
             "headers": headers,
             "params": request.GET,
@@ -130,9 +130,7 @@ def forward_request(service_name: str, path: str, request):
                         yield chunk
 
                 django_response = StreamingHttpResponse(
-                    range_stream(),
-                    status=206,
-                    content_type=content_type
+                    range_stream(), status=206, content_type=content_type
                 )
                 django_response["Content-Range"] = f"bytes {start}-{end}/{file_size}"
                 django_response["Content-Length"] = str(length)
@@ -146,8 +144,7 @@ def forward_request(service_name: str, path: str, request):
                             yield chunk
 
                 django_response = StreamingHttpResponse(
-                    full_stream(),
-                    content_type=content_type
+                    full_stream(), content_type=content_type
                 )
                 django_response["Content-Length"] = str(file_size)
                 django_response["Accept-Ranges"] = "bytes"
@@ -165,6 +162,7 @@ def forward_request(service_name: str, path: str, request):
                 "application/zip",
             ]
         ):
+
             def stream_response(resp, chunk_size=8192):
                 for chunk in resp.iter_content(chunk_size=chunk_size):
                     if chunk:
