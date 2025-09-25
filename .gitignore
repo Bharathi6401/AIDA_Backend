@@ -60,3 +60,23 @@ htmlcov/
 # ============================
 ai/model/
 *.gguf
+
+
+# ============================
+# project documentation files .md
+# ============================
+
+utility/dashboard/
+*.md
+
+# ============================
+# log file
+# ============================
+ai/output/debug_logs/
+*.txt
+
+# ============================
+# ai cache file
+# ============================
+ai/vector_cache/
+*.pkl
