@@ -442,7 +442,7 @@ class AssetCategoryDropdownView(APIView):
                 cursor.execute("""
                     SELECT id, name,
                         is_active
-                    FROM asset_category WHERE is_active = true
+                    FROM asset_category
                     ORDER BY id ASC
                 """)
                 rows = cursor.fetchall()

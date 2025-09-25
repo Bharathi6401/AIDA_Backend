@@ -1,3 +1,4 @@
+
 from django.urls import path
 from ninja import NinjaAPI
 from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
@@ -59,11 +60,15 @@ def forward_request(service_name: str, path: str, request):
         path = path[4:]
 
     try:
-        headers = {
-            k: v
-            for k, v in request.headers.items()
-            if k.lower() not in ["host", "x-auth-token"]
-        }
+        # headers = {
+        #     k: v
+        #     for k, v in request.headers.items()
+        #     if k.lower() not in ["host", "x-auth-token"]
+        # }
+
+        hop_by_hop = {"host", "x-auth-token", "content-length", "transfer-encoding", "connection"}
+        headers = {k: v for k, v in request.headers.items() if k.lower() not in hop_by_hop}
+
 
         if hasattr(request, "user_info"):
             user_info = request.user_info

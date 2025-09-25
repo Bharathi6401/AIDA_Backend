@@ -175,7 +175,8 @@ def trigger_extraction(self):
     if not base_url:
         # Prefer internal service name inside compose
         base_url = os.getenv("AI_EXTRACTOR_URL", "http://ai-extractor:8000")
-    file_manager_url = f"{base_url}/api/v1/file_manager"
+    # FastAPI extractor exposes /v1/file_manager (no /api prefix)
+    file_manager_url = f"{base_url}/v1/file_manager"
     try:
         # Long-running endpoint: allow up to 5 hours read timeout (connect 5s, read 18000s)
         resp = requests.get(file_manager_url, timeout=(5, 18000))
