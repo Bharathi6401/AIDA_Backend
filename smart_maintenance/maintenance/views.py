@@ -164,7 +164,8 @@ class MaintenanceDashboard(APIView):
 
                 # total machines
                 cursor.execute(
-                    "SELECT COUNT(*) FROM model_master WHERE model_plant = %s;", [plant_id]
+                    "SELECT COUNT(*) FROM model_master WHERE model_plant = %s;",
+                    [plant_id],
                 )
                 total_machines = cursor.fetchone()[0]
 
@@ -316,7 +317,10 @@ class MaintenanceDashboard(APIView):
 
             mtbf_map = get_mtbf_map(year)
             mtbf_result = [
-                {"month": datetime.date(year, m, 1).strftime("%B %Y"), "breakdown_mtbf": mtbf_map.get(m, "00:00:00")}
+                {
+                    "month": datetime.date(year, m, 1).strftime("%B %Y"),
+                    "breakdown_mtbf": mtbf_map.get(m, "00:00:00"),
+                }
                 for m in range(1, 13)
             ]
 
@@ -360,7 +364,12 @@ class MaintenanceDashboard(APIView):
                 )
                 ticket_dates = [r[0].date() for r in cursor.fetchall()]
 
-            aging_ticket_counts = {"less_than_a_week": 0, "two_to_three_weeks": 0, "more_than_three_weeks": 0, "total_pending": len(ticket_dates)}
+            aging_ticket_counts = {
+                "less_than_a_week": 0,
+                "two_to_three_weeks": 0,
+                "more_than_three_weeks": 0,
+                "total_pending": len(ticket_dates),
+            }
             for d in ticket_dates:
                 if d >= last_7_days_start:
                     aging_ticket_counts["less_than_a_week"] += 1
@@ -388,7 +397,6 @@ class MaintenanceDashboard(APIView):
         except Exception as e:
             logger.error(f"Error in MaintenanceDashboard API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
-
 
 
 def create_dummy_breakdown_tasks(request):

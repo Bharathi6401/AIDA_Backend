@@ -3,11 +3,17 @@ from rest_framework.views import APIView
 from django.db import connection
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
-
+from django.http import JsonResponse
+from rest_framework.views import APIView
+from django.db import connection
+from datetime import datetime, timedelta
+from dateutil.relativedelta import relativedelta
+from datetime import datetime
 
 
 class MachineListView(APIView):
     """Get all machines for dropdown"""
+
     def get(self, request):
         with connection.cursor() as cursor:
             cursor.execute("SELECT id, machine_name FROM model_master")
@@ -17,48 +23,202 @@ class MachineListView(APIView):
         return JsonResponse({"machines": machines}, safe=False)
 
 
-class MaintenanceProcedureView(APIView):
+class AdjustScheduleView(APIView):
+    def post(self, request):
+        procedure_id = request.data.get("procedure_id")
+        adjustment = request.data.get("adjustment")  # "+5" / "-5" / "reset"
 
+        if not procedure_id or adjustment not in ["+5", "-5", "reset"]:
+            return JsonResponse(
+                {
+                    "error": "procedure_id and adjustment (+5, -5, or reset) are required"
+                },
+                status=400,
+            )
+
+        # Fetch procedure data
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT last_schedule, next_schedule, schedule_category
+                FROM maintenance_procedures
+                WHERE procedure_id = %s
+                """,
+                [procedure_id],
+            )
+            row = cursor.fetchone()
+
+        if not row:
+            return JsonResponse({"error": "Procedure not found"}, status=404)
+
+        last_schedule, next_schedule, schedule_category = row
+
+        if not last_schedule or not schedule_category:
+            return JsonResponse(
+                {"error": "Missing schedule or category data"}, status=400
+            )
+
+        last_schedule_date = last_schedule
+
+        # Calculate base next schedule (without adjustment)
+        if schedule_category == "Daily":
+            base_next_schedule = last_schedule_date + timedelta(days=1)
+        elif schedule_category == "Weekly":
+            base_next_schedule = last_schedule_date + timedelta(weeks=1)
+        elif schedule_category == "Monthly":
+            base_next_schedule = last_schedule_date + relativedelta(months=1)
+        elif schedule_category == "Quarterly":
+            base_next_schedule = last_schedule_date + relativedelta(months=3)
+        elif schedule_category == "Yearly":
+            base_next_schedule = last_schedule_date + relativedelta(years=1)
+        else:
+            base_next_schedule = last_schedule_date
+
+        # Determine current adjustment
+        current_adjustment = (
+            (next_schedule - base_next_schedule).days if next_schedule else 0
+        )
+
+        # NEW TOGGLE LOGIC
+        if adjustment == "reset":
+            new_next_schedule = base_next_schedule
+            new_adjustment = 0
+            message = "Schedule reset successfully"
+        else:
+            adjust_days = 5 if adjustment == "+5" else -5
+
+            # If already adjusted with same value, reset
+            if current_adjustment == adjust_days:
+                new_next_schedule = base_next_schedule
+                new_adjustment = 0
+                message = f"{adjustment} adjustment removed"
+            # If adjusted with different value, change to new adjustment
+            elif current_adjustment != 0:
+                new_next_schedule = base_next_schedule + timedelta(days=adjust_days)
+                new_adjustment = adjust_days
+                message = f"Adjustment changed to {adjustment}"
+            # If not adjusted, apply new adjustment
+            else:
+                new_next_schedule = base_next_schedule + timedelta(days=adjust_days)
+                new_adjustment = adjust_days
+                message = f"Adjusted by {adjustment}"
+
+        # Save in DB
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE maintenance_procedures SET next_schedule = %s WHERE procedure_id = %s",
+                [new_next_schedule, procedure_id],
+            )
+
+        return JsonResponse(
+            {
+                "procedure_id": procedure_id,
+                "new_next_schedule": new_next_schedule.strftime("%Y-%m-%d"),
+                "current_adjustment": new_adjustment,
+                "message": message,
+            }
+        )
+
+
+class UpdateScheduleView(APIView):
+    def post(self, request):
+        procedure_id = request.data.get("procedure_id")
+        last_schedule_str = request.data.get("last_schedule")
+
+        if not procedure_id or not last_schedule_str:
+            return JsonResponse(
+                {"error": "procedure_id and last_schedule are required"}, status=400
+            )
+
+        try:
+            last_schedule = datetime.strptime(last_schedule_str, "%Y-%m-%d")
+        except ValueError:
+            return JsonResponse(
+                {"error": "last_schedule must be in YYYY-MM-DD format"}, status=400
+            )
+
+        # Fetch schedule_category for the procedure_id
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT schedule_category FROM maintenance_procedures WHERE procedure_id = %s",
+                [procedure_id],
+            )
+            result = cursor.fetchone()
+
+        if not result:
+            return JsonResponse({"error": "Procedure not found"}, status=404)
+
+        schedule_category = result[0]
+        if not schedule_category:
+            return JsonResponse(
+                {"error": "Schedule category not defined for this procedure"},
+                status=400,
+            )
+
+        # Calculate next_schedule based on schedule_category
+        next_schedule = None
+        if schedule_category == "Daily":
+            next_schedule = last_schedule + timedelta(days=1)
+        elif schedule_category == "Weekly":
+            next_schedule = last_schedule + timedelta(weeks=1)
+        elif schedule_category == "Monthly":
+            next_schedule = last_schedule + relativedelta(months=1)
+        elif schedule_category == "Quarterly":
+            next_schedule = last_schedule + relativedelta(months=3)
+        elif schedule_category == "Yearly":
+            next_schedule = last_schedule + relativedelta(years=1)
+        else:
+            return JsonResponse(
+                {"error": f"Unsupported schedule category: {schedule_category}"},
+                status=400,
+            )
+
+        # Update the database with last_schedule and next_schedule
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                UPDATE maintenance_procedures
+                SET last_schedule = %s, next_schedule = %s
+                WHERE procedure_id = %s
+                """,
+                [last_schedule.date(), next_schedule.date(), procedure_id],
+            )
+
+        return JsonResponse(
+            {
+                "procedure_id": procedure_id,
+                "last_schedule": last_schedule.strftime("%Y-%m-%d"),
+                "next_schedule": next_schedule.strftime("%Y-%m-%d"),
+                "message": "Schedule updated successfully",
+            }
+        )
+
+
+class MaintenanceProcedureView(APIView):
     def post(self, request):
         machine_id = request.data.get("machine_id")
         procedure_id = request.data.get("procedure_id")
         schedule_category = request.data.get("schedule_category")
         description_search = request.data.get("description")
-        is_active = request.data.get("is_active") 
 
         if not machine_id:
             return JsonResponse({"error": "machine_id is required"}, status=400)
 
-        if is_active is not None and procedure_id:
-            if str(is_active).lower() in ["true", "1"]:
-                is_active_value = True
-            elif str(is_active).lower() in ["false", "0"]:
-                is_active_value = False
-            else:
-                return JsonResponse({"error": "is_active must be true/false"}, status=400)
-
-            with connection.cursor() as cursor:
-                cursor.execute("""
-                    UPDATE maintenance_procedures
-                    SET is_active = %s
-                    WHERE machine_id = %s AND procedure_id = %s
-                """, [is_active_value, machine_id, procedure_id])
-
+        # SQL query
         query = """
             SELECT 
                 mp.procedure_id,
                 mp.description,
                 mp.schedule_category,
-                mp.created_at AS procedure_created_at,
-                tb.created_at AS task_created_at,
+                mp.last_schedule,
+                mp.next_schedule,
                 mm.id as machine_id,
                 mm.model_id,
                 mm.machine_name,
                 mp.is_active
             FROM maintenance_procedures mp
             JOIN model_master mm ON mp.machine_id = mm.id
-            LEFT JOIN task_board tb 
-                   ON mp.description = tb.description
+            LEFT JOIN task_board tb ON mp.description = tb.description
             WHERE mp.machine_id = %s
         """
         params = [machine_id]
@@ -68,7 +228,7 @@ class MaintenanceProcedureView(APIView):
             params.append(schedule_category)
 
         if description_search:
-            query += "AND LOWER(mp.description) LIKE %s"
+            query += " AND LOWER(mp.description) LIKE %s"
             params.append(f"%{description_search.lower()}%")
 
         with connection.cursor() as cursor:
@@ -79,62 +239,83 @@ class MaintenanceProcedureView(APIView):
             return JsonResponse({"message": "No data found"}, status=404)
 
         procedures = []
+
         for row in rows:
             (
                 procedure_id,
                 description,
                 schedule_category,
-                procedure_created_at,
-                task_created_at,
+                last_schedule,
+                next_schedule,
                 machine_id,
                 model_id,
                 machine_name,
                 is_active,
             ) = row
 
-            # ✅ Only use task_board.created_at if available
-            base_date = task_created_at
-            next_schedule_at = None
-
-            if base_date and schedule_category:
+            # Calculate schedule only if last_schedule exists
+            schedule = None
+            if last_schedule:
                 if schedule_category == "Daily":
-                    next_schedule_at = base_date + timedelta(days=1)
+                    schedule = last_schedule + timedelta(days=1)
                 elif schedule_category == "Weekly":
-                    next_schedule_at = base_date + timedelta(weeks=1)
+                    schedule = last_schedule + timedelta(weeks=1)
                 elif schedule_category == "Monthly":
-                    next_schedule_at = base_date + relativedelta(months=1)
+                    schedule = last_schedule + relativedelta(months=1)
                 elif schedule_category == "Quarterly":
-                    next_schedule_at = base_date + relativedelta(months=3)
+                    schedule = last_schedule + relativedelta(months=3)
                 elif schedule_category == "Yearly":
-                    next_schedule_at = base_date + relativedelta(years=1)
+                    schedule = last_schedule + relativedelta(years=1)
+                else:
+                    return JsonResponse(
+                        {
+                            "error": f"Unsupported schedule category: {schedule_category}"
+                        },
+                        status=400,
+                    )
 
-            procedures.append({
-                "procedure_id": procedure_id,
-                "description": description,
-                "schedule_category": schedule_category,
-                # ✅ If no task match, show procedure_created_at but no schedule
-                "created_at": (base_date if base_date else procedure_created_at).strftime("%Y-%m-%d"),
-                "next_schedule_at": next_schedule_at.strftime("%Y-%m-%d") if next_schedule_at else "Not Scheduled",
-                "machine": {
-                    "id": machine_id,
-                    "model_id": model_id,
-                    "machine_name": machine_name
-                },
-                "is_active": is_active,
-            })
+            # Compute action safely
+            action = None
+            if schedule and next_schedule:
+                if schedule > next_schedule:
+                    action = False
+                elif schedule < next_schedule:
+                    action = True
 
+            procedures.append(
+                {
+                    "procedure_id": procedure_id,
+                    "description": description,
+                    "schedule_category": schedule_category,
+                    "last_schedule": (
+                        last_schedule.strftime("%Y-%m-%d") if last_schedule else None
+                    ),
+                    "next_schedule": (
+                        next_schedule.strftime("%Y-%m-%d") if next_schedule else None
+                    ),
+                    "machine": {
+                        "id": machine_id,
+                        "model_id": model_id,
+                        "machine_name": machine_name,
+                    },
+                    "is_active": is_active,
+                    "action": action,
+                }
+            )
 
         return JsonResponse({"procedures": procedures}, safe=False)
-    
+
 
 class ScheduleCategoryListView(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("""
+            cursor.execute(
+                """
                 SELECT DISTINCT schedule_category
                 FROM maintenance_procedures
                 WHERE schedule_category IS NOT NULL
-            """)
+            """
+            )
             rows = cursor.fetchall()
 
         # Convert list of tuples to list of strings
