@@ -66,105 +66,6 @@ class ImageView(APIView):
             logger.exception("Error retrieving image")
             return JsonResponse({"error": str(e)}, status=500)
 
-
-# for multiple file view
-# class ImageView(APIView):
-#     def post(self, request):
-#         try:
-#             reference_id = request.data.get("id")
-#             try:
-#                 reference_id = int(reference_id)
-#                 if reference_id <= 0:
-#                     raise ValueError
-#             except (ValueError, TypeError):
-#                 return JsonResponse({"error": "Invalid or missing image ID"}, status=400)
-
-#             with connection.cursor() as cursor:
-#                 cursor.execute(
-#                     """
-#                     SELECT image_file_path, image_name, filetype ,file_size, uploaded_at
-#                     FROM img_filemanager
-#                     WHERE reference_id = %s AND isactive = TRUE
-#                     ORDER BY uploaded_at DESC """, [reference_id])
-#                 rows = cursor.fetchall()
-
-#             if not rows:
-#                 return JsonResponse({"error": "No files found"}, status=404)
-
-#             # Build full URLs for each image
-#             image_urls = []
-#             for image_file_path, image_name, file_type, file_size, uploaded_at in rows:
-#                 relative_url = os.path.join(settings.MEDIA_URL, image_file_path).replace("\\", "/")
-#                 full_url = request.build_absolute_uri(relative_url)
-#                 image_urls.append({
-#                     "name": image_name,
-#                     "url": full_url,
-#                     "filetype": file_type,
-#                     "size": file_size,
-#                     "uploaded_at": uploaded_at
-#                 })
-
-#             return JsonResponse({"images": image_urls}, status=200)
-
-#         except Exception as e:
-#             return JsonResponse({"error": str(e)}, status=500)
-
-
-# class ImageUploadView(APIView):
-#     parser_classes = [MultiPartParser, FormParser]
-
-#     def save_image_file(self, file):
-#         date_folder = timezone.now().strftime("%d%m%Y")
-#         upload_dir = os.path.join(settings.MEDIA_ROOT, "images", date_folder)
-#         os.makedirs(upload_dir, exist_ok=True)
-
-#         filename = file.name
-#         file_path = os.path.join(upload_dir, filename)
-
-#         with open(file_path, "wb+") as destination:
-#             for chunk in file.chunks():
-#                 destination.write(chunk)
-
-#         relative_path = os.path.join("images", date_folder, filename)
-
-#         return {
-#             "image_name": filename,
-#             "file_path": relative_path,
-#             "file_type": file.content_type,
-#             "file_size": file.size,
-#             "uploaded_at": timezone.now(),
-#         }
-
-#     def post(self, request):
-#         try:
-#             key=request.data.get("key")
-#             image_file = request.FILES.get("image")
-#             description = request.data.get("description", "")
-#             isactive = request.data.get("isactive", "true").lower() == "true"
-
-#             if not key:
-#              return JsonResponse({"error": "Key is required"}, status=400)
-
-#             if not image_file:
-#                 return JsonResponse({"error": "No image file provided"}, status=400)
-
-
-#             if image_file.size > settings.MAX_IMAGE_SIZE:
-#              return JsonResponse({"error": "File size too large. Contact admin."}, status=400)
-
-
-#             image_info = self.save_image_file(image_file)
-
-#             img_id = insert_image_filemanager(image_info)
-#             insert_image_reference(img_id, description, isactive,key)
-
-#             return JsonResponse({"status": "Image uploaded successfully", "img_id": img_id}, status=201)
-
-#         except Exception as e:
-#             logger.exception("Error uploading image")
-#             return JsonResponse({"error": str(e)}, status=500)
-
-
 class GetKeys(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
@@ -241,8 +142,6 @@ class ImageUploadView(APIView):
             
             print("files count:", len(files))
 
-            # if not all([key, machine_id, dept_id]):
-            #     return JsonResponse({"error": "key, machine_id, and dept_id are required"}, status=400)
 
             if not files:
                 return JsonResponse({"error": "No files provided"}, status=400)

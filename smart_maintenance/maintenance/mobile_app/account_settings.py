@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 
 class GetUserDetails(APIView):
     def post(self,request):
-        user_id=request.data.get("id")
+        user_id =request.META.get("HTTP_X_USER_ID")
 
         if not user_id:
             return JsonResponse({"error":"Missing User ID"},status=400)

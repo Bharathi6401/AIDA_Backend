@@ -29,13 +29,13 @@ class CombinedReportView(APIView):
             user_id = int(user_id)
 
             line_ids = []
-            if usertype not in [1,4]:
+            if usertype !=1:
                 with connection.cursor() as cursor:
                     cursor.execute("""SELECT line_id FROM users_lines WHERE user_id=%s""", [user_id])
                     rows_user = cursor.fetchall()   
                 line_ids = [r[0] for r in rows_user if r[0] is not None]
 
-            if usertype in[1,4]:
+            if usertype ==1:
                 combined_report = get_all_reports()
             else:
                 combined_report = get_reports_for_lines(line_ids)
