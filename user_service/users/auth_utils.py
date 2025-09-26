@@ -271,14 +271,13 @@ def get_modules_with_urls(user_id, usertype):
                 FROM base_url_master b
                 LEFT JOIN user_url_access ua 
                 ON ua.url_id = b.id AND ua.user_id = %s
-WHERE b.module_id = m.id
-AND b.base_url != '/account-setting'
-AND (%s = 1 OR (ua.read = true))
-) u ON true
-WHERE m.is_active = true
-AND (%s = 1
-OR m.module_name != 'Settings' 
-            )
+                WHERE b.module_id = m.id
+                AND b.base_url != '/account-setting'
+                AND (%s = 1 OR (ua.read = true))
+                ) u ON true
+                WHERE m.is_active = true
+                AND (%s = 1
+                OR m.module_name != 'Settings')
             """,
             [user_id, usertype, usertype],
         )

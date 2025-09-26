@@ -168,6 +168,8 @@ def get_all_image_references():
                 mm.id,
                 mm.model_id,
                 mm.machine_name,
+                mm.department,
+                dm.department_name AS dept_name,
                 pm.plant_name,
                 lm.line_name,
                 lm.line_id,
@@ -200,10 +202,11 @@ def get_all_image_references():
             FROM public.model_master mm
             INNER JOIN public.plant_mst pm ON pm.plant_id = mm.model_plant
             INNER JOIN public.line_mst lm ON lm.line_id = mm.model_line
+            INNER JOIN department_mst dm ON mm.department=dm.department_id
             LEFT JOIN public.image_reference ir ON ir.machine_id = mm.id
             GROUP BY 
                 mm.id, mm.model_id, mm.machine_name,
-                pm.plant_name, lm.line_name, lm.line_id, pm.plant_id
+                pm.plant_name, lm.line_name, lm.line_id, pm.plant_id, dm.department_name
             ORDER BY MAX(ir.created_at) DESC NULLS LAST, mm.id DESC
             """
         )
