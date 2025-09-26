@@ -206,7 +206,9 @@ urlpatterns = [
     path("asset-shift-filter",AssetShiftInchargeFilter.as_view(),name="asset-shift-filter"),
     path("line-filter",Linefilter.as_view(),name="line-filter"),
     path('asset-category', AssetCategoryDropdownView.as_view(), name="assetCategory"),
-    path('user-by-plant', UserByPlant.as_view(), name='user-by-plant')
+    path('user-by-plant', UserByPlant.as_view(), name='user-by-plant'),
+    path('update-schedule', UpdateScheduleView.as_view(), name='update-schedule'),
+    path('adjust-schedule', AdjustScheduleView.as_view(), name="adjust")
     
 
 

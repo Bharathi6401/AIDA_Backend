@@ -462,22 +462,53 @@ class UserByPlant(APIView):
                 return JsonResponse({"error": "user_id is required"}, status=400)
 
             with connection.cursor() as cursor:
+                # Get usertype first
                 cursor.execute(
                     """
-                    SELECT p.plant_id, p.plant_name
-                    FROM users_plants up
-                    JOIN plant_mst p ON up.plant_id = p.plant_id
-                    WHERE up.user_id = %s
-                    ORDER BY p.plant_name ASC;
+                    SELECT usertype 
+                    FROM users_mst 
+                    WHERE id = %s
                     """,
                     [user_id],
                 )
+                usertype_row = cursor.fetchone()
+
+                if not usertype_row:
+                    return JsonResponse({"error": "User not found"}, status=404)
+
+                usertype = usertype_row[0]
+
+                if usertype == 1:
+                    # Admin (usertype=1) → show all plants
+                    cursor.execute(
+                        """
+                        SELECT plant_id, plant_name
+                        FROM plant_mst
+                        ORDER BY plant_name ASC
+                        """
+                    )
+                else:
+                    # Normal user → only their plants
+                    cursor.execute(
+                        """
+                        SELECT p.plant_id, p.plant_name
+                        FROM users_plants up
+                        JOIN plant_mst p ON up.plant_id = p.plant_id
+                        WHERE up.user_id = %s
+                        ORDER BY p.plant_name ASC;
+                        """,
+                        [user_id],
+                    )
+
                 rows = cursor.fetchall()
 
             # Build response list
             plants = [{"plant_id": r[0], "plant_name": r[1]} for r in rows]
 
-            return JsonResponse({"user_id": user_id, "plants": plants}, status=200)
+            return JsonResponse(
+                {"user_id": user_id, "usertype": usertype, "plants": plants}, 
+                status=200
+            )
 
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
