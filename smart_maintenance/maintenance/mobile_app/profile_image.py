@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 class ProfileImageGetApi(APIView):
     def post(self, request):
         try:
-            user_id =request.META.get("HTTP_X_USER_ID")
+            user_id =request.data.get("id")
 
             if not user_id:
                 return JsonResponse({"error": "Missing user_id"}, status=400)

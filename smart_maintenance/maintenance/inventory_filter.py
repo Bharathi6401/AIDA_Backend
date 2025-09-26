@@ -16,6 +16,7 @@ class InventoryFilter(APIView):
                 return[]
             
             plant=extract_ids(filters.get("Plant"))
+            area=extract_ids(filters.get("Area"))
             line = extract_ids(filters.get("Line"))
             machine = extract_ids(filters.get("Machine"))
             status = extract_ids(filters.get("Status"))
@@ -28,6 +29,7 @@ class InventoryFilter(APIView):
                       LEFT JOIN model_master mm ON im.machine_id=mm.id
                       LEFT JOIN line_mst lm ON mm.model_line=lm.line_id
                       LEFT JOIN plant_mst pm ON mm.model_plant=pm.plant_id
+                      LEFT JOIN area_mst am ON mm.area_id =am.area_id
                       LEFT JOIN department_mst dm ON im.department=dm.department_id
                       WHERE 1=1
                       """)
@@ -35,6 +37,9 @@ class InventoryFilter(APIView):
             if plant:
                 query += f" AND mm.model_plant IN ({','.join(['%s'] * len(plant))})"
                 params.extend(plant)
+            if area:
+                query+=f" AND mm.area_id IN({','.join(['%s']*len(area))})"
+                params.extend(area)
 
             if line:
                 query += f" AND mm.model_line IN ({','.join(['%s'] * len(line))})"

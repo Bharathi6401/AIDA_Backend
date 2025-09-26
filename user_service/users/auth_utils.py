@@ -160,7 +160,19 @@ def find_URL_by_user(user_id):
         cursor.execute(
             """
             SELECT 
-                u.*,
+                u.id,
+                u.employee_id,
+                u.username,
+                u.gender,
+                u.isactive,
+                u.email,
+                u.address,
+                u.contact,
+                u.designation,
+                u.dob,
+                u.blood_group,
+                u.usertype,
+                u.employment_type,
                 MAX(gm.gender) AS gender_name,
                 MAX(ut.user_type) AS user_type_name,
                 MAX(dm.designation_name) AS designation_name,
@@ -258,15 +270,14 @@ def get_modules_with_urls(user_id, usertype):
                 ) AS children
                 FROM base_url_master b
                 LEFT JOIN user_url_access ua 
-                    ON ua.url_id = b.id AND ua.user_id = %s
-                WHERE b.module_id = m.id
-                AND b.base_url != '/account-setting'
-                AND (%s IN (1, 4) OR (ua.read = true))
-            ) u ON true
-            WHERE m.is_active = true
-            AND (
-                %s IN (1, 4)  -- allow Settings for usertype 1 and 4
-                OR m.module_name != 'Settings'
+                ON ua.url_id = b.id AND ua.user_id = %s
+WHERE b.module_id = m.id
+AND b.base_url != '/account-setting'
+AND (%s = 1 OR (ua.read = true))
+) u ON true
+WHERE m.is_active = true
+AND (%s = 1
+OR m.module_name != 'Settings' 
             )
             """,
             [user_id, usertype, usertype],
