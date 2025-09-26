@@ -78,26 +78,26 @@ urlpatterns = [
     path('', include(router.urls)),
     
     # ===== PLANT LEVEL ENDPOINTS =====
-    path('plants/list/', get_plants_list_view, name='plants-list'),
-    path('plants/dashboard-data/', get_plant_dashboard_data, name='plant-dashboard-data'),
+    path('plants/list', get_plants_list_view, name='plants-list'),
+    path('plants/dashboard-data', get_plant_dashboard_data, name='plant-dashboard-data'),
 
-    path('utility-dashboard/enhanced-data/', UtilityDashboardViewSet.as_view({'get': 'enhanced_dashboard_data'})),
-    path('plants/enhanced-data/', get_enhanced_plant_data),
-    path('plants/energy-analysis/', get_plant_energy_analysis),
-    path('assets/performance-report/', get_asset_performance_report),
+    path('utility-dashboard/enhanced-data', UtilityDashboardViewSet.as_view({'get': 'enhanced_dashboard_data'})),
+    path('plants/enhanced-data', get_enhanced_plant_data),
+    path('plants/energy-analysis', get_plant_energy_analysis),
+    path('assets/performance-report', get_asset_performance_report),
     
     # ===== COMPANY LEVEL ENDPOINTS =====
-    path('companies/list/', get_companies_list_view, name='companies-list'),
+    path('companies/list', get_companies_list_view, name='companies-list'),
     
     # ===== MACHINE LEVEL ENDPOINTS =====  
-    path('machines/details/', get_machine_details, name='machine-details'),
+    path('machines/details', get_machine_details, name='machine-details'),
     
     # ===== ASSET LEVEL ENDPOINTS =====
-    path('assets/latest-values/', get_asset_latest_values, name='asset-latest-values'),
-    path('assets/devices-hierarchy/', get_asset_devices_hierarchy, name='asset-devices-hierarchy'),
+    path('assets/latest-values', get_asset_latest_values, name='asset-latest-values'),
+    path('assets/devices-hierarchy', get_asset_devices_hierarchy, name='asset-devices-hierarchy'),
     
     # ===== LIVE DATA STREAMING =====
-    path('live-data-stream/', get_live_data_stream, name='live-data-stream'),
+    path('live-data-stream', get_live_data_stream, name='live-data-stream'),
 
 
     # ===================================================== utility monitor =====================================================
