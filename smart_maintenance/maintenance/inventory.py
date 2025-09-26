@@ -23,7 +23,7 @@ class InventoryAction(APIView):
                     return JsonResponse({"status": "error", "message": "Invalid X-USERTYPE header"},status=400)
             
             with connection.cursor() as cursor:
-                if usertype ==1: 
+                if usertype in (1,4): 
                     cursor.execute("""
                         SELECT 
                             im.id, 

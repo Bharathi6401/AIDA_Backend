@@ -93,136 +93,6 @@ def update_image_and_reference(image_infos, description, reference_id):
         return reference_id, new_img_ids
 
 
-# def get_all_image_references():
-#     with connection.cursor() as cursor:
-#         cursor.execute(
-#             """
-#             SELECT 
-#                 mm.id,
-#                 mm.model_id,
-#                 mm.machine_name,
-#                 pm.plant_name,
-#                 lm.line_name,
-#                 lm.line_id,
-#                 pm.plant_id,
-#                 COALESCE(
-#                     jsonb_agg(
-#                         DISTINCT jsonb_build_object(
-#                             'id', ir.id,
-#                             'description', ir.description,
-#                             'key', ir.key,
-#                             'created_at', ir.created_at,
-#                             'files', (
-#                                 SELECT jsonb_agg(
-#                                     jsonb_build_object(
-#                                         'id', fm.id,
-#                                         'image_name', fm.image_name,
-#                                         'image_file_path', fm.image_file_path,
-#                                         'uploaded_at', fm.uploaded_at,
-#                                         'filetype', fm.filetype,
-#                                         'file_size', fm.file_size
-#                                     )
-#                                 )
-#                                 FROM public.img_filemanager fm
-#                                 WHERE fm.reference_id = ir.id AND fm.isactive = TRUE
-#                             )
-#                         )
-#                     ) FILTER (WHERE ir.id IS NOT NULL),
-#                     '[]'
-#                 ) AS image_references
-#             FROM public.model_master mm
-#             INNER JOIN public.plant_mst pm ON pm.plant_id = mm.model_plant
-#             INNER JOIN public.line_mst lm ON lm.line_id = mm.model_line
-#             LEFT JOIN public.image_reference ir ON ir.machine_id = mm.id
-#             GROUP BY 
-#                 mm.id, mm.model_id, mm.machine_name,
-#                 pm.plant_name, lm.line_name, lm.line_id, pm.plant_id, ir.created_at
-#             ORDER BY ir.created_at DESC
-#             """
-#         )
-#         columns = [col[0] for col in cursor.description]
-#         rows = cursor.fetchall()
-
-#     results = []
-#     for row in rows:
-#         row_dict = dict(zip(columns, row))
-
-#         if isinstance(row_dict.get("image_references"), str):
-#             try:
-#                 row_dict["image_references"] = json.loads(row_dict["image_references"])
-#             except json.JSONDecodeError:
-#                 row_dict["image_references"] = []
-
-#         results.append(row_dict)
-
-#     return results
-
-
-# def get_all_image_references():
-#     with connection.cursor() as cursor:
-#         cursor.execute(
-#             """
-#                         SELECT 
-#                 mm.id,
-#                 mm.model_id,
-#                 mm.machine_name,
-#                 pm.plant_name,
-#                 lm.line_name,
-#                 lm.line_id,
-#                 pm.plant_id,
-#                 COALESCE(
-#                     jsonb_agg(
-#                         jsonb_build_object(
-#                             'id', ir.id,
-#                             'description', ir.description,
-#                             'key', ir.key,
-#                             'created_at', ir.created_at,
-#                             'files', (
-#                                 SELECT jsonb_agg(
-#                                     jsonb_build_object(
-#                                         'id', fm.id,
-#                                         'image_name', fm.image_name,
-#                                         'image_file_path', fm.image_file_path,
-#                                         'uploaded_at', fm.uploaded_at,
-#                                         'filetype', fm.filetype,
-#                                         'file_size', fm.file_size
-#                                     )
-#                                 )
-#                                 FROM public.img_filemanager fm
-#                                 WHERE fm.reference_id = ir.id AND fm.isactive = TRUE
-#                             )
-#                         )
-#                         ORDER BY ir.created_at DESC  -- Now this will work without DISTINCT
-#                     ) FILTER (WHERE ir.id IS NOT NULL),
-#                     '[]'
-#                 ) AS image_references
-#             FROM public.model_master mm
-#             INNER JOIN public.plant_mst pm ON pm.plant_id = mm.model_plant
-#             INNER JOIN public.line_mst lm ON lm.line_id = mm.model_line
-#             LEFT JOIN public.image_reference ir ON ir.machine_id = mm.id
-#             GROUP BY 
-#                 mm.id, mm.model_id, mm.machine_name,
-#                 pm.plant_name, lm.line_name, lm.line_id, pm.plant_id
-#             ORDER BY MAX(ir.created_at) DESC NULLS LAST
-#             """
-#         )
-#         columns = [col[0] for col in cursor.description]
-#         rows = cursor.fetchall()
-
-#     results = []
-#     for row in rows:
-#         row_dict = dict(zip(columns, row))
-
-#         if isinstance(row_dict.get("image_references"), str):
-#             try:
-#                 row_dict["image_references"] = json.loads(row_dict["image_references"])
-#             except json.JSONDecodeError:
-#                 row_dict["image_references"] = []
-
-#         results.append(row_dict)
-
-#     return results
-
 def get_all_image_references():
     with connection.cursor() as cursor:
         cursor.execute(
@@ -267,7 +137,7 @@ def get_all_image_references():
             GROUP BY 
                 mm.id, mm.model_id, mm.machine_name,
                 pm.plant_name, lm.line_name, lm.line_id, pm.plant_id
-            ORDER BY MAX(ir.created_at) DESC NULLS LAST, mm.id DESC
+            ORDER BY mm.id
             """
         )
         columns = [col[0] for col in cursor.description]
@@ -277,29 +147,19 @@ def get_all_image_references():
     for row in rows:
         row_dict = dict(zip(columns, row))
 
-        if row_dict.get("image_references"):
+        if isinstance(row_dict.get("image_references"), str):
             try:
-                # Ensure it's a list
-                if isinstance(row_dict["image_references"], str):
-                    image_refs = json.loads(row_dict["image_references"])
-                else:
-                    image_refs = row_dict["image_references"]
-
-                image_refs.sort(
-                    key=lambda x: (
-                        x.get('created_at') if x.get('created_at') is not None 
-                        else '0001-01-01T00:00:00+00:00'
-                    ), 
-                    reverse=True
-                )
-                row_dict["image_references"] = image_refs
-            except (json.JSONDecodeError, KeyError, AttributeError, TypeError) as e:
-                print(f"Error sorting image references: {e}")
+                row_dict["image_references"] = json.loads(row_dict["image_references"])
+            except json.JSONDecodeError:
                 row_dict["image_references"] = []
 
         results.append(row_dict)
 
     return results
+
+
+import json
+
 
 def get_machineWise_img_ref(machine_id):
     with connection.cursor() as cursor:
@@ -309,6 +169,7 @@ def get_machineWise_img_ref(machine_id):
                 ir.id,
                 ir.description,
                 ir.key,
+                ir.is_completed,
                 jsonb_agg(
                     jsonb_build_object(
                         'id', fm.id,
@@ -323,8 +184,8 @@ def get_machineWise_img_ref(machine_id):
             LEFT JOIN public.img_filemanager fm 
                 ON fm.reference_id = ir.id
             WHERE ir.machine_id = %s AND fm.isactive = TRUE
-            GROUP BY ir.id, ir.description, ir.key
-            ORDER BY ir.id 
+            GROUP BY ir.id, ir.description, ir.key,ir.is_completed
+            ORDER BY ir.id
             """,
             [machine_id],
         )

@@ -49,7 +49,7 @@ class TaskBoardView(APIView):
                 )
             usertype = int(usertype)
 
-            if usertype ==1:
+            if usertype in(1,4):
                 tasks = get_all_tasks()
             else:
                 with connection.cursor() as cursor:
