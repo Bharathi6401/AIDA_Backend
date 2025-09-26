@@ -1,14 +1,16 @@
 from django.http import JsonResponse
 from rest_framework.views import APIView
 from django.db import connection
-from datetime import timedelta
+
+# from datetime import timedelta
 from dateutil.relativedelta import relativedelta
 from django.http import JsonResponse
 from rest_framework.views import APIView
 from django.db import connection
-from datetime import datetime, timedelta
+
+# from datetime import datetime, timedelta
 from dateutil.relativedelta import relativedelta
-from datetime import datetime
+from datetime import datetime, date, timedelta
 
 
 class MachineListView(APIView):
@@ -16,10 +18,20 @@ class MachineListView(APIView):
 
     def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("SELECT id, machine_name FROM model_master")
+            cursor.execute(
+                """
+                SELECT mm.id, mm.model_id, mm.machine_name
+                FROM model_master mm
+                INNER JOIN asset_category ac ON mm.asset_category_id = ac.id
+                WHERE ac.id = 1
+                           
+                           """
+            )
             rows = cursor.fetchall()
 
-        machines = [{"id": row[0], "machine_name": row[1]} for row in rows]
+        machines = [
+            {"id": row[0], "model_id": row[1], "machine_name": row[2]} for row in rows
+        ]
         return JsonResponse({"machines": machines}, safe=False)
 
 
@@ -132,6 +144,11 @@ class UpdateScheduleView(APIView):
 
         try:
             last_schedule = datetime.strptime(last_schedule_str, "%Y-%m-%d")
+
+            # if last_schedule.date() > date.today():
+            #     return JsonResponse(
+            #         {"error": "Last schedule cannot be future date"}, status = 400
+            #     )
         except ValueError:
             return JsonResponse(
                 {"error": "last_schedule must be in YYYY-MM-DD format"}, status=400
@@ -311,9 +328,21 @@ class ScheduleCategoryListView(APIView):
         with connection.cursor() as cursor:
             cursor.execute(
                 """
-                SELECT DISTINCT schedule_category
+                SELECT DISTINCT ON (schedule_category) schedule_category
                 FROM maintenance_procedures
                 WHERE schedule_category IS NOT NULL
+                ORDER BY
+                schedule_category,
+                CASE schedule_category
+                    WHEN 'Daily' THEN 1
+                    WHEN 'Weekly' THEN 2
+                    WHEN 'Monthly' THEN 3
+                    WHEN 'Quarterly' THEN 4
+                    WHEN 'Yearly' THEN 5
+                    ELSE 999
+                END
+
+
             """
             )
             rows = cursor.fetchall()
