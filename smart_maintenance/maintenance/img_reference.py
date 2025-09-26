@@ -230,7 +230,6 @@ class ImageUploadView(APIView):
 
     def post(self, request):
         try:
-
             key = request.data.get("key")
             description = request.data.get("description", "")
             isactive = "true"
@@ -238,7 +237,9 @@ class ImageUploadView(APIView):
             machine_id = request.data.get("machine_id")
             dept_id = request.data.get("dept_id")
             existing_reference_id = request.data.get("id")
-            print(existing_reference_id, "existing_reference_id")
+
+            
+            print("files count:", len(files))
 
             # if not all([key, machine_id, dept_id]):
             #     return JsonResponse({"error": "key, machine_id, and dept_id are required"}, status=400)
