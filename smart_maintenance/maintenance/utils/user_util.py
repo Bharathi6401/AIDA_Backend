@@ -114,13 +114,13 @@ def fetch_all_users():
 
         # Convert comma-separated strings to lists
         for user in result:
-            user["plant_name"] = user["plant_name"].split(",") if user["plant_name"] else []
+            user["plant_name"] = user["plant_name"].split(",") if user["plant_name"] else ["Not Assigned"]
             user["plant_ids"] = [int(x) for x in user["plant_ids"].split(",")] if user["plant_ids"] else []
-            user["line_name"] = user["line_name"].split(",") if user["line_name"] else []
+            user["line_name"] = user["line_name"].split(",") if user["line_name"] else ["Not Assigned"]
             user["line_ids"] = [int(x) for x in user["line_ids"].split(",")] if user["line_ids"] else []
-            user["area_name"] = user["area_name"].split(",") if user["area_name"] else []
+            user["area_name"] = user["area_name"].split(",") if user["area_name"] else ["Not Assigned"]
             user["area_ids"] = [int(x) for x in user["area_ids"].split(",")] if user["area_ids"] else []
-            user["department_name"] = user["department_name"].split(",") if user["department_name"] else []
+            user["department_name"] = user["department_name"].split(",") if user["department_name"] else ["Not Assigned"]
             user["department_ids"] = [int(x) for x in user["department_ids"].split(",")] if user["department_ids"] else []
 
         return result
