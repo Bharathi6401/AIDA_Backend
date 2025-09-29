@@ -38,11 +38,17 @@ class InventoryAction(APIView):
                             im.maximum_qty,
                             im.minimum_qty,
                             mm.model_line AS line_id,
-                            lm.line_name AS line_Name  
+                            lm.line_name AS line_Name,
+                            mm.model_plant AS plant_id,
+                            pm.plant_name AS plant_name,
+                            mm.area_id,
+                            am.area_name           
                         FROM inventory_mst im
                         INNER JOIN department_mst d ON im.department = d.department_id
                         INNER JOIN model_master mm ON im.machine_id = mm.id
                         INNER JOIN line_mst lm ON mm.model_line= lm.line_id
+                        INNER JOIN plant_mst pm ON mm.model_plant =pm.plant_id
+                        INNER JOIN area_mst am ON mm.area_id =am.area_id
                     """)
                 else:  
                     cursor.execute("""
@@ -73,11 +79,17 @@ class InventoryAction(APIView):
                                 im.maximum_qty,
                                 im.minimum_qty,
                                 mm.model_line AS line_id,
-                                lm.line_name AS line_Name  
+                                lm.line_name AS line_Name,
+                                mm.model_plant AS plant_id,
+                                pm.plant_name AS plant_name,
+                                mm.area_id,
+                                am.area_name   
                             FROM inventory_mst im
                             INNER JOIN department_mst d ON im.department = d.department_id
                             INNER JOIN model_master mm ON im.machine_id = mm.id
                             INNER JOIN line_mst lm ON mm.model_line= lm.line_id
+                            INNER JOIN plant_mst pm ON mm.model_plant =pm.plant_id
+                            INNER JOIN area_mst am ON mm.area_id =am.area_id
                             WHERE mm.model_line = %s
                         """, [line_ids[0]])
                     else:
@@ -96,11 +108,17 @@ class InventoryAction(APIView):
                                 im.maximum_qty,
                                 im.minimum_qty,
                                 mm.model_line AS line_id,
-                                lm.line_name AS line_Name  
-                            FROM inventory_mst im
+                                lm.line_name AS line_Name,
+                                mm.model_plant AS plant_id,
+                                pm.plant_name AS plant_name,
+                                mm.area_id,
+                                am.area_name    
+                                FROM inventory_mst im
                             INNER JOIN department_mst d ON im.department = d.department_id
                             INNER JOIN model_master mm ON im.machine_id = mm.id
                             INNER JOIN line_mst lm ON mm.model_line= lm.line_id
+                            INNER JOIN plant_mst pm ON mm.model_plant =pm.plant_id
+                            INNER JOIN area_mst am ON mm.area_id =am.area_id
                             WHERE mm.model_line IN ({placeholders})
                         """
                         cursor.execute(query, line_ids)
