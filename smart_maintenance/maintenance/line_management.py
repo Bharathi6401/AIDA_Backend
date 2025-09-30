@@ -310,3 +310,5 @@ class Linefilter(APIView):
         except Exception as e:
             logger.error(f"Error in FilterUserView API: {str(e)}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=500)
+        
+

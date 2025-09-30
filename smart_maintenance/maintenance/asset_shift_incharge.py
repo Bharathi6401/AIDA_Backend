@@ -123,94 +123,6 @@ class MachineShiftInsertView(APIView):
 
 
 
-# class AssetShiftInchargeFilter(APIView):
-#     def post(self, request):
-#         try:
-#             filters = request.data
-
-#             def extract_ids(value):
-#                 if isinstance(value, list):
-#                     return [str(v["id"]) for v in value if isinstance(v, dict) and "id" in v]
-#                 elif isinstance(value, dict) and "id" in value:
-#                     return [str(value["id"])]
-#                 return []
-
-#             plant = extract_ids(filters.get("Plant"))
-#             line = extract_ids(filters.get("Line"))
-#             area = extract_ids(filters.get("Area"))
-#             machine = extract_ids(filters.get("Machine"))
-#             status = extract_ids(filters.get("Status"))
-#             department = extract_ids(filters.get("Department"))
-
-#             query = """
-#                 SELECT 
-#                     asi.id as shift_incharge_id,
-#                     asi.shift_id,
-#                     asi.user_master_id,
-#                     mm.id as machine_id,
-#                     mm.model_id,
-#                     mm.machine_name,
-#                     mm.department,
-#                     dm.department_name,
-#                     mm.status,
-#                     mm.model_plant,
-#                     mm.model_line,
-#                     mm.oem,
-#                     mm.oem_contact,
-#                     up.plant_name,
-#                     li.line_name,
-#                     mm.area_id,
-#                     am.area_name
-#                 FROM asset_shift_incharge asi
-#                 JOIN model_master mm ON asi.asset_master_id = mm.id
-#                 LEFT JOIN plant_mst up ON mm.model_plant = up.plant_id
-#                 LEFT JOIN line_mst li ON mm.model_line = li.line_id
-#                 LEFT JOIN area_mst am ON mm.area_id = am.area_id
-#                 LEFT JOIN department_mst dm ON mm.department = dm.department_id
-#                 WHERE 1=1
-#             """
-
-#             params = []
-
-#             if plant:
-#                 query += f" AND mm.model_plant IN ({','.join(['%s'] * len(plant))})"
-#                 params.extend(plant)
-
-#             if line:
-#                 query += f" AND mm.model_line IN ({','.join(['%s'] * len(line))})"
-#                 params.extend(line)
-
-#             if area:
-#                 query += f" AND mm.area_id IN ({','.join(['%s'] * len(area))})"
-#                 params.extend(area)
-
-#             if machine:
-#                 query += f" AND mm.id IN ({','.join(['%s'] * len(machine))})"
-#                 params.extend(machine)
-
-#             if status:
-#                 query += f" AND mm.status IN ({','.join(['%s'] * len(status))})"
-#                 params.extend(status)
-
-#             if department:
-#                 query += f" AND mm.department IN ({','.join(['%s'] * len(department))})"
-#                 params.extend(department)
-
-#             query += " ORDER BY mm.updated_at DESC"
-
-
-#             with connection.cursor() as cursor:
-#                 cursor.execute(query, params)
-#                 columns = [col[0] for col in cursor.description]
-#                 rows = cursor.fetchall()
-
-#             result = [dict(zip(columns, row)) for row in rows]
-#             return JsonResponse(result, safe=False, status=200)
-
-#         except Exception as e:
-#             return JsonResponse({"error": str(e)}, status=500)
-
-
 class AssetShiftInchargeFilter(APIView):
     def post(self, request):
         try:
@@ -218,17 +130,17 @@ class AssetShiftInchargeFilter(APIView):
 
             def extract_ids(value):
                 if isinstance(value, list):
-                    return [str(v.get("id")) for v in value if isinstance(v, dict) and v.get("id") is not None]
-                elif isinstance(value, dict) and value.get("id") is not None:
+                    return [str(v["id"]) for v in value if isinstance(v, dict) and "id" in v]
+                elif isinstance(value, dict) and "id" in value:
                     return [str(value["id"])]
                 return []
 
-            plant = extract_ids(filters.get("Plant", []))
-            line = extract_ids(filters.get("Line", []))
-            area = extract_ids(filters.get("Area", []))
-            machine = extract_ids(filters.get("Machine", []))
-            status = extract_ids(filters.get("Status", []))
-            department = extract_ids(filters.get("Department", []))
+            plant = extract_ids(filters.get("Plant"))
+            line = extract_ids(filters.get("Line"))
+            area = extract_ids(filters.get("Area"))
+            machine = extract_ids(filters.get("Machine"))
+            status = extract_ids(filters.get("Status"))
+            department = extract_ids(filters.get("Department"))
 
             query = """
                 SELECT 
@@ -237,65 +149,55 @@ class AssetShiftInchargeFilter(APIView):
                     asi.user_master_id,
                     mm.id as machine_id,
                     mm.model_id,
-                    mm.machine_na as machine_name,  -- Corrected column name
-                    mm.departn as department,       -- Corrected column name
+                    mm.machine_name,
+                    mm.department,
                     dm.department_name,
                     mm.status,
-                    -- Add other columns you need from model_master
+                    mm.model_plant,
+                    mm.model_line,
+                    mm.oem,
+                    mm.oem_contact,
                     up.plant_name,
                     li.line_name,
                     mm.area_id,
                     am.area_name
                 FROM asset_shift_incharge asi
-                JOIN model_master mm ON asi.asset_master_id = mm.id  -- This seems correct
+                JOIN model_master mm ON asi.asset_master_id = mm.id
                 LEFT JOIN plant_mst up ON mm.model_plant = up.plant_id
                 LEFT JOIN line_mst li ON mm.model_line = li.line_id
                 LEFT JOIN area_mst am ON mm.area_id = am.area_id
-                LEFT JOIN department_mst dm ON mm.departn = dm.department_id  -- Corrected
+                LEFT JOIN department_mst dm ON mm.department = dm.department_id
                 WHERE 1=1
             """
 
             params = []
-            conditions = []
 
             if plant:
-                placeholders = ','.join(['%s'] * len(plant))
-                conditions.append(f"mm.model_plant IN ({placeholders})")
+                query += f" AND mm.model_plant IN ({','.join(['%s'] * len(plant))})"
                 params.extend(plant)
 
             if line:
-                placeholders = ','.join(['%s'] * len(line))
-                conditions.append(f"mm.model_line IN ({placeholders})")
+                query += f" AND mm.model_line IN ({','.join(['%s'] * len(line))})"
                 params.extend(line)
 
             if area:
-                placeholders = ','.join(['%s'] * len(area))
-                conditions.append(f"mm.area_id IN ({placeholders})")
+                query += f" AND mm.area_id IN ({','.join(['%s'] * len(area))})"
                 params.extend(area)
 
             if machine:
-                placeholders = ','.join(['%s'] * len(machine))
-                conditions.append(f"mm.id IN ({placeholders})")
+                query += f" AND mm.id IN ({','.join(['%s'] * len(machine))})"
                 params.extend(machine)
 
             if status:
-                placeholders = ','.join(['%s'] * len(status))
-                conditions.append(f"mm.status IN ({placeholders})")
+                query += f" AND mm.status IN ({','.join(['%s'] * len(status))})"
                 params.extend(status)
 
             if department:
-                placeholders = ','.join(['%s'] * len(department))
-                conditions.append(f"mm.departn IN ({placeholders})")
+                query += f" AND mm.department IN ({','.join(['%s'] * len(department))})"
                 params.extend(department)
-
-            if conditions:
-                query += " AND " + " AND ".join(conditions)
 
             query += " ORDER BY mm.updated_at DESC"
 
-            # Debug: Print the query and parameters
-            print("Final Query:", query)
-            print("Parameters:", params)
 
             with connection.cursor() as cursor:
                 cursor.execute(query, params)
@@ -306,5 +208,103 @@ class AssetShiftInchargeFilter(APIView):
             return JsonResponse(result, safe=False, status=200)
 
         except Exception as e:
-            print("Error:", str(e))  # Add logging
             return JsonResponse({"error": str(e)}, status=500)
+
+
+# class AssetShiftInchargeFilter(APIView):
+#     def post(self, request):
+#         try:
+#             filters = request.data
+
+#             def extract_ids(value):
+#                 if isinstance(value, list):
+#                     return [str(v.get("id")) for v in value if isinstance(v, dict) and v.get("id") is not None]
+#                 elif isinstance(value, dict) and value.get("id") is not None:
+#                     return [str(value["id"])]
+#                 return []
+
+#             plant = extract_ids(filters.get("Plant", []))
+#             line = extract_ids(filters.get("Line", []))
+#             area = extract_ids(filters.get("Area", []))
+#             machine = extract_ids(filters.get("Machine", []))
+#             status = extract_ids(filters.get("Status", []))
+#             department = extract_ids(filters.get("Department", []))
+
+#             query = """
+#                 SELECT 
+#                     asi.id as shift_incharge_id,
+#                     asi.shift_id,
+#                     asi.user_master_id,
+#                     mm.id as machine_id,
+#                     mm.model_id,
+#                     mm.machine_na as machine_name,  -- Corrected column name
+#                     mm.department as department,       -- Corrected column name
+#                     dm.department_name,
+#                     mm.status,
+#                     -- Add other columns you need from model_master
+#                     up.plant_name,
+#                     li.line_name,
+#                     mm.area_id,
+#                     am.area_name
+#                 FROM asset_shift_incharge asi
+#                 JOIN model_master mm ON asi.asset_master_id = mm.id  -- This seems correct
+#                 LEFT JOIN plant_mst up ON mm.model_plant = up.plant_id
+#                 LEFT JOIN line_mst li ON mm.model_line = li.line_id
+#                 LEFT JOIN area_mst am ON mm.area_id = am.area_id
+#                 LEFT JOIN department_mst dm ON mm.departn = dm.department_id  -- Corrected
+#                 WHERE 1=1
+#             """
+
+#             params = []
+#             conditions = []
+
+#             if plant:
+#                 placeholders = ','.join(['%s'] * len(plant))
+#                 conditions.append(f"mm.model_plant IN ({placeholders})")
+#                 params.extend(plant)
+
+#             if line:
+#                 placeholders = ','.join(['%s'] * len(line))
+#                 conditions.append(f"mm.model_line IN ({placeholders})")
+#                 params.extend(line)
+
+#             if area:
+#                 placeholders = ','.join(['%s'] * len(area))
+#                 conditions.append(f"mm.area_id IN ({placeholders})")
+#                 params.extend(area)
+
+#             if machine:
+#                 placeholders = ','.join(['%s'] * len(machine))
+#                 conditions.append(f"mm.id IN ({placeholders})")
+#                 params.extend(machine)
+
+#             if status:
+#                 placeholders = ','.join(['%s'] * len(status))
+#                 conditions.append(f"mm.status IN ({placeholders})")
+#                 params.extend(status)
+
+#             if department:
+#                 placeholders = ','.join(['%s'] * len(department))
+#                 conditions.append(f"mm.departn IN ({placeholders})")
+#                 params.extend(department)
+
+#             if conditions:
+#                 query += " AND " + " AND ".join(conditions)
+
+#             query += " ORDER BY mm.updated_at DESC"
+
+#             # Debug: Print the query and parameters
+#             print("Final Query:", query)
+#             print("Parameters:", params)
+
+#             with connection.cursor() as cursor:
+#                 cursor.execute(query, params)
+#                 columns = [col[0] for col in cursor.description]
+#                 rows = cursor.fetchall()
+
+#             result = [dict(zip(columns, row)) for row in rows]
+#             return JsonResponse(result, safe=False, status=200)
+
+#         except Exception as e:
+#             print("Error:", str(e))  # Add logging
+#             return JsonResponse({"error": str(e)}, status=500)

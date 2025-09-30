@@ -36,6 +36,17 @@ class DepartmentView(APIView):
         try:
             with connection.cursor() as cursor:
                 if department_id:
+                    cursor.execute("""
+                        SELECT department_id FROM department_mst
+                        WHERE LOWER(department_name)=LOWER(%s)
+                        AND department_id != %s
+                    """, [department_name, department_id])
+                    duplicate = cursor.fetchone()
+                    if duplicate:
+                        return JsonResponse(
+                            {"status": "error", "message": f"Department '{department_name}' already exists"},
+                            status=409
+                        )
                     cursor.execute("SELECT department_name FROM department_mst WHERE department_id=%s", [department_id])
                     result = cursor.fetchone()
                     if result:
@@ -103,6 +114,17 @@ class DesignationView(APIView):
         try:
             with connection.cursor() as cursor:
                 if designation_id:
+                    cursor.execute("""
+                        SELECT designation_id FROM designation_mst
+                        WHERE LOWER(designation_name)=LOWER(%s)
+                        AND designation_id != %s
+                    """, [designation_name, designation_id])
+                    duplicate = cursor.fetchone()
+                    if duplicate:
+                        return JsonResponse(
+                            {"status": "error", "message": f"Designation '{designation_name}' already exists"},
+                            status=409
+                        )
                     cursor.execute("SELECT designation_name FROM designation_mst WHERE designation_id=%s",[designation_id])
                     result=cursor.fetchone()
                     if result:
@@ -186,6 +208,17 @@ class EmploymentView(APIView):
         try:
             with connection.cursor() as cursor:
                 if employment_id:
+                    cursor.execute("""
+                        SELECT employment_id FROM employment_mst
+                        WHERE LOWER(employment_type)=LOWER(%s)
+                        AND employment_id != %s
+                    """, [employment_type, employment_id])
+                    duplicate = cursor.fetchone()
+                    if duplicate:
+                        return JsonResponse(
+                            {"status": "error", "message": f"Employment Type '{employment_type}' already exists"},
+                            status=409
+                        )
                     cursor.execute("SELECT employment_type FROM employment_mst WHERE employment_id = %s", [employment_id])
                     result=cursor.fetchone()
                     if result:
@@ -254,7 +287,16 @@ class GenderView(APIView):
         try:
             with connection.cursor() as cursor:
                 if gender_id:
-                    
+                    cursor.execute("""
+                        SELECT gender_id FROM gender_mst
+                        WHERE LOWER(gender) = LOWER(%s)
+                        AND gender_id != %s
+                    """, [gender, gender_id])
+                    duplicate = cursor.fetchone()
+                    if duplicate:
+                        return JsonResponse(
+                            {"status": "error", "message": f"Gender '{gender}' already exists"},
+                            status=409)
                     cursor.execute("SELECT 1 FROM gender_mst WHERE gender_id = %s", [gender_id])
                     if cursor.fetchone():
                         
@@ -328,6 +370,20 @@ class LineView(APIView):
         try:
             with connection.cursor() as cursor:
                 if line_id:
+                    cursor.execute("""
+                        SELECT line_id 
+                        FROM line_mst 
+                        WHERE LOWER(line_name) = LOWER(%s) 
+                          AND line_id != %s
+                    """, [line_name, line_id])
+                    duplicate = cursor.fetchone()
+                    if duplicate:
+                        return JsonResponse(
+                            {"status": "error", "message": f"Line '{line_name}' already exists"},
+                            status=409
+                        )
+
+
                     cursor.execute("SELECT line_name FROM line_mst WHERE line_id = %s" , [line_id])
                     result=cursor.fetchone()
                     if result:
@@ -354,9 +410,6 @@ class LineView(APIView):
 
                     if duplicate:
                         return JsonResponse({"status":"error","message":f"Line '{line_name}'already exists"},status=409)
-
-                    
-                    
                     cursor.execute("""
                         INSERT INTO line_mst (line_name, is_active, created_by, updated_at, created_at,line_supervisor, area_id)
                         VALUES (%s, %s, %s, %s, %s,%s, %s)
@@ -402,6 +455,17 @@ class MaintenanceTypeView(APIView):
         try:
             with connection.cursor() as cursor:
                 if service_id:
+                    cursor.execute("""
+                        SELECT service_id FROM maintanence_type_mst
+                        WHERE LOWER(service_name) = LOWER(%s)
+                          AND service_id != %s
+                    """, [service_name, service_id])
+                    duplicate = cursor.fetchone()
+                    if duplicate:
+                        return JsonResponse(
+                            {"status": "error", "message": f"Maintenance '{service_name}' already exists"},
+                            status=409
+                        )
                     cursor.execute("SELECT service_name FROM maintanence_type_mst WHERE service_id = %s", [service_id])
                     result=cursor.fetchone()
                     if result:
@@ -478,6 +542,16 @@ class ModuleMasterView(APIView):
         try:
             with connection.cursor() as cursor:
                 if module_id:
+                    cursor.execute("""
+                        SELECT id FROM module_master 
+                        WHERE LOWER(module_name)=LOWER(%s) AND id != %s
+                    """, [module_name, module_id])
+                    duplicate = cursor.fetchone()
+                    if duplicate:
+                        return JsonResponse({
+                            "status": "error",
+                            "message": f"Module '{module_name}' already exists"
+                        }, status=409)
                     cursor.execute("SELECT module_name FROM module_master WHERE id = %s", [module_id])
                     result=cursor.fetchone()
                     if result:
@@ -579,10 +653,25 @@ class ShiftMasterView(APIView):
         try:
             with connection.cursor() as cursor:
                 if shift_id:
+                    
+
                     cursor.execute("SELECT shift_name FROM shift_mst WHERE id = %s", [shift_id])
                     result=cursor.fetchone()
                     if result:
                         old_shift=result[0]
+                        
+                        cursor.execute(
+                            "SELECT COUNT(*) FROM shift_mst WHERE shift_name = %s AND plant = %s AND id != %s", 
+                            [shift_name, plant, shift_id]
+                        )
+                        duplicate_count = cursor.fetchone()[0]
+                        
+                        if duplicate_count > 0:
+                            return JsonResponse(
+                                {"status": "error", "message": "Shift name already exists in this plant"}, 
+                                status=400
+                            )
+                        
                         cursor.execute("""
                             UPDATE shift_mst
                             SET shift_name = %s, start_time = %s, end_time = %s,is_active=%s,updated_at = %s, plant= %s
@@ -682,6 +771,13 @@ class PlantMasterView(APIView):
                     result=cursor.fetchone()
                     if result:
                         old_plant=result[0]
+                        if plant_name.lower() != old_plant.lower():
+                            cursor.execute("""
+                                SELECT COUNT(*) FROM plant_mst
+                                WHERE LOWER(plant_name) = LOWER(%s) AND plant_id != %s
+                            """, [plant_name, plant_id])
+                            if cursor.fetchone()[0] > 0:
+                                return JsonResponse({"status": "error", "message": f"Plant '{plant_name}' already exists"}, status=409)
                         cursor.execute("""
                             UPDATE plant_mst
                             SET plant_name = %s, is_active = %s, updated_at = %s, state=%s, plant_type=%s, address=%s, pincode=%s, gst_number=%s, business_registration_number=%s,
@@ -751,6 +847,14 @@ class BaseUrlMasterView(APIView):
                     result=cursor.fetchone()
                     if result:
                         old_baseurl=result[0]
+
+                        if base_url.lower() != old_baseurl.lower():
+                            cursor.execute("""
+                                SELECT COUNT(*) FROM base_url_master 
+                                WHERE LOWER(base_url) = LOWER(%s) AND id != %s
+                            """, [base_url, base_id])
+                            if cursor.fetchone()[0] > 0:
+                                return JsonResponse({"status": "error", "message": f"Base URL '{base_url}' already exists"}, status=409)
                         cursor.execute("""
                             UPDATE base_url_master
                             SET base_url = %s,
@@ -843,6 +947,13 @@ class FaultView(APIView):
 
                     if result:
                         old_fault = result[0]
+                        if fault_name.lower() != old_fault.lower():
+                            cursor.execute("""
+                                SELECT COUNT(*) FROM fault_mst
+                                WHERE LOWER(fault_name) = LOWER(%s) AND fault_id != %s
+                            """, [fault_name, fault_id])
+                            if cursor.fetchone()[0] > 0:
+                                return JsonResponse({"status": "error", "message": f"Fault '{fault_name}' already exists"}, status=409)
                         cursor.execute("""
                             UPDATE fault_mst
                             SET fault_name = %s,
@@ -921,11 +1032,17 @@ class PlanttypeView(APIView):
         try:
             with connection.cursor() as cursor:
                 if type_id:
-                    
                     cursor.execute("SELECT plant_type FROM plant_type WHERE id = %s", [type_id])
                     result=cursor.fetchone()
                     if result:
                         old_type=result[0]
+                        if plant_type.lower() != old_type.lower():
+                            cursor.execute("""
+                                SELECT COUNT(*) FROM plant_type
+                                WHERE LOWER(plant_type) = LOWER(%s) AND id != %s
+                            """, [plant_type, type_id])
+                            if cursor.fetchone()[0] > 0:
+                                return JsonResponse({"status": "error", "message": f"Plant type '{plant_type}' already exists"}, status=409)
                         cursor.execute("""
                             UPDATE plant_type
                             SET plant_type= %s,
@@ -992,6 +1109,17 @@ class AreaView(APIView):
                     result = cursor.fetchone()
                     if result:
                         old_name, old_plant_id = result[0], result[1]
+
+                        if area_name.lower() != old_name.lower() or plant_id != old_plant_id:
+                            cursor.execute("""
+                                SELECT COUNT(*) FROM area_mst
+                                WHERE LOWER(area_name) = LOWER(%s) AND plant = %s AND area_id != %s
+                            """, [area_name, plant_id, area_id])
+                            if cursor.fetchone()[0] > 0:
+                                return JsonResponse({
+                                    "status": "error",
+                                    "message": f"Area '{area_name}' already exists for plant"
+                                }, status=409)
                         
                         cursor.execute("""
                             UPDATE area_mst
@@ -1097,6 +1225,16 @@ class AssetCategoryView(APIView):
                     result=cursor.fetchone()
                     if result:
                         old_assetCatg=result[0]
+                        if asset_name.lower() != old_assetCatg.lower():
+                                cursor.execute("""
+                                    SELECT COUNT(*) FROM asset_category
+                                    WHERE LOWER(name) = LOWER(%s) AND id != %s
+                                """, [asset_name, asset_id])
+                                if cursor.fetchone()[0] > 0:
+                                    return JsonResponse({
+                                        "status": "error",
+                                        "message": f"Asset '{asset_name}' already exists"
+                                    }, status=409)
                         cursor.execute("""
                              UPDATE asset_category
                             SET name = %s,

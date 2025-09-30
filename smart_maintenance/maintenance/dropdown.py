@@ -412,26 +412,46 @@ class AreabyPlant(APIView):
             data=[dict(zip(columns,row))for row in rows]
             return JsonResponse(data, safe=False)
         
-    def put(self,request):
-        plant=request.data.get("plant",[])
+    # def put(self,request):
+    #     plant=request.data.get("plant",[])
 
-        if not isinstance(plant,list) or len(plant) == 0:
+    #     if not isinstance(plant,list) or len(plant) == 0:
+    #         return JsonResponse([], safe=False)
+        
+    #     query="SELECT area_id, area_name FROM area_mst WHERE is_active=true"
+    #     params=[]
+
+    #     if plant:
+    #         query += f" AND plant IN({','.join(['%s'] * len(plant))})"
+    #         params.extend([int(p) for p in plant])
+    #     with connection.cursor()as cursor:
+    #         cursor.execute(query,params)
+    #         columns=[col[0] for col in cursor.description]
+    #         rows= cursor.fetchall()
+        
+    #     result=[dict(zip(columns,row)) for row in rows]
+    #     return JsonResponse(result,safe=False)
+    def put(self, request):
+        plant = request.data.get("plant", [])
+
+        if not isinstance(plant, list) or len(plant) == 0:
             return JsonResponse([], safe=False)
         
-        query="SELECT area_id, area_name FROM area_mst WHERE is_active=true"
-        params=[]
+        query = "SELECT area_id, area_name FROM area_mst WHERE is_active=true"
+        params = []
 
         if plant:
-            query+=f" AND plant IN({','.join(['%s'] * len(plant))})"
-            params.extend(plant)
-
-        with connection.cursor()as cursor:
-            cursor.execute(query,params)
-            columns=[col[0] for col in cursor.description]
-            rows= cursor.fetchall()
+            query += f" AND plant IN ({','.join(['%s'] * len(plant))})"
+            params.extend([int(p) for p in plant])  # ensure integers
         
-        result=[dict(zip(columns,row)) for row in rows]
-        return JsonResponse(result,safe=False)
+        with connection.cursor() as cursor:
+            cursor.execute(query, params)
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+        
+        result = [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(result, safe=False)
+
 
 
 
