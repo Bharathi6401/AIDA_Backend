@@ -286,6 +286,8 @@ def get_modules_with_urls(user_id, usertype):
 
 
 
+
+
 def check_user_exists(cursor, email, employee_id):
     cursor.execute(
         """
@@ -298,22 +300,64 @@ def check_user_exists(cursor, email, employee_id):
     return cursor.fetchone()
 
 
+
+
+# def insert_new_user(cursor, data):
+#     raw_password = "User@123"
+#     hashedPassword = hash_password("User@123")
+#     departId = 1
+#     logger.info(hashedPassword)
+#     employee_id = generate_employee_id(cursor)
+
+#     cursor.execute(
+#         """
+#     INSERT INTO users_mst (
+#         username, gender, email, usertype, password,
+#         designation, state, address, employee_id,
+#         employment_type, plant, plant_location, contact, line, department
+#     ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+#     RETURNING id
+#     """,
+#         [
+#             data.get("username"),
+#             data.get("gender"),
+#             data.get("email"),
+#             data.get("usertype"),
+#             hashedPassword,
+#             data.get("designation"),
+#             data.get("state"),
+#             data.get("address"),
+#             employee_id,
+#             data.get("employment_type"),
+#             data.get("plant"),
+#             data.get("plant_location"),
+#             data.get("contact"),
+#             data.get("line"),
+#             departId,
+#         ],
+#     )
+
+#     user_id = cursor.fetchone()[0]
+
+
+
+
 def insert_new_user(cursor, data):
-    raw_password = "User@123"
-    hashedPassword = hash_password("User@123")
-    departId = 1
+    raw_password = data.get("password", "User@123")  # Get password from request or use default
+    hashedPassword = hash_password(raw_password)
     logger.info(hashedPassword)
     employee_id = generate_employee_id(cursor)
 
+    # Only insert columns that exist in users_mst table
     cursor.execute(
         """
-    INSERT INTO users_mst (
-        username, gender, email, usertype, password,
-        designation, state, address, employee_id,
-        employment_type, plant, plant_location, contact, line, department
-    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-    RETURNING id
-    """,
+        INSERT INTO users_mst (
+            username, gender, email, usertype, password,
+            designation, address, employee_id, employment_type, 
+            contact, dob, blood_group, isactive, created_at, updated_at
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        RETURNING id
+        """,
         [
             data.get("username"),
             data.get("gender"),
@@ -321,19 +365,21 @@ def insert_new_user(cursor, data):
             data.get("usertype"),
             hashedPassword,
             data.get("designation"),
-            data.get("state"),
             data.get("address"),
             employee_id,
             data.get("employment_type"),
-            data.get("plant"),
-            data.get("plant_location"),
             data.get("contact"),
-            data.get("line"),
-            departId,
+            data.get("dob"),
+            data.get("blood_group"),
+            data.get("isactive", True),  # Default to True if not provided
+            datetime.now(),
+            datetime.now(),
         ],
     )
 
     user_id = cursor.fetchone()[0]
+
+
     try:
         send_mail(
             subject="Your acoount details",

@@ -12,24 +12,27 @@ logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
 
 
+
+
+
+
+
+
 class RegisterUser(APIView):
     def post(self, request):
         try:
             data = request.data
 
+            # Updated required fields to match actual table columns
             required_fields = [
                 "username",
                 "usertype",
                 "designation",
                 "gender",
-                "state",
                 "address",
                 "employment_type",
-                "plant",
-                "plant_location",
                 "email",
                 "contact",
-                "line",
             ]
             if not all(field in data for field in required_fields):
                 logger.warning("Missing required fields in request data")
@@ -75,6 +78,70 @@ class RegisterUser(APIView):
             return Response(
                 {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+# class RegisterUser(APIView):
+#     def post(self, request):
+#         try:
+#             data = request.data
+
+#             required_fields = [
+#                 "username",
+#                 "usertype",
+#                 "designation",
+#                 "gender",
+#                 "state",
+#                 "address",
+#                 "employment_type",
+#                 "plant",
+#                 "plant_location",
+#                 "email",
+#                 "contact",
+#                 "line",
+#             ]
+#             if not all(field in data for field in required_fields):
+#                 logger.warning("Missing required fields in request data")
+#                 return Response(
+#                     {"error": "Missing required fields"},
+#                     status=status.HTTP_400_BAD_REQUEST,
+#                 )
+
+#             with connection.cursor() as cursor:
+#                 cursor.execute("SET search_path TO public")
+
+#                 existing_user = check_user_exists(cursor, data.get("email"), data.get("employee_id"))
+#                 if existing_user:
+#                     _, existing_email, existing_emp_id = existing_user
+#                     if existing_email == data.get("email"):
+#                         logger.warning("Email already exists: %s", data.get("email"))
+#                         return Response(
+#                             {"error": "Email already exists"},
+#                             status=status.HTTP_409_CONFLICT,
+#                         )
+#                     if existing_emp_id == data.get("employee_id"):
+#                         logger.warning("Employee ID already exists: %s", data.get("employee_id"))
+#                         return Response(
+#                             {"error": "Employee ID already exists"},
+#                             status=status.HTTP_409_CONFLICT,
+#                         )
+
+#                 user_id = insert_new_user(cursor, data)
+
+#                 activity = f"User {data.get('username')} registered"
+#                 updated_at = datetime.now()
+
+#                 cursor.execute("""
+#                     INSERT INTO user_activity_log (user_id, activity, updated_at)
+#                     VALUES (%s, %s, %s)
+#                 """, [user_id, activity, updated_at])
+#             return Response(
+#                 {"status": True, "user_id": user_id}, status=status.HTTP_201_CREATED
+#             )
+
+#         except Exception as e:
+#             logger.error("Error in RegisterUser API: %s", str(e), exc_info=True)
+#             return Response(
+#                 {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
+#             )
 
 
 class LoginUser(APIView):

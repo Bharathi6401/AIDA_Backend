@@ -489,7 +489,32 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
         plants = get_plants_by_company(company_id)
         
         if not plants:
-            return Response({'error': 'No active plants found for this company'}, status=404)
+            # Return 200 with empty dataset and friendly message
+            empty_totals = {
+                'total_daily_energy': 0,
+                'total_monthly_energy': 0,
+                'total_online_meters': 0,
+                'total_daily_diesel': 0,
+                'total_assets': 0,
+                'total_active_devices': 0,
+                'total_monitored_parameters': 0
+            }
+            empty_response = {
+                'type': 'company_plants',
+                'company_info': {
+                    'id': company['id'],
+                    'name': company['name'],
+                    'description': company.get('description', ''),
+                    'plants_count': 0
+                },
+                'company_totals': empty_totals,
+                'plants': []
+            }
+            return Response({
+                'status': True,
+                'message': 'No data available for this company',
+                'data': empty_response
+            }, status=200)
         
         plants_data = []
         company_totals = {
@@ -556,7 +581,26 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
         companies = get_all_companies()
         
         if not companies:
-            return Response({'error': 'No active companies found'}, status=404)
+            # Return 200 with empty dataset and friendly message
+            empty_globals = {
+                'total_companies': 0,
+                'total_plants': 0,
+                'total_assets': 0,
+                'total_daily_energy': 0,
+                'total_monthly_energy': 0,
+                'total_active_devices': 0,
+                'total_monitored_parameters': 0
+            }
+            empty_response = {
+                'type': 'all_plants',
+                'global_totals': empty_globals,
+                'companies': []
+            }
+            return Response({
+                'status': True,
+                'message': 'No data available',
+                'data': empty_response
+            }, status=200)
         
         companies_data = []
         global_totals = {
