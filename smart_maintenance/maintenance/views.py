@@ -524,6 +524,8 @@ class UserCreateView(APIView):
             data = request.data
             files = request.FILES
 
+            print(data,'data------1')
+
         except json.JSONDecodeError:
             logger.error("Invalid JSON format in request body", exc_info=True)
             return JsonResponse({"error": "Invalid JSON format"}, status=400)
