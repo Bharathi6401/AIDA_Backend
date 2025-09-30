@@ -134,7 +134,7 @@ def update_task_schedule(data, username="System", user_id=None):
                 description = %s,
                 is_scheduled = %s
             WHERE task_id = %s
-        """, [assigned_to, schedulevalue, description, is_scheduled, task_id])
+        """, [assigned_to, schedule_dt, description, is_scheduled, task_id])
 
         if user_id:
             log_msg = f"{username} updated task ID {task_id}, assigned to '{assigned_to_name}', scheduled at {schedulevalue}"

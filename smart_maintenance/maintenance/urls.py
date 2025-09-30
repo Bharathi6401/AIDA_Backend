@@ -209,7 +209,7 @@ urlpatterns = [
     path('user-by-plant', UserByPlant.as_view(), name='user-by-plant'),
     path('update-schedule', UpdateScheduleView.as_view(), name='update-schedule'),
     path('adjust-schedule', AdjustScheduleView.as_view(), name="adjust"),
-    
+    path('toggle-procedure-status', ToggleProcedureStatusView.as_view(),  name="ToggleProcedureStatusView")
 
 
     

@@ -177,6 +177,7 @@ class RaiseTicketView(APIView):
             "machine_name",
             "date",
             "status",
+            "priority",
         ]
 
         task_dict = dict(zip(columns, task_data))
@@ -191,53 +192,66 @@ class RaiseTicketView(APIView):
         log_msg = f"{username} raised a ticket for machine {machine_name}"
         user_log_activity(user_id, log_msg)
 
-        email_row = get_user_email(task_dict["assigned_to_id"])
-        if email_row:
-            assigned_email = email_row[0]
+        # --- ✅ Send Email ---
+        email_status = "not_sent"
+        assigned_user_id = task_dict.get("assigned_to_id")
+        if assigned_user_id:
+            email_row = get_user_email(assigned_user_id)
+            if email_row and email_row[0]:
+                assigned_email = email_row[0]
+                try:
+                    subject = "New Maintenance Task Assigned"
+                    message = f"Task ID: {task_dict['task_id']} has been assigned to you."
+                    html_message = f"""
+                        <html><body>
+                        <h2>New Task Assigned</h2>
+                        <p><b>Machine:</b> {machine_name}</p>
+                        <p><b>Task ID:</b> {task_dict['task_id']}</p>
+                        <p><b>Description:</b> {task_dict['description']}</p>
+                        <p><a href='https://yourdomain.com/task/{task_dict['task_id']}/start'>Start Task</a></p>
+                        </body></html>
+                    """
+
+                    # Send to assigned user
+                    send_mail(
+                        subject,
+                        message,
+                        settings.DEFAULT_FROM_EMAIL,
+                        [assigned_email],
+                        html_message=html_message,
+                    )
+
+                    # Notify manager
+                    manager_email = getattr(settings, "MANAGER_EMAIL", "jeevae3112@gmail.com")
+                    send_mail(
+                        f"Task {task_dict['task_id']} Assigned",
+                        f"A new task has been assigned to {task_dict['assigned_to']} (ID {assigned_user_id}).",
+                        settings.DEFAULT_FROM_EMAIL,
+                        [manager_email],
+                    )
+
+                    # Schedule follow-up
+                    send_task_followup_email.apply_async(
+                        args=[task_dict["task_id"], assigned_user_id, manager_email],
+                        countdown=60,
+                    )
+
+                    email_status = "sent"
+
+                except Exception as e:
+                    print("Email sending failed:", str(e))
+                    email_status = f"failed: {str(e)}"
+            else:
+                print("⚠️ Assigned user has no email.")
         else:
-            return JsonResponse(
-                {"error": "Email not found for assigned user"}, status=500
-            )
+            print("⚠️ No user assigned, skipping email.")
 
-        try:
-            subject = "New Maintenance Task Assigned"
-            message = f"Task ID: {task_dict['task_id']} has been assigned."
-            html_message = f"""
-                <html><body>
-                <h2>Task Assigned</h2>
-                <p>Machine: {task_dict['machine_name']}</p>
-                <p>Task ID: {task_dict['task_id']}</p>
-                <p><a href='https://yourdomain.com/task/{task_dict['task_id']}/start'>Start Task</a></p>
-                </body></html>
-            """
-            manager_email = "rathnamajay3@gmail.com"
-
-            send_mail(
-                subject,
-                message,
-                settings.DEFAULT_FROM_EMAIL,
-                [assigned_email],
-                html_message=html_message,
-            )
-            send_mail(
-                f"Task {task_dict['task_id']} Assigned to {task_dict['assigned_to']}",
-                f"A new task has been assigned to {task_dict['assigned_to']} (ID: {task_dict['task_id']}).",
-                settings.DEFAULT_FROM_EMAIL,
-                [manager_email],
-            )
-
-            send_task_followup_email.apply_async(
-                args=[task_dict["task_id"], task_dict["assigned_to"], manager_email],
-                countdown=60,
-            )
-
-        except Exception as e:
-            return JsonResponse(
-                {"error": "Task created, but email failed", "details": str(e)},
-                status=500,
-            )
-
-        return JsonResponse({"success": True, "message": "Ticket Raised successfully"})
+        return JsonResponse({
+            "success": True,
+            "message": "Ticket Raised successfully",
+            "email_status": email_status,
+            "task_id": task_dict["task_id"],
+        })
 
 
 class StartTaskAPIView(APIView):
