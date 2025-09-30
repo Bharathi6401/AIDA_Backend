@@ -24,7 +24,7 @@ class InventoryFilter(APIView):
 
             query=("""
                      SELECT
-                      im.id, im.machine_id, mm.machine_name, im.is_active, im.department, im.part_id, im.part_name, im.quantity, dm.department_name, mm.model_line AS Model_line, mm.model_plant AS Model_plant 
+                      im.id, im.machine_id, mm.machine_name,mm.area_id,am.area_name, im.is_active, im.department, im.part_id, im.part_name, im.quantity, dm.department_name, mm.model_line AS Model_line, mm.model_plant AS Model_plant 
                       FROM inventory_mst im
                       LEFT JOIN model_master mm ON im.machine_id=mm.id
                       LEFT JOIN line_mst lm ON mm.model_line=lm.line_id
