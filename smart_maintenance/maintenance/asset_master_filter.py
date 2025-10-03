@@ -151,3 +151,5 @@ class Machinebyarea(APIView):
         except Exception as e:
             return JsonResponse({"error":str(e)},status=500)
         
+
+

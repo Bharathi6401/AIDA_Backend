@@ -211,12 +211,15 @@ def get_all_tasks():
                 date AS date_of_service,
                 tb.status,
                 mm.model_line AS line_id,
-                lm.line_name
+                lm.line_name,
+                mm.model_plant AS plant_id,
+                pm.plant_name
             FROM task_board tb
             INNER JOIN maintanence_type_mst mt ON tb.maintanence_type=mt.service_id
             INNER JOIN users_mst u ON tb.assigned_to=u.id
             INNER JOIN model_master mm ON tb.asset_master_id=mm.id
             LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
+            INNER JOIN plant_mst pm ON mm.model_plant=pm.plant_id
             WHERE tb.is_active = true
             ORDER BY tb.assigned_at DESC
         """)

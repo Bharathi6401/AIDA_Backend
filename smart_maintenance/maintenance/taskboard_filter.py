@@ -68,6 +68,13 @@ class TaskBoardFilterView(APIView):
     def post(self, request):
         try:
             data = request.data
+            usertype=request.META.get("HTTP_X_USERTYPE")
+            user_id=request.META.get("HTTP_X_USER_ID")
+
+            usertype = int(usertype)
+            user_id = int(user_id)
+
+            data = request.data
 
             def extract_ids_and_names(key):
                 items = data.get(key, [])
@@ -83,6 +90,14 @@ class TaskBoardFilterView(APIView):
             line_ids, line_names = extract_ids_and_names("Line")
             user_ids, _ = extract_ids_and_names("User")
             machine_ids, machine_names = extract_ids_and_names("Machine")
+
+            if usertype not in (1, 4):  
+                if not line_ids and not line_names:  
+                    with connection.cursor() as cursor:
+                        cursor.execute("SELECT line_id FROM users_lines WHERE user_id=%s", [user_id])
+                        row_user = cursor.fetchall()
+                        line_ids = [int(r[0]) for r in row_user if r[0] is not None]
+
 
             # Get filtered tasks
             tasks = get_taskboard_filter_data(

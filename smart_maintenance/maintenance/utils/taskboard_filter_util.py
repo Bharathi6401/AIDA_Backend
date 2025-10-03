@@ -13,7 +13,7 @@ from django.db import connection
 #     machine_names
 # ):
 #     query = """
-#         SELECT 
+#         SELECT
 #             tb.task_id,
 #             tb.status,
 #             tb.description,
@@ -30,7 +30,7 @@ from django.db import connection
 #             pm.plant_name,
 #             lm.line_name,
 #             us.id AS user_id,
-#             us.username AS assigned_to 
+#             us.username AS assigned_to
 #         FROM task_board tb
 #         LEFT JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
 #         LEFT JOIN model_master mm ON tb.asset_master_id = mm.id
@@ -67,7 +67,7 @@ from django.db import connection
 #     add_filter_or("mm.model_line", line_ids, "lm.line_name", line_names)
 #     add_filter_or("tb.asset_master_id", machine_ids, "mm.machine_name", machine_names)
 
-   
+
 #     if plant_ids or plant_names:
 #         if not (line_ids or line_names):
 #             placeholders = ','.join(['%s'] * len(plant_ids))
@@ -88,7 +88,7 @@ from django.db import connection
 #         cursor.execute(query, params)
 #         columns = [col[0] for col in cursor.description]
 #         return [dict(zip(columns, row)) for row in cursor.fetchall()]
-    
+
 
 # def get_taskboard_filter_data(
 #     status,
@@ -105,7 +105,7 @@ from django.db import connection
 #     machine_names
 # ):
 #     query = """
-#         SELECT 
+#         SELECT
 #             tb.task_id,
 #             tb.status,
 #             tb.description,
@@ -124,7 +124,7 @@ from django.db import connection
 #             am.area_name,
 #             lm.line_name,
 #             us.id AS user_id,
-#             us.username AS assigned_to 
+#             us.username AS assigned_to
 #         FROM task_board tb
 #         LEFT JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
 #         LEFT JOIN model_master mm ON tb.asset_master_id = mm.id
@@ -165,25 +165,25 @@ from django.db import connection
 #     add_filter_or("tb.asset_master_id", machine_ids, "mm.machine_name", machine_names)
 
 #     # Cascading filters
-#     if plant_ids or plant_names:
+#     if plant_ids:
 #         if not (area_ids or area_names):
 #             placeholders = ','.join(['%s'] * len(plant_ids))
 #             query += f" AND mm.area_id IN (SELECT area_id FROM area_mst WHERE plant IN ({placeholders}))"
 #             params.extend(plant_ids)
 
-#     if area_ids or area_names:
+#     if area_ids:
 #         if not (line_ids or line_names):
 #             placeholders = ','.join(['%s'] * len(area_ids))
 #             query += f" AND mm.model_line IN (SELECT line_id FROM line_mst WHERE area_id IN ({placeholders}))"
 #             params.extend(area_ids)
 
-#     if line_ids or line_names:
+#     if line_ids:
 #         if not user_ids:
 #             placeholders = ','.join(['%s'] * len(line_ids))
 #             query += f" AND tb.assigned_to IN (SELECT user_id FROM users_lines WHERE line_id IN ({placeholders}))"
 #             params.extend(line_ids)
 
-#         if not machine_ids and not machine_names:
+#         if not machine_ids:
 #             placeholders = ','.join(['%s'] * len(line_ids))
 #             query += f" AND mm.id IN (SELECT id FROM model_master WHERE model_line IN ({placeholders}))"
 #             params.extend(line_ids)
@@ -194,18 +194,19 @@ from django.db import connection
 #         return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
 
-
-
-
-
 def get_taskboard_filter_data(
     status,
-    reason_ids, reason_names,
-    plant_ids, plant_names,
-    area_ids, area_names,
-    line_ids, line_names,
+    reason_ids,
+    reason_names,
+    plant_ids,
+    plant_names,
+    area_ids,
+    area_names,
+    line_ids,
+    line_names,
     user_ids,
-    machine_ids, machine_names
+    machine_ids,
+    machine_names,
 ):
     query = """
         SELECT 
@@ -272,26 +273,27 @@ def get_taskboard_filter_data(
     # Cascading logic (optional narrowing if only parent chosen)
     if plant_ids or plant_names:
         if not (area_ids or area_names):
-            placeholders = ','.join(['%s'] * len(plant_ids))
+            placeholders = ",".join(["%s"] * len(plant_ids))
             query += f" AND mm.area_id IN (SELECT area_id FROM area_mst WHERE plant IN ({placeholders}))"
             params.extend(plant_ids)
 
     if area_ids or area_names:
         if not (line_ids or line_names):
-            placeholders = ','.join(['%s'] * len(area_ids))
+            placeholders = ",".join(["%s"] * len(area_ids))
             query += f" AND mm.model_line IN (SELECT line_id FROM line_mst WHERE area_id IN ({placeholders}))"
             params.extend(area_ids)
 
     if line_ids or line_names:
         if not user_ids:
-            placeholders = ','.join(['%s'] * len(line_ids))
+            placeholders = ",".join(["%s"] * len(line_ids))
             query += f" AND tb.assigned_to IN (SELECT user_id FROM users_lines WHERE line_id IN ({placeholders}))"
             params.extend(line_ids)
         if not machine_ids and not machine_names:
-            placeholders = ','.join(['%s'] * len(line_ids))
+            placeholders = ",".join(["%s"] * len(line_ids))
             query += f" AND mm.id IN (SELECT id FROM model_master WHERE model_line IN ({placeholders}))"
             params.extend(line_ids)
-
+    print(query)
+    print(params)
     with connection.cursor() as cursor:
         cursor.execute(query, params)
         columns = [col[0] for col in cursor.description]

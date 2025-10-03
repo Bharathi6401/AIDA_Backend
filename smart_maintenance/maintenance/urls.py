@@ -151,6 +151,7 @@ urlpatterns = [
     # asset_master_filter
     path("machinebyline", LinebyMachine.as_view(), name="linebymachine"),
     path("machine-filter", MachineFilter.as_view(), name="machine-filter"),
+    path("version_control_filter",VersionControlFilter.as_view(),name="version_filter"),
     # path("user_report", UserInfoView.as_view(), name="user_report"),
     # path("machine_report", MachineInfoView.as_view(), name="machine_report"),
 
