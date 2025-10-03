@@ -1278,7 +1278,7 @@ class AssetCategoryView(APIView):
                         "status": "success","message": "Asset Category inserted successfully","asset_id":new_id}, status=201)
 
         except DatabaseError as e:
-            return JsonResponse({"status": "error","message": "Database error","data": str(e)}, status=500)
+            return JsonResponse({"status": "error","message": "Fill valid details","data": str(e)}, status=500)
 
         except Exception as e:
             return JsonResponse({
