@@ -27,6 +27,12 @@ import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
+import os
+import multiprocessing as mp
+
+# Get optimal CPU count
+CPU_CORES = mp.cpu_count()
+
 # Set up logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -470,22 +476,108 @@ class ProcedureExtractor:
             self._log_debug("save_results_error.txt", f"Error: {str(e)}")
             raise
 
-# Updated Configuration for ProcedureExtractor - Dynamic page range
+
+
+
 CONFIG = {
-    # Prefer POSIX-style default path inside container; folder is 'model' in this repo
+    # ============= MODEL CONFIGURATION =============
     "model_path": os.getenv("LLM_MODEL_PATH", "model/Phi-3-mini-4k-instruct-q4.gguf"),
     "output_json": os.getenv("OUTPUT_JSON", "extracted_procedures_final.json"),
-    "chunk_size": int(os.getenv("CHUNK_SIZE", "1500")),
-    "n_threads": int(os.getenv("LLM_THREADS", "8")),
-    "n_gpu_layers": int(os.getenv("LLM_GPU_LAYERS", "0")),
-    "max_procedures": None,
-    "chunk_overlap": int(os.getenv("CHUNK_OVERLAP", "200")),
-    "debug_mode": os.getenv("DEBUG_MODE", "true").lower() == "true",
-    "max_retries": int(os.getenv("MAX_RETRIES", "3")),
-    # Remove hardcoded page numbers - will be determined dynamically
-    "start_page": None,  # Will be set to 1 (first page)
-    "end_page": None,    # Will be set to total pages of PDF
+    
+    # ============= GPU OPTIMIZATION (24GB GPU) =============
+    "n_gpu_layers": int(os.getenv("LLM_GPU_LAYERS", "99")),  # ALL layers on GPU
+    "n_batch": int(os.getenv("LLM_BATCH_SIZE", "1024")),     # Large batch for 24GB GPU
+    "n_ctx": int(os.getenv("LLM_CONTEXT", "4096")),          # Max context for Phi-3
+    "n_ubatch": int(os.getenv("LLM_UBATCH", "512")),         # Physical batch size
+    "f16_kv": True,                                           # Float16 KV cache (faster)
+    "use_mlock": True,                                        # Lock model in RAM
+    "use_mmap": True,                                         # Memory-map model file
+    "low_vram": False,                                        # 24GB = no VRAM limits
+    
+    # ============= CPU MULTI-THREADING =============
+    "n_threads": int(os.getenv("LLM_THREADS", str(CPU_CORES))),  # Use ALL CPU cores
+    "n_threads_batch": int(os.getenv("LLM_THREADS_BATCH", str(CPU_CORES))),  # Batch processing threads
+    
+    # ============= MULTI-PROCESSING =============
+    "max_workers": int(os.getenv("MAX_WORKERS", "8")),       # Parallel PDF chunk processing
+    "use_multiprocessing": True,                              # Enable multi-processing
+    "process_pool_size": int(os.getenv("POOL_SIZE", "6")),   # Process pool for PDF extraction
+    
+    # ============= CHUNKING STRATEGY =============
+    "chunk_size": int(os.getenv("CHUNK_SIZE", "4000")),      # Large chunks (you have resources)
+    "chunk_overlap": int(os.getenv("CHUNK_OVERLAP", "150")), # Minimal overlap for speed
+    "chunk_batch_size": int(os.getenv("CHUNK_BATCH", "10")), # Process 10 chunks at once
+    
+    # ============= PDF EXTRACTION =============
+    "pdf_extraction_strategy": os.getenv("PDF_STRATEGY", "fast"),  # fast/hi_res/ocr_only
+    "extract_images": os.getenv("EXTRACT_IMAGES", "false").lower() == "true",
+    "infer_table_structure": True,                            # Detect tables
+    "ocr_languages": ["eng"],                                 # OCR languages
+    
+    # ============= PERFORMANCE TUNING =============
+    "max_procedures": None,                                   # Extract all procedures
+    "max_retries": int(os.getenv("MAX_RETRIES", "2")),       # Fast fail
+    "timeout_seconds": int(os.getenv("TIMEOUT", "300")),     # 5 min per chunk
+    "debug_mode": os.getenv("DEBUG_MODE", "false").lower() == "true",  # Disable for speed
+    
+    # ============= MEMORY MANAGEMENT =============
+    "rope_freq_base": 10000.0,
+    "rope_freq_scale": 1.0,
+    "vocab_only": False,
+    "logits_all": False,                                      # Don't compute all logits
+    "embedding": False,                                       # Not using embeddings
+    
+    # ============= DYNAMIC PAGE RANGE =============
+    "start_page": None,  # Auto-detect first page
+    "end_page": None,    # Auto-detect last page
 }
+
+
+
+
+
+
+# # Updated Configuration for ProcedureExtractor - Dynamic page range
+# CONFIG = {
+#     # Prefer POSIX-style default path inside container; folder is 'model' in this repo
+#     "model_path": os.getenv("LLM_MODEL_PATH", "model/Phi-3-mini-4k-instruct-q4.gguf"),
+#     "output_json": os.getenv("OUTPUT_JSON", "extracted_procedures_final.json"),
+#     # "chunk_size": int(os.getenv("CHUNK_SIZE", "1500")),
+#     "n_gpu_layers": int(os.getenv("LLM_GPU_LAYERS", "99")),
+#     "n_batch": int(os.getenv("LLM_BATCH_SIZE", "1024")),     # Large batch for 24GB GPU
+#     "n_ctx": int(os.getenv("LLM_CONTEXT", "4096")),          # Max context for Phi-3
+#     "n_ubatch": int(os.getenv("LLM_UBATCH", "512")),         # Physical batch size
+
+#     "f16_kv": True,                                           # Float16 KV cache (faster)
+#     "use_mlock": True,                                        # Lock model in RAM
+#     "use_mmap": True,                                         # Memory-map model file
+#     "low_vram": False,                                        # 24GB = no VRAM limits
+    
+       
+#     # ============= CPU MULTI-THREADING =============
+#     "n_threads": int(os.getenv("LLM_THREADS", str(CPU_CORES))),  # Use ALL CPU cores
+#     "n_threads_batch": int(os.getenv("LLM_THREADS_BATCH", str(CPU_CORES))),  # Batch processing threads
+
+#      # ============= MULTI-PROCESSING =============
+#     "max_workers": int(os.getenv("MAX_WORKERS", "8")),       # Parallel PDF chunk processing
+#     "use_multiprocessing": True,                              # Enable multi-processing
+#     "process_pool_size": int(os.getenv("POOL_SIZE", "6")),   # Process pool for PDF extraction
+    
+#     # ============= CHUNKING STRATEGY =============
+#     "chunk_size": int(os.getenv("CHUNK_SIZE", "4000")),      # Large chunks (you have resources)
+#     "chunk_overlap": int(os.getenv("CHUNK_OVERLAP", "150")), # Minimal overlap for speed
+#     "chunk_batch_size": int(os.getenv("CHUNK_BATCH", "10")), # Process 10 chunks at once
+    
+
+
+#     "max_procedures": None,
+
+#     "debug_mode": os.getenv("DEBUG_MODE", "true").lower() == "true",
+#     "max_retries": int(os.getenv("MAX_RETRIES", "3")),
+#     # Remove hardcoded page numbers - will be determined dynamically
+#     "start_page": None,  # Will be set to 1 (first page)
+#     "end_page": None,    # Will be set to total pages of PDF
+# }
 
 def insert_procedures_to_db(json_path: str):
     with open(json_path, "r", encoding="utf-8") as f:
@@ -910,9 +1002,10 @@ if __name__ == "__main__":
 
 
 
-
+# static page range extraction
 
 # # main.py
+
 
 # from fastapi import FastAPI, HTTPException
 # from fastapi.middleware.cors import CORSMiddleware
