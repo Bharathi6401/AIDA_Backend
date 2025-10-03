@@ -160,13 +160,22 @@ class Area(APIView):
 
 
 class AllUser(APIView):
-    def get(self,request):
+    def get(self, request):
         with connection.cursor() as cursor:
-            cursor.execute("SELECT id, username, employee_id FROM public.users_mst ORDER BY id ASC")
-            columns=[col[0] for col in cursor.description]
-            rows=cursor.fetchall()
-        data=[dict(zip(columns,row)) for row in rows]
-        return JsonResponse(data,safe=False)
+            # Modify the SQL query to exclude the user with id = 1
+            cursor.execute("""
+                SELECT id, username, employee_id 
+                FROM public.users_mst 
+                WHERE id != 1
+                ORDER BY id ASC
+            """)
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+        
+        # Convert rows into a dictionary format
+        data = [dict(zip(columns, row)) for row in rows]
+        
+        return JsonResponse(data, safe=False)
 
 class Planttype(APIView):
     def get(self,request):
