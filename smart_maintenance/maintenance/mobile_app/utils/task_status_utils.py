@@ -7,6 +7,38 @@ def get_task_status(task_id):
         cursor.execute("SELECT status FROM task_board WHERE task_id = %s", [task_id])
         return cursor.fetchone()
 
+def update_task_complete(task_id):
+    with connection.cursor() as cursor:
+        cursor.execute("""  
+                UPDATE task_board 
+                SET status = %s, approved_at=%s
+                WHERE task_id = %s
+            """, [2, now(), task_id])
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 # def update_task_status(task_id, new_status):
 #     with connection.cursor() as cursor:
@@ -40,11 +72,3 @@ def get_task_status(task_id):
 #                 SET status = %s 
 #                 WHERE task_id = %s
 #             """, [new_status, task_id])
-
-def update_task_complete(task_id):
-    with connection.cursor() as cursor:
-        cursor.execute("""  
-                UPDATE task_board 
-                SET status = %s, approved_at=%s
-                WHERE task_id = %s
-            """, [2, now(), task_id])

@@ -125,7 +125,7 @@ class technicianDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT id, username FROM public.users_mst WHERE usertype = 2"
+                "SELECT id, username FROM public.users_mst WHERE usertype = 2 AND isactive = true"
             )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
