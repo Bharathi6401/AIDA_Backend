@@ -126,7 +126,7 @@ class Shift(APIView):
 class Fault(APIView):
     def get(self,request):
         with connection.cursor()as cursor:
-            cursor.execute("SELECT fm.fault_id, fm.fault_name, fm.is_active, fm.user_id FROM public.fault_mst fm  ORDER BY fault_id ASC")
+            cursor.execute("SELECT fm.fault_id, fm.fault_name, fm.is_active, fm.user_id FROM public.fault_mst fm WHERE fm.is_active=true ORDER BY fault_id ASC")
             columns=[col[0] for col in cursor.description]
             rows=cursor.fetchall()
         data=[dict(zip(columns,row)) for row in rows]
