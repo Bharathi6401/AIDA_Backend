@@ -272,7 +272,9 @@ class StartTaskAPIView(APIView):
         elif current_status == 3:
             return JsonResponse({"message": "Task completed already"}, status=200)
         elif current_status == 4:
-            return JsonResponse({"message": "Task rejected"}, status=200)
+            update_task_status(task_id, 1)
+            return JsonResponse({"message": f"Rejected task {task_id} restarted successfully"}, status=200)
+
 
         update_task_status(task_id, 1)
         return JsonResponse(
