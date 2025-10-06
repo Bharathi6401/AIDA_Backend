@@ -95,6 +95,7 @@ urlpatterns = [
     
     # ===== ASSET LEVEL ENDPOINTS =====
     path('assets/latest-values', get_asset_latest_values, name='asset-latest-values'),
+    path('assets/latest-values/', get_asset_latest_values),  # support trailing slash
     path('assets/devices-hierarchy', get_asset_devices_hierarchy, name='asset-devices-hierarchy'),
     
     # ===== LIVE DATA STREAMING =====
