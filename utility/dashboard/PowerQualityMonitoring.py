@@ -884,7 +884,7 @@ class NewPowerQualityDashboardAPIView(APIView):
                         LIMIT 1
                     ) ar ON TRUE
                     WHERE dpm.device_id IN ({format_device_ids})
-                      AND ap.name IN ('Power', 'Power Factor', 'VAH', 'KVAH')
+                      AND ap.name IN ('Power', 'VAH', 'KVAH', 'Power Factor')
                     ORDER BY dpm.device_id, ap.id, ar.timestamp DESC
                     """,
                     [start_date, end_date, *device_ids]
@@ -928,6 +928,8 @@ class NewPowerQualityDashboardAPIView(APIView):
                         total_current += float(a["avg_current"])
                     if a["avg_voltage"] is not None:
                         total_voltage += float(a["avg_voltage"])   
+            total_current = round(total_current, 2)
+            total_voltage = round(total_voltage, 2)
 
             phase_totals=[] 
 
@@ -972,8 +974,8 @@ class NewPowerQualityDashboardAPIView(APIView):
             phase_totals = [
                 {
                     "phase": r[0],
-                    "total_current": float(r[1]) if r[1] is not None else None,
-                    "total_voltage": float(r[2]) if r[2] is not None else None
+                    "total_current": round(float(r[1]),2) if r[1] is not None else None,
+                    "total_voltage": round(float(r[2]),2) if r[2] is not None else None
                 }
                 for r in rows
             ]  
