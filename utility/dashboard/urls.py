@@ -37,7 +37,8 @@ router.register(r'utility-dashboard', UtilityDashboardViewSet, basename='utility
 
 urlpatterns = [
     path("energy-monitoring",EnergyDashboardAPIView.as_view(), name="energy"),
-    path("single_line_reading/<int:plant_id>", EnergyTreeAPIView.as_view()),
+    path("plantreading",PlantFullReadingView.as_view(),name="plantfullreading"),
+
 
 
 
@@ -96,6 +97,7 @@ urlpatterns = [
     
     # ===== ASSET LEVEL ENDPOINTS =====
     path('assets/latest-values', get_asset_latest_values, name='asset-latest-values'),
+    path('assets/latest-values/', get_asset_latest_values),  # support trailing slash
     path('assets/devices-hierarchy', get_asset_devices_hierarchy, name='asset-devices-hierarchy'),
     
     # ===== LIVE DATA STREAMING =====
