@@ -130,36 +130,36 @@ services:
 
 
 
-# Fast API AI
-  ai-extractor:
-    build: ./ai
-    container_name: ai-extractor
-    command: python main.py
-    env_file:
-      - .env
-    environment:
-      - LLM_MODEL_PATH=/app/model/Phi-3-mini-4k-instruct-q4.gguf
-    volumes:
-      - ./ai:/app
-      - ~/AIDA_Documents/uploads:/home/uploads
-    ports:
-      - "8005:8000"
-    depends_on:
-      - postgres
-    restart: always
+# # Fast API AI
+#   ai-extractor:
+#     build: ./ai
+#     container_name: ai-extractor
+#     command: python main.py
+#     env_file:
+#       - .env
+#     environment:
+#       - LLM_MODEL_PATH=/app/model/Phi-3-mini-4k-instruct-q4.gguf
+#     volumes:
+#       - ./ai:/app
+#       - ~/AIDA_Documents/uploads:/home/uploads
+#     ports:
+#       - "8005:8000"
+#     depends_on:
+#       - postgres
+#     restart: always
 
-  ai-chat:
-    build: ./ai
-    container_name: ai-chat
-    command: python chat.py
-    env_file:
-      - .env
-    environment:
-      - LLM_MODEL_PATH=/app/model/Phi-3-mini-4k-instruct-q4.gguf
-    volumes:
-      - ./ai:/app
-    ports:
-      - "8004:8000"
-    depends_on:
-      - ai-extractor
-    restart: always
+#   ai-chat:
+#     build: ./ai
+#     container_name: ai-chat
+#     command: python chat.py
+#     env_file:
+#       - .env
+#     environment:
+#       - LLM_MODEL_PATH=/app/model/Phi-3-mini-4k-instruct-q4.gguf
+#     volumes:
+#       - ./ai:/app
+#     ports:
+#       - "8004:8000"
+#     depends_on:
+#       - ai-extractor
+#     restart: always

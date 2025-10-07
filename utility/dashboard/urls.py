@@ -57,8 +57,10 @@ urlpatterns = [
     #------ Merge Into Single Api For PowerQuality MonitoringDashboard-------------------------------------------
    
     path("device_list", DeviceListAPIView.as_view(),name="device_list"),
-    path("power_quality_dashboard", PowerQualityDashboardAPIView.as_view(), name="power_quality_dashboard"),
+    # path("power_quality_dashboard", PowerQualityDashboardAPIView.as_view(), name="power_quality_dashboard"),
     path("total_phase_list", TotalPhaseListAPIView.as_view(), name="total_phase_list"),
+
+    path("power_quality", NewPowerQualityDashboardAPIView.as_view(), name="power_quality"),
 
     
 
