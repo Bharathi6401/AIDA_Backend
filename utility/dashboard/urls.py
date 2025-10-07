@@ -24,7 +24,10 @@ from .views import (
     get_companies_list_view,
     get_machine_details,
     get_live_data_stream,
-    health
+    health,
+    get_asset_device_parameter_map,
+    get_plant_device_parameter_map,
+    get_company_device_parameter_map
 )
 
 
@@ -69,6 +72,7 @@ urlpatterns = [
     # ===================================================== utility monitor =====================================================
 
 
+
     # Health check
     path('health/', health, name='utility-health'),
     
@@ -91,6 +95,7 @@ urlpatterns = [
     
     # ===== COMPANY LEVEL ENDPOINTS =====
     path('companies/list', get_companies_list_view, name='companies-list'),
+    path('companies/device-parameter-map', get_company_device_parameter_map, name='company-device-parameter-map'),
     
     # ===== MACHINE LEVEL ENDPOINTS =====  
     path('machines/details', get_machine_details, name='machine-details'),
@@ -99,9 +104,12 @@ urlpatterns = [
     path('assets/latest-values', get_asset_latest_values, name='asset-latest-values'),
     path('assets/latest-values/', get_asset_latest_values),  # support trailing slash
     path('assets/devices-hierarchy', get_asset_devices_hierarchy, name='asset-devices-hierarchy'),
+    path('assets/device-parameter-map', get_asset_device_parameter_map, name='asset-device-parameter-map'),
     
     # ===== LIVE DATA STREAMING =====
     path('live-data-stream', get_live_data_stream, name='live-data-stream'),
+    path('plants/device-parameter-map', get_plant_device_parameter_map, name='plant-device-parameter-map'),
+
 
 
     # ===================================================== utility monitor =====================================================
