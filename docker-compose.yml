@@ -1,4 +1,3 @@
-
 services:
   redis:
     image: redis:7-alpine
@@ -6,12 +5,27 @@ services:
       - "6379:6379"
     restart: always
 
-  user-service:  
+  postgres:
+    image: postgres:17.5
+    env_file:
+      - .env
+    environment:
+      - POSTGRES_DB=postgres
+      - POSTGRES_USER=postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres-backups:/backups
+    restart: always
+    command: postgres -c ssl=off
+
+  user-service:
     build: ./user_service
+    image: skyrichganapathy/assembly-module-service-user-service:latest
     volumes:
       - ./user_service:/app
-      - ~/AIDA_Documents/uploads:/home/uploads
-      # - ~/AIDA_Documents/logs/user_service:/app_logs/user_service
+      - /home/ganapathy/AIDA_Documents/uploads:/home/uploads
     working_dir: /app
     command: python manage.py runserver 0.0.0.0:8000
     ports:
@@ -22,14 +36,15 @@ services:
       - "8000"
     depends_on:
       - redis
+      - postgres
     restart: always
 
   smart-maintenance:
     build: ./smart_maintenance
+    image: skyrichganapathy/assembly-module-service-smart-maintenance:latest
     volumes:
       - ./smart_maintenance:/app
-      - ~/AIDA_Documents/uploads:/home/uploads
-      # - ~/AIDA_Documents/logs/smart_maintenance:/app_logs/smart_maintenance
+      - /home/ganapathy/AIDA_Documents/uploads:/home/uploads
     working_dir: /app
     command: python manage.py runserver 0.0.0.0:8000
     ports:
@@ -40,13 +55,14 @@ services:
       - "8000"
     depends_on:
       - redis
+      - postgres
     restart: always
 
   api-gateway:
     build: ./api_gateway
+    image: skyrichganapathy/assembly-module-service-api-gateway:latest
     volumes:
       - ./api_gateway:/app
-      # - ~/AIDA_Documents/logs/api_gateway:/app_logs/api_gateway 
     working_dir: /app
     command: python manage.py runserver 0.0.0.0:8000
     ports:
@@ -55,14 +71,15 @@ services:
       - .env
     depends_on:
       - user-service
+      - postgres
     restart: always
-  
+
   utility:
     build: ./utility
+    image: skyrichganapathy/assembly-module-service-utility:latest
     volumes:
       - ./utility:/app
-      - ~/AIDA_Documents/uploads:/home/uploads
-      # - ~/AIDA_Documents/logs/utility:/logs/utility
+      - /home/ganapathy/AIDA_Documents/uploads:/home/uploads
     working_dir: /app
     command: python manage.py runserver 0.0.0.0:8000
     ports:
@@ -73,10 +90,12 @@ services:
       - "8000"
     depends_on:
       - redis
+      - postgres
     restart: always
 
   celery:
     build: ./user_service
+    image: skyrichganapathy/assembly-module-service-celery:latest
     command: celery -A user_service.celery worker --loglevel=info
     depends_on:
       - redis
@@ -88,6 +107,7 @@ services:
 
   celery-beat:
     build: ./user_service
+    image: skyrichganapathy/assembly-module-service-celery-beat:latest
     command: celery -A user_service beat --loglevel=info
     depends_on:
       - redis
@@ -99,6 +119,7 @@ services:
 
   celery-maintenance:
     build: ./smart_maintenance
+    image: skyrichganapathy/assembly-module-service-celery-maintenance:latest
     command: celery -A smart_maintenance.celery worker -Q smart_maintenance --loglevel=info
     depends_on:
       - redis
@@ -110,6 +131,7 @@ services:
 
   celery-beat-maintenance:
     build: ./smart_maintenance
+    image: skyrichganapathy/assembly-module-service-celery-beat-maintenance:latest
     command: celery -A smart_maintenance beat --loglevel=info
     depends_on:
       - redis
@@ -119,47 +141,43 @@ services:
       - .env
     restart: always
 
-  postgres:
-    image: postgres:13
+  ai-extractor:
+    build: ./ai
+    image: skyrichganapathy/assembly-module-service-ai-extractor:latest
+    container_name: ai-extractor
+    command: python main.py
     env_file:
       - .env
+    environment:
+      - LLM_MODEL_PATH=/models/Phi-3-mini-4k-instruct-q4.gguf
+    volumes:
+      - ./ai:/app
+      - /home/ganapathy/AIDA_Documents/uploads:/home/uploads
+      - ./models:/models
     ports:
-      - "5432:5432"
+      - "8005:8000"
+    depends_on:
+      - postgres
     restart: always
-    command: postgres -c ssl=off
 
+  ai-chat:
+    build: ./ai
+    image: skyrichganapathy/assembly-module-service-ai-chat:latest
+    container_name: ai-chat
+    command: python chat.py
+    env_file:
+      - .env
+    environment:
+      - LLM_MODEL_PATH=/models/Phi-3-mini-4k-instruct-q4.gguf
+    volumes:
+      - ./ai:/app
+      - ./models:/models # Mount models directory
+    ports:
+      - "8004:8000"
+    depends_on:
+      - ai-extractor
+      - postgres
+    restart: always
 
-
-# # Fast API AI
-#   ai-extractor:
-#     build: ./ai
-#     container_name: ai-extractor
-#     command: python main.py
-#     env_file:
-#       - .env
-#     environment:
-#       - LLM_MODEL_PATH=/app/model/Phi-3-mini-4k-instruct-q4.gguf
-#     volumes:
-#       - ./ai:/app
-#       - ~/AIDA_Documents/uploads:/home/uploads
-#     ports:
-#       - "8005:8000"
-#     depends_on:
-#       - postgres
-#     restart: always
-
-#   ai-chat:
-#     build: ./ai
-#     container_name: ai-chat
-#     command: python chat.py
-#     env_file:
-#       - .env
-#     environment:
-#       - LLM_MODEL_PATH=/app/model/Phi-3-mini-4k-instruct-q4.gguf
-#     volumes:
-#       - ./ai:/app
-#     ports:
-#       - "8004:8000"
-#     depends_on:
-#       - ai-extractor
-#     restart: always
+volumes:
+  postgres_data:

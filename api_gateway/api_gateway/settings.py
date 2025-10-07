@@ -65,6 +65,10 @@ TEMPLATES = [
     },
 ]
 
+DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("DATA_UPLOAD_MAX_MEMORY_SIZE", 104857600))
+FILE_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("FILE_UPLOAD_MAX_MEMORY_SIZE", 104857600))
+VIDEO_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("VIDEO_UPLOAD_MAX_MEMORY_SIZE", 104857600))
+
 WSGI_APPLICATION = "api_gateway.wsgi.application"
 
 DATABASES = {
@@ -105,7 +109,6 @@ MICROSERVICES = {
         "SMART_MAINTENANCE_URL", "http://smart_maintenance:8000"
     ),
     "UTILITY_SERVICE": os.getenv("UTILITY_SERVICE_URL", "http://ems:8000"),
-
     # AI services - Using port 8000 internally (container-to-container communication)
     "AI_CHAT_SERVICE": os.getenv("AI_CHAT_URL", "http://ai-chat:8000"),
     "AI_EXTRACTOR_SERVICE": os.getenv("AI_EXTRACTOR_URL", "http://ai-extractor:8000"),

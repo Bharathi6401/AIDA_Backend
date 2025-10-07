@@ -37,4 +37,4 @@ COPY --chown=appuser:appuser . .
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:8000 --workers ${WORKERS:-2} --capture-output --log-level debug utility.wsgi.application"]
+CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "2", "--capture-output", "--log-level", "debug", "utility.wsgi:application"]

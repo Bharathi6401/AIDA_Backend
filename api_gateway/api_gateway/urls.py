@@ -19,7 +19,6 @@ SERVICE_MAPPING = {
     "users": os.getenv("USER_SERVICE_URL", "http://user-service:8000"),
     "maintenance": os.getenv("SMART_MAINTENANCE_URL", "http://smart_maintenance:8000"),
     "utility": os.getenv("UTILITY_SERVICE_URL", "http://utility:8000"),
-    # AI services - Using port 8000 for internal communication
     "ai_chat": os.getenv("AI_CHAT_URL", "http://ai-chat:8000"),
     "ai_extractor": os.getenv("AI_EXTRACTOR_URL", "http://ai-extractor:8000"),
 }
@@ -99,17 +98,20 @@ def forward_request(service_name: str, path: str, request):
 
         if method in ["POST", "PUT", "PATCH"]:
             content_type = request.headers.get("Content-Type", "").lower()
+
             if "application/json" in content_type:
                 request_kwargs["data"] = request.body
             else:
-                request_kwargs["data"] = request.META["wsgi.input"]
+                request_kwargs["data"] = request.body
+                request_kwargs["headers"]["Content-Type"] = request.headers.get(
+                    "Content-Type", ""
+                )
 
         response = session.request(**request_kwargs)
 
         content_type = response.headers.get("content-type", "").lower()
         file_size = int(response.headers.get("content-length", 0))
 
-        # ✅ Special handling for video files to support HTTP Range requests
         if content_type.startswith("video/"):
             range_header = request.headers.get("Range", "").strip()
             if range_header:
@@ -137,7 +139,7 @@ def forward_request(service_name: str, path: str, request):
                 django_response["Accept-Ranges"] = "bytes"
                 return django_response
             else:
-                # No Range header → send full stream
+
                 def full_stream():
                     for chunk in response.iter_content(chunk_size=8192):
                         if chunk:
@@ -150,7 +152,6 @@ def forward_request(service_name: str, path: str, request):
                 django_response["Accept-Ranges"] = "bytes"
                 return django_response
 
-        # ✅ Binary file streaming (images, pdf, zip, etc.)
         if any(
             ft in content_type
             for ft in [
