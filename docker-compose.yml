@@ -204,14 +204,6 @@ services:
 
 volumes:
   postgres_data:
-  postgres:
-    image: postgres:13
-    env_file:
-      - .env
-    ports:
-      - "5432:5432"
-    restart: always
-    command: postgres -c ssl=off
 
 
 
