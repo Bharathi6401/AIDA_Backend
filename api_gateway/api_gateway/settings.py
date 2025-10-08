@@ -112,6 +112,8 @@ MICROSERVICES = {
     # AI services - Using port 8000 internally (container-to-container communication)
     "AI_CHAT_SERVICE": os.getenv("AI_CHAT_URL", "http://ai-chat:8000"),
     "AI_EXTRACTOR_SERVICE": os.getenv("AI_EXTRACTOR_URL", "http://ai-extractor:8000"),
+
+    "AI_AGENT_SERVICE":os.getenv("AI_AGENT_URL", "http://http://ai-agent:8000"),
 }
 
 # logging configuration

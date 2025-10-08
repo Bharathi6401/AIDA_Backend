@@ -1,3 +1,6 @@
+# docker-compose.yml
+
+
 services:
   redis:
     image: redis:7-alpine
@@ -179,5 +182,70 @@ services:
       - postgres
     restart: always
 
+  ai-agent:
+    build: ./ai_agent
+    image: skyrichganapathy/assembly-module-service-ai-agent:latest
+    container_name: ai-agent
+    command: uvicorn main:app --host 0.0.0.0 --port 8000
+    env_file:
+      - .env
+    environment:
+      - AI_MODEL_PATH=/models/Phi-3-mini-4k-instruct-q4.gguf
+      - N_THREADS=4
+     
+    volumes:
+      - ./ai_agent:/app
+      - ./ai_agent/model:/models
+    ports:
+      - "8006:8000"
+    depends_on:
+      - postgres
+    restart: always
+
 volumes:
   postgres_data:
+
+
+
+
+
+
+
+# # Fast API AI
+#   ai-extractor:
+#     build: ./ai
+#     container_name: ai-extractor
+#     command: python main.py
+#     env_file:
+#       - .env
+#     environment:
+#       - AI_HOST=0.0.0.0
+#       - AI_PORT=8005
+#       - MEDIA_ROOT=/home/uploads
+#       - LLM_MODEL_PATH=/app/model/Phi-3-mini-4k-instruct-q4.gguf
+#     volumes:
+#       - ./ai:/app
+#       - ~/AIDA_Documents/uploads:/home/uploads
+#     ports:
+#       - "8005:8005"
+#     depends_on:
+#       - postgres
+#     restart: always
+
+#   ai-chat:
+#     build: ./ai
+#     container_name: ai-chat
+#     command: python chat.py
+#     env_file:
+#       - .env
+#     environment:
+#       - CHAT_HOST=0.0.0.0
+#       - CHAT_PORT=8004
+#       - LLM_MODEL_PATH=/app/model/Phi-3-mini-4k-instruct-q4.gguf
+#     volumes:
+#       - ./ai:/app
+#     ports:
+#       - "8004:8004"
+#     depends_on:
+#       - ai-extractor
+#     restart: always
