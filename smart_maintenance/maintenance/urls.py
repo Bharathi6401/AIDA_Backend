@@ -53,6 +53,7 @@ from maintenance.mobile_app.task_summary import *
 from .maintenace_procedure import *
 from .line_management import *
 from maintenance.mobile_app.account_settings import*
+from maintenance.mobile_app.version import *
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
@@ -210,7 +211,9 @@ urlpatterns = [
     path('user-by-plant', UserByPlant.as_view(), name='user-by-plant'),
     path('update-schedule', UpdateScheduleView.as_view(), name='update-schedule'),
     path('adjust-schedule', AdjustScheduleView.as_view(), name="adjust"),
-    path('toggle-procedure-status', ToggleProcedureStatusView.as_view(),  name="ToggleProcedureStatusView")
+    path('toggle-procedure-status', ToggleProcedureStatusView.as_view(),  name="ToggleProcedureStatusView"),
+    path('app-version', AppVersionCheckView.as_view(),  name="app-version")
+
 
 
     
