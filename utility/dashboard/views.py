@@ -818,14 +818,17 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
         
         compressors_data = []
         seen_asset_ids = set()
+        seen_asset_names = set()
         
         for asset in compressor_assets:
             # Deduplicate by unique asset id to avoid repeated entries
             asset_id = asset.get('id')
-            if asset_id in seen_asset_ids:
+            asset_name_key = (asset.get('name') or '').strip().lower()
+            if asset_id in seen_asset_ids or asset_name_key in seen_asset_names:
                 continue
             seen_asset_ids.add(asset_id)
-
+            if asset_name_key:
+                seen_asset_names.add(asset_name_key)
             asset_data = {
                 'id': asset['id'],
                 'name': asset['name'],
