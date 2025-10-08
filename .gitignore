@@ -80,3 +80,6 @@ ai/output/debug_logs/
 # ============================
 ai/vector_cache/
 *.pkl
+
+ai/output/
+*.json

@@ -391,6 +391,8 @@ def get_asset_parameter_values(asset_id):
         columns = [col[0] for col in cursor.description]
         return [dict(zip(columns, row)) for row in readings]
 
+
+
 def get_asset_devices(asset_id):
     """Get all devices for an asset - New function"""
     with connection.cursor() as cursor:
@@ -409,6 +411,13 @@ def get_asset_devices(asset_id):
         columns = [col[0] for col in cursor.description]
         result = [dict(zip(columns, row)) for row in rows]
     return result
+
+
+
+
+
+
+
 
 def get_device_parameters(device_id):
     """Get all parameters for a device - New function"""
@@ -524,3 +533,37 @@ def get_live_readings_summary(plant_id, hours_back=1):
         'latest_reading_time': None
     }
 
+
+
+
+
+
+# manual functions
+
+def get_asset_id_to_device_parameter(asset_id):
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT 
+                dm.id AS device_id,
+                dm.name AS device_name,
+                dm.tag AS device_tag,
+                ap.name AS parameter_name,
+                COALESCE(ast.display_name, 'Unknown') AS status_name,
+                COUNT(DISTINCT dpm.id) AS parameter_count
+            FROM 
+                device_mst dm
+            LEFT JOIN 
+                asset_status ast ON dm.current_status_id = ast.id
+            LEFT JOIN 
+                device_parameter_mst dpm ON dm.id = dpm.device_id
+            LEFT JOIN 
+                asset_parameter ap ON dpm.parameter_id = ap.id
+            WHERE 
+                dm.asset_id = %s
+            GROUP BY dm.id, dm.name, dm.tag, ap.name, ast.display_name
+            ORDER BY dm.name;
+            """, [asset_id])
+        rows = cursor.fetchall()
+        columns = [col[0] for col in cursor.description]
+        result = [dict(zip(columns, row)) for row in rows]
+    return result
