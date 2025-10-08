@@ -179,5 +179,25 @@ services:
       - postgres
     restart: always
 
+  ai-agent:
+    build: ./ai_agent
+    image: skyrichganapathy/assembly-module-service-ai-agent:latest
+    container_name: ai-agent
+    command: uvicorn main:app --host 0.0.0.0 --port 8000
+    env_file:
+      - .env
+    environment:
+      - AI_MODEL_PATH=/models/Phi-3-mini-4k-instruct-q4.gguf
+      - N_THREADS=4
+     
+    volumes:
+      - ./ai_agent:/app
+      - ./ai_agent/model:/models
+    ports:
+      - "8006:8000"
+    depends_on:
+      - postgres
+    restart: always
+
 volumes:
   postgres_data:
