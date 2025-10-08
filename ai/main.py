@@ -481,7 +481,7 @@ class ProcedureExtractor:
 
 CONFIG = {
     # ============= MODEL CONFIGURATION =============
-    "model_path": os.getenv("LLM_MODEL_PATH", "model/Phi-3-mini-4k-instruct-q4.gguf"),
+    "model_path": os.getenv("LLM_MODEL_PATH", "models/Phi-3-mini-4k-instruct-q4.gguf"),
     "output_json": os.getenv("OUTPUT_JSON", "extracted_procedures_final.json"),
     
     # ============= GPU OPTIMIZATION (24GB GPU) =============

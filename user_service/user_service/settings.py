@@ -132,6 +132,10 @@ CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_TIMEZONE = "UTC"
 
+DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("DATA_UPLOAD_MAX_MEMORY_SIZE", 104857600))
+FILE_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("FILE_UPLOAD_MAX_MEMORY_SIZE", 104857600))
+VIDEO_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("VIDEO_UPLOAD_MAX_MEMORY_SIZE", 104857600))
+
 CELERY_BEAT_SCHEDULE = {
     # "delete-expired-refresh-tokens": {
     #     "task": "user_service.tasks.delete_expired_refresh_tokens",

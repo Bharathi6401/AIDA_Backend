@@ -73,10 +73,13 @@ utility/dashboard/
 # log file
 # ============================
 ai/output/debug_logs/
-*.txt
+# *.txt
 
 # ============================
 # ai cache file
 # ============================
 ai/vector_cache/
 *.pkl
+
+ai/output/
+*.json

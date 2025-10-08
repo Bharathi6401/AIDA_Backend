@@ -27,7 +27,8 @@ from .utility_monitor_rawsql import (
     get_plant_asset_count,
     get_company_plant_count,
     get_plant_machines_hierarchy,
-    get_live_readings_summary
+    get_live_readings_summary,
+    get_asset_id_to_device_parameter
 )
 
 # Enhanced helper functions
@@ -817,14 +818,17 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
         
         compressors_data = []
         seen_asset_ids = set()
+        seen_asset_names = set()
         
         for asset in compressor_assets:
             # Deduplicate by unique asset id to avoid repeated entries
             asset_id = asset.get('id')
-            if asset_id in seen_asset_ids:
+            asset_name_key = (asset.get('name') or '').strip().lower()
+            if asset_id in seen_asset_ids or asset_name_key in seen_asset_names:
                 continue
             seen_asset_ids.add(asset_id)
-
+            if asset_name_key:
+                seen_asset_names.add(asset_name_key)
             asset_data = {
                 'id': asset['id'],
                 'name': asset['name'],
@@ -1263,6 +1267,13 @@ def get_plant_dashboard_data(request):
         return Response({"status": False, "error": str(e)}, status=500)
 
 
+
+
+
+
+
+
+
 @api_view(['GET'])
 def get_asset_latest_values(request):
     """
@@ -1362,6 +1373,10 @@ def get_asset_latest_values(request):
         
     except Exception as e:
         return Response({"status": False, "error": str(e)}, status=500)
+
+
+
+
 
 
 @api_view(['GET'])
@@ -1881,3 +1896,115 @@ def health(request):
             "Enhanced energy analysis"
         ]
     })
+
+
+@api_view(['GET'])
+def get_asset_device_parameter_map(request):
+    """
+    Get device -> parameter summary for a specific asset using the new SQL
+    GET /api/assets/device-parameter-map/?asset_id={asset_id}
+    """
+    try:
+        asset_id = request.query_params.get('asset_id')
+        if not asset_id:
+            return Response({'error': 'asset_id parameter is required'}, status=400)
+
+        data = get_asset_id_to_device_parameter(asset_id)
+
+        return Response({
+            'status': True,
+            'data': {
+                'asset_id': asset_id,
+                'devices': data
+            }
+        })
+    except Exception as e:
+        return Response({'status': False, 'error': str(e)}, status=500)
+
+
+@api_view(['GET'])
+def get_plant_device_parameter_map(request):
+    """
+    Get device -> parameter summary for all assets in a plant
+    GET /api/plants/device-parameter-map/?plant_id={plant_id}
+    """
+    try:
+        plant_id = request.query_params.get('plant_id')
+        if not plant_id:
+            return Response({'error': 'plant_id parameter is required'}, status=400)
+
+        hierarchy_data = get_plant_machines_hierarchy(plant_id)
+        asset_ids = []
+        seen = set()
+        for row in hierarchy_data:
+            machine_id = row.get('machine_id')
+            if machine_id and machine_id not in seen:
+                seen.add(machine_id)
+                asset_ids.append(machine_id)
+
+        assets = []
+        for asset_id in asset_ids:
+            devices = get_asset_id_to_device_parameter(asset_id)
+            assets.append({'asset_id': asset_id, 'devices': devices})
+
+        return Response({
+            'status': True,
+            'data': {
+                'plant_id': plant_id,
+                'asset_count': len(assets),
+                'assets': assets
+            }
+        })
+    except Exception as e:
+        return Response({'status': False, 'error': str(e)}, status=500)
+
+
+@api_view(['GET'])
+def get_company_device_parameter_map(request):
+    """
+    Get device -> parameter summary for all assets across a company (grouped by plant)
+    GET /api/companies/device-parameter-map/?company_id={company_id}
+    """
+    try:
+        company_id = request.query_params.get('company_id')
+        if not company_id:
+            return Response({'error': 'company_id parameter is required'}, status=400)
+
+        plants = get_plants_by_company(company_id)
+        company_plants = []
+        for plant in plants:
+            plant_id = plant['id']
+            hierarchy_data = get_plant_machines_hierarchy(plant_id)
+            asset_ids = []
+            seen = set()
+            for row in hierarchy_data:
+                machine_id = row.get('machine_id')
+                if machine_id and machine_id not in seen:
+                    seen.add(machine_id)
+                    asset_ids.append(machine_id)
+
+            assets = []
+            for asset_id in asset_ids:
+                devices = get_asset_id_to_device_parameter(asset_id)
+                assets.append({'asset_id': asset_id, 'devices': devices})
+
+            company_plants.append({
+                'plant': {
+                    'id': plant['id'],
+                    'name': plant['name'],
+                    'address': plant.get('address')
+                },
+                'asset_count': len(assets),
+                'assets': assets
+            })
+
+        return Response({
+            'status': True,
+            'data': {
+                'company_id': company_id,
+                'plants_count': len(company_plants),
+                'plants': company_plants
+            }
+        })
+    except Exception as e:
+        return Response({'status': False, 'error': str(e)}, status=500)

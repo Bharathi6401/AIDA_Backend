@@ -1,0 +1,8 @@
+model/
+models/
+*.gguf
+*.bin
+*.safetensors
+__pycache__/
+*.pyc
+.git
