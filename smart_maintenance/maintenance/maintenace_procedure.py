@@ -353,31 +353,27 @@ class MaintenanceProcedureView(APIView):
 
 class ScheduleCategoryListView(APIView):
     def get(self, request):
+        allowed_categories = ['Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly']
+
         with connection.cursor() as cursor:
             cursor.execute(
                 """
-                SELECT DISTINCT ON (schedule_category) schedule_category
+                SELECT DISTINCT schedule_category
                 FROM maintenance_procedures
                 WHERE schedule_category IS NOT NULL
-                ORDER BY
-                schedule_category,
-                CASE schedule_category
-                    WHEN 'Daily' THEN 1
-                    WHEN 'Weekly' THEN 2
-                    WHEN 'Monthly' THEN 3
-                    WHEN 'Quarterly' THEN 4
-                    WHEN 'Yearly' THEN 5
-                    ELSE 999
-                END
-
-
-            """
+                """
             )
             rows = cursor.fetchall()
 
-        categories = [row[0] for row in rows]
+        # Filter only allowed categories
+        categories = [row[0] for row in rows if row[0] in allowed_categories]
+
+        # Sort based on desired order
+        order = { 'Daily': 1, 'Weekly': 2, 'Monthly': 3, 'Quarterly': 4, 'Yearly': 5 }
+        categories.sort(key=lambda x: order.get(x, 999))
 
         if not categories:
             return JsonResponse({"message": "No schedule categories found"}, status=404)
 
         return JsonResponse({"schedule_categories": categories}, safe=False)
+

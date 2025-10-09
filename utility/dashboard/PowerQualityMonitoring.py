@@ -345,7 +345,21 @@ class DeviceListAPIView(APIView):
             cursor.execute("SELECT id, name FROM device_mst ORDER BY id")
             rows = cursor.fetchall()
         devices = [{"id": r[0], "name": r[1]} for r in rows]
-        return JsonResponse({"devices": devices}, status=200)    
+        return JsonResponse({"devices": devices}, status=200)  
+    
+    
+class AreaListAPIView(APIView):
+    
+    def get(self, request):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT area_id, area_name FROM area_mst ORDER BY area_id")
+            rows = cursor.fetchall()
+        Areas = [{"id": r[0], "name": r[1]} for r in rows]
+        return JsonResponse({"areas": Areas}, status=200)  
+    
+
+
+
 
 class TotalPhaseListAPIView(APIView):
     """
@@ -1081,7 +1095,7 @@ class NewPowerQualityDashboardAPIView(APIView):
                   AND (LOWER(ap.code) = 'kvah' OR LOWER(ap.name) = 'kvah')
                   AND ar.timestamp BETWEEN %s AND %s
                 ORDER BY ar.timestamp DESC
-                LIMIT 50
+                LIMIT 15
             """, [*device_ids, start_date, end_date])
             rows = cursor.fetchall()
             readings, parameter_name = [], None
@@ -1125,7 +1139,7 @@ class NewPowerQualityDashboardAPIView(APIView):
                     query += " AND dpm.phase_id = %s"
                     params.append(phase_id)
 
-            query += " ORDER BY ar.timestamp DESC LIMIT 50"
+            query += " ORDER BY ar.timestamp DESC LIMIT 15"
 
             cursor.execute(query, params)
             rows = cursor.fetchall()

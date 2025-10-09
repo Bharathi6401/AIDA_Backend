@@ -32,7 +32,7 @@ class AirMonitoringAPIView(APIView):
                 'Air Consumption',
                 'Dew Point'
             )
-            ORDER BY ar.parameter_id, ar.timestamp DESC
+            ORDER BY ar.timestamp DESC
         ),
         latest_json AS (
             SELECT jsonb_object_agg(
@@ -192,8 +192,8 @@ class AirMonitoringDashboardAPIView(APIView):
         # 🧾 1️⃣ Read input parameters
         from_date = request.data.get("from_date")
         to_date = request.data.get("to_date")
-        area_ids = request.data.get("area_id") or []
-        device_ids_filter = request.data.get("device_id") or []
+        area_ids = request.data.get("area_ids") or []
+        device_ids_filter = request.data.get("device_ids") or []
 
         # ✅ Ensure they are lists even if single value is sent
         if isinstance(area_ids, (int, str)):
@@ -225,6 +225,8 @@ class AirMonitoringDashboardAPIView(APIView):
         else:
             start_date = now.replace(hour=0, minute=0, second=0, microsecond=0)
             end_date = now
+        
+        ist = pytz.timezone("Asia/Kolkata")
 
         with connection.cursor() as cursor:
             # 4️⃣ Fetch all models
@@ -290,25 +292,19 @@ class AirMonitoringDashboardAPIView(APIView):
                         ar.timestamp
                     FROM device_parameter_mst dpm
                     JOIN asset_parameter ap ON ap.id = dpm.parameter_id
-                    LEFT JOIN LATERAL (
-                        SELECT value, timestamp
-                        FROM asset_reading ar
-                        WHERE ar.parameter_id = ap.id
-                          AND ar.device_parameter_id = dpm.id
-                          AND ar.timestamp BETWEEN %s AND %s
-                        ORDER BY ar.timestamp DESC
-                        LIMIT 1
-                    ) ar ON TRUE
+                    JOIN asset_reading ar ON ar.device_parameter_id = dpm.id
+                                        AND ar.parameter_id = ap.id
+                                        AND ar.timestamp BETWEEN %s AND %s
                     WHERE dpm.device_id IN ({device_placeholders})
-                      AND ap.name IN (
-                          'Air Press Inlet',
-                          'Air Temp Inlet',
-                          'Air Press Outlet',
-                          'Air Temp Outlet',
-                          'CFM',
-                          'Air Consumption',
-                          'Dew Point'
-                      )
+                    AND ap.name IN (
+                        'Air Pressure Inlet',
+                        'Air Temp Inlet',
+                        'Air Pressure Outlet',
+                        'Air Temp Outlet',
+                        'CFM',
+                        'Air Consumption',
+                        'Dew Point'
+                    )
                     ORDER BY dpm.device_id, ap.id, ar.timestamp DESC
                     """,
                     [start_date, end_date, *device_ids],
@@ -318,13 +314,207 @@ class AirMonitoringDashboardAPIView(APIView):
                 reading_rows = cursor.fetchall()
                 readings = [dict(zip(reading_columns, row)) for row in reading_rows]
 
-            # 7️⃣ Aggregate parameter totals
             parameter_summary = {}
+
             for r in readings:
                 name = r["name"]
                 value = r["value"]
-                if value is not None:
-                    parameter_summary[name] = parameter_summary.get(name, 0) + float(value)
+                unit = r["unit"]
+                timestamp = r["timestamp"]
+
+                if value is None:
+                    continue
+
+                value = float(value)
+
+                if name not in parameter_summary:
+                    parameter_summary[name] = {
+                        "sum": value,
+                        "min": value,
+                        "max": value,
+                        "unit": unit,
+                        "latest_value": value,
+                        "latest_timestamp": timestamp,
+                    }
+                else:
+                    data = parameter_summary[name]
+                    data["sum"] += value
+                    data["min"] = min(data["min"], value)
+                    data["max"] = max(data["max"], value)
+
+
+                    if not data.get("unit"):
+                        data["unit"] = unit
+
+                    # Update latest value if timestamp is newer
+                    if timestamp > data["latest_timestamp"]:
+                        data["latest_value"] = value
+                        data["latest_timestamp"] = timestamp
+
+            for p in parameter_summary.values():
+                if isinstance(p["latest_timestamp"], datetime):
+                    p["latest_timestamp"] = (
+                        p["latest_timestamp"]
+                        .astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z")
+                    )
+            for r in readings:
+                ts = r.get("timestamp")
+                if isinstance(ts, datetime):
+                    r["timestamp"] = (
+                        ts.astimezone(ist)
+                        .strftime("%Y-%m-%d %H:%M:%S%z")
+                    )
+
+
+            air_pressure_readings = []
+            if device_ids:
+                print(device_ids, 'device_ids')
+                device_placeholders = ",".join(["%s"] * len(device_ids))
+                print('device_placeholders', device_placeholders)
+
+                cursor.execute(f"""
+                    SELECT dpm.device_id, ar.id, ar.value, ar.raw_value, ar.timestamp,
+                            ap.code, ap.name,ap.unit
+                    FROM asset_reading ar
+                    JOIN device_parameter_mst dpm ON  dpm.id = ar.device_parameter_id
+                    JOIN asset_parameter ap ON ar.parameter_id = ap.id
+                    WHERE 
+                        dpm.device_id IN ({device_placeholders})
+                        AND (
+                            LOWER(ap.code) = 'psi' 
+                            OR LOWER(ap.name) IN ('air pressure inlet','air pressure outlet')
+                        )
+                        AND ar.timestamp BETWEEN %s AND %s
+                    
+                    ORDER BY ar.timestamp DESC
+                    LIMIT 50
+                """, [*device_ids, start_date, end_date])
+
+                rows = cursor.fetchall()
+                print(rows, 'rows')
+
+                for r in rows:
+                    ts_local = r[4].astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z")
+                    air_pressure_readings.append({
+                        "device_id": r[0],
+                        "reading_id": r[1],
+                        "value": float(r[2]) if r[2] is not None else None,
+                        "raw_value": int(r[3]) if r[3] is not None else None,
+                        "timestamp": ts_local,
+                        "parameter_name": r[6] or r[5]
+                    })
+
+
+
+
+            air_Temperature_readings = []
+            if device_ids:
+                device_placeholders = ",".join(["%s"] * len(device_ids))
+
+                cursor.execute(f"""
+                    SELECT dpm.device_id, ar.id, ar.value, ar.raw_value, ar.timestamp, 
+                        ap.code, ap.name,ap.unit
+                    FROM asset_reading ar
+                    JOIN device_parameter_mst dpm ON dpm.id = ar.device_parameter_id
+                    JOIN asset_parameter ap ON ar.parameter_id = ap.id
+                    WHERE 
+                        dpm.device_id IN ({device_placeholders})
+                    AND (
+                    LOWER(ap.code) = '°C' 
+                    OR LOWER(ap.name) = 'air temp inlet' OR LOWER(ap.name) = 'air temp outlet')
+                    AND ar.timestamp BETWEEN %s AND %s
+                    ORDER BY ar.timestamp DESC
+                    LIMIT 15
+                """, [*device_ids, start_date, end_date])
+
+                rows = cursor.fetchall()
+                parameter_name = None
+
+                for r in rows:
+                    ts_local = r[4].astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z")
+                    air_Temperature_readings.append({
+                        "device_id": r[0],
+                        "reading_id": r[1],
+                        "value": float(r[2]) if r[2] is not None else None,
+                        "raw_value": int(r[3]) if r[3] is not None else None,
+                        "timestamp": ts_local
+                    })
+                    if not parameter_name:
+                        parameter_name = r[6] or r[5]
+                
+                
+            DewPoint_readings = []
+            if device_ids:
+                device_placeholders = ",".join(["%s"] * len(device_ids))
+
+                cursor.execute(f"""
+                    SELECT dpm.device_id, ar.id, ar.value, ar.raw_value, ar.timestamp, ap.code, ap.name
+                    FROM asset_reading ar
+                    JOIN device_parameter_mst dpm ON dpm.id = ar.device_parameter_id
+                    JOIN asset_parameter ap ON ar.parameter_id = ap.id
+                    WHERE 
+                        dpm.device_id IN ({device_placeholders})
+                        AND (
+                        LOWER(ap.code) = '°C' OR LOWER(ap.name) = 'dew point') 
+                    AND ar.timestamp BETWEEN %s AND %s
+                    ORDER BY ar.timestamp DESC
+                    LIMIT 15
+                """, [*device_ids, start_date, end_date])
+
+                rows = cursor.fetchall()
+                parameter_name = None
+
+                for r in rows:
+                    ts_local = r[4].astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z")
+                    DewPoint_readings.append({
+                        "device_id": r[0],
+                        "reading_id": r[1],
+                        "value": float(r[2]) if r[2] is not None else None,
+                        "raw_value": int(r[3]) if r[3] is not None else None,
+                        "timestamp": ts_local
+                    })
+                    if not parameter_name:
+                        parameter_name = r[6] or r[5]
+
+            Cfm_readings = []
+            if device_ids:
+                device_placeholders = ",".join(["%s"] * len(device_ids))
+
+                cursor.execute(f"""
+                    SELECT dpm.device_id, ar.id, ar.value, ar.raw_value, ar.timestamp, 
+                        ap.code, ap.name, ap.unit
+                    FROM asset_reading ar
+                    JOIN device_parameter_mst dpm ON dpm.id = ar.device_parameter_id
+                    JOIN asset_parameter ap ON dpm.parameter_id = ap.id
+                    WHERE 
+                        dpm.device_id IN ({device_placeholders})
+                        AND (
+                            LOWER(ap.code) = 'cfm' OR LOWER(ap.name) = 'cfm'
+                        )
+                        AND ar.timestamp BETWEEN %s AND %s
+                    ORDER BY ar.timestamp DESC
+                    LIMIT 15
+                """, [*device_ids, start_date, end_date])
+
+                rows = cursor.fetchall()
+                parameter_name = None
+
+                for r in rows:
+                    ts_local = r[4].astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z")
+                    Cfm_readings.append({
+                        "device_id": r[0],
+                        "reading_id": r[1],
+                        "value": float(r[2]) if r[2] is not None else None,
+                        "raw_value": int(r[3]) if r[3] is not None else None,
+                        "timestamp": ts_local,
+                        "parameter_name": r[6] or r[5],
+                        "unit": r[7]
+                    })
+                    if not parameter_name:
+                        parameter_name = r[6] or r[5]
+
+
+
 
         # 8️⃣ Return combined response
         return JsonResponse({
@@ -333,6 +523,10 @@ class AirMonitoringDashboardAPIView(APIView):
             "devices": devices,
             "readings": readings,
             "parameter_summary": parameter_summary,
+            "air_pressure": air_pressure_readings,
+            "air_temperature": air_Temperature_readings,
+            "dew_point_readings": DewPoint_readings,
+            "cfm_readings": Cfm_readings,
         }, safe=False)
 
 

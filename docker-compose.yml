@@ -156,7 +156,7 @@ services:
     volumes:
       - ./ai:/app
       - /home/ganapathy/AIDA_Documents/uploads:/home/uploads
-      - ./models:/models
+      - ./model:/models
     ports:
       - "8005:8000"
     depends_on:
@@ -174,7 +174,7 @@ services:
       - LLM_MODEL_PATH=/models/Phi-3-mini-4k-instruct-q4.gguf
     volumes:
       - ./ai:/app
-      - ./models:/models # Mount models directory
+      - ./model:/models
     ports:
       - "8004:8000"
     depends_on:
@@ -195,7 +195,7 @@ services:
      
     volumes:
       - ./ai_agent:/app
-      - ./ai_agent/model:/models
+      - ./model:/models
     ports:
       - "8006:8000"
     depends_on:

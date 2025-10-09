@@ -66,6 +66,7 @@ urlpatterns = [
 
     path("power_quality", NewPowerQualityDashboardAPIView.as_view(), name="power_quality"),
     path("air_monitoring_dashboard", AirMonitoringDashboardAPIView.as_view(), name="air_monitoring_dashboard"),
+    path("area_list", AreaListAPIView.as_view(), name="area_list"),
 
     
 
