@@ -281,51 +281,25 @@ class StartTaskAPIView(APIView):
             {"message": f"Task {task_id} started successfully"}, status=200
         )
 
+class ReassignRejectedTask(APIView):
+    def post(self,request):
+        task_id=request.data.get("task_id")
+        if not task_id:
+            return JsonResponse({"error": "Task ID is missing"}, status=400)
 
-# class TaskImageView(APIView):
-#     def post(self, request):
-#         try:
-#             task_id = request.data.get("task_id")
+        row = get_task_status(task_id)
+        if not row:
+            return JsonResponse({"error": "Task not found"}, status=404)
+        current_status = row[0]
 
-#             if not task_id:
-#                 return JsonResponse({"error": "Missing image ID"}, status=400)
+        if current_status==4:
+            update_task(task_id,0)
+        else:
+            return JsonResponse({"error":"Current task is not rejected"})
+        
+        return JsonResponse({"message":"Rejected task has been reassigned successfully"})
+        
 
-#             with connection.cursor() as cursor:
-#                 cursor.execute(
-#                     """
-#                     SELECT image_file_path, image_name, filetype 
-#                     FROM task_img_file
-#                     WHERE task_id = %s AND isactive = TRUE
-#                     """,
-#                     [task_id],
-#                 )
-#                 row = cursor.fetchall()
-
-#             if not row:
-#                 return JsonResponse({"error": "File not found in database"}, status=404)
-
-#             file_path, file_name, file_type = row
-#             full_path = os.path.join(settings.MEDIA_ROOT, file_path)
-
-#             if not os.path.exists(full_path):
-#                 raise Http404("File not found on disk")
-
-#             file = open(full_path, "rb")
-#             content_type = file_type if file_type else "application/octet-stream"
-#             response = FileResponse(file, content_type=content_type)
-
-#             safe_filename = file_name.replace('"', "")
-#             response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
-#             response["X-Filename"] = safe_filename
-#             response["Access-Control-Expose-Headers"] = (
-#                 "Content-Disposition, X-Filename"
-#             )
-
-#             return response
-
-#         except Exception as e:
-#             logger.exception("Error retrieving image")
-#             return JsonResponse({"error": str(e)}, status=500)
 
 class TaskImageView(APIView):
     def post(self, request):

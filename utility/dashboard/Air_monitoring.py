@@ -195,6 +195,9 @@ class AirMonitoringDashboardAPIView(APIView):
         area_ids = request.data.get("area_ids") or []
         device_ids_filter = request.data.get("device_ids") or []
 
+        print(area_ids,'area_ids')
+        print(device_ids_filter,'device_ids_filter')
+
         # ✅ Ensure they are lists even if single value is sent
         if isinstance(area_ids, (int, str)):
             area_ids = [area_ids]
@@ -280,6 +283,7 @@ class AirMonitoringDashboardAPIView(APIView):
             # 6️⃣ Fetch latest readings for those devices within date range
             readings = []
             if device_ids:
+
                 device_placeholders = ",".join(["%s"] * len(device_ids))
                 cursor.execute(
                     f"""
@@ -520,8 +524,8 @@ class AirMonitoringDashboardAPIView(APIView):
         return JsonResponse({
             "from_date": start_date.isoformat(),
             "to_date": end_date.isoformat(),
-            "devices": devices,
-            "readings": readings,
+            # "devices": devices,
+            # "readings": readings,
             "parameter_summary": parameter_summary,
             "air_pressure": air_pressure_readings,
             "air_temperature": air_Temperature_readings,

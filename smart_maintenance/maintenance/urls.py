@@ -90,6 +90,7 @@ urlpatterns = [
     path("asset_shift_update",MachineShiftInsertView.as_view(),name="file_update",),
     path("ticket", RaiseTicketView.as_view(), name="ticketsraise"),
     path("starttask", StartTaskAPIView.as_view(), name="start_task"),
+    path("reassign",ReassignRejectedTask.as_view(),name="reassign"),
     path("taskimage", TaskImageView.as_view(), name="TaskImageView"),
     path("getotp", GetOtpView.as_view(), name="get-otp"),
     path("verifyotp", VerifyOtpView.as_view(), name="verify_otp"),
