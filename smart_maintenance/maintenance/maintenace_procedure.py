@@ -5,6 +5,7 @@ from dateutil.relativedelta import relativedelta
 from datetime import datetime, date, timedelta
 from django.utils import timezone
 
+
 class ToggleProcedureStatusView(APIView):
     """Toggle procedure is_active status"""
 
@@ -13,7 +14,9 @@ class ToggleProcedureStatusView(APIView):
         is_active = request.data.get("is_active")
 
         if procedure_id is None or is_active is None:
-            return JsonResponse({"error": "procedure_id and is_active are required"}, status=400)
+            return JsonResponse(
+                {"error": "procedure_id and is_active are required"}, status=400
+            )
 
         try:
             with connection.cursor() as cursor:
@@ -32,7 +35,11 @@ class ToggleProcedureStatusView(APIView):
                 return JsonResponse({"error": "Procedure not found"}, status=404)
 
             return JsonResponse(
-                {"message": "Status updated successfully", "procedure_id": row[0], "is_active": row[1]},
+                {
+                    "message": "Status updated successfully",
+                    "procedure_id": row[0],
+                    "is_active": row[1],
+                },
                 status=200,
             )
 
@@ -156,7 +163,6 @@ class AdjustScheduleView(APIView):
         )
 
 
-
 class UpdateScheduleView(APIView):
     def post(self, request):
         procedure_id = request.data.get("procedure_id")
@@ -231,7 +237,6 @@ class UpdateScheduleView(APIView):
         )
 
 
-
 class MaintenanceProcedureView(APIView):
     def post(self, request):
         machine_id = request.data.get("machine_id")
@@ -304,8 +309,13 @@ class MaintenanceProcedureView(APIView):
                     schedule = last_schedule + relativedelta(months=1)
                 elif schedule_category == "Quarterly":
                     schedule = last_schedule + relativedelta(months=3)
+                elif schedule_category == "Semi-annual":
+                    schedule = last_schedule + relativedelta(months=6)
                 elif schedule_category == "Yearly":
                     schedule = last_schedule + relativedelta(years=1)
+                elif schedule_category == "Two Years":
+                    schedule = last_schedule + relativedelta(years=2)
+
 
             action = None
             if schedule and next_schedule:
@@ -320,18 +330,26 @@ class MaintenanceProcedureView(APIView):
                     "description": description,
                     "schedule_category": schedule_category,
                     "last_schedule": (
-    timezone.localtime(last_schedule, timezone.get_current_timezone()).strftime("%Y-%m-%d %H:%M:%S")
-    if last_schedule else None
-),
-"next_schedule": (
-    timezone.localtime(next_schedule, timezone.get_current_timezone()).strftime("%Y-%m-%d %H:%M:%S")
-    if next_schedule else None
-),
-"updated_at": (
-    timezone.localtime(updated_at, timezone.get_current_timezone()).strftime("%Y-%m-%d %H:%M:%S")
-    if updated_at else None
-),
-
+                        timezone.localtime(
+                            last_schedule, timezone.get_current_timezone()
+                        ).strftime("%Y-%m-%d %H:%M:%S")
+                        if last_schedule
+                        else None
+                    ),
+                    "next_schedule": (
+                        timezone.localtime(
+                            next_schedule, timezone.get_current_timezone()
+                        ).strftime("%Y-%m-%d %H:%M:%S")
+                        if next_schedule
+                        else None
+                    ),
+                    "updated_at": (
+                        timezone.localtime(
+                            updated_at, timezone.get_current_timezone()
+                        ).strftime("%Y-%m-%d %H:%M:%S")
+                        if updated_at
+                        else None
+                    ),
                     "machine": {
                         "id": machine_id,
                         "model_id": model_id,
@@ -339,10 +357,12 @@ class MaintenanceProcedureView(APIView):
                     },
                     "is_active": is_active,
                     "updated_at": (
-    timezone.localtime(updated_at, timezone.get_current_timezone()).strftime("%Y-%m-%d %H:%M:%S")
-    if updated_at else None
-),
-
+                        timezone.localtime(
+                            updated_at, timezone.get_current_timezone()
+                        ).strftime("%Y-%m-%d %H:%M:%S")
+                        if updated_at
+                        else None
+                    ),
                     "action": action,
                 }
             )
@@ -350,30 +370,80 @@ class MaintenanceProcedureView(APIView):
         return JsonResponse({"procedures": procedures}, safe=False)
 
 
-
 class ScheduleCategoryListView(APIView):
+    """Return hardcoded list of schedule categories for dropdown"""
+
     def get(self, request):
-        allowed_categories = ['Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly']
-
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT DISTINCT schedule_category
-                FROM maintenance_procedures
-                WHERE schedule_category IS NOT NULL
-                """
-            )
-            rows = cursor.fetchall()
-
-        # Filter only allowed categories
-        categories = [row[0] for row in rows if row[0] in allowed_categories]
-
-        # Sort based on desired order
-        order = { 'Daily': 1, 'Weekly': 2, 'Monthly': 3, 'Quarterly': 4, 'Yearly': 5 }
-        categories.sort(key=lambda x: order.get(x, 999))
-
-        if not categories:
-            return JsonResponse({"message": "No schedule categories found"}, status=404)
+        categories = [
+            'Daily',
+            'Weekly',
+            'Monthly',
+            'Quarterly',
+            'Yearly',
+            'Semi-annual',
+            'Two Years',
+        ]
 
         return JsonResponse({"schedule_categories": categories}, safe=False)
 
+
+class UpdateScheduleCategoryView(APIView):
+    """Update schedule_category for a maintenance procedure"""
+
+    def post(self, request):
+        procedure_id = request.data.get("procedure_id")
+        schedule_category = request.data.get("schedule_category")
+
+        # Validate input
+        if not procedure_id or not schedule_category:
+            return JsonResponse(
+                {"error": "procedure_id and schedule_category are required"},
+                status=400,
+            )
+
+        # Allowed categories (as per frontend)
+        allowed_categories = [
+            "Daily",
+            "Weekly",
+            "Monthly",
+            "Quarterly",
+            "Yearly",
+            "Semi-annual",
+            "Two Years",
+        ]
+
+        if schedule_category not in allowed_categories:
+            return JsonResponse(
+                {
+                    "error": f"Invalid schedule_category. Must be one of {', '.join(allowed_categories)}"
+                },
+                status=400,
+            )
+
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    UPDATE maintenance_procedures
+                    SET schedule_category = %s, updated_at = %s
+                    WHERE procedure_id = %s
+                    RETURNING procedure_id, schedule_category;
+                    """,
+                    [schedule_category, timezone.now(), procedure_id],
+                )
+                row = cursor.fetchone()
+
+            if not row:
+                return JsonResponse({"error": "Procedure not found"}, status=404)
+
+            return JsonResponse(
+                {
+                    "message": "Schedule category updated successfully",
+                    "procedure_id": row[0],
+                    "schedule_category": row[1],
+                },
+                status=200,
+            )
+
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=500)
