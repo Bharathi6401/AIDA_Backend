@@ -272,7 +272,7 @@ class UsersAgent:
             return {
                 "tool": "no_relevant_data",
                 "args": {},
-                "result": {"message": "I couldn’t find any relevant information to answer that. Try a different query."}
+                "result": {"message": "I wasn’t able to find any results for that. Try rephrasing your question or adding more information"}
             }
 
         # Check if this is a database question
@@ -280,7 +280,7 @@ class UsersAgent:
             return {
                 "tool": "no_relevant_data",
                 "args": {},
-                "result": {"message": "I couldn’t find any relevant information to answer that. Try a different query."}
+                "result": {"message": "I wasn’t able to find any results for that. Try rephrasing your question or adding more information"}
             }
 
         # Try LLM tool selection first
@@ -311,7 +311,7 @@ class UsersAgent:
             return {
                 "tool": "no_relevant_data",
                 "args": {},
-                "result": {"message": "I couldn’t find any relevant information to answer that. Try a different query."}
+                "result": {"message": "I wasn’t able to find any results for that. Try rephrasing your question or adding more information"}
             }
 
         # Execute the tool
@@ -331,7 +331,7 @@ class UsersAgent:
                 return {
                     "tool": "no_relevant_data",
                     "args": {},
-                    "result": {"message": f"I couldn’t find any relevant information to answer that. Try a different query."}
+                    "result": {"message": f"I wasn’t able to find any results for that. Try rephrasing your question or adding more information"}
                 }
 
 
