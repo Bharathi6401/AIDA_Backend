@@ -281,6 +281,24 @@ class StartTaskAPIView(APIView):
             {"message": f"Task {task_id} started successfully"}, status=200
         )
 
+class ReassignRejectedTask(APIView):
+    def post(self,request):
+        task_id=request.data.get("task_id")
+        if not task_id:
+            return JsonResponse({"error": "Task ID is missing"}, status=400)
+
+        row = get_task_status(task_id)
+        if not row:
+            return JsonResponse({"error": "Task not found"}, status=404)
+        current_status = row[0]
+
+        if current_status==4:
+            update_task(task_id,0)
+        else:
+            return JsonResponse({"error":"Current task is not rejected"})
+        
+        return JsonResponse({"message":"Rejected task has been reassigned successfully"})
+        
 
 
 class TaskImageView(APIView):

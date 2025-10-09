@@ -149,6 +149,12 @@ def update_task_status(task_id, new_status):
                 WHERE task_id = %s
             """, [new_status, task_id])
 
+def update_task(task_id,new_status):
+    with connection.cursor() as cursor:
+        if new_status==0:
+            cursor.execute("""UPDATE task_board
+                    SET status=%s, assigned_at=%s WHERE task_id=%s""",[new_status,now(),task_id])
+
 
 
 def user_log_activity(user_id,activity):

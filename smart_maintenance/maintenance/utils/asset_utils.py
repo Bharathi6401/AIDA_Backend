@@ -1,5 +1,3 @@
-
-
 from django.db import connection
 
 # def get_model_master_data():
