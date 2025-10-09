@@ -213,7 +213,8 @@ urlpatterns = [
     path('update-schedule', UpdateScheduleView.as_view(), name='update-schedule'),
     path('adjust-schedule', AdjustScheduleView.as_view(), name="adjust"),
     path('toggle-procedure-status', ToggleProcedureStatusView.as_view(),  name="ToggleProcedureStatusView"),
-    path('app-version', AppVersionCheckView.as_view(),  name="app-version")
+    path('app-version', AppVersionCheckView.as_view(),  name="app-version"),
+    path("update-schedule-category", UpdateScheduleCategoryView.as_view(), name="update-schedule-category"),
 
 
 
