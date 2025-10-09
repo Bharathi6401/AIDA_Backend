@@ -14,10 +14,21 @@ logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
 
 
+# class ModelMasterView(APIView):
+#     def get(self, request):
+#         data = get_model_master_data()
+#         return JsonResponse(data, safe=False)
+
+
 class ModelMasterView(APIView):
     def get(self, request):
-        data = get_model_master_data()
-        return JsonResponse(data, safe=False)
+        try:
+            data = get_model_master_data()
+            return JsonResponse(data, safe=False)
+        except Exception as e:
+           
+            print("Error:", str(e))
+            return JsonResponse({"error": "Failed to fetch data"}, status=500)
 
 
 class FilePathView(APIView):
@@ -93,7 +104,7 @@ class ModelMasterUploadView(APIView):
         try:
             data = request.data
             id = data.get("id")
-            
+
             parsed_data = {
                 "model_id": str(data.get("model_id")),
                 "machine_name": data.get("machine_name"),
@@ -111,8 +122,12 @@ class ModelMasterUploadView(APIView):
                 # "location": data.get("location"),
                 "status": data.get("status", "true").lower() == "true",
                 "department": data.get("department"),
-                "area_id": self.parse_int_field(data.get("area_id")),  # Fixed: Handle empty string,
-                "asset_category_id": self.parse_int_field(data.get("asset_category_id"))
+                "area_id": self.parse_int_field(
+                    data.get("area_id")
+                ),  # Fixed: Handle empty string,
+                "asset_category_id": self.parse_int_field(
+                    data.get("asset_category_id")
+                ),
             }
 
             pdf_file = request.FILES.get("pdf_file")
@@ -170,7 +185,6 @@ class ModelMasterUploadView(APIView):
         except Exception as e:
             logger.exception("Error in ModelMasterUploadView")
             return JsonResponse({"status": "error", "message": str(e)}, status=400)
-
 
 
 class MachineDetailView(APIView):

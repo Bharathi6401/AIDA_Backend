@@ -1,5 +1,8 @@
 from django.db import connection
 
+from datetime import date, datetime
+from decimal import Decimal
+
 # def get_model_master_data():
 #     with connection.cursor() as cursor:
 #         cursor.execute("""
@@ -150,7 +153,43 @@ from django.db import connection
 #             file_info["file_size"],
 #             version,
 #         ])
+
+
+# def get_model_master_data():
+#     with connection.cursor() as cursor:
+#         cursor.execute("""
+#             SELECT 
+#                 mm.*, 
+#                 li.line_name,
+#                 pm.plant_name,
+#                 am.area_name,
+#                 ac.name AS asset_category,
+#                 fm.file_name AS pdf_file_name,
+#                 fm.file_path AS pdf_file_path
+#             FROM model_master mm
+#             LEFT JOIN file_manager fm ON mm.id = fm.asset_id
+#             LEFT JOIN line_mst li 
+#                 ON mm.model_line=li.line_id 
+#             LEFT JOIN area_mst am ON mm.area_id=am.area_id
+#             LEFT JOIN asset_category ac ON mm.asset_category_id =  ac.id
+#             LEFT JOIN plant_mst pm 
+#                 ON mm.model_plant = pm.plant_id
+#             WHERE fm.isactive = TRUE
+#             ORDER BY mm.updated_at DESC
+#         """)
+#         columns = [col[0] for col in cursor.description]
+#         rows = cursor.fetchall()
+#     return [dict(zip(columns, row)) for row in rows]
+
+
 def get_model_master_data():
+    def json_serializer(obj):
+        if isinstance(obj, (datetime, date)):
+            return obj.isoformat()
+        if isinstance(obj, Decimal):
+            return float(obj)  
+        raise TypeError(f"Object of type {type(obj)} is not JSON serializable")
+
     with connection.cursor() as cursor:
         cursor.execute("""
             SELECT 
@@ -162,19 +201,35 @@ def get_model_master_data():
                 fm.file_name AS pdf_file_name,
                 fm.file_path AS pdf_file_path
             FROM model_master mm
-            LEFT JOIN file_manager fm ON mm.id = fm.asset_id
+            LEFT JOIN file_manager fm 
+                ON mm.id = fm.asset_id AND fm.isactive = TRUE
             LEFT JOIN line_mst li 
-                ON mm.model_line=li.line_id 
-            LEFT JOIN area_mst am ON mm.area_id=am.area_id
-            LEFT JOIN asset_category ac ON mm.asset_category_id =  ac.id
+                ON mm.model_line = li.line_id 
+            LEFT JOIN area_mst am 
+                ON mm.area_id = am.area_id
+            LEFT JOIN asset_category ac 
+                ON mm.asset_category_id = ac.id
             LEFT JOIN plant_mst pm 
                 ON mm.model_plant = pm.plant_id
-            WHERE fm.isactive = TRUE
             ORDER BY mm.updated_at DESC
         """)
         columns = [col[0] for col in cursor.description]
         rows = cursor.fetchall()
-    return [dict(zip(columns, row)) for row in rows]
+    result = []
+    for row in rows:
+        row_dict = {}
+        for i, col_name in enumerate(columns):
+            value = row[i]
+            
+            if isinstance(value, (datetime, date)):
+                row_dict[col_name] = value.isoformat()
+            elif isinstance(value, Decimal):
+                row_dict[col_name] = float(value) 
+            else:
+                row_dict[col_name] = value 
+        result.append(row_dict)
+
+    return result
 
 
 def get_file_by_asset_id(asset_id):
