@@ -272,7 +272,7 @@ class UsersAgent:
             return {
                 "tool": "no_relevant_data",
                 "args": {},
-                "result": {"message": "I'm an AI assistant for industrial management. I can help you with database queries about users, tasks, machines, lines, plants, areas, and maintenance. What would you like to know?"}
+                "result": {"message": "I couldn’t find any relevant information to answer that. Try a different query."}
             }
 
         # Check if this is a database question
@@ -280,7 +280,7 @@ class UsersAgent:
             return {
                 "tool": "no_relevant_data",
                 "args": {},
-                "result": {"message": "I can only answer questions about the industrial management database. Please ask about users, tasks, reports, machines, lines, plants, areas, or maintenance."}
+                "result": {"message": "I couldn’t find any relevant information to answer that. Try a different query."}
             }
 
         # Try LLM tool selection first
@@ -311,7 +311,7 @@ class UsersAgent:
             return {
                 "tool": "no_relevant_data",
                 "args": {},
-                "result": {"message": "I couldn't understand your question. Please ask about users, tasks, reports, machines, lines, plants, areas, or maintenance."}
+                "result": {"message": "I couldn’t find any relevant information to answer that. Try a different query."}
             }
 
         # Execute the tool
@@ -331,7 +331,7 @@ class UsersAgent:
                 return {
                     "tool": "no_relevant_data",
                     "args": {},
-                    "result": {"message": f"Failed to execute query. Please rephrase your question."}
+                    "result": {"message": f"I couldn’t find any relevant information to answer that. Try a different query."}
                 }
 
 
