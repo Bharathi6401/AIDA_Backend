@@ -1,4 +1,5 @@
 import os
+import time
 from typing import Any, Dict, List, Callable
 from llama_cpp import Llama
 
@@ -143,14 +144,83 @@ TOOLS_IMPL: Dict[str, Callable[..., Any]] = {
 
 class UsersAgent:
     def __init__(self, model_path: str | None = None):
+        """
+        Ultra-Fast GPU-Optimized Initialization - NO EXTRA PACKAGES
+        Automatically uses ALL available system resources
+        """
+        print("\n" + "="*70)
+        print("🚀 ULTRA-FAST AI AGENT - AUTO GPU CONFIGURATION")
+        print("="*70)
+        
+        start_time = time.time()
+        
+        # Auto-detect CPU cores
+        cpu_count = os.cpu_count() or 4
+        optimal_threads = max(4, cpu_count - 2)
+        
+        print(f"\n📊 SYSTEM AUTO-DETECTED:")
+        print(f"   ├─ CPU Cores: {cpu_count}")
+        print(f"   └─ Optimal Threads: {optimal_threads}")
+        
+        # Model path
         model_path = model_path or os.getenv('AI_MODEL_PATH', '/models/Phi-3-mini-4k-instruct-q4.gguf')
-        self.llm = Llama(model_path=model_path, n_ctx=2048, n_threads=int(os.getenv('N_THREADS', '4')))
+        print(f"\n⚙️  MODEL: {model_path}")
+        
+        # GPU Detection
+        try:
+            import subprocess
+            gpu_check = subprocess.run(['nvidia-smi', '-L'], capture_output=True, text=True, timeout=1)
+            if gpu_check.returncode == 0:
+                gpu_count = len([l for l in gpu_check.stdout.strip().split('\n') if l])
+                print(f"\n🎮 GPU DETECTED: {gpu_count} GPU(s) found")
+                print(f"   └─ Loading ALL layers to GPU")
+        except:
+            print(f"\n⚠️  GPU check skipped")
+        
+        print(f"\n⏳ Loading model...")
+        load_start = time.time()
+        
+        # MAXIMUM PERFORMANCE CONFIGURATION
+        self.llm = Llama(
+            model_path=model_path,
+            
+            # Maximum context and batch for speed
+            n_ctx=8192,           # Large context window
+            n_batch=2048,         # Maximum batch size
+            
+            # FULL GPU UTILIZATION
+            n_gpu_layers=-1,      # ALL layers to GPU (critical!)
+            
+            # Maximum threading
+            n_threads=optimal_threads,
+            n_threads_batch=optimal_threads,
+            
+            # Speed optimizations
+            use_mmap=True,        # Fast memory mapping
+            use_mlock=True,       # Lock in RAM
+            offload_kqv=True,     # GPU acceleration
+            flash_attn=True,      # Flash attention
+            
+            verbose=False
+        )
+        
+        load_time = time.time() - load_start
+        total_time = time.time() - start_time
+        
+        print(f"\n✅ LOADED IN {load_time:.2f}s (Total: {total_time:.2f}s)")
+        print(f"   ├─ GPU Layers: ALL (-1)")
+        print(f"   ├─ Context: 8192 tokens")
+        print(f"   ├─ Batch: 2048")
+        print(f"   ├─ Threads: {optimal_threads}")
+        print(f"   └─ Status: READY FOR MAX SPEED")
+        print("="*70 + "\n")
+        
+        self.query_count = 0
 
     def _is_conversational_query(self, question: str) -> bool:
         """Check if the query is conversational/casual rather than a data query"""
         q_lower = question.lower().strip()
         
-        # FIRST: Check if it contains database/priority keywords - if yes, NOT conversational
         db_priority_keywords = [
             'priority', 'high', 'medium', 'low', 'urgent', 'critical',
             'task', 'tasks', 'report', 'reports', 'work', 'user', 'users',
@@ -162,13 +232,11 @@ class UsersAgent:
         
         for keyword in db_priority_keywords:
             if keyword in q_lower:
-                return False  # It's a database query, not conversational
+                return False
         
-        # Greetings
         greetings = ['hi', 'hello', 'hey', 'greetings', 'good morning', 'good afternoon', 
                     'good evening', 'good night', 'hola', 'namaste']
         
-        # Small talk / casual questions
         casual = [
             'how are you', 'how do you do', 'how is it going', 'whats up', 'what\'s up',
             'how have you been', 'how r u', 'sup', 'wassup',
@@ -183,18 +251,14 @@ class UsersAgent:
             'where am i', 'where i am', 'where are we', 'what is this place'
         ]
         
-        # Check if it's a greeting (exact match or starts with)
         for greeting in greetings:
             if q_lower == greeting or q_lower.startswith(greeting + ' ') or q_lower.startswith(greeting + '?'):
                 return True
         
-        # Check if it's casual talk
         for phrase in casual:
             if phrase in q_lower:
                 return True
         
-        # Check if it's just punctuation or very short (less than 3 chars)
-        # BUT ONLY if it doesn't contain database keywords (already checked above)
         clean_q = q_lower.replace('?', '').replace('!', '').replace('.', '').strip()
         if len(clean_q) <= 3:
             return True
@@ -205,37 +269,22 @@ class UsersAgent:
         """Check if the question is asking for database information"""
         q_lower = question.lower().strip()
         
-        # Database-related keywords
         db_keywords = [
-            # Counting/Listing
             'how many', 'count', 'list', 'show', 'get', 'display', 'fetch',
             'all', 'total', 'number of', 'give me', 'which', 'what are',
-            
-            # Entities
             'user', 'users', 'task', 'tasks', 'report', 'reports',
             'machine', 'machines', 'line', 'lines', 'plant', 'plants',
             'area', 'areas', 'maintenance', 'note', 'notes', 'work',
-            
-            # Status/Filters
             'active', 'inactive', 'pending', 'completed', 'in progress', 'on hold',
             'ongoing', 'finished', 'done',
-            
-            # Priority keywords - IMPORTANT!
             'priority', 'high', 'medium', 'low', 'urgent', 'critical', 
             'important', 'top', 'least', 'standard', 'average', 'minor',
             'emergency', 'asap', 'immediate', 'not urgent', 'less important',
-            
-            # Time/Dates
             'between', 'from', 'to', 'period', 'date', 'range',
-            
-            # Actions
             'search', 'find', 'filter', 'by', 'for', 'in',
-            
-            # Statistics
             'statistics', 'analytics', 'stats', 'summary', 'overview', 'breakdown', 'dashboard'
         ]
         
-        # Check if question contains database keywords
         for keyword in db_keywords:
             if keyword in q_lower:
                 return True
@@ -265,7 +314,6 @@ class UsersAgent:
             args['from_date'] = iso_from
         if iso_to:
             args['to_date'] = iso_to
-        # swap if from > to
         try:
             if iso_from and iso_to and iso_from > iso_to:
                 args['from_date'], args['to_date'] = iso_to, iso_from
@@ -286,30 +334,43 @@ class UsersAgent:
         )
 
     def _call_llm(self, prompt: str) -> str:
-        out = self.llm(prompt=prompt, max_tokens=512, stop=["\n\n"], temperature=0.1)
+        """Ultra-fast LLM inference with timing"""
+        inference_start = time.time()
+        
+        out = self.llm(
+            prompt=prompt,
+            max_tokens=512,
+            stop=["\n\n"],
+            temperature=0.1,
+            top_p=0.95,
+            repeat_penalty=1.1,
+            top_k=40
+        )
+        
+        inference_time = time.time() - inference_start
+        self.query_count += 1
+        
+        print(f"⚡ Query #{self.query_count} | Inference: {inference_time:.3f}s | Speed: ~{512/inference_time:.0f} tok/s")
+        
         return out["choices"][0]["text"].strip()
 
     def route(self, question: str) -> Dict[str, Any]:
-        """Route question to appropriate tool using LLM"""
+        """Route question to appropriate tool"""
         
-        # First, check if this is a conversational query
-        # NOTE: This now checks for database keywords FIRST, so priority queries won't be flagged as conversational
         if self._is_conversational_query(question):
             return {
                 "tool": "no_relevant_data",
                 "args": {},
-                "result": {"message": "Hello! I'm here to help you with industrial management queries. Ask me about users, tasks, reports, machines, plants, and more."}
+                "result": {"message": "I wasn’t able to find any results for that. Try rephrasing your question or adding more information"}
             }
 
-        # Check if this is a database question
         if not self._is_database_question(question):
             return {
                 "tool": "no_relevant_data",
                 "args": {},
-                "result": {"message": "I can help you with queries about users, tasks, reports, machines, plants, lines, areas, and maintenance. Please ask a specific question."}
+                "result": {"message": "I wasn’t able to find any results for that. Try rephrasing your question or adding more information"}
             }
 
-         # Try LLM tool selection first
         prompt = self._build_prompt(question)
         raw = self._call_llm(prompt)
         tool = None
@@ -323,16 +384,13 @@ class UsersAgent:
         except Exception:
             pass
 
-        # Fallback to intent parser if LLM fails
         if not tool or tool not in TOOLS_IMPL:
             intent_result = parse_intent_advanced(question)
             intent_tool = intent_result.get('tool')
-            # Only use intent result if it returns a valid tool (not None)
             if intent_tool and intent_tool in TOOLS_IMPL:
                 tool = intent_tool
                 args = intent_result.get('args', {})
 
-        # CRITICAL FIX: If still no valid tool, return "no data found" instead of defaulting to reports
         if not tool or tool not in TOOLS_IMPL:
             return {
                 "tool": "no_relevant_data",
@@ -340,25 +398,25 @@ class UsersAgent:
                 "result": {"message": "I wasn’t able to find any results for that. Try rephrasing your question or adding more information"}
             }
 
-        # Execute the tool
         try:
-            # Normalize arguments for known tools
             if tool == 'get_tasks_by_date_range' and isinstance(args, dict):
                 args = self._normalize_date_range_args(args)
             result = TOOLS_IMPL[tool](**args)
             return {"tool": tool, "args": args, "result": result}
-        except TypeError as e:
-            # Retry with no args if args mismatch
+        except TypeError:
             try:
                 result = TOOLS_IMPL[tool]()
                 return {"tool": tool, "args": {}, "result": result}
             except:
-                # If execution fails, return error instead of fallback
                 return {
                     "tool": "no_relevant_data",
                     "args": {},
-                    "result": {"message": f"I wasn’t able to find any results for that. Try rephrasing your question or adding more information"}
+                    "result": {"message": "I wasn’t able to find any results for that. Try rephrasing your question or adding more information"}
                 }
+
+
+
+
 
 
 
@@ -713,6 +771,5 @@ class UsersAgent:
 #             "args": {},
 #             "result": {"message": "I wasn't able to find any results for that. Try rephrasing your question or adding more information"}
 #         }
-
 
 
