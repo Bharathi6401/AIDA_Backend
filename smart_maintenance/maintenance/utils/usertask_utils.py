@@ -1,115 +1,173 @@
 from django.db import connection
 
 
-# def get_user_tasks_by_assignee(user_id):
+
+
+# def get_user_tasks_by_assignee(user_id,date_filter_sql):
+
+
 #     with connection.cursor() as cursor:
-#         cursor.execute(
-#             """
-#             SELECT 
-#             tb.*,
-#             mm.machine_name,
-#             um.username,
-#             mt.service_name
-#             FROM task_board tb
-#             INNER JOIN model_master mm on tb.asset_master_id = mm.id
-#             INNER JOIN users_mst um on tb.assigned_to = um.id
-#             INNER JOIN maintanence_type_mst mt on tb.maintanence_type = mt.service_id
-#             WHERE assigned_to = %s
-#             """,
-#             [user_id],
-#         )
+#         print(user_id,'user_id-------')
+#         print(date_filter_sql,'date_filter_sql-------')
+#         # Fetch the usertype
+#         cursor.execute("SELECT usertype FROM users_mst WHERE id = %s", [user_id])
+#         print(cursor,'cursor-----')
+#         row = cursor.fetchone()
+#         if not row:
+#             return []
+#         usertype = row[0]
+
+#         print(usertype,'usertype------')
+#         print(row,'row-------')
+
+#         order_by_col = "tb.task_id"  # replace with the real PK if different
+
+#         date_filter_clause = date_filter_sql if date_filter_sql else ""
+
+#         if usertype in(1, 4):  # Admin or Manager → fetch all tasks
+#             cursor.execute(
+#                 f"""
+#                     SELECT 
+#                         tb.task_id,
+#                         tb.asset_master_id,
+#                         tb.assigned_to,
+#                         tb.assigned_at,
+#                         tb.description,
+#                         tb.is_active,
+#                         tb.is_scheduled,
+#                         tb.maintanence_type,
+#                         tb.date,
+#                         tb.status,
+#                         mm.machine_name,
+#                         um.username,
+#                         mt.service_name,
+#                         ut.user_type,
+#                         COALESCE(json_agg(tn.note) FILTER (WHERE tn.id IS NOT NULL), '[]') AS notes
+#                     FROM task_board tb
+#                     INNER JOIN model_master mm ON tb.asset_master_id = mm.id
+#                     INNER JOIN users_mst um ON tb.assigned_to = um.id
+#                     INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+#                     INNER JOIN user_type ut ON um.usertype = ut.id
+#                     LEFT JOIN task_notes tn ON tb.task_id = tn.task_id
+#                     {date_filter_clause}
+#                     GROUP BY 
+#                         tb.task_id, tb.asset_master_id, tb.assigned_to, tb.assigned_at,
+#                         tb.description, tb.is_active, tb.is_scheduled, tb.maintanence_type,tb.date,tb.status,
+#                         mm.machine_name, um.username, mt.service_name, ut.user_type
+#                     ORDER BY tb.task_id DESC;
+#                     """
+#             )
+#             print(cursor,'cursor')
+#         else:  # Only fetch tasks assigned to that user
+#             cursor.execute(
+#                 f"""
+#                 SELECT 
+#                     tb.task_id,
+#                     tb.asset_master_id,
+#                     tb.assigned_to,
+#                     tb.assigned_at,
+#                     tb.description,
+#                     tb.is_active,
+#                     tb.is_scheduled,
+#                     tb.maintanence_type,
+#                     tb.date,
+#                     tb.status,
+#                     mm.machine_name,
+#                     um.username,
+#                     mt.service_name,
+#                     ut.user_type,
+#                     COALESCE(json_agg(tn.note) FILTER (WHERE tn.id IS NOT NULL), '[]') AS notes
+#                 FROM task_board tb
+#                 INNER JOIN model_master mm ON tb.asset_master_id = mm.id
+#                 INNER JOIN users_mst um ON tb.assigned_to = um.id
+#                 INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+#                 INNER JOIN user_type ut ON um.usertype = ut.id
+#                 LEFT JOIN task_notes tn ON tb.task_id = tn.task_id
+#                 WHERE tb.assigned_to = %s
+#                 {date_filter_clause}
+#                 GROUP BY 
+#                     tb.task_id, tb.asset_master_id, tb.assigned_to, tb.assigned_at,
+#                     tb.description, tb.is_active, tb.is_scheduled, tb.maintanence_type,tb.date, tb.status,
+#                     mm.machine_name, um.username, mt.service_name, ut.user_type
+#                 ORDER BY tb.task_id DESC;
+
+#                 """,
+#                 [user_id],
+#             )
+#             print(cursor,'cursor')
+
 #         columns = [col[0] for col in cursor.description]
+#         print(columns,'columns-------')
 #         return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
 
 
-def get_user_tasks_by_assignee(user_id,usertype):
+
+def get_user_tasks_by_assignee(user_id,usertye, date_filter_sql, date_params):
+    print(user_id, 'kkkk', date_filter_sql, 'aaaaaaa')
     with connection.cursor() as cursor:
-        # print(user_id,'user_id-------')
-        # # Fetch the usertype
-        # cursor.execute("SELECT usertype FROM users_mst WHERE id = %s", [user_id])
-        # print(cursor,'cursor-----')
-        # row = cursor.fetchone()
-        # if not row:
-        #     return []
-        # usertype = row[0]
+        # Get user type
+        cursor.execute("SELECT usertype FROM users_mst WHERE id = %s", [user_id])
+        row = cursor.fetchone()
+        if not row:
+            return []
 
-        # print(usertype,'usertype------')
-        # print(row,'row-------')
+        usertype = row[0]
+        print(f"User {user_id} type: {usertype}, Date filter: {date_filter_sql}")
 
-        order_by_col = "tb.task_id"  # replace with the real PK if different
+        where_conditions = []
+        params = []
 
-        if usertype in(1, 4):  # Admin or Manager → fetch all tasks
-            cursor.execute(
-                f"""
-                    SELECT 
-                        tb.task_id,
-                        tb.asset_master_id,
-                        tb.assigned_to,
-                        tb.assigned_at,
-                        tb.description,
-                        tb.is_active,
-                        tb.is_scheduled,
-                        tb.maintanence_type,
-                        tb.date,
-                        tb.status,
-                        mm.machine_name,
-                        um.username,
-                        mt.service_name,
-                        ut.user_type,
-                        COALESCE(json_agg(tn.note) FILTER (WHERE tn.id IS NOT NULL), '[]') AS notes
-                    FROM task_board tb
-                    INNER JOIN model_master mm ON tb.asset_master_id = mm.id
-                    INNER JOIN users_mst um ON tb.assigned_to = um.id
-                    INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-                    INNER JOIN user_type ut ON um.usertype = ut.id
-                    LEFT JOIN task_notes tn ON tb.task_id = tn.task_id
-                    GROUP BY 
-                        tb.task_id, tb.asset_master_id, tb.assigned_to, tb.assigned_at,
-                        tb.description, tb.is_active, tb.is_scheduled, tb.maintanence_type,tb.date,tb.status,
-                        mm.machine_name, um.username, mt.service_name, ut.user_type
-                    ORDER BY tb.task_id DESC;
-                    """
-            )
-            print(cursor,'cursor')
-        else:  # Only fetch tasks assigned to that user
-            cursor.execute(
-                f"""
-                SELECT 
-                    tb.task_id,
-                    tb.asset_master_id,
-                    tb.assigned_to,
-                    tb.assigned_at,
-                    tb.description,
-                    tb.is_active,
-                    tb.is_scheduled,
-                    tb.maintanence_type,
-                    tb.date,
-                    tb.status,
-                    mm.machine_name,
-                    um.username,
-                    mt.service_name,
-                    ut.user_type,
-                    COALESCE(json_agg(tn.note) FILTER (WHERE tn.id IS NOT NULL), '[]') AS notes
-                FROM task_board tb
-                INNER JOIN model_master mm ON tb.asset_master_id = mm.id
-                INNER JOIN users_mst um ON tb.assigned_to = um.id
-                INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-                INNER JOIN user_type ut ON um.usertype = ut.id
-                LEFT JOIN task_notes tn ON tb.task_id = tn.task_id
-                GROUP BY 
-                    tb.task_id, tb.asset_master_id, tb.assigned_to, tb.assigned_at,
-                    tb.description, tb.is_active, tb.is_scheduled, tb.maintanence_type,tb.date, tb.status,
-                    mm.machine_name, um.username, mt.service_name, ut.user_type
-                ORDER BY tb.task_id DESC;
+        # If not admin → restrict to assigned_to
+        if usertype not in (1, 4):
+            where_conditions.append("tb.assigned_to = %s")
+            params.append(user_id)
 
-                """,
-                [user_id],
-            )
-            print(cursor,'cursor')
+        # Add date filter (if any)
+        if date_filter_sql:
+            where_conditions.append(date_filter_sql)
+            params.extend(date_params)
 
+        where_clause = "WHERE " + " AND ".join(where_conditions) if where_conditions else ""
+
+        query = f"""
+            SELECT 
+                tb.task_id,
+                tb.asset_master_id,
+                tb.assigned_to,
+                tb.assigned_at,
+                tb.description,
+                tb.is_active,
+                tb.is_scheduled,
+                tb.maintanence_type,
+                tb.date,
+                tb.status,
+                tb.updated_at,
+                mm.machine_name,
+                um.username,
+                mt.service_name,
+                ut.user_type,
+                COALESCE(json_agg(tn.note) FILTER (WHERE tn.id IS NOT NULL), '[]') AS notes
+            FROM task_board tb
+            INNER JOIN model_master mm ON tb.asset_master_id = mm.id
+            INNER JOIN users_mst um ON tb.assigned_to = um.id
+            INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+            INNER JOIN user_type ut ON um.usertype = ut.id
+            LEFT JOIN task_notes tn ON tb.task_id = tn.task_id
+            {where_clause}
+            GROUP BY 
+                tb.task_id, tb.asset_master_id, tb.assigned_to, tb.assigned_at,
+                tb.description, tb.is_active, tb.is_scheduled, tb.maintanence_type,
+                tb.date, tb.status,
+                mm.machine_name, um.username, mt.service_name, ut.user_type
+            ORDER BY tb.task_id DESC;
+        """
+
+        print("Executing Query:\n", query)
+        print("Params:", params)
+
+        cursor.execute(query, params)
         columns = [col[0] for col in cursor.description]
-        print(columns,'columns-------')
         return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
 
