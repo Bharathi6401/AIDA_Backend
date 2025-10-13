@@ -45,8 +45,7 @@ class Plant(APIView):
                               pm.plant_id, 
                               pm.plant_name, 
                               pm.is_active, 
-                              pm.state,  
-                              sm.state_name,
+                              pm.plant_location, 
                               pm.plant_type,
                               pt.plant_type AS plant_type_name,
                               pm.address,
@@ -59,8 +58,6 @@ class Plant(APIView):
                               pm.end_time
                            FROM 
                               plant_mst pm
-                           INNER JOIN
-                              state_mst sm ON pm.state=sm.state_id
                             INNER JOIN
                              plant_type pt ON pm.plant_type=pt.id
                             INNER JOIN 

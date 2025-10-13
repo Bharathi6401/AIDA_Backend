@@ -399,11 +399,9 @@ class AreabyPlant(APIView):
                            pm.plant_name,
                            am.is_active,
                            am.area_supervisor,
-                           pm.state,
-                           sm.state_name
+                           pm.plant_location
                            FROM area_mst am
                            INNER JOIN plant_mst pm ON am.plant= pm.plant_id
-                           INNER JOIN state_mst sm ON pm.state=sm.state_id
                            WHERE am.plant=ANY(%s)
                            AND am.is_active=true
                            AND pm.is_active=true""",[plant])

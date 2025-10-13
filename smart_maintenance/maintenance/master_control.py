@@ -726,7 +726,7 @@ class PlantMasterView(APIView):
         elif is_active in [None]:
              is_active = True 
         created_by = data.get("created_by")
-        state=data.get("state")
+        plant_location=data.get("plant_location")
         plant_type=data.get("plant_type")
         address=data.get("address")
         pincode=data.get("pincode")
@@ -780,10 +780,10 @@ class PlantMasterView(APIView):
                                 return JsonResponse({"status": "error", "message": f"Plant '{plant_name}' already exists"}, status=409)
                         cursor.execute("""
                             UPDATE plant_mst
-                            SET plant_name = %s, is_active = %s, updated_at = %s, state=%s, plant_type=%s, address=%s, pincode=%s, gst_number=%s, business_registration_number=%s,
+                            SET plant_name = %s, is_active = %s, updated_at = %s, plant_location=%s, plant_type=%s, address=%s, pincode=%s, gst_number=%s, business_registration_number=%s,
                                 plant_manager=%s, start_time=%s, end_time=%s
                             WHERE plant_id = %s
-                        """, [plant_name, is_active, updated_at, state, plant_type, address, pincode, gst_number, business_registration_number, plant_manager,start_time,end_time,plant_id])
+                        """, [plant_name, is_active, updated_at, plant_location, plant_type, address, pincode, gst_number, business_registration_number, plant_manager,start_time,end_time,plant_id])
                         log_msg = f"{username} updated plant from '{old_plant}' to '{plant_name}'"
                         user_activity_log(user_id, log_msg)
                         return JsonResponse({"status": "success", "message": "Plant updated"}, status=200)
@@ -799,10 +799,10 @@ class PlantMasterView(APIView):
                         return JsonResponse({"status":"error","message":f"Plant '{plant_name}'already exists"},status=409)
                     
                     cursor.execute("""
-                        INSERT INTO plant_mst (plant_name, is_active, created_by, created_at, updated_at, state, plant_type, address, pincode, gst_number, business_registration_number, plant_manager, start_time, end_time)
+                        INSERT INTO plant_mst (plant_name, is_active, created_by, created_at, updated_at, plant_location, plant_type, address, pincode, gst_number, business_registration_number, plant_manager, start_time, end_time)
                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         RETURNING plant_id
-                    """, [plant_name, is_active, created_by, created_at, updated_at, state, plant_type, address, pincode, gst_number, business_registration_number, plant_manager,start_time,end_time])
+                    """, [plant_name, is_active, created_by, created_at, updated_at, plant_location, plant_type, address, pincode, gst_number, business_registration_number, plant_manager,start_time,end_time])
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new plant'{plant_name}'"
                     user_activity_log(user_id, log_msg)
