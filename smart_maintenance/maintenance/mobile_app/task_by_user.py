@@ -7,15 +7,14 @@ import json
 class UserTasksByAssignee(APIView):
     def post(self, request):
         try:
-            print(request.data, 'gggggggggg')
             user_id = request.META.get("HTTP_X_USER_ID")
             usertype=request.META.get("HTTP_X_USERTYPE")
-            data = get_user_tasks_by_assignee(user_id,usertype)
             range_type = request.data.get("range", "all")
-
-            # optional from/to date (ISO string from frontend)
             from_date = request.data.get("from_date")
             to_date = request.data.get("to_date")
+
+            if usertype is not None:
+                usertype = int(usertype)
 
             date_filter_sql = ""
 
@@ -36,7 +35,7 @@ class UserTasksByAssignee(APIView):
                 date_filter_sql = ""
                 date_params = []
 
-            data = get_user_tasks_by_assignee(user_id, date_filter_sql, date_params)
+            data = get_user_tasks_by_assignee(user_id,usertype, date_filter_sql, date_params)
             return JsonResponse(data, safe=False)
 
         except Exception as e:
