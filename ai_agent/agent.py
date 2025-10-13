@@ -155,7 +155,7 @@ class UsersAgent:
             'priority', 'high', 'medium', 'low', 'urgent', 'critical',
             'task', 'tasks', 'report', 'reports', 'work', 'user', 'users',
             'machine', 'machines', 'plant', 'plants', 'area', 'areas',
-            'line', 'lines', 'pending', 'completed', 'progress', 'statistics',
+            'line', 'lines', 'pending', 'completed', 'progress', 'statistics', 'analytics'
             'stats', 'summary', 'overview', 'count', 'list', 'show',
             'important', 'emergency', 'asap', 'immediate', 'top'
         ]
@@ -232,7 +232,7 @@ class UsersAgent:
             'search', 'find', 'filter', 'by', 'for', 'in',
             
             # Statistics
-            'statistics', 'stats', 'summary', 'overview', 'breakdown', 'dashboard'
+            'statistics', 'analytics', 'stats', 'summary', 'overview', 'breakdown', 'dashboard'
         ]
         
         # Check if question contains database keywords

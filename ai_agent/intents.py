@@ -181,6 +181,7 @@ def parse_intent_advanced(question: str) -> Dict[str, Any]:
     
     statistics_patterns = [
         r'\bstatistics\b',
+        r'\banalytics\b',
         r'\bstats\b',
         r'\bsummary\b',
         r'\boverview\b',
