@@ -11,6 +11,7 @@ from .views import *
 
 from .views import UtilityDashboardViewSet
 from .Air_monitoring import *
+from .Vision_Management import *
 
 
 from rest_framework.routers import DefaultRouter
@@ -65,8 +66,15 @@ urlpatterns = [
     path("total_phase_list", TotalPhaseListAPIView.as_view(), name="total_phase_list"),
 
     path("power_quality", NewPowerQualityDashboardAPIView.as_view(), name="power_quality"),
+    
+    # =================================Air Monitoring Dashboard ===============================================
+
     path("air_monitoring_dashboard", AirMonitoringDashboardAPIView.as_view(), name="air_monitoring_dashboard"),
     path("area_list", AreaListAPIView.as_view(), name="area_list"),
+   
+    # =============================== Vision in IIOT =================================================
+    
+    path("vision_management", VisionManagementAPIView.as_view(), name="vision_management"),
 
     
 
