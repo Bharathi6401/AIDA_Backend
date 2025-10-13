@@ -8,7 +8,8 @@ class UserTasksByAssignee(APIView):
     def post(self, request):
         try:
             user_id = request.META.get("HTTP_X_USER_ID")
-            data = get_user_tasks_by_assignee(user_id)
+            usertype=request.META.get("HTTP_X_USERTYPE")
+            data = get_user_tasks_by_assignee(user_id,usertype)
             return JsonResponse(data, safe=False)
         except Exception as e:
             return JsonResponse({"status": "error", "message": str(e)}, status=500)

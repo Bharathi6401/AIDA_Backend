@@ -23,19 +23,19 @@ from django.db import connection
 
 
 
-def get_user_tasks_by_assignee(user_id):
+def get_user_tasks_by_assignee(user_id,usertype):
     with connection.cursor() as cursor:
-        print(user_id,'user_id-------')
-        # Fetch the usertype
-        cursor.execute("SELECT usertype FROM users_mst WHERE id = %s", [user_id])
-        print(cursor,'cursor-----')
-        row = cursor.fetchone()
-        if not row:
-            return []
-        usertype = row[0]
+        # print(user_id,'user_id-------')
+        # # Fetch the usertype
+        # cursor.execute("SELECT usertype FROM users_mst WHERE id = %s", [user_id])
+        # print(cursor,'cursor-----')
+        # row = cursor.fetchone()
+        # if not row:
+        #     return []
+        # usertype = row[0]
 
-        print(usertype,'usertype------')
-        print(row,'row-------')
+        # print(usertype,'usertype------')
+        # print(row,'row-------')
 
         order_by_col = "tb.task_id"  # replace with the real PK if different
 
