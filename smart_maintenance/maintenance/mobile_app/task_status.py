@@ -50,17 +50,16 @@ class UserComplete(APIView):
         inventory_used = data.get("usedInventory", [])
 
         # task_id= data.get("task_id")
-        items = data.get("usedInventory")
+        # items = data.get("usedInventory")
 
         print(inventory_used,'inventory_used--inv')
-        print(items,'items--inv')
+        # print(items,'items--inv')
 
         if not task_id or not issue:
             return JsonResponse({"error": "task_id and issue are required"}, status=400)
             # return JsonResponse({"error":"Task_id is required"},status=400)
         
-        if not items or not isinstance(items, list):
-            return JsonResponse({"error": "Valid inventory data required"}, status=400)
+       
 
         if isinstance(inventory_used, int):
                inventory_used = [inventory_used]
@@ -87,40 +86,44 @@ class UserComplete(APIView):
                     VALUES (%s, %s, %s, %s, %s)
                 """, [task_id, issue, action_taken, pending_action, datetime.datetime.now()])
 
-                for inv in inventory_used:
-                    inv_id = inv.get("id")
-                    cursor.execute("""
-                        INSERT INTO inventory_for_task (task_id, inventory_id)
-                        VALUES (%s, %s)
-                    """, [task_id, inv_id])
-                
-                for item in items:
-                    inventory_id = item.get("id")
-                    count = item.get("quantity_used")
+                if isinstance(inventory_used, list) and inventory_used:
+                    for item in inventory_used:
+                        inventory_id = item.get("id")
+                        count = item.get("quantity_used", 0)
 
-                    if not inventory_id or not isinstance(count, int) or count < 0:
-                        continue  
+                        if not inventory_id or not isinstance(count, int) or count < 0:
+                            continue  
 
-                    cursor.execute("SELECT quantity FROM inventory_mst WHERE id = %s", [inventory_id])
-                    result = cursor.fetchone()
-
-                    if result:
-                        current_qty = result[0]
-                        new_qty = max(0, current_qty - count)
 
                         cursor.execute("""
-                            UPDATE inventory_mst
-                            SET quantity = %s
-                            WHERE id = %s
-                        """, [new_qty, inventory_id])
+                            INSERT INTO inventory_for_task (task_id, inventory_id)
+                            VALUES (%s, %s)
+                        """, [task_id, inventory_id])
+
+
+                        cursor.execute("SELECT quantity FROM inventory_mst WHERE id = %s", [inventory_id])
+                        result = cursor.fetchone()
+
+                        if result:
+                            current_qty = result[0]
+                            new_qty = max(0, current_qty - count)
+
+
+                            cursor.execute("""
+                                UPDATE inventory_mst
+                                SET quantity = %s,
+                                updated_at = %s
+                                WHERE id = %s
+                            """, [new_qty,now(), inventory_id])
 
             update_task_complete(task_id)
-            return JsonResponse({"message": f"Task summary created successfully and Task {task_id} marked complete, awaiting manager approval"}, status=200)
-        
-        except Exception as e:
-            return JsonResponse({"error": "Failed to update inventory", "details": str(e)}, status=500)
-        
 
+            return JsonResponse({
+                "message": f"Task summary created successfully and Task {task_id} marked complete, awaiting manager approval"}, status=200)
+
+        except Exception as e:
+            return JsonResponse({
+                "error": "Failed to update task","details": str(e)}, status=500)
         
 
         
