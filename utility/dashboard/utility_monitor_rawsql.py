@@ -1,7 +1,7 @@
-# utility_monitor_rawsql.py
 from django.db import connection
 from datetime import datetime, date
 
+# Get all companies
 def get_all_companies():
     """Get all active companies"""
     with connection.cursor() as cursor:
@@ -16,6 +16,7 @@ def get_all_companies():
         result = [dict(zip(columns, row)) for row in rows]
     return result
 
+# Get company by ID
 def get_company_by_id(company_id):
     """Get company by ID"""
     with connection.cursor() as cursor:
@@ -30,15 +31,14 @@ def get_company_by_id(company_id):
             return dict(zip(columns, row))
     return None
 
+# Get plant by ID
 def get_plant_by_id(plant_id):
     """Get plant by ID with company info"""
     with connection.cursor() as cursor:
         cursor.execute("""
-            SELECT p.plant_id AS id, p.plant_name AS name, p.address, p.company_id,
-                   c.name as company_name
+            SELECT p.plant_id AS id, p.plant_name AS name, p.address
             FROM plant_mst p
-            JOIN company_mst c ON p.company_id = c.id
-            WHERE p.plant_id = %s AND p.is_active = TRUE AND c.is_active = TRUE
+            WHERE p.plant_id = %s AND p.is_active = TRUE
         """, [plant_id])
         row = cursor.fetchone()
         if row:
@@ -46,13 +46,54 @@ def get_plant_by_id(plant_id):
             return dict(zip(columns, row))
     return None
 
+# Get plants by a list of IDs
+def get_plant_by_ids(plant_ids):
+    """
+    Get plant(s) by ID list with company info.
+    Example:
+        plant_ids = [1, 2, 3, 4]
+    Returns:
+        list of dicts (each plant info)
+    """
+    if not plant_ids:
+        return []
+
+    # Ensure it's always a list, even if a single ID is passed
+    if isinstance(plant_ids, (int, str)):
+        plant_ids = [plant_ids]
+
+    # Convert all IDs to int safely
+    plant_ids = [int(pid) for pid in plant_ids]
+
+    # Build dynamic placeholders for IN clause
+    placeholders = ', '.join(['%s'] * len(plant_ids))
+    
+    sql = f"""
+        SELECT 
+            p.plant_id AS id,
+            p.plant_name AS name,
+            p.address
+        FROM plant_mst p
+        WHERE p.plant_id IN ({placeholders})
+          AND p.is_active = TRUE
+        ORDER BY p.plant_id;
+    """
+
+    with connection.cursor() as cursor:
+        cursor.execute(sql, plant_ids)
+        rows = cursor.fetchall()
+        columns = [col[0] for col in cursor.description]
+
+    return [dict(zip(columns, row)) for row in rows]
+
+# Get plants by company ID
 def get_plants_by_company(company_id):
     """Get all plants under a company"""
     with connection.cursor() as cursor:
         cursor.execute("""
-            SELECT p.plant_id AS id, p.plant_name AS name, p.address, p.company_id
+            SELECT p.plant_id AS id, p.plant_name AS name, p.address
             FROM plant_mst p
-            WHERE p.company_id = %s AND p.is_active = TRUE
+            WHERE p.is_active = TRUE
             ORDER BY p.plant_name
         """, [company_id])
         rows = cursor.fetchall()
@@ -60,22 +101,42 @@ def get_plants_by_company(company_id):
         result = [dict(zip(columns, row)) for row in rows]
     return result
 
+# def get_all_plants():
+#     """Get all active plants with company info"""
+#     with connection.cursor() as cursor:
+#         cursor.execute("""
+#             SELECT p.plant_id AS id, p.plant_name AS name, p.address, p.company_id,
+#                    c.name as company_name, c.address as company_description
+#             FROM plant_mst p
+#             LEFT JOIN company_mst c ON p.company_id = c.id
+#             WHERE p.is_active = TRUE
+#             ORDER BY COALESCE(c.name, ''), p.plant_name
+#         """)
+#         rows = cursor.fetchall()
+#         columns = [col[0] for col in cursor.description]
+#         result = [dict(zip(columns, row)) for row in rows]
+#     return result
+
+# Get all plants (no company reference)
 def get_all_plants():
-    """Get all active plants with company info"""
+    """Get all active plants (no company reference)."""
     with connection.cursor() as cursor:
         cursor.execute("""
-            SELECT p.plant_id AS id, p.plant_name AS name, p.address, p.company_id,
-                   c.name as company_name, c.address as company_description
+            SELECT 
+                p.plant_id AS id,
+                p.plant_name AS name,
+                p.address
             FROM plant_mst p
-            LEFT JOIN company_mst c ON p.company_id = c.id
             WHERE p.is_active = TRUE
-            ORDER BY COALESCE(c.name, ''), p.plant_name
+            ORDER BY p.plant_name;
         """)
         rows = cursor.fetchall()
         columns = [col[0] for col in cursor.description]
         result = [dict(zip(columns, row)) for row in rows]
+    
     return result
 
+# Get transformer/EB assets for energy meter tree
 def get_transformer_assets(plant_id):
     """Get transformer/EB assets for energy meter tree - deduplicated per asset with best status"""
     with connection.cursor() as cursor:
@@ -114,6 +175,7 @@ def get_transformer_assets(plant_id):
         result = [dict(zip(columns, row)) for row in rows]
     return result
 
+# Get DG/generator assets for energy meter tree
 def get_dg_assets(plant_id):
     """Get DG/generator assets for energy meter tree - deduplicated per asset with best status"""
     with connection.cursor() as cursor:
@@ -150,6 +212,7 @@ def get_dg_assets(plant_id):
         result = [dict(zip(columns, row)) for row in rows]
     return result
 
+# Get latest power/energy reading for an asset
 def get_asset_energy_reading(asset_id):
     """Get latest power/energy reading for an asset - prefers kW (power)"""
     with connection.cursor() as cursor:
@@ -188,6 +251,7 @@ def get_asset_energy_reading(asset_id):
         row = cursor.fetchone()
         return row[0] if row else 0
 
+# Get daily energy consumption (kWh) from cumulative kWh
 def get_daily_energy_consumption(plant_id, target_date):
     """Get daily energy consumption (kWh) from cumulative kWh: sum of (max - min) per meter for the date"""
     with connection.cursor() as cursor:
@@ -207,7 +271,8 @@ def get_daily_energy_consumption(plant_id, target_date):
         """, [plant_id, target_date])
         row = cursor.fetchone()
         return row[0] if row and row[0] else 0
-
+    
+# Get monthly energy consumption (kWh) from cumulative kWh
 def get_monthly_energy_consumption(plant_id, month_start):
     """Get monthly energy consumption (kWh) from cumulative kWh: sum of (max - min) per meter for the month"""
     with connection.cursor() as cursor:
@@ -228,6 +293,7 @@ def get_monthly_energy_consumption(plant_id, month_start):
         row = cursor.fetchone()
         return row[0] if row and row[0] else 0
 
+# Get count of devices with readings in the last hour for a plant (online devices)
 def get_online_meters_count(plant_id):
     """Get count of devices with readings in the last hour for a plant (online devices)."""
     with connection.cursor() as cursor:
@@ -245,7 +311,8 @@ def get_online_meters_count(plant_id):
         """, [plant_id])
         row = cursor.fetchone()
         return row[0] if row else 0
-
+    
+# Get daily diesel consumption (L) by DG from dedicated daily parameter only (FUEL_DAILY_CONS)
 def get_dg_diesel_consumption(plant_id, target_date):
     """Get daily diesel consumption (L) by DG from dedicated daily parameter only (FUEL_DAILY_CONS)"""
     with connection.cursor() as cursor:
@@ -270,6 +337,7 @@ def get_dg_diesel_consumption(plant_id, target_date):
         result = [dict(zip(columns, row)) for row in rows]
     return result
 
+# Get diesel system summary (L) - uses daily fuel consumption parameter; inlet/outlet optional
 def get_plant_diesel_summary(plant_id, target_date):
     """Get diesel system summary (L) - uses daily fuel consumption parameter; inlet/outlet optional"""
     with connection.cursor() as cursor:
@@ -318,6 +386,7 @@ def get_plant_diesel_summary(plant_id, target_date):
             'outlet_consumption': outlet_consumption
         }
 
+# Get compressor and dryer assets for a plant - Updated for new schema
 def get_compressor_assets(plant_id):
     """Get compressor and dryer assets for a plant - Updated for new schema"""
     with connection.cursor() as cursor:
@@ -341,6 +410,7 @@ def get_compressor_assets(plant_id):
         result = [dict(zip(columns, row)) for row in rows]
     return result
 
+# Get gas bank assets for a plant - New function for gas systems
 def get_gas_bank_assets(plant_id):
     """Get gas bank assets for a plant - New function for gas systems"""
     with connection.cursor() as cursor:
@@ -364,6 +434,7 @@ def get_gas_bank_assets(plant_id):
         result = [dict(zip(columns, row)) for row in rows]
     return result
 
+# Get current parameter values for an asset - Updated for new schema
 def get_asset_parameter_values(asset_id):
     """Get current parameter values for an asset - Updated for new schema"""
     with connection.cursor() as cursor:
@@ -391,8 +462,7 @@ def get_asset_parameter_values(asset_id):
         columns = [col[0] for col in cursor.description]
         return [dict(zip(columns, row)) for row in readings]
 
-
-
+# Get all devices for an asset - New function
 def get_asset_devices(asset_id):
     """Get all devices for an asset - New function"""
     with connection.cursor() as cursor:
@@ -412,13 +482,7 @@ def get_asset_devices(asset_id):
         result = [dict(zip(columns, row)) for row in rows]
     return result
 
-
-
-
-
-
-
-
+# Get all parameters for a device - New function
 def get_device_parameters(device_id):
     """Get all parameters for a device - New function"""
     with connection.cursor() as cursor:
@@ -436,6 +500,7 @@ def get_device_parameters(device_id):
         result = [dict(zip(columns, row)) for row in rows]
     return result
 
+# Get latest reading for a device parameter - New function
 def get_parameter_latest_reading(device_parameter_id):
     """Get latest reading for a device parameter - New function"""
     with connection.cursor() as cursor:
@@ -452,6 +517,7 @@ def get_parameter_latest_reading(device_parameter_id):
             return dict(zip(columns, row))
     return None
 
+# Get active asset count for a plant - Updated for new schema
 def get_plant_asset_count(plant_id):
     """Get active asset count for a plant - Updated for new schema"""
     with connection.cursor() as cursor:
@@ -464,17 +530,19 @@ def get_plant_asset_count(plant_id):
         row = cursor.fetchone()
         return row[0] if row else 0
 
+# Get active plant count for a company
 def get_company_plant_count(company_id):
     """Get active plant count for a company"""
     with connection.cursor() as cursor:
         cursor.execute("""
             SELECT COUNT(*) as plant_count
             FROM plant_mst 
-            WHERE company_id = %s AND is_active = true
+            WHERE is_active = true
         """, [company_id])
         row = cursor.fetchone()
         return row[0] if row else 0
 
+# Get complete Plant -> Machine -> Device -> Parameters hierarchy
 def get_plant_machines_hierarchy(plant_id):
     """Get complete Plant -> Machine -> Device -> Parameters hierarchy"""
     with connection.cursor() as cursor:
@@ -507,6 +575,7 @@ def get_plant_machines_hierarchy(plant_id):
         result = [dict(zip(columns, row)) for row in rows]
     return result
 
+# Get summary of live readings for a plant
 def get_live_readings_summary(plant_id, hours_back=1):
     """Get summary of live readings for a plant"""
     with connection.cursor() as cursor:
@@ -533,13 +602,7 @@ def get_live_readings_summary(plant_id, hours_back=1):
         'latest_reading_time': None
     }
 
-
-
-
-
-
 # manual functions
-
 def get_asset_id_to_device_parameter(asset_id):
     with connection.cursor() as cursor:
         cursor.execute("""
