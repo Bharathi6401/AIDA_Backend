@@ -26,9 +26,7 @@ class ModelMasterView(APIView):
             data = get_model_master_data()
             return ApiResponse.success('True','type_2',data)
         except Exception as e:
-           
-            print("Error:", str(e))
-            return ApiResponse.exception_error('False', 'Failed to fetch data')
+           return ApiResponse.exception_error('false',str(e))
 
 class FilePathView(APIView):
     def post(self, request):
@@ -61,7 +59,7 @@ class FilePathView(APIView):
 
         except Exception as e:
             logger.error(f"Error retrieving file: {str(e)}")
-            return ApiResponse.exception_error('false', str(e))
+            return ApiResponse.exception_error('false',str(e))
 
 
 class ModelMasterUploadView(APIView):
@@ -176,7 +174,7 @@ class ModelMasterUploadView(APIView):
 
         except Exception as e:
             logger.exception("Error in ModelMasterUploadView")
-            return ApiResponse.validation_error('False', str(e) )
+            return ApiResponse.exception_error('false',str(e))
 
 class MachineDetailView(APIView):
     def get(self, request):
