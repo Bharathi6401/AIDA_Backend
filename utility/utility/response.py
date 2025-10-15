@@ -63,3 +63,17 @@ class ApiResponse:
             {'status_code': 403, 'status': status_msg, 'error': msg},
             status=status.HTTP_403_FORBIDDEN
         )
+
+    @staticmethod
+    def created(status_msg, data=None):
+        """Return a 201 Created response."""
+        response_data = {'status_code': 201, 'status': status_msg}
+        if data is not None:
+            response_data['data'] = data
+        return Response(response_data, status=status.HTTP_201_CREATED)
+
+    @staticmethod
+    def deleted(status_msg):
+        """Return a 204 No Content response."""
+        # Usually 204 No Content responses have no body, but you can send a message if you want
+        return Response({'status_code': 204, 'status': status_msg}, status=status.HTTP_204_NO_CONTENT)

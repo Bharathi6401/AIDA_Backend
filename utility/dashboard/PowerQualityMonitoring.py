@@ -25,7 +25,7 @@ class AssetListAPIView(APIView):
                 rows = cursor.fetchall()
 
             data = [{"id": row[0], "name": row[1]} for row in rows]
-            return JsonResponse(data, status=200)
+            return ApiResponse.success('true','type_2',data)
 
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
@@ -40,11 +40,7 @@ class DeviceParametersAPIView(APIView):
         try:
             device_id = request.data.get("device_id")
             if not device_id:
-                return JsonResponse(
-                    {"error": "device_id is required"},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-
+                return ApiResponse.validation_error('False', 'device_id is required')
             data = {}
 
             with connection.cursor() as cursor:
@@ -56,11 +52,8 @@ class DeviceParametersAPIView(APIView):
                 """, [device_id])
                 device_row = cursor.fetchone()
                 if not device_row:
-                    return JsonResponse(
-                        {"error": "Device not found"},
-                        status=status.HTTP_404_NOT_FOUND
-                    )
-
+                    return ApiResponse.not_found_error('False','Device not found')
+                    
                 data["device"] = {"id": device_row[0], "name": device_row[1]}
 
                 # 2. Fetch latest parameter values with phases
@@ -102,9 +95,8 @@ class DeviceParametersAPIView(APIView):
                     })
 
                 data["parameters"] = parameters
-
-            return JsonResponse(data, status=status.HTTP_200_OK)
-        
+            return ApiResponse.success('true','type_2',data)
+            
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
 
@@ -113,17 +105,13 @@ class DeviceAverageCurrentVoltageAPIView(APIView):
     """
     Fetch average Current and Voltage for a given device
     """
-
     def post(self, request):
         
         try:
             device_id = request.data.get("device_id")
             if not device_id:
-                return JsonResponse(
-                    {"error": "device_id is required"},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-
+                return ApiResponse.validation_error('False', 'device_id is required')
+               
             with connection.cursor() as cursor:
                 cursor.execute("""
                     SELECT
@@ -144,8 +132,7 @@ class DeviceAverageCurrentVoltageAPIView(APIView):
                 # "avg_current": float(row[0]) if row[0] is not None else None,
                 # "avg_voltage": float(row[1]) if row[1] is not None else None
             }
-
-            return JsonResponse(data, status=status.HTTP_200_OK)
+            return ApiResponse.success('true','type_2',data)
         
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
@@ -161,10 +148,7 @@ class PhaseWiseTotalCurrentVoltageAPIView(APIView):
             
             device_id = request.data.get("device_id")
             if not device_id:
-                return JsonResponse(
-                    {"error": "device_id is required"},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
+                return ApiResponse.validation_error('False', 'device_id is required')
 
             with connection.cursor() as cursor:
                 cursor.execute("""
@@ -195,9 +179,8 @@ class PhaseWiseTotalCurrentVoltageAPIView(APIView):
                 "device_id": device_id,
                 "phases": phases
             }
-
-            return JsonResponse(data, status=status.HTTP_200_OK)
-        
+            return ApiResponse.success('true','type_2',data)
+           
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
 
@@ -213,11 +196,8 @@ class KvahHistoryAPIView(APIView):
         try:
             device_id = request.data.get("device_id")
             if not device_id:
-                return JsonResponse(
-                    {"error": "device_id is required"},
-                    status=400
-                )
-
+                return ApiResponse.validation_error('False', 'device_id is required')
+               
             with connection.cursor() as cursor:
                 cursor.execute("""
                     SELECT 
@@ -265,12 +245,13 @@ class KvahHistoryAPIView(APIView):
                     # Prefer code if present, else fall back to name
                     parameter_name = code or name
 
-            return JsonResponse({
+            response_data = {
                 "device_id": device_id,
                 "parameter": parameter_name,
                 "last_readings": readings
-            }, status=200)
-            
+            }
+            return ApiResponse.success('true','type_2',response_data)
+        
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
 
@@ -279,7 +260,6 @@ class CurrentDataView(APIView):
     def get(self, request, *args, **kwargs):
         
         try:
-            
             # Raw SQL to fetch the desired data
             sql_query = """
             SELECT ar.timestamp, ar.value, pm.phase_id, ph.name as phase_name
@@ -304,9 +284,8 @@ class CurrentDataView(APIView):
                         "phase_id": row[2], 
                     "phase_name": row[3]
                 })
-
-            return JsonResponse(data, safe=False, status=status.HTTP_200_OK)
-
+            return ApiResponse.success('true','type_2',data)
+ 
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
 
@@ -339,9 +318,8 @@ class VoltageDataView(APIView):
                     "phase_id": row[2], 
                     "phase_name": row[3]
                 })
-
-            return JsonResponse(data, safe=False, status=status.HTTP_200_OK)
-        
+            return ApiResponse.success('true','type_2',data)
+           
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
         
@@ -369,11 +347,10 @@ class PowerFactor(APIView):
                     columns=[col[0]for col in cursor.description]
                     rows=cursor.fetchall()
                 result=[dict(zip(columns,row))for row in rows]
-                return JsonResponse(result,safe=False)
+                return ApiResponse.success('true','type_2',result)
 
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
-
 
 #--------With Filter----------
 # Device List API
@@ -387,7 +364,8 @@ class DeviceListAPIView(APIView):
                 cursor.execute("SELECT id, name FROM device_mst ORDER BY id")
                 rows = cursor.fetchall()
             devices = [{"id": r[0], "name": r[1]} for r in rows]
-            return JsonResponse({"devices": devices}, status=200)  
+            data = {"devices": devices}
+            return ApiResponse.success('true','type_2',data)  
         
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
@@ -427,8 +405,7 @@ class TotalPhaseListAPIView(APIView):
                 {"id": row[0], "name": row[1]}
                 for row in rows
             ]
-
-            return JsonResponse(data, safe=False, status=200)
+            return ApiResponse.success('true','type_2',data)
         
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
@@ -452,8 +429,8 @@ class PowerQualityDashboardAPIView(APIView):
             phase_id = request.data.get("phase_id")
 
             if not device_id:
-                return JsonResponse({"error": "device_id is required"}, status=400)
-
+                return ApiResponse.validation_error('False', 'device_id is required')
+              
             def parse_date_safe(date_str, is_end=False):
                 """
                 Safely parse date string. Supports:
@@ -861,8 +838,8 @@ class PowerQualityDashboardAPIView(APIView):
                         row_dict["timestamp"] = row_dict["timestamp"].astimezone(ist).strftime("%Y-%m-%d %H:%M:%S%z")
                     data["power_factor"].append(row_dict)
 
-
-            return JsonResponse(data, status=200)
+            return ApiResponse.success('true','type_2',data)
+            
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
 
@@ -1227,7 +1204,8 @@ class NewPowerQualityDashboardAPIView(APIView):
                 "power_factor": power_factor,
 
             }
-            return JsonResponse(data, status=200)
+            return ApiResponse.success('true','type_2',data)
+        
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
 
