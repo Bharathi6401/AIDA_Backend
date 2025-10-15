@@ -92,9 +92,11 @@ urlpatterns = [
     path("starttask", StartTaskAPIView.as_view(), name="start_task"),
     path("reassign",ReassignRejectedTask.as_view(),name="reassign"),
     path("taskimage", TaskImageView.as_view(), name="TaskImageView"),
-    path("getotp", GetOtpView.as_view(), name="get-otp"),
+    #no change for the ApIResponse
+    path("getotp", GetOtpView.as_view(), name="get-otp"),                 
     path("verifyotp", VerifyOtpView.as_view(), name="verify_otp"),
     path("updatepassword", UpdatePasswordView.as_view(), name="update-password"),
+    ########
     path("linebyarea", lineByArea.as_view(), name="linebyarea"),
     path("userbyarea", UsersByAreaView.as_view(), name="userbyarea"),
     path("user_activity_log", userActivityLog.as_view(), name="user_activity_log"),

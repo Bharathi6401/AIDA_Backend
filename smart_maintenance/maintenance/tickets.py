@@ -11,6 +11,7 @@ from django.core.files.storage import default_storage
 from django.conf import settings
 import os
 from smart_maintenance.tasks import send_task_followup_email
+from smart_maintenance.response import *
 
 
 class RaiseTicketView(APIView):
@@ -20,7 +21,7 @@ class RaiseTicketView(APIView):
         data = request.data
 
         plant_id = data.get("plant_id")
-        area_id=data.get("area_id")
+        area_id = data.get("area_id")
         line_id = data.get("line_id")
         machine_id = data.get("machine_id")
         maintenance_type = data.get("maintenance_type")
@@ -31,29 +32,28 @@ class RaiseTicketView(APIView):
 
         user_id = request.META.get("HTTP_X_USER_ID")
         username = request.META.get("HTTP_X_USERNAME", "unknown")
-        
+
         created_by = int(user_id) if user_id else None
 
-
         if not all([plant_id, area_id, line_id, machine_id, maintenance_type]):
-            return JsonResponse({"error": "Missing required fields"}, status=400)
+            return ApiResponse.validation_error("False", "Missing required fields")
         if not fault_id and not fault_description:
-            return JsonResponse(
-                {"error": "Fault must be selected or described"}, status=400
+            return ApiResponse.validation_error(
+                "False", "Fault must be selected or described"
             )
-
         now = timezone.localtime()
         current_time = now.time()
         current_date = now.date()
 
         asset = get_asset_master_id(machine_id)
         if not asset:
-            return JsonResponse({"error": "Asset not found"}, status=400)
+            return ApiResponse.validation_error("False", "Asset not foundd")
         asset_master_id = asset[0]
 
         shift = get_active_shift(current_time)
         if not shift:
-            return JsonResponse({"error": "No active shift found"}, status=400)
+            return ApiResponse.validation_error("False", "No active shift found")
+
         shift_id = shift[0]
 
         user = get_shift_incharge(shift_id, asset_master_id)
@@ -71,15 +71,14 @@ class RaiseTicketView(APIView):
                 )
                 adminId = cursor.fetchone()
                 if not adminId:
-                    return JsonResponse(
-                        {"error": "No incharge or admin user found for assignment"},
-                        status=400,
+                    return ApiResponse.validation_error(
+                        "False", "No incharge or admin user found for assignment"
                     )
+
                 assigned_to = adminId[0] if adminId else None
 
         else:
             assigned_to = user[0]
-
 
         fault_text = fault_description
         if not fault_text and fault_id:
@@ -94,8 +93,8 @@ class RaiseTicketView(APIView):
         try:
             maintenance_type = int(maintenance_type)
         except (TypeError, ValueError):
-            return JsonResponse({"error": "Invalid maintenance type ID"}, status=400)
-
+            # return JsonResponse({"error": "Invalid maintenance type ID"}, status=400)
+            return ApiResponse.validation_error("False", "Invalid maintenance type ID")
         if maintenance_type == 1:
             priority = "High"
         else:
@@ -109,7 +108,6 @@ class RaiseTicketView(APIView):
             created_by=created_by,
             maintenance_type=maintenance_type,
             priority=priority,
-            
         )
 
         image_ids = []
@@ -140,7 +138,7 @@ class RaiseTicketView(APIView):
                             VALUES (%s,%s, %s, %s, %s, %s, %s, %s, %s)
                             RETURNING id;
                         """,
-                            ( 
+                            (
                                 task_id,
                                 filename,
                                 rel_path,
@@ -150,18 +148,14 @@ class RaiseTicketView(APIView):
                                 True,
                                 now,
                                 asset_master_id,
-                                
                             ),
                         )
                 except Exception as e:
-                    print("Image upload error:", str(e))
-
-
-        
+                    return ApiResponse.exception_error('false',str(e))
 
         task_data = get_task_details(task_id)
         if not task_data:
-            return JsonResponse({"error": "Task creation failed"}, status=500)
+            return ApiResponse.not_found_error("False", "Task creation failed")
 
         columns = [
             "task_id",
@@ -201,7 +195,9 @@ class RaiseTicketView(APIView):
                 assigned_email = email_row[0]
                 try:
                     subject = "New Maintenance Task Assigned"
-                    message = f"Task ID: {task_dict['task_id']} has been assigned to you."
+                    message = (
+                        f"Task ID: {task_dict['task_id']} has been assigned to you."
+                    )
                     html_message = f"""
                         <html><body>
                         <h2>New Task Assigned</h2>
@@ -222,7 +218,9 @@ class RaiseTicketView(APIView):
                     )
 
                     # Notify manager
-                    manager_email = getattr(settings, "MANAGER_EMAIL", "jeevae3112@gmail.com")
+                    manager_email = getattr(
+                        settings, "MANAGER_EMAIL", "jeevae3112@gmail.com"
+                    )
                     send_mail(
                         f"Task {task_dict['task_id']} Assigned",
                         f"A new task has been assigned to {task_dict['assigned_to']} (ID {assigned_user_id}).",
@@ -246,59 +244,68 @@ class RaiseTicketView(APIView):
         else:
             print("⚠️ No user assigned, skipping email.")
 
-        return JsonResponse({
+        response_data = {
             "success": True,
             "message": "Ticket Raised successfully",
             "email_status": email_status,
             "task_id": task_dict["task_id"],
-        })
+        }
+        return ApiResponse.success("True", "type_2", response_data)
 
 
 class StartTaskAPIView(APIView):
     def post(self, request):
         task_id = request.data.get("task_id")
         if not task_id:
-            return JsonResponse({"error": "Task ID is missing"}, status=400)
+            return ApiResponse.validation_error("False", "Task ID is missing")
 
         row = get_task_status(task_id)
         if not row:
-            return JsonResponse({"error": "Task not found"}, status=404)
+            return ApiResponse.not_found_error("False", "Task not found")
+
         current_status = row[0]
 
         if current_status == 1:
-            return JsonResponse({"message": "Task is already in progress"}, status=200)
+            data = {"message": "Task is already in progress"}
+            return ApiResponse.success("True", "type_2", data)
         elif current_status == 2:
-            return JsonResponse({"message": "Task is yet to be approved"}, status=200)
+            data = {"message": "Task is yet to be approved"}
+            return ApiResponse.success("True", "type_2", data)
+
         elif current_status == 3:
-            return JsonResponse({"message": "Task completed already"}, status=200)
+            data = {"message": "Task completed already"}
+            return ApiResponse.success("True", "type_2", data)
+
         elif current_status == 4:
             update_task_status(task_id, 1)
-            return JsonResponse({"message": f"Rejected task {task_id} restarted successfully"}, status=200)
-
+            data = {"message": "Rejected task {task_id} restarted successfully"}
+            return ApiResponse.success("True", "type_2", data)
 
         update_task_status(task_id, 1)
-        return JsonResponse(
-            {"message": f"Task {task_id} started successfully"}, status=200
-        )
+        response_data = {"message": f"Task {task_id} started successfully"}
+        return ApiResponse.success('true','type_2',response_data)
+
 
 class ReassignRejectedTask(APIView):
-    def post(self,request):
-        task_id=request.data.get("task_id")
+    def post(self, request):
+        task_id = request.data.get("task_id")
         if not task_id:
-            return JsonResponse({"error": "Task ID is missing"}, status=400)
+           return ApiResponse.validation_error("False", "Task ID is missing")
 
         row = get_task_status(task_id)
         if not row:
-            return JsonResponse({"error": "Task not found"}, status=404)
+           return ApiResponse.not_found_error("False", "Task not found")
+
         current_status = row[0]
 
-        if current_status==4:
-            update_task(task_id,0)
+        if current_status == 4:
+            update_task(task_id, 0)
         else:
-            return JsonResponse({"error":"Current task is not rejected"})
-        
-        return JsonResponse({"message":"Rejected task has been reassigned successfully"})
-        
+            response_data = {"error": "Current task is not rejected"}
+            return ApiResponse.success('true','type_2',response_data)
+
+        response_data = {"message": "Rejected task has been reassigned successfully"}
+        return ApiResponse.success('true','type_2',response_data)
 
 
 class TaskImageView(APIView):
@@ -307,7 +314,7 @@ class TaskImageView(APIView):
             task_id = request.data.get("task_id")
 
             if not task_id:
-                return JsonResponse({"error": "Missing task ID"}, status=400)
+                return ApiResponse.validation_error("False", "Missing task ID")
 
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -321,23 +328,27 @@ class TaskImageView(APIView):
                 rows = cursor.fetchall()
 
             if not rows:
-                return JsonResponse({"error": "No files found in database"}, status=404)
-
+                # return JsonResponse({"error": "No files found in database"}, status=404)
+                return ApiResponse.not_found_error("False", "No files found in database")
             images = []
             for file_path, file_name, file_type in rows:
                 full_path = os.path.join(settings.MEDIA_ROOT, file_path)
 
                 if os.path.exists(full_path):
-                    images.append({
-                        "file_name": file_name,
-                        "file_type": file_type,
-                        "file_url": request.build_absolute_uri(f"/media/{file_path}")
-                    })
-
-            return JsonResponse({"images": images}, safe=False)
+                    images.append(
+                        {
+                            "file_name": file_name,
+                            "file_type": file_type,
+                            "file_url": request.build_absolute_uri(
+                                f"/media/{file_path}"
+                            ),
+                        }
+                    )
+            response_data = {"images": images}
+            return ApiResponse.success('true','type_2',response_data)
 
         except Exception as e:
             logger.exception("Error retrieving image(s)")
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 logger = logging.getLogger(__name__)
