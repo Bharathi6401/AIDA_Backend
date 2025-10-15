@@ -1,30 +1,48 @@
-# utility/utils.py
 from django.db import connection
+from utility.response import *
 
-
-
+# Fetch latest readings or aggregated readings based on granularity
 def fetch_readings(device_id, granularity="realtime"):
     """
     Fetch latest readings or aggregated readings based on granularity
     device_id is from device_mst
     """
-    with connection.cursor() as cursor:
-        if granularity == "realtime":
-            cursor.execute("""
-                SELECT ar.timestamp, ap.name, ph.name AS phase, ar.value, ap.unit
-                FROM asset_reading ar
-                JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
-                JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
-                JOIN phase_mst ph ON pm.phase_id = ph.id
-                WHERE ap.device_id = %s
-                AND ar.timestamp = (
-                    SELECT MAX(timestamp)
-                    FROM asset_reading
-                    WHERE parameter_mapping_id = pm.id
-                )
-                ORDER BY ap.name, ph.name
-            """, [device_id])
-        else:
+    try:
+        with connection.cursor() as cursor:
+            if granularity == "realtime":
+                cursor.execute("""
+                    SELECT ar.timestamp, ap.name, ph.name AS phase, ar.value, ap.unit
+                    FROM asset_reading ar
+                    JOIN parameter_mapping pm ON ar.parameter_mapping_id = pm.id
+                    JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+                    JOIN phase_mst ph ON pm.phase_id = ph.id
+                    WHERE ap.device_id = %s
+                    AND ar.timestamp = (
+                        SELECT MAX(timestamp)
+                        FROM asset_reading
+                        WHERE parameter_mapping_id = pm.id
+                    )
+                    ORDER BY ap.name, ph.name
+                """, [device_id])
+            else:
+                cursor.execute(f"""
+                    SELECT ta.bucket, ap.name, ph.name AS phase, ROUND(ta.avg_value::numeric, 2), ap.unit
+                    FROM {granularity}_consumption ta
+                    JOIN parameter_mapping pm ON ta.parameter_mapping_id = pm.id
+                    JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
+                    JOIN phase_mst ph ON pm.phase_id = ph.id
+                    WHERE ap.device_id = %s
+                    ORDER BY ta.bucket, ap.name, ph.name
+                """, [device_id])
+            return cursor.fetchall()
+        
+    except Exception as e:
+        return ApiResponse.exception_error('false',str(e))
+
+def fetch_trends(device_id, granularity="hourly"):
+    
+    try:
+        with connection.cursor() as cursor:
             cursor.execute(f"""
                 SELECT ta.bucket, ap.name, ph.name AS phase, ROUND(ta.avg_value::numeric, 2), ap.unit
                 FROM {granularity}_consumption ta
@@ -34,23 +52,10 @@ def fetch_readings(device_id, granularity="realtime"):
                 WHERE ap.device_id = %s
                 ORDER BY ta.bucket, ap.name, ph.name
             """, [device_id])
-        return cursor.fetchall()
+            return cursor.fetchall()
 
-
-def fetch_trends(device_id, granularity="hourly"):
-    with connection.cursor() as cursor:
-        cursor.execute(f"""
-            SELECT ta.bucket, ap.name, ph.name AS phase, ROUND(ta.avg_value::numeric, 2), ap.unit
-            FROM {granularity}_consumption ta
-            JOIN parameter_mapping pm ON ta.parameter_mapping_id = pm.id
-            JOIN asset_parameter ap ON pm.asset_parameter_id = ap.id
-            JOIN phase_mst ph ON pm.phase_id = ph.id
-            WHERE ap.device_id = %s
-            ORDER BY ta.bucket, ap.name, ph.name
-        """, [device_id])
-        return cursor.fetchall()
-
-
+    except Exception as e:
+        return ApiResponse.exception_error('false',str(e))
 
 # def fetch_trends(asset_id, granularity):
 #     """Fetch aggregated trends for a given asset at selected granularity"""
@@ -110,20 +115,6 @@ def fetch_trends(device_id, granularity="hourly"):
 #                   "quarter" if granularity=="quarterly" else "year"])
 
 #         return cursor.fetchall()
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 # def fetch_latest_readings(asset_id):
 #     """Fetch latest readings for all parameters of an asset"""

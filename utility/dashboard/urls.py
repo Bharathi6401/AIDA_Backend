@@ -1,5 +1,3 @@
-# urls.py
-
 from django.urls import path, include
 from .energy_dashboard import *
 from .single_line_reading import *
@@ -7,15 +5,9 @@ from .energy_dashboard import *
 from .energy_dashboard import *
 from .PowerQualityMonitoring import *
 from .views import *
-
-
 from .views import UtilityDashboardViewSet
 from .Air_monitoring import *
 from .Vision_Management import *
-
-
-from rest_framework.routers import DefaultRouter
-
 from .views import (
     UtilityDashboardViewSet,
     get_plant_dashboard_data,
@@ -31,22 +23,16 @@ from .views import (
     get_company_device_parameter_map
 )
 
-
 # Create router and register viewsets
-router = DefaultRouter()
-router.register(r'utility-dashboard', UtilityDashboardViewSet, basename='utility-dashboard')
-
-
-
+# router = DefaultRouter()
+# router.register(r'utility-dashboard', UtilityDashboardViewSet, basename='utility-dashboard')
 
 urlpatterns = [
+    
     path("energy-monitoring",EnergyDashboardAPIView.as_view(), name="energy"),
     path("plantreading",PlantFullReadingView.as_view(),name="plantfullreading"),
 
-
-
-
-    # ===================================================== Power Quality Monitoring =====================================
+    # ===== Power Quality Monitoring ========
 
     path("device_parameters", DeviceParametersAPIView.as_view(),name="device_parameters"),
     path('current-chart', CurrentDataView.as_view(), name='phase_consumption'),
@@ -58,31 +44,24 @@ urlpatterns = [
     path("kvah_history", KvahHistoryAPIView.as_view(), name="kvah_history"),
     
 
-
-    #------ Merge Into Single Api For PowerQuality MonitoringDashboard- and Air Dashboard------------------------------------------
+    #-- Merge Into Single Api For PowerQuality MonitoringDashboard- and Air Dashboard---------
    
     path("device_list", DeviceListAPIView.as_view(),name="device_list"),
     path("power_quality_dashboard", PowerQualityDashboardAPIView.as_view(), name="power_quality_dashboard"),
     path("total_phase_list", TotalPhaseListAPIView.as_view(), name="total_phase_list"),
-
     path("power_quality", NewPowerQualityDashboardAPIView.as_view(), name="power_quality"),
     
-    # =================================Air Monitoring Dashboard ===============================================
+    # ===== Air Monitoring Dashboard ==========
 
     path("air_monitoring_dashboard", AirMonitoringDashboardAPIView.as_view(), name="air_monitoring_dashboard"),
     path("area_list", AreaListAPIView.as_view(), name="area_list"),
    
-    # =============================== Vision in IIOT =================================================
+    # ==== Vision in IIOT =====================
     
     path("vision_management", VisionManagementAPIView.as_view(), name="vision_management"),
 
-    
-
-
     # ===================================================== utility monitor =====================================================
-
-
-
+    
     # Health check
     path('health/', health, name='utility-health'),
     
@@ -90,11 +69,15 @@ urlpatterns = [
     # UTILITY MONITOR - New Schema Routes
     # Plant -> Machine -> Device -> Parameters -> Data flow
     # =====================================================
+    # path('', include(router.urls)),
     
-    # ViewSet routes (includes company-list, plant-list, dashboard_data, plant-hierarchy)
-    path('', include(router.urls)),
+    # ViewSet routes (without DRF router)
+    path('company-list', UtilityDashboardViewSet.as_view({'get': 'company_list'}), name='company-list'),
+    path('plant-list', UtilityDashboardViewSet.as_view({'get': 'plant_list'}), name='plant-list'),
+    path('dashboard-data', UtilityDashboardViewSet.as_view({'get': 'dashboard_data'}), name='dashboard-data'),
+    path('plant-hierarchy', UtilityDashboardViewSet.as_view({'get': 'plant_hierarchy'}), name='plant-hierarchy'),
     
-    # ===== PLANT LEVEL ENDPOINTS =====
+    # ===== PLANT LEVEL ENDPOINTS =======
     path('plants/list', get_plants_list_view, name='plants-list'),
     path('plants/dashboard-data', get_plant_dashboard_data, name='plant-dashboard-data'),
 
@@ -110,26 +93,23 @@ urlpatterns = [
     # ===== MACHINE LEVEL ENDPOINTS =====  
     path('machines/details', get_machine_details, name='machine-details'),
     
-    # ===== ASSET LEVEL ENDPOINTS =====
+    # ====== ASSET LEVEL ENDPOINTS =====
     path('assets/latest-values', get_asset_latest_values, name='asset-latest-values'),
     path('assets/latest-values/', get_asset_latest_values),  # support trailing slash
     path('assets/devices-hierarchy', get_asset_devices_hierarchy, name='asset-devices-hierarchy'),
     path('assets/device-parameter-map', get_asset_device_parameter_map, name='asset-device-parameter-map'),
     
-    # ===== LIVE DATA STREAMING =====
+    # ====== LIVE DATA STREAMING ========
     path('live-data-stream', get_live_data_stream, name='live-data-stream'),
     path('plants/device-parameter-map', get_plant_device_parameter_map, name='plant-device-parameter-map'),
 
-
-
-    # ===================================================== utility monitor =====================================================
-    
+    # ======= Utility monitor ===========
     path('shift-by-plant', ShiftByPlant.as_view(), name='shift-by-plant'),
     path('plant', plantDropDown.as_view(), name='shift-by-plant'),
     path("air-monitoring", AirMonitoringAPIView.as_view(), name="air-monitoring"),
+    
+    
 
-    
-    
 ]
 
 

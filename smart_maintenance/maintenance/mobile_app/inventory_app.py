@@ -4,6 +4,7 @@ from maintenance.utils.inventory_utils import *
 from rest_framework import status
 from django.db import connection, DatabaseError
 from django.utils import timezone
+from smart_maintenance.response import *
 
 
 class InvView(APIView):
@@ -62,9 +63,7 @@ class InventoryStatusAPI(APIView):
                 columns = [col[0] for col in cursor.description]
                 results = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
-                return JsonResponse(results, safe=False, status=status.HTTP_200_OK)
+                return ApiResponse.success("True", "type_2", results)
 
         except Exception as e:
-            return JsonResponse(
-                {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+            return ApiResponse.exception_error("false", str(e))

@@ -20,7 +20,7 @@ import random
 from datetime import timedelta
 from django.utils.timezone import now
 from rest_framework.parsers import MultiPartParser, FormParser
-
+from smart_maintenance.response  import *
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
@@ -30,10 +30,10 @@ class UserListView(APIView):
     def get(self, request):
         try:
             users = fetch_all_users()
-            return JsonResponse(users, safe=False, status=200)
+            return ApiResponse.success('True','type_2',users)
         except Exception as e:
             logger.error(f"Error in UserListView API: {str(e)}", exc_info=True)
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error('false', str(e))
 
 
 class FilterUserView(APIView):
@@ -139,11 +139,10 @@ class FilterUserView(APIView):
                 rows = cursor.fetchall()
 
             result = [dict(zip(columns, row)) for row in rows]
-            return JsonResponse(result, safe=False, status=200)
+            return ApiResponse.success('True','type_2', result)
 
         except Exception as e:
-            logger.error(f"Error in FilterUserView API: {str(e)}", exc_info=True)
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error('false', str(e))
 
 
 class MaintenanceDashboard(APIView):
@@ -153,10 +152,8 @@ class MaintenanceDashboard(APIView):
             plant_id = request.data.get("plant_id")
 
             if not plant_id:
-                return JsonResponse(
-                    {"error": "plant_id is required in request body"}, status=400
-                )
-
+                return ApiResponse.validation_error('False','plant_id is required.')
+                
             # total users (no plant filter)
             with connection.cursor() as cursor:
                 cursor.execute("SELECT COUNT(*) FROM users_mst WHERE isactive = TRUE;")
@@ -175,10 +172,10 @@ class MaintenanceDashboard(APIView):
                     SELECT COUNT(*)
                     FROM task_board tb
                     JOIN model_master mm ON tb.asset_master_id = mm.id
-                    JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-                    WHERE LOWER(mt.service_name) = 'breakdown'
+                    WHERE tb.maintanence_type = 1
                     AND tb.is_active = TRUE
-                    AND mm.model_plant = %s;
+                    AND mm.model_plant = %s
+                    AND tb.status != 3
                 """,
                     [plant_id],
                 )
@@ -240,10 +237,10 @@ class MaintenanceDashboard(APIView):
                     SELECT COUNT(*)
                     FROM task_board tb
                     JOIN model_master mm ON tb.asset_master_id = mm.id
-                    JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-                    WHERE LOWER(mt.service_name) = 'preventive  maintenance'
+                    WHERE tb.maintanence_type = 2
                     AND tb.is_active = TRUE
-                    AND mm.model_plant = %s;
+                    AND mm.model_plant = %s
+                    AND tb.status !=3
                 """,
                     [plant_id],
                 )
@@ -271,8 +268,7 @@ class MaintenanceDashboard(APIView):
                         SELECT COUNT(*)
                         FROM task_board tb
                         JOIN model_master mm ON tb.asset_master_id = mm.id
-                        JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-                        WHERE LOWER(mt.service_name) = 'breakdown'
+                        WHERE tb.maintanence_type = 1
                         AND tb.is_active = TRUE
                         AND tb.date BETWEEN %s AND %s
                         AND mm.model_plant = %s;
@@ -287,8 +283,7 @@ class MaintenanceDashboard(APIView):
                         SELECT COUNT(*)
                         FROM task_board tb
                         JOIN model_master mm ON tb.asset_master_id = mm.id
-                        JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-                        WHERE LOWER(mt.service_name) = 'preventive  maintenance'
+                        WHERE tb.maintanence_type = 2
                         AND tb.is_active = TRUE
                         AND tb.date BETWEEN %s AND %s
                         AND mm.model_plant = %s;
@@ -433,11 +428,11 @@ class MaintenanceDashboard(APIView):
                 "aging_ticket_counts": aging_ticket_counts,
             }
 
-            return JsonResponse(data, status=200)
+            return ApiResponse.success('True','type_2',data)
 
         except Exception as e:
             logger.error(f"Error in MaintenanceDashboard API: {str(e)}", exc_info=True)
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error('false', str(e))
 
 
 def create_dummy_breakdown_tasks(request):
@@ -476,13 +471,11 @@ def create_dummy_breakdown_tasks(request):
                 )
 
             task.save()
-
-        return JsonResponse(
-            {"message": "50 dummy breakdown tasks created successfully."}, status=201
-        )
-
+        response_data = {'message':'50 dummy breakdown tasks created successfully.'}
+        return ApiResponse.success('True','type_2',response_data)
+    
     except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+        return ApiResponse.exception_error('false', str(e))
 
 
 class UserCreateView(APIView):
@@ -527,9 +520,8 @@ class UserCreateView(APIView):
             print(data,'data------1')
 
         except json.JSONDecodeError:
-            logger.error("Invalid JSON format in request body", exc_info=True)
-            return JsonResponse({"error": "Invalid JSON format"}, status=400)
-
+            return ApiResponse.validation_error('False', 'Invalid JSON format')
+        
         user_id = request.META.get("HTTP_X_USER_ID")
         username = request.META.get("HTTP_X_USERNAME")
 
@@ -537,10 +529,9 @@ class UserCreateView(APIView):
             logger.warning(
                 "Missing authentication headers: HTTP_X_USER_ID or HTTP_X_USERNAME"
             )
-            return JsonResponse(
-                {"error": "Missing required authentication headers."}, status=401
-            )
-
+            
+            return ApiResponse.authentication_error('False', 'Missing required authentication headers.')
+                 
         logger.info(f"User {user_id} ({username}) is performing user upsert")
 
         plant = data.get("plant", [])
@@ -549,25 +540,19 @@ class UserCreateView(APIView):
             try:
                 area = json.loads(area)
             except json.JSONDecodeError:
-                return JsonResponse(
-                    {"error": "Invalid format for 'area'. Expected a JSON array."},
-                    status=400,
-                )
+                return ApiResponse.validation_error('False', "Invalid format for 'area'. Expected a JSON array.")
+             
 
         if isinstance(plant, str):
             try:
                 plant = json.loads(plant)
             except json.JSONDecodeError:
-                return JsonResponse(
-                    {"error": "Invalid format for 'plant'. Expected a JSON array."},
-                    status=400,
-                )
+                return ApiResponse.validation_error('False', "Invalid format for 'plant'. Expected a JSON array.")
+                
 
         if not isinstance(area, list) or not isinstance(plant, list):
-            return JsonResponse(
-                {"error": "Both 'area' and 'plant' must be provided as lists."},
-                status=400,
-            )
+            return ApiResponse.validation_error('False', "Both 'area' and 'plant' must be provided as lists.")
+        
         try:
 
             target_user_id = data.get("id")
@@ -580,10 +565,9 @@ class UserCreateView(APIView):
                 save_file=self.save_file,
             )
 
-            return JsonResponse(response, status=status_code)
-
+            return ApiResponse.success('True','type_2',response)
         except Exception as e:
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error('false', str(e))
 
 
 class OtherDocumentView(APIView):
@@ -592,8 +576,8 @@ class OtherDocumentView(APIView):
         file_type = "other_documents"
 
         if not user_id:
-            return JsonResponse({"error": "Missing user_id"}, status=400)
-
+            return ApiResponse.validation_error('False', 'Missing user_id')
+                  
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -607,14 +591,16 @@ class OtherDocumentView(APIView):
             row = cursor.fetchone()
 
         if not row:
-            return JsonResponse({"error": "Other document not found"}, status=404)
+            return ApiResponse.not_found_error('False', 'Other document not found')
+           
 
         file_name, file_path, db_type = row
         absolute_path = os.path.join(settings.MEDIA_ROOT, file_path)
 
         if not os.path.isfile(absolute_path):
             logger.warning(f"File not found on server: {absolute_path}")
-            return JsonResponse({"error": "File not found on server"}, status=404)
+            return ApiResponse.not_found_error('False', 'File not found on server')
+            
 
         mime_type = db_type if "/" in db_type else mimetypes.guess_type(file_name)[0]
         if not mime_type:
@@ -632,16 +618,18 @@ class OtherDocumentView(APIView):
 
         except Exception as e:
             logger.error(f"Error serving the file: {e}", exc_info=True)
-            return JsonResponse(
-                {"error": "An error occurred while serving the file"}, status=500
-            )
+            return ApiResponse.exception_error('False', 'An error occurred while serving the file')
+            # return JsonResponse(
+            #     {"error": "An error occurred while serving the file"}, status=500
+            # )
 
 
 class MedDocView(APIView):
     def post(self, request):
         user_id = request.data.get("user_id")
         if not user_id:
-            return JsonResponse({"error": "Missing user_id"}, status=400)
+            return ApiResponse.validation_error('False', "Missing user_id")
+            # return JsonResponse({"error": "Missing user_id"}, status=400)
 
         with connection.cursor() as cursor:
             cursor.execute(
@@ -658,13 +646,15 @@ class MedDocView(APIView):
             row = cursor.fetchone()
 
         if not row:
-            return JsonResponse({"error": "Medical certificate not found"}, status=404)
+            return ApiResponse.not_found_error('False', "Medical certificate not found")
+            # return JsonResponse({"error": "Medical certificate not found"}, status=404)
 
         file_name, file_path, db_type = row
         absolute_path = os.path.join(settings.MEDIA_ROOT, file_path)
         if not os.path.isfile(absolute_path):
             logger.warning(f"File not found on server: {absolute_path}")
-            return JsonResponse({"error": "File not found on server"}, status=404)
+            return ApiResponse.not_found_error('False', "File not found on server")
+            # return JsonResponse({"error": "File not found on server"}, status=404)
 
         mime_type = db_type if "/" in db_type else mimetypes.guess_type(file_name)[0]
         if not mime_type:
@@ -682,9 +672,10 @@ class MedDocView(APIView):
 
         except Exception as e:
             logger.error(f"Error serving the file: {e}", exc_info=True)
-            return JsonResponse(
-                {"error": "An error occurred while serving the file"}, status=500
-            )
+            return ApiResponse.exception_error('false',str(e))
+            # return JsonResponse(
+            #     {"error": "An error occurred while serving the file"}, status=500
+            # )
 
 
 class BloodGroupApi(APIView):
@@ -692,11 +683,13 @@ class BloodGroupApi(APIView):
         try:
             blood_group_objs = BloodGroup.objects.all()
             serialize = BloodGroupSerializer(blood_group_objs, many=True)
-            return JsonResponse({"data": serialize.data}, status=200)
+            # return JsonResponse({"data": serialize.data}, status=200)
+            return ApiResponse.success('True','type_2',serialize.data)
 
         except Exception as e:
             logger.error(f"Error in BloodGroup API: {str(e)}", exc_info=True)
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error('false', str(e))
+
 
 
 # class TopFaultsDashboard(APIView):
@@ -735,4 +728,4 @@ class BloodGroupApi(APIView):
 #             return JsonResponse({"top_10_faults": top_faults}, status=200)
 
 #         except Exception as e:
-#             return JsonResponse({"error": str(e)}, status=500)
+#             return ApiResponse.exception_error('false', str(e))

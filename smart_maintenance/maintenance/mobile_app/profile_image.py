@@ -7,7 +7,7 @@ import os
 import logging
 from maintenance.utils.get_profile_img_utils import *
 from maintenance.mobile_app.utils.img_profile_utils import *
-
+from smart_maintenance.response import *
 
 logger = logging.getLogger(__name__)
 
@@ -15,15 +15,15 @@ logger = logging.getLogger(__name__)
 class ProfileImageGetApi(APIView):
     def post(self, request):
         try:
-            user_id =request.data.get("id")
+            user_id = request.data.get("id")
 
             if not user_id:
-                return JsonResponse({"error": "Missing user_id"}, status=400)
+                return ApiResponse.validation_error("False", "Missing user_id")
 
             row = get_user_profile_image(user_id)
 
             if not row:
-                return JsonResponse({"error": "File not found"}, status=404)
+                return ApiResponse.not_found_error("False", "File not found")
 
             file_path, file_name, file_type = row
             full_path = os.path.join(settings.MEDIA_ROOT, file_path)
@@ -46,10 +46,9 @@ class ProfileImageGetApi(APIView):
 
         except Exception as e:
             logger.error(f"Error retrieving file: {str(e)}")
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error("false", str(e))
 
-        
-        
+
 class UserProfileImageUploadView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
@@ -59,14 +58,14 @@ class UserProfileImageUploadView(APIView):
             image_file = request.FILES.get("profile_image")
 
             if not user_id or not image_file:
-                return JsonResponse(
-                    {"error": "user_id and profile_image are required"}, status=400
+                return ApiResponse.validation_error(
+                    "False", "user_id and profile_image are required"
                 )
 
-            max_size =  settings.MAX_IMAGE_SIZE
+            max_size = settings.MAX_IMAGE_SIZE
             if image_file.size > max_size:
-                return JsonResponse(
-                    {"error": "File size too large. Contact admin."}, status=400
+                return ApiResponse.validation_error(
+                    "False", "File size too large. Contact admin."
                 )
 
             deactivate_existing_images(user_id)
@@ -94,15 +93,14 @@ class UserProfileImageUploadView(APIView):
                 content_type=image_file.content_type,
             )
 
-            username=request.META.get("HTTP_X_USERNAME","unknown")
-            user_id=request.META.get("HTTP_X_USER_ID")
-            log_msg=f"{username} updated profile"
-            user_log_activity(user_id,log_msg)
+            username = request.META.get("HTTP_X_USERNAME", "unknown")
+            user_id = request.META.get("HTTP_X_USER_ID")
+            log_msg = f"{username} updated profile"
+            user_log_activity(user_id, log_msg)
 
-            return JsonResponse(
-                {"message": "Profile image uploaded successfully."}, status=201
-            )
+            response_data = {"message": "Profile image uploaded successfully."}
+            return ApiResponse.created("True", "type_2", response_data)
 
         except Exception as e:
             logger.error(f"Error uploading file: {str(e)}")
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error("false", str(e))

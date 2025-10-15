@@ -2,15 +2,13 @@ from rest_framework.views import APIView
 from django.http import JsonResponse
 from maintenance.utils.user_task_summary_utils import *
 import json
-
-
+from smart_maintenance.response import *
 
 
 class UserTaskSummary(APIView):
     def get(self, request):
-        try:          
+        try:
             data = get_user_task_summary()
-            return JsonResponse(data, safe=False)
+            return ApiResponse.success("True", "type_2", data)
         except Exception as e:
-            return JsonResponse({"status": "error", "message": str(e)}, status=500)
-        
+            return ApiResponse.exception_error("false", str(e))

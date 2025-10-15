@@ -7,22 +7,15 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser
 import logging
-
+from user_service.response import *
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
 
-
-
-
-
-
-
-
+# Register User API::
 class RegisterUser(APIView):
     def post(self, request):
         try:
             data = request.data
-
             # Updated required fields to match actual table columns
             required_fields = [
                 "username",
@@ -36,11 +29,8 @@ class RegisterUser(APIView):
             ]
             if not all(field in data for field in required_fields):
                 logger.warning("Missing required fields in request data")
-                return Response(
-                    {"error": "Missing required fields"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
+                return ApiResponse.validation_error('False', 'Missing required fields')
+                   
             with connection.cursor() as cursor:
                 cursor.execute("SET search_path TO public")
 
@@ -49,17 +39,12 @@ class RegisterUser(APIView):
                     _, existing_email, existing_emp_id = existing_user
                     if existing_email == data.get("email"):
                         logger.warning("Email already exists: %s", data.get("email"))
-                        return Response(
-                            {"error": "Email already exists"},
-                            status=status.HTTP_409_CONFLICT,
-                        )
+                        return ApiResponse.conflict_error('False', 'Email already exists')
+                        
                     if existing_emp_id == data.get("employee_id"):
                         logger.warning("Employee ID already exists: %s", data.get("employee_id"))
-                        return Response(
-                            {"error": "Employee ID already exists"},
-                            status=status.HTTP_409_CONFLICT,
-                        )
-
+                        return ApiResponse.conflict_error('False', 'Employee ID already exists')
+                        
                 user_id = insert_new_user(cursor, data)
 
                 activity = f"User {data.get('username')} registered"
@@ -69,15 +54,13 @@ class RegisterUser(APIView):
                     INSERT INTO user_activity_log (user_id, activity, updated_at)
                     VALUES (%s, %s, %s)
                 """, [user_id, activity, updated_at])
-            return Response(
-                {"status": True, "user_id": user_id}, status=status.HTTP_201_CREATED
-            )
-
+                
+            response_data = {"status": True, "user_id": user_id}
+            return ApiResponse.success('true','type_2',response_data)
+          
         except Exception as e:
             logger.error("Error in RegisterUser API: %s", str(e), exc_info=True)
-            return Response(
-                {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+            return ApiResponse.exception_error('false',str(e))
 
 # class RegisterUser(APIView):
 #     def post(self, request):
@@ -143,7 +126,7 @@ class RegisterUser(APIView):
 #                 {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
 #             )
 
-
+# Login User API::
 class LoginUser(APIView):
     def post(self, request):
         try:
@@ -153,49 +136,34 @@ class LoginUser(APIView):
 
             if not email_or_id or not password:
                 logger.warning("Login failed: Missing email_or_id or password")
-                return Response(
-                    {"error": "Email/Employee ID and Password Required"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            
+                return ApiResponse.validation_error('False', 'Email/Employee ID and Password Required')
+                
             result = get_user_by_credentials(email_or_id, password)
             if not result:
                 logger.warning(f"Login failed: Invalid credentials for {email_or_id}")
-                return Response(
-                    {"error": "Invalid credentials"},
-                    status=status.HTTP_401_UNAUTHORIZED,
-                )
-
+                return ApiResponse.authentication_error('False', 'Invalid credentials')
+    
             user_id, hashed_password, isactive, usertype, username = result
 
             if not isactive:
                 logger.warning(f"Login failed: Inactive user {username}")
-                return Response(
-                    {"error": "User not active"},
-                    status=status.HTTP_403_FORBIDDEN,
-                )
-            
+                return ApiResponse.forbidden_error('False', 'User not active')
+                
             if usertype == 3:
                 logger.warning(f"Login blocked: User {username} with usertype=3")
-                return Response(
-                    {"error": "Login not allowed for this user type"},
-                    status=status.HTTP_403_FORBIDDEN,
-                )
-
+                return ApiResponse.forbidden_error('False', 'Login not allowed for this user type')
+                
             user = RawSQLUser(user_id, hashed_password)
             refresh = RefreshToken.for_user(user)
 
             refresh["username"] = username
             
-        
             userData, baseURL, moduleList = find_URL_by_user(user_id)
 
             if not userData or not baseURL or not moduleList:
                 logger.error(f"Login failed: Incomplete user data for {username}")
-                return Response(
-                    {"error": "User data not found"},
-                    status=status.HTTP_404_NOT_FOUND,
-                )
+                return ApiResponse.not_found_error('False','User data not found')
+                
             refresh = RefreshToken.for_user(user)
             refresh["username"] = username
             refresh["usertype"] = usertype
@@ -204,15 +172,11 @@ class LoginUser(APIView):
             line_ids = userData.get("line_ids") or []
             refresh["line_id"] = line_ids 
 
-
             token_backed_up = get_backup_refreshToken(user_id, str(refresh))
             if not token_backed_up:
                 logger.error(f"Login failed: Token backup failed for {username}")
-                return Response(
-                    {"error": "Failed to save refresh token"},
-                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                )
-
+                return ApiResponse.exception_error('false',"Failed to save refresh token")
+               
             activity = f"User {username} logged in"
             updated_at = datetime.now()
 
@@ -222,25 +186,21 @@ class LoginUser(APIView):
                     VALUES(%s, %s)
                 """, [user_id, activity])
 
-            return Response(
-                {
-                    "auth": True,
-                    "accessToken": str(refresh.access_token),
-                    "refreshToken": str(refresh),
-                    "userData": userData,
-                    "baseURL": baseURL,
-                    "moduleList": moduleList,
-                },
-                status=status.HTTP_200_OK,
-            )
+            response_data = {
+                "auth": True,
+                "accessToken": str(refresh.access_token),
+                "refreshToken": str(refresh),
+                "userData": userData,
+                "baseURL": baseURL,
+                "moduleList": moduleList,
+            }
+            return ApiResponse.success('true','type_2',response_data) 
 
         except Exception as e:
             logger.error(f"Error in LoginUser API: {str(e)}", exc_info=True)
-            return Response(
-                {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+            return ApiResponse.exception_error('false',str(e))
 
-
+# Refresh Token API::
 class RefreshTokenGenerate(APIView):
     def post(self, request):
         try:
@@ -249,20 +209,13 @@ class RefreshTokenGenerate(APIView):
 
             if not refresh_token:
                 logger.warning("Refresh token not provided in the request.")
-                return Response(
-                    {"error": "Refresh Token required."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
+                return ApiResponse.validation_error('False', 'Refresh Token required.')
+                
             result = find_by_token(refresh_token)
             if not result:
                 logger.warning("Invalid or expired refresh token: %s", refresh_token)
-                return Response(
-                    {"error": "Refresh Token not found."},
-                    status=status.HTTP_401_UNAUTHORIZED,
-                )
-            
-
+                return ApiResponse.authentication_error('False', 'Refresh Token not found.')
+                
             token_id, user_id = result
             hashed_password = get_password_by_id(user_id)
             user = RawSQLUser(user_id, hashed_password)
@@ -272,21 +225,17 @@ class RefreshTokenGenerate(APIView):
             delete_by_refreshToken(token_id)
             get_backup_refreshToken(user_id, str(new_refresh))
 
-            return Response(
-                {
-                    "accessToken": str(new_refresh.access_token),
-                    "refreshToken": str(new_refresh),
-                },
-                status=status.HTTP_200_OK,
-            )
+            response_data = {
+                "accessToken": str(new_refresh.access_token),
+                "refreshToken": str(new_refresh),
+            }
+            return ApiResponse.success('true','type_2',response_data)
 
         except Exception as e:
             logger.error("Error in RefreshTokenGenerate API: %s", str(e), exc_info=True)
-            return Response(
-                {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+            return ApiResponse.exception_error('false',str(e))
 
-
+# Location List API::
 class LocationList(APIView):
     def post(self, request):
         try:
@@ -297,49 +246,36 @@ class LocationList(APIView):
 
             if not location_id:
                 logger.warning("locationID not provided in POST request.")
-                return Response(
-                    {"error": "locationID is required."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            
+                return ApiResponse.validation_error('False', 'locationID is required.')
+                
             if not result:
                 logger.warning("Location ID not found: %s", location_id)
-                return Response(
-                    {"error": "Location id not found."},
-                    status=status.HTTP_404_NOT_FOUND,
-                )
-            return Response(
+                return ApiResponse.not_found_error('False', 'Location id not found.')
+            
+            response_data = {
                 {"location": result},
-                status=status.HTTP_200_OK,
-            )
-
+            }
+            return ApiResponse.success('true','type_2',response_data)
+            
         except Exception as e:
             logger.error("Error in LocationList POST: %s", str(e), exc_info=True)
-            return Response(
-                {"error": str(e)},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+            return ApiResponse.exception_error('false',str(e))
 
     def get(self, request):
         try:
             result = get_location_list()
             if not result:
                 logger.warning("Location list not found.")
-                return Response(
-                    {"error": "Location list not found."},
-                    status=status.HTTP_404_NOT_FOUND,
-                )
-            return Response(
+                return ApiResponse.not_found_error('False','Location list not found.')
+                
+            response_data = {
                 {"location": result},
-                status=status.HTTP_200_OK,
-            )
+            }
+            return ApiResponse.success('true','type_2',response_data)
 
         except Exception as e:
             logger.error("Error in LocationList GET: %s", str(e), exc_info=True)
-            return Response(
-                {"error": str(e)},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+            return ApiResponse.exception_error('false',str(e))
 
 
 

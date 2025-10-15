@@ -1,9 +1,10 @@
-
-# views.py
 from rest_framework import viewsets, status
 from rest_framework.decorators import action, api_view
+from rest_framework.views import APIView
 from rest_framework.response import Response
+import json 
 from datetime import datetime, date
+from utility.response import *
 from .utility_monitor_rawsql import (
     get_all_companies,
     get_company_by_id,
@@ -31,9 +32,10 @@ from .utility_monitor_rawsql import (
     get_asset_id_to_device_parameter
 )
 
-# Enhanced helper functions
+# Categorization and status determination helpers
 def _categorize_machine(machine_name):
     """Categorize machine based on name"""
+    
     name_lower = machine_name.lower()
     
     if any(keyword in name_lower for keyword in ['transformer', 'eb', 'switchgear']):
@@ -51,10 +53,11 @@ def _categorize_machine(machine_name):
     else:
         return 'utility'
 
+# Determine machine status based on device statuses
 def _determine_machine_status(machine_id):
     """Determine overall machine status based on device statuses"""
-    devices = get_asset_devices(machine_id)
     
+    devices = get_asset_devices(machine_id)
     if not devices:
         return 'unknown'
     
@@ -70,9 +73,11 @@ def _determine_machine_status(machine_id):
         return 'stopped'
     else:
         return 'unknown'
-
+    
+# Calculate age of reading in minutes
 def _calculate_reading_age_minutes(timestamp):
     """Calculate age of reading in minutes"""
+    
     if not timestamp:
         return 999999
     
@@ -83,12 +88,14 @@ def _calculate_reading_age_minutes(timestamp):
     age = now - timestamp.replace(tzinfo=None)
     return int(age.total_seconds() / 60)
 
+# Get detailed energy meter tree with power flows
 def _get_detailed_energy_tree(plant_id):
     """Get detailed energy meter tree with power flows"""
+    
     transformer_assets = get_transformer_assets(plant_id)
     dg_assets = get_dg_assets(plant_id)
-    
     transformers_detailed = []
+    
     for asset in transformer_assets:
         power_value = get_asset_energy_reading(asset['id'])
         devices = get_asset_devices(asset['id'])
@@ -131,7 +138,8 @@ def _get_detailed_energy_tree(plant_id):
         'transformers': transformers_detailed,
         'generators': dgs_detailed
     }
-
+    
+# Enhanced Plant Dashboard with full hierarchy
 def get_enhanced_plant_dashboard(plant_id):
     """
     Generate comprehensive plant dashboard with detailed hierarchy
@@ -206,7 +214,6 @@ def get_enhanced_plant_dashboard(plant_id):
                 'data_status': 'no_data',
                 'trend_info': None
             }
-            
             # Get latest reading for this parameter
             latest_reading = get_parameter_latest_reading(row['device_parameter_id'])
             if latest_reading:
@@ -299,8 +306,8 @@ def get_enhanced_plant_dashboard(plant_id):
         'plant_info': {
             'id': plant['id'],
             'name': plant['name'],
-            'company': plant['company_name'],
-            'company_id': plant['company_id'],
+            # 'company': plant['company_name'],
+            # 'company_id': plant['company_id'],
             'total_machines': len(structured_machines),
             'total_devices': sum(m['summary']['total_devices'] for m in structured_machines),
             'active_devices': sum(m['summary']['active_devices'] for m in structured_machines),
@@ -312,83 +319,82 @@ def get_enhanced_plant_dashboard(plant_id):
         'diesel_system': diesel_data,
         'machines': structured_machines,
     }
-    
     return enhanced_response
 
+# Utility Dashboard ViewSet ::
 class UtilityDashboardViewSet(viewsets.ViewSet):
     """
     Enhanced Utility Dashboard API following Plant → Machine → Device → Parameters → Data flow
     """
     
+    #Todo::
     @action(detail=False, methods=['get'], url_path="company-list")
     def company_list(self, request):
         """Get all companies list"""
+        
         try:
             data = get_all_companies()
-            return Response({"status": True, "data": data})
+            return ApiResponse.success('true','type_2',data)
         except Exception as e:
-            return Response({"status": False, "error": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
     
     @action(detail=False, methods=['get'], url_path="plant-list")
     def plant_list(self, request):
         """Get all plants list"""
+        
         try:
             data = get_all_plants()
-            return Response({"status": True, "data": data})
+            return ApiResponse.success('true','type_2',data)
         except Exception as e:
-            return Response({"status": False, "error": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
     
     @action(detail=False, methods=['get'])
     def dashboard_data(self, request):
         """Get dashboard data with flexible filtering - Original format"""
+        
         try:
             plant_id = request.query_params.get('plant_id')
             company_id = request.query_params.get('company_id')
             
             if plant_id:
                 return self._get_single_plant_data(plant_id)
-            elif company_id:
+            
+            elif company_id:#Todo::
                 return self._get_company_plants_data(company_id)
             else:
                 return self._get_all_plants_data()
                 
         except Exception as e:
-            return Response({"status": False, "error": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
     
     @action(detail=False, methods=['get'], url_path="enhanced-data")
     def enhanced_dashboard_data(self, request):
         """Get enhanced dashboard data with complete hierarchy - NEW ENHANCED ENDPOINT"""
+        
         try:
             plant_id = request.query_params.get('plant_id')
             if not plant_id:
-                return Response({'error': 'plant_id is required'}, status=400)
+                return ApiResponse.validation_error('False', 'plant_id format is required')
             
             enhanced_data = get_enhanced_plant_dashboard(plant_id)
             
             if 'error' in enhanced_data:
-                return Response(enhanced_data, status=404)
+                return ApiResponse.not_found_error('False',enhanced_data)
             
-            return Response({
-                "status": True,
-                "message": "Enhanced plant dashboard data retrieved successfully",
-                "data": enhanced_data
-            })
-            
+            return ApiResponse.success('true','type_2',enhanced_data)
+        
         except Exception as e:
-            return Response({
-                "status": False, 
-                "error": str(e),
-                "message": "Failed to retrieve enhanced dashboard data"
-            }, status=500)
+           return ApiResponse.exception_error('false',str(e))
     
     @action(detail=False, methods=['get'], url_path="plant-hierarchy")
     def plant_hierarchy(self, request):
         """Get complete Plant -> Machine -> Device -> Parameters hierarchy"""
+        
         try:
             plant_id = request.query_params.get('plant_id')
             if not plant_id:
-                return Response({'error': 'plant_id is required'}, status=400)
-            
+                return ApiResponse.validation_error('False', 'plant_id format is required')
+               
             hierarchy_data = get_plant_machines_hierarchy(plant_id)
             live_summary = get_live_readings_summary(plant_id)
             
@@ -442,31 +448,32 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
                 'plant_info': {
                     'id': plant['id'],
                     'name': plant['name'],
-                    'company': plant['company_name'],
-                    'company_id': plant['company_id']
+                    # 'company': plant['company_name'],
+                    # 'company_id': plant['company_id']
                 },
                 'live_summary': live_summary,
                 'machines': structured_machines
             }
-            
-            return Response({"status": True, "data": response_data})
-            
+            return ApiResponse.success('true','type_2',response_data)
+        
         except Exception as e:
-            return Response({"status": False, "error": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
     
+    # single plant dashboard helpers ::
     def _get_single_plant_data(self, plant_id):
         """Get data for a single plant - Original format"""
+        
         plant = get_plant_by_id(plant_id)
         if not plant:
-            return Response({'error': 'Plant not found'}, status=404)
-        
+            return ApiResponse.not_found_error('False','plant_id is not found')
+          
         dashboard_response = {
             'type': 'single_plant',
             'plant_info': {
                 'id': plant['id'],
                 'name': plant['name'],
-                'company': plant['company_name'],
-                'company_id': plant['company_id']
+                # 'company': plant['company_name'],
+                # 'company_id': plant['company_id']
             },
             'data': {
                 'energyMeterTree': self._get_energy_meter_tree(plant_id),
@@ -478,17 +485,17 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
                 'liveReadingsSummary': get_live_readings_summary(plant_id)
             }
         }
+        return ApiResponse.success('true','type_2',dashboard_response)
         
-        return Response(dashboard_response)
-    
+    # company plants dashboard helpers ::
     def _get_company_plants_data(self, company_id):
         """Get data for all plants under a company with proper totals"""
+        
         company = get_company_by_id(company_id)
         if not company:
-            return Response({'error': 'Company not found'}, status=404)
-        
+            return ApiResponse.not_found_error('False','Company is not found')
+          
         plants = get_plants_by_company(company_id)
-        
         if not plants:
             # Return 200 with empty dataset and friendly message
             empty_totals = {
@@ -511,12 +518,8 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
                 'company_totals': empty_totals,
                 'plants': []
             }
-            return Response({
-                'status': True,
-                'message': 'No data available for this company',
-                'data': empty_response
-            }, status=200)
-        
+            return ApiResponse.success('No data available for this company','type_1',empty_response)
+            
         plants_data = []
         company_totals = {
             'total_daily_energy': 0,
@@ -527,7 +530,6 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
             'total_active_devices': 0,
             'total_monitored_parameters': 0
         }
-        
         for plant in plants:
             plant_dashboard = {
                 'plant_info': {
@@ -574,11 +576,12 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
             'company_totals': company_totals,
             'plants': plants_data
         }
+        return ApiResponse.success('true','type_2',dashboard_response)
         
-        return Response(dashboard_response)
-    
+    # all plants dashboard helpers ::
     def _get_all_plants_data(self):
         """Get data for all plants across all companies"""
+        
         companies = get_all_companies()
         
         if not companies:
@@ -597,12 +600,8 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
                 'global_totals': empty_globals,
                 'companies': []
             }
-            return Response({
-                'status': True,
-                'message': 'No data available',
-                'data': empty_response
-            }, status=200)
-        
+            return ApiResponse.success('No data available','type_2',empty_response)
+           
         companies_data = []
         global_totals = {
             'total_companies': 0,
@@ -689,9 +688,9 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
             'global_totals': global_totals,
             'companies': companies_data
         }
-        
-        return Response(dashboard_response)
+        return ApiResponse.success('true','type_2',dashboard_response)
     
+    # energy and utility system helpers ::
     def _get_energy_meter_tree(self, plant_id):
         """Get energy meter tree with proper load display"""
         transformer_assets = get_transformer_assets(plant_id)
@@ -731,6 +730,7 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
             'dgs': dgs
         }
     
+    # Energy summary with calculations
     def _get_energy_summary(self, plant_id):
         """Get energy consumption summary with proper calculations"""
         today = date.today()
@@ -760,6 +760,7 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
             'online_value': online_meters
         }
     
+    # Diesel consumption with calculations
     def _get_diesel_consumption(self, plant_id):
         """Get DG diesel consumption with proper calculations"""
         today = date.today()
@@ -798,6 +799,7 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
         
         return consumption_data
     
+    # deisel system summary
     def _get_diesel_system(self, plant_id):
         """Get diesel system summary"""
         today = date.today()
@@ -812,6 +814,7 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
             'outlet_value': diesel_summary['outlet_consumption']
         }
     
+    # Compressors and Dryers with enhanced calculations
     def _get_compressors_data(self, plant_id):
         """Get compressor and dryer data with enhanced calculations"""
         compressor_assets = get_compressor_assets(plant_id)
@@ -853,6 +856,7 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
         
         return compressors_data
     
+    # Gas Banks with enhanced calculations
     def _get_gas_banks_data(self, plant_id):
         """Get gas bank data - New function for gas systems"""
         gas_bank_assets = get_gas_bank_assets(plant_id)
@@ -882,6 +886,7 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
         
         return gas_banks_data
     
+    # add compressor parameters
     def _add_compressor_parameters(self, parameter_values, asset_data):
         """Add compressor-specific parameters"""
         param_dict = {self._normalize_param_key(param['parameter_name']): param 
@@ -924,6 +929,7 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
                 asset_data['powerConsumption'] = f"{param_dict[key]['value']:.2f} {unit}"
                 break
     
+    # add dryer parameters
     def _add_dryer_parameters(self, parameter_values, asset_data):
         """Add dryer-specific parameters"""
         param_dict = {self._normalize_param_key(param['parameter_name']): param 
@@ -968,6 +974,7 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
                 asset_data['temperature'] = f"{param_dict[key]['value']:.1f}°C"
                 break
 
+    # add gas bank parameters
     def _add_gas_bank_parameters(self, parameter_values, asset_data):
         """Add gas bank specific parameters"""
         param_dict = {self._normalize_param_key(param['parameter_name']): param 
@@ -1025,6 +1032,7 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
                     asset_data['valvePosition'] = str(value)
                 break
 
+    # calculations for performance metrics
     def _calculate_compressor_performance(self, parameter_values, asset_data):
         """Calculate compressor performance metrics"""
         param_dict = {self._normalize_param_key(param['parameter_name']): param 
@@ -1091,6 +1099,7 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
             else:
                 asset_data['temperatureStatus'] = "Normal"
 
+    # calculations for dryer performance metrics
     def _calculate_dryer_performance(self, parameter_values, asset_data):
         """Calculate dryer performance metrics"""
         param_dict = {self._normalize_param_key(param['parameter_name']): param 
@@ -1150,7 +1159,8 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
                 drying_performance = "Poor"
             
             asset_data['dryingPerformance'] = drying_performance
-
+            
+    # calculations for gas bank performance metrics
     def _calculate_gas_bank_performance(self, parameter_values, asset_data):
         """Calculate gas bank performance metrics"""
         param_dict = {self._normalize_param_key(param['parameter_name']): param 
@@ -1210,6 +1220,7 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
             
             asset_data['flowCapacity'] = flow_capacity
 
+    # Normalize parameter keys
     def _normalize_param_key(self, name):
         """Normalize parameter names: camelCase -> snake_case, lowercased."""
         try:
@@ -1223,32 +1234,31 @@ class UtilityDashboardViewSet(viewsets.ViewSet):
         except Exception:
             return (name or '').lower().replace(' ', '_')
 
-
-# Additional helper endpoints
+# Plant dashboard standalone endpoint
 @api_view(['GET'])
 def get_plant_dashboard_data(request):
     """
     Standalone endpoint for single plant dashboard data
     GET /api/plants/dashboard-data/?plant_id={plant_id}
     """
+    
     try:
         plant_id = request.query_params.get('plant_id')
         if not plant_id:
-            return Response({'error': 'plant_id parameter is required'}, status=400)
-        
+            return ApiResponse.validation_error('False', 'plant_id format is required')
+          
         plant = get_plant_by_id(plant_id)
         if not plant:
-            return Response({'error': 'Plant not found'}, status=404)
-        
+            return ApiResponse.not_found_error('False','plant_id is not found')
+           
         viewset = UtilityDashboardViewSet()
-        
         response_data = {
             'type': 'single_plant',
             'plant_info': {
                 'id': plant['id'],
                 'name': plant['name'],
-                'company': plant['company_name'],
-                'company_id': plant['company_id']
+                # 'company': plant['company_name'],
+                # 'company_id': plant['company_id']
             },
             'data': {
                 'energyMeterTree': viewset._get_energy_meter_tree(plant_id),
@@ -1260,40 +1270,29 @@ def get_plant_dashboard_data(request):
                 'liveReadingsSummary': get_live_readings_summary(plant_id)
             }
         }
-        
-        return Response({"status": True, "data": response_data})
-        
+        return ApiResponse.success('true','type_2',response_data) 
     except Exception as e:
-        return Response({"status": False, "error": str(e)}, status=500)
+        return ApiResponse.exception_error('false',str(e))
 
-
-
-
-
-
-
-
-
+# Endpoint to get latest parameter values for an asset with calculations
 @api_view(['GET'])
 def get_asset_latest_values(request):
     """
     Get latest parameter values for an asset with calculations
     GET /api/assets/latest-values/?asset_id={asset_id}
     """
+    
     try:
         asset_id = request.query_params.get('asset_id')
         if not asset_id:
-            return Response({'error': 'asset_id parameter is required'}, status=400)
-        
+            return ApiResponse.validation_error('False', 'asset_id format is required')
+           
         parameter_values = get_asset_parameter_values(asset_id)
-        
         if not parameter_values:
-            return Response({'error': 'Asset not found or no parameter data available'}, status=404)
-        
-        # Format the parameter values with calculations
+            return ApiResponse.not_found_error('False','Asset not found or no parameter data available')
+    
         formatted_values = []
         calculations = {}
-        
         for param in parameter_values:
             formatted_values.append({
                 'parameter': param['parameter_name'],
@@ -1361,42 +1360,37 @@ def get_asset_latest_values(request):
                     'unit': 'bar',
                     'description': 'Pressure loss across the dryer'
                 }
-        
-        return Response({
-            'status': True,
-            'data': {
-                'asset_id': asset_id,
-                'parameter_values': formatted_values,
-                'calculations': calculations
-            }
-        })
-        
+        response_data = {
+            'asset_id': asset_id,
+            'parameter_values': formatted_values,
+            'calculations': calculations
+        }
+        return ApiResponse.success('true','type_2',response_data)
     except Exception as e:
-        return Response({"status": False, "error": str(e)}, status=500)
+        return ApiResponse.exception_error('false',str(e))
 
 
-
-
-
-
+# Endpoint to get complete Device -> Parameters hierarchy for an asset
 @api_view(['GET'])
 def get_asset_devices_hierarchy(request):
     """
     Get complete Device -> Parameters hierarchy for an asset
     GET /api/assets/devices-hierarchy/?asset_id={asset_id}
     """
+    
     try:
         asset_id = request.query_params.get('asset_id')
         if not asset_id:
-            return Response({'error': 'asset_id parameter is required'}, status=400)
+            return ApiResponse.validation_error('False', 'asset_id format is required')
         
         devices = get_asset_devices(asset_id)
-        
         devices_with_parameters = []
+        
         for device in devices:
-            device_parameters = get_device_parameters(device['id'])
             
+            device_parameters = get_device_parameters(device['id'])
             parameters_with_readings = []
+            
             for param in device_parameters:
                 latest_reading = get_parameter_latest_reading(param['device_parameter_id'])
                 
@@ -1420,28 +1414,26 @@ def get_asset_devices_hierarchy(request):
             }
             devices_with_parameters.append(device_data)
         
-        return Response({
-            'status': True,
-            'data': {
-                'asset_id': asset_id,
-                'devices': devices_with_parameters
-            }
-        })
-        
+        response_data = {
+            'asset_id': asset_id,
+            'devices': devices_with_parameters
+        }
+        return ApiResponse.success('true','type_2',response_data)
     except Exception as e:
-        return Response({"status": False, "error": str(e)}, status=500)
-
-
+        return ApiResponse.exception_error('false',str(e))
+    
+# Endpoint to get list of all plants with summary info ::
 @api_view(['GET'])
 def get_plants_list_view(request):
     """
     Get list of all plants for dropdown/selection
     GET /api/plants/list/
     """
+    
     try:
         plants = get_all_plants()
-        
         plants_data = []
+        
         for plant in plants:
             asset_count = get_plant_asset_count(plant['id'])
             live_summary = get_live_readings_summary(plant['id'])
@@ -1449,30 +1441,29 @@ def get_plants_list_view(request):
             plants_data.append({
                 'id': plant['id'],
                 'name': plant['name'],
-                'company': plant['company_name'],
-                'company_id': plant['company_id'],
+                # 'company': plant['company_name'],
+                # 'company_id': plant['company_id'],
                 'asset_count': asset_count,
                 'active_devices': live_summary['active_devices'],
                 'monitored_parameters': live_summary['monitored_parameters'],
                 'latest_reading': live_summary['latest_reading_time']
             })
-        
-        return Response({"status": True, "data": plants_data})
-        
+        return ApiResponse.success('true','type_2',plants_data)
     except Exception as e:
-        return Response({"status": False, "error": str(e)}, status=500)
+        return ApiResponse.exception_error('false',str(e))
 
-
+# Endpoint to get list of all companies with plant counts ::#Todo
 @api_view(['GET'])
 def get_companies_list_view(request):
     """
     Get list of all companies for dropdown/selection
     GET /api/companies/list/
     """
+    
     try:
         companies = get_all_companies()
-        
         companies_data = []
+
         for company in companies:
             plants_count = get_company_plant_count(company['id'])
             companies_data.append({
@@ -1481,24 +1472,23 @@ def get_companies_list_view(request):
                 'description': company.get('description', ''),
                 'plants_count': plants_count
             })
-        
-        return Response({"status": True, "data": companies_data})
-        
+        return ApiResponse.success('true','type_2',companies_data)
     except Exception as e:
-        return Response({"status": False, "error": str(e)}, status=500)
+        return ApiResponse.exception_error('false',str(e))
 
-
+# Endpoint to get detailed machine information with all devices and parameters ::
 @api_view(['GET'])
 def get_machine_details(request):
     """
     Get detailed information about a specific machine with all its devices and parameters
     GET /api/machines/details/?machine_id={machine_id}
     """
+    
     try:
         machine_id = request.query_params.get('machine_id')
         if not machine_id:
-            return Response({'error': 'machine_id parameter is required'}, status=400)
-        
+            return ApiResponse.validation_error('False', 'machine_id format is required')
+           
         # This would need a new SQL function to get machine details
         # For now, we'll use asset_id as machine_id since they're the same in the current schema
         
@@ -1520,36 +1510,27 @@ def get_machine_details(request):
             'devices': devices,
             'parameters_by_device': device_parameters
         }
-        
-        return Response({
-            'status': True,
-            'data': machine_data
-        })
-        
+        return ApiResponse.success('true','type_2',machine_data)
     except Exception as e:
-        return Response({"status": False, "error": str(e)}, status=500)
+        return ApiResponse.exception_error('false',str(e))
 
-
+# Get live data stream for plant/devices 
 @api_view(['GET'])
 def get_live_data_stream(request):
     """
     Get live streaming data for specified plant/devices
     GET /api/live-data-stream/?plant_id=1&device_ids=1,2,3&limit=100
     """
+    
     try:
         plant_id = request.query_params.get('plant_id')
         device_ids = request.query_params.get('device_ids', '')
         limit = int(request.query_params.get('limit', 100))
         
         if not plant_id:
-            return Response({'error': 'plant_id is required'}, status=400)
+            return ApiResponse.validation_error('False', 'plant_id format is required')
         
-        # Get live summary
-        live_summary = get_live_readings_summary(plant_id, hours_back=1)
-        
-        # This would need additional SQL functions to get real-time streaming data
-        # For now, we'll return the structure
-        
+        live_summary = get_live_readings_summary(plant_id, hours_back=1) 
         response_data = {
             'plant_id': plant_id,
             'live_summary': live_summary,
@@ -1558,52 +1539,40 @@ def get_live_data_stream(request):
                 'suggested_implementation': 'Use WebSocket or Server-Sent Events for real-time data'
             }
         }
-        
-        return Response({
-            'status': True,
-            'data': response_data
-        })
-        
+        return ApiResponse.success('true','type_2',response_data)
     except Exception as e:
-        return Response({"status": False, "error": str(e)}, status=500)
+        return ApiResponse.exception_error('false',str(e))
 
-
+# Enhanced plant dashboard endpoint ::
 @api_view(['GET'])
 def get_enhanced_plant_data(request):
     """
     NEW ENHANCED ENDPOINT - Comprehensive plant data with detailed hierarchy
     GET /api/plants/enhanced-data/?plant_id={plant_id}
     """
+    
     try:
         plant_id = request.query_params.get('plant_id')
         if not plant_id:
-            return Response({'error': 'plant_id parameter is required'}, status=400)
-        
+            return ApiResponse.validation_error('False', 'plant_id format is required')
+           
         enhanced_data = get_enhanced_plant_dashboard(plant_id)
         
         if 'error' in enhanced_data:
-            return Response(enhanced_data, status=404)
-        
-        return Response({
-            "status": True,
-            "message": "Enhanced plant dashboard data retrieved successfully",
-            "data": enhanced_data
-        })
-        
+            return ApiResponse.not_found_error('False',enhanced_data)
+           
+        return ApiResponse.success('Enhanced plant dashboard data retrieved successfully','type_2',enhanced_data) 
     except Exception as e:
-        return Response({
-            "status": False, 
-            "error": str(e),
-            "message": "Failed to retrieve enhanced dashboard data"
-        }, status=500)
+        return ApiResponse.exception_error('false',str(e))
 
-
+# Endpoint to get historical readings for a specific device parameter ::
 @api_view(['GET'])
 def get_parameter_readings_history(request, device_parameter_id):
     """
     Get historical readings for a specific device parameter
     GET /api/device-parameters/{device_parameter_id}/readings/?hours=24&limit=1000
     """
+    
     try:
         hours_back = int(request.query_params.get('hours', 24))
         limit = int(request.query_params.get('limit', 1000))
@@ -1623,30 +1592,27 @@ def get_parameter_readings_history(request, device_parameter_id):
                 LIMIT {limit}
             """
         }
-        
-        return Response({
-            'status': True,
-            'data': readings_data
-        })
-        
+        return ApiResponse.success('true','type_2',readings_data)
+    
     except Exception as e:
-        return Response({"status": False, "error": str(e)}, status=500)
+       return ApiResponse.exception_error('false',str(e))
 
-
+# Plant energy analysis endpoint ::
 @api_view(['GET'])
 def get_plant_energy_analysis(request):
     """
     Get comprehensive energy analysis for a plant
     GET /api/plants/energy-analysis/?plant_id={plant_id}
     """
+    
     try:
         plant_id = request.query_params.get('plant_id')
         if not plant_id:
-            return Response({'error': 'plant_id parameter is required'}, status=400)
+            return ApiResponse.validation_error('False', 'plant_id format is required')
         
         plant = get_plant_by_id(plant_id)
         if not plant:
-            return Response({'error': 'Plant not found'}, status=404)
+            return ApiResponse.not_found_error('False','plant_id is not found')
         
         today = date.today()
         month_start = today.replace(day=1)
@@ -1689,7 +1655,7 @@ def get_plant_energy_analysis(request):
             'plant_info': {
                 'id': plant['id'],
                 'name': plant['name'],
-                'company': plant['company_name']
+                # 'company': plant['company_name']
             },
             'current_status': {
                 'total_grid_load_kw': total_grid_load,
@@ -1714,33 +1680,30 @@ def get_plant_energy_analysis(request):
             },
             'analysis_timestamp': datetime.now().isoformat()
         }
-        
-        return Response({
-            'status': True,
-            'data': energy_analysis
-        })
-        
+        return ApiResponse.success('true','type_2',energy_analysis)
+    
     except Exception as e:
-        return Response({"status": False, "error": str(e)}, status=500)
+        return ApiResponse.exception_error('false',str(e))
 
-
+# Asset performance report endpoint ::
 @api_view(['GET'])
 def get_asset_performance_report(request):
     """
     Get comprehensive performance report for a specific asset
     GET /api/assets/performance-report/?asset_id={asset_id}
     """
+    
     try:
         asset_id = request.query_params.get('asset_id')
         if not asset_id:
-            return Response({'error': 'asset_id parameter is required'}, status=400)
-        
+            return ApiResponse.validation_error('False', 'asset_id format is required')
+         
         devices = get_asset_devices(asset_id)
         parameter_values = get_asset_parameter_values(asset_id)
         
         if not devices:
-            return Response({'error': 'Asset not found'}, status=404)
-        
+            return ApiResponse.not_found_error('False','Asset is not found')
+       
         # Get asset basic info (assuming first device represents the asset)
         asset_info = devices[0] if devices else {}
         
@@ -1824,18 +1787,15 @@ def get_asset_performance_report(request):
             'devices': devices,
             'recommendations': _generate_asset_recommendations(performance_metrics, parameter_values)
         }
-        
-        return Response({
-            'status': True,
-            'data': performance_report
-        })
-        
+        return ApiResponse.success('true','type_2',performance_report)
+    
     except Exception as e:
-        return Response({"status": False, "error": str(e)}, status=500)
+        return ApiResponse.exception_error('false',str(e))
 
 
 def _generate_asset_recommendations(performance_metrics, parameter_values):
     """Generate recommendations based on asset performance"""
+    
     recommendations = []
     
     # Temperature recommendations
@@ -1877,11 +1837,12 @@ def _generate_asset_recommendations(performance_metrics, parameter_values):
     
     return recommendations
 
-
+# Health check endpoint ::
 @api_view(["GET"])
 def health(request):
     """Health check endpoint"""
-    return Response({
+    
+    response_data = {
         "status": True, 
         "service": "UTILITY_MONITOR", 
         "message": "OK",
@@ -1895,43 +1856,43 @@ def health(request):
             "Machine categorization",
             "Enhanced energy analysis"
         ]
-    })
-
-
+    }
+    return ApiResponse.success('true','type_2',response_data)
+ 
+# Get Asset level device-parameter map ::
 @api_view(['GET'])
 def get_asset_device_parameter_map(request):
     """
     Get device -> parameter summary for a specific asset using the new SQL
     GET /api/assets/device-parameter-map/?asset_id={asset_id}
     """
+    
     try:
         asset_id = request.query_params.get('asset_id')
         if not asset_id:
-            return Response({'error': 'asset_id parameter is required'}, status=400)
+            return ApiResponse.validation_error('False', 'asset_id format is required')
 
         data = get_asset_id_to_device_parameter(asset_id)
-
-        return Response({
-            'status': True,
-            'data': {
-                'asset_id': asset_id,
-                'devices': data
-            }
-        })
+        response_data = {
+            'asset_id': asset_id,
+            'devices': data
+        }
+        return ApiResponse.success('true','type_2',response_data)
     except Exception as e:
-        return Response({'status': False, 'error': str(e)}, status=500)
+        return ApiResponse.exception_error('false',str(e))
 
-
+# Get Plant/Company level device-parameter map ::
 @api_view(['GET'])
 def get_plant_device_parameter_map(request):
     """
     Get device -> parameter summary for all assets in a plant
     GET /api/plants/device-parameter-map/?plant_id={plant_id}
     """
+    
     try:
         plant_id = request.query_params.get('plant_id')
         if not plant_id:
-            return Response({'error': 'plant_id parameter is required'}, status=400)
+            return ApiResponse.validation_error('False', 'plant_id format is required')
 
         hierarchy_data = get_plant_machines_hierarchy(plant_id)
         asset_ids = []
@@ -1947,28 +1908,27 @@ def get_plant_device_parameter_map(request):
             devices = get_asset_id_to_device_parameter(asset_id)
             assets.append({'asset_id': asset_id, 'devices': devices})
 
-        return Response({
-            'status': True,
-            'data': {
-                'plant_id': plant_id,
-                'asset_count': len(assets),
-                'assets': assets
-            }
-        })
+        reponse_data = {
+            'plant_id': plant_id,
+            'asset_count': len(assets),
+            'assets': assets
+        }
+        return ApiResponse.success('true','type_2',reponse_data)
     except Exception as e:
-        return Response({'status': False, 'error': str(e)}, status=500)
+        return ApiResponse.exception_error('false',str(e))
 
-
+# Get Company level device-parameter map ::#Todo
 @api_view(['GET'])
 def get_company_device_parameter_map(request):
     """
     Get device -> parameter summary for all assets across a company (grouped by plant)
     GET /api/companies/device-parameter-map/?company_id={company_id}
     """
+    
     try:
         company_id = request.query_params.get('company_id')
         if not company_id:
-            return Response({'error': 'company_id parameter is required'}, status=400)
+            return ApiResponse.validation_error('False', 'company_id format is required')
 
         plants = get_plants_by_company(company_id)
         company_plants = []
@@ -1997,14 +1957,11 @@ def get_company_device_parameter_map(request):
                 'asset_count': len(assets),
                 'assets': assets
             })
-
-        return Response({
-            'status': True,
-            'data': {
+        response_data = {
                 'company_id': company_id,
                 'plants_count': len(company_plants),
                 'plants': company_plants
-            }
-        })
+        }
+        return ApiResponse.success('true','type_2',response_data)
     except Exception as e:
-        return Response({'status': False, 'error': str(e)}, status=500)
+        return ApiResponse.exception_error('false',str(e))

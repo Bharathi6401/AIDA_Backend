@@ -1,10 +1,10 @@
-from django.db import connection,DatabaseError
+from django.db import connection, DatabaseError
 from rest_framework.views import APIView
 from django.http import JsonResponse
 from django.utils import timezone
 from maintenance.utils.master_control_util import *
 from datetime import datetime
-
+from smart_maintenance.response import *
 
 
 class DepartmentView(APIView):
@@ -29,75 +29,131 @@ class DepartmentView(APIView):
         created_by = user_id
 
         if not department_name or created_by is None:
-            return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
+            return ApiResponse.validation_error("False", "Missing required fields")
+            # return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
 
         updated_at = timezone.now()
 
         try:
             with connection.cursor() as cursor:
                 if department_id:
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         SELECT department_id FROM department_mst
                         WHERE LOWER(department_name)=LOWER(%s)
                         AND department_id != %s
-                    """, [department_name, department_id])
+                    """,
+                        [department_name, department_id],
+                    )
                     duplicate = cursor.fetchone()
                     if duplicate:
-                        return JsonResponse(
-                            {"status": "error", "message": f"Department '{department_name}' already exists"},
-                            status=409
+                        return ApiResponse.conflict_error(
+                            "False", "Department '{department_name}' already exists"
                         )
-                    cursor.execute("SELECT department_name FROM department_mst WHERE department_id=%s", [department_id])
+
+                        # return JsonResponse(
+                        #     {"status": "error", "message": f"Department '{department_name}' already exists"},
+                        #     status=409
+                        # )
+                    cursor.execute(
+                        "SELECT department_name FROM department_mst WHERE department_id=%s",
+                        [department_id],
+                    )
                     result = cursor.fetchone()
                     if result:
                         old_dept_name = result[0]
-                        cursor.execute("""
+                        cursor.execute(
+                            """
                             UPDATE department_mst
                             SET department_name=%s,
                                 is_active=%s,
                                 updated_at=%s
                             WHERE department_id=%s
-                        """, [department_name, is_active, updated_at, department_id])
+                        """,
+                            [department_name, is_active, updated_at, department_id],
+                        )
                         log_msg = f"{username} updated department from '{old_dept_name}' to '{department_name}'"
                         user_activity_log(user_id, log_msg)
-                        return JsonResponse({"status": "success", "message": "Department updated"}, status=200)
+                        response_data = {"status": "success", "message": "Department updated"}
+                        return ApiResponse.success("True", "type_2", response_data)
+                        # return JsonResponse({"status": "success", "message": "Department updated"}, status=200)
                     else:
-                        return JsonResponse({"status": "error", "message": "Department ID not found"}, status=404)
+                        return ApiResponse.not_found_error('False','Department ID not found')
+                        # return JsonResponse(
+                        #     {"status": "error", "message": "Department ID not found"},
+                        #     status=404,
+                        # )
                 else:
                     created_at = timezone.now()
 
-
-                    cursor.execute(""" 
+                    cursor.execute(
+                        """ 
                           SELECT department_id FROM department_mst
-                          WHERE LOWER(department_name)=LOWER(%s)""",[department_name])
-                    duplicate=cursor.fetchone()
+                          WHERE LOWER(department_name)=LOWER(%s)""",
+                        [department_name],
+                    )
+                    duplicate = cursor.fetchone()
 
                     if duplicate:
-                        return JsonResponse({"status":"error","message":f"Department '{department_name}' already exists"},status=409)
+                        return ApiResponse.conflict_error('False', "Department '{department_name}' already exists")
+                        # return JsonResponse(
+                        #     {
+                        #         "status": "error",
+                        #         "message": f"Department '{department_name}' already exists",
+                        #     },
+                        #     status=409,
+                        # )
 
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         INSERT INTO department_mst (department_name, is_active, created_at, created_by, updated_at)
                         VALUES (%s, %s, %s, %s, %s)
                         RETURNING department_id
-                    """, [department_name, is_active, created_at, created_by, updated_at])
+                    """,
+                        [
+                            department_name,
+                            is_active,
+                            created_at,
+                            created_by,
+                            updated_at,
+                        ],
+                    )
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new department '{department_name}'"
                     user_activity_log(user_id, log_msg)
-                    return JsonResponse({"status": "success", "message": "Department inserted successfully"}, status=201)
+                    response_data = {
+                        "status": "success",
+                        "message": "Department inserted successfully",
+                    }
+                    return ApiResponse.created('True','type_2',response_data)
+                    # return JsonResponse(
+                    #     {
+                    #         "status": "success",
+                    #         "message": "Department inserted successfully",
+                    #     },
+                    #     status=201,
+                    # )
 
         except DatabaseError as e:
-            return JsonResponse({"status": "error", "message": "Database error", "data": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
+            # return JsonResponse(
+            #     {"status": "error", "message": "Database error", "data": str(e)},
+            #     status=500,
+            # )
 
         except Exception as e:
-            return JsonResponse({"status": "error", "message": "Unexpected error", "data": str(e)}, status=500)
-
+            return ApiResponse.exception_error('false',str(e))
+            # return JsonResponse(
+            #     {"status": "error", "message": "Unexpected error", "data": str(e)},
+            #     status=500,
+            # )
 
 
 class DesignationView(APIView):
-    def post(self,request):
-        data=request.data
+    def post(self, request):
+        data = request.data
 
-        designation_id = data.get("designation_id")  
+        designation_id = data.get("designation_id")
         designation_name = data.get("designation_name")
         user_type_id = data.get("user_type_id")
         is_active = data.get("is_active")
@@ -107,288 +163,420 @@ class DesignationView(APIView):
         user_id = request.META.get("HTTP_X_USER_ID")
 
         if not designation_name or created_by is None:
-            return JsonResponse({"status":"error","message":"Missing required fields",},status=400)
-        
-        updated_at=timezone.now()
+            return ApiResponse.validation_error('False','Missing required fields')
+            # return JsonResponse(
+            #     {
+            #         "status": "error",
+            #         "message": "Missing required fields",
+            #     },
+            #     status=400,
+            # )
+
+        updated_at = timezone.now()
 
         try:
             with connection.cursor() as cursor:
                 if designation_id:
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         SELECT designation_id FROM designation_mst
                         WHERE LOWER(designation_name)=LOWER(%s)
                         AND designation_id != %s
-                    """, [designation_name, designation_id])
+                    """,
+                        [designation_name, designation_id],
+                    )
                     duplicate = cursor.fetchone()
                     if duplicate:
-                        return JsonResponse(
-                            {"status": "error", "message": f"Designation '{designation_name}' already exists"},
-                            status=409
-                        )
-                    cursor.execute("SELECT designation_name FROM designation_mst WHERE designation_id=%s",[designation_id])
-                    result=cursor.fetchone()
+                        return ApiResponse.conflict_error('False', "Designation '{designation_name}' already exists")
+                        # return JsonResponse(
+                        #     {
+                        #         "status": "error",
+                        #         "message": f"Designation '{designation_name}' already exists",
+                        #     },
+                        #     status=409,
+                        # )
+                    cursor.execute(
+                        "SELECT designation_name FROM designation_mst WHERE designation_id=%s",
+                        [designation_id],
+                    )
+                    result = cursor.fetchone()
                     if result:
-                        old_designation=result[0]
-                        cursor.execute("""
+                        old_designation = result[0]
+                        cursor.execute(
+                            """
                              UPDATE designation_mst
                             SET designation_name = %s,
                                 is_active = %s,
                                 user_type_id = %s,
                                 updated_at = %s
                             WHERE designation_id = %s
-                        """, [designation_name, is_active, user_type_id, updated_at, designation_id])
-                        log_msg=f"{username} updated designation from '{old_designation}' to '{designation_name}'"
-                        user_activity_log(user_id,log_msg)
-                        return JsonResponse({"status": "success","message": "Designation updated"}, status=200)
+                        """,
+                            [
+                                designation_name,
+                                is_active,
+                                user_type_id,
+                                updated_at,
+                                designation_id,
+                            ],
+                        )
+                        log_msg = f"{username} updated designation from '{old_designation}' to '{designation_name}'"
+                        user_activity_log(user_id, log_msg)
+                        response_data={
+                            "status": "success", "message": "Designation updated"
+                        }
+                        return ApiResponse.success('True','type_2', response_data)
+                        # return JsonResponse(
+                        #     {"status": "success", "message": "Designation updated"},
+                        #     status=200,
+                        # )
                     else:
-                        return JsonResponse({
-                            "status": "error", "message": "Designation ID not found"}, status=404)
+                        return ApiResponse.not_found_error('False', 'Designation ID not found')
+                        # return JsonResponse(
+                        #     {"status": "error", "message": "Designation ID not found"},
+                        #     status=404,
+                        # )
                 else:
                     created_at = timezone.now()
-                    cursor.execute(""" 
+                    cursor.execute(
+                        """ 
                             SELECT designation_id FROM designation_mst
-                            WHERE LOWER(designation_name)=LOWER(%s)""",[designation_name])
-                    duplicate=cursor.fetchone()
+                            WHERE LOWER(designation_name)=LOWER(%s)""",
+                        [designation_name],
+                    )
+                    duplicate = cursor.fetchone()
 
                     if duplicate:
-                        return JsonResponse({"status":"error","message":f"Designation '{designation_name}' already exists"},status=409)
-                    
-                    
-                    cursor.execute("""
+                        return ApiResponse.conflict_error('False', "Designation '{designation_name}' already exists")
+                        # return JsonResponse(
+                        #     {
+                        #         "status": "error",
+                        #         "message": f"Designation '{designation_name}' already exists",
+                        #     },
+                        #     status=409,
+                        # )
+
+                    cursor.execute(
+                        """
                         INSERT INTO designation_mst 
                         (designation_name, is_active, user_type_id, created_by, created_at, updated_at)
                         VALUES (%s, %s, %s, %s, %s, %s)
                         RETURNING designation_id
-                    """, [designation_name, is_active, user_type_id, created_by, created_at, updated_at])
+                    """,
+                        [
+                            designation_name,
+                            is_active,
+                            user_type_id,
+                            created_by,
+                            created_at,
+                            updated_at,
+                        ],
+                    )
                     new_id = cursor.fetchone()[0]
-                    log_msg=f"{username} created new designation'{designation_name}'"
-                    user_activity_log(user_id,log_msg)
+                    log_msg = f"{username} created new designation'{designation_name}'"
+                    user_activity_log(user_id, log_msg)
 
-
-                    return JsonResponse({
-                        "status": "success","message": "Department inserted successfully",}, status=201)
+                    response_data={
+                         "status": "success",
+                         "message": "Department inserted successfully",
+                    }
+                    return ApiResponse.created('True','type_2', response_data)
+                    # return JsonResponse(
+                    #     {
+                    #         "status": "success",
+                    #         "message": "Department inserted successfully",
+                    #     },
+                    #     status=201,
+                    # )
 
         except DatabaseError as e:
-            return JsonResponse({"status": "error","message": "Database error","data": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
         except Exception as e:
-            return JsonResponse({
-                "status": "error","message": "Unexpected error","data": str(e)}, status=500)
-
-
-
+            return ApiResponse.exception_error('false',str(e))
 
 
 class EmploymentView(APIView):
     def post(self, request):
         data = request.data
 
-        employment_id = data.get("employment_id") 
+        employment_id = data.get("employment_id")
         employment_type = data.get("employment_type")
         is_active = data.get("is_active")
         if isinstance(is_active, str):
             if is_active.strip() == "":
-             is_active = True   
+                is_active = True
             else:
-             is_active = is_active.lower() in ["true", "1", "t", "yes"]
+                is_active = is_active.lower() in ["true", "1", "t", "yes"]
         elif is_active in [None]:
-             is_active = True 
+            is_active = True
         created_by = data.get("created_by")
 
-        
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
 
         if not employment_type or created_by is None:
-            return JsonResponse({
-                "status": "error","message": "Missing required fields"}, status=400)
+            return ApiResponse.validation_error('False', 'Missing required fields')
+            # return JsonResponse(
+            #     {"status": "error", "message": "Missing required fields"}, status=400
+            # )
 
         updated_at = timezone.now()
 
         try:
             with connection.cursor() as cursor:
                 if employment_id:
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         SELECT employment_id FROM employment_mst
                         WHERE LOWER(employment_type)=LOWER(%s)
                         AND employment_id != %s
-                    """, [employment_type, employment_id])
+                    """,
+                        [employment_type, employment_id],
+                    )
                     duplicate = cursor.fetchone()
                     if duplicate:
-                        return JsonResponse(
-                            {"status": "error", "message": f"Employment Type '{employment_type}' already exists"},
-                            status=409
-                        )
-                    cursor.execute("SELECT employment_type FROM employment_mst WHERE employment_id = %s", [employment_id])
-                    result=cursor.fetchone()
+                        # response_data = {
+                        #     "status": "error",
+                        #     "message": f"Employment Type '{employment_type}' already exists",
+                        # },
+                        return ApiResponse.conflict_error('False', "Employment Type '{employment_type}' already exists")
+                    cursor.execute(
+                        "SELECT employment_type FROM employment_mst WHERE employment_id = %s",
+                        [employment_id],
+                    )
+                    result = cursor.fetchone()
                     if result:
-                        old_employment=result[0] 
-                        cursor.execute("""
+                        old_employment = result[0]
+                        cursor.execute(
+                            """
                             UPDATE employment_mst
                             SET employment_type = %s,
                                 is_active = %s,
                                 updated_at = %s
                             WHERE employment_id = %s
-                        """, [employment_type, is_active, updated_at, employment_id])
-                        log_msg=f"{username} updated {old_employment} to {employment_type}"
-                        user_activity_log(user_id,log_msg)
-                        return JsonResponse({
-                            "status": "success","message": "Employment updated"}, status=200)
+                        """,
+                            [employment_type, is_active, updated_at, employment_id],
+                        )
+                        log_msg = (
+                            f"{username} updated {old_employment} to {employment_type}"
+                        )
+                        user_activity_log(user_id, log_msg)
+                        response_data =  {"status": "success", "message": "Employment updated"}
+                        return ApiResponse.success('true','type_2',response_data)
                     else:
-                        return JsonResponse({
-                            "status": "error","message": "Employment ID not found"}, status=404)
+                        return ApiResponse.not_found_error('False','Employment ID not found')
                 else:
                     created_at = timezone.now()
 
-                    cursor.execute(""" 
-                          SELECT employment_id FROM employment_mst WHERE LOWER(employment_type)=LOWER(%s)""",[employment_type])
-                    duplicate=cursor.fetchone()
+                    cursor.execute(
+                        """ 
+                          SELECT employment_id FROM employment_mst WHERE LOWER(employment_type)=LOWER(%s)""",
+                        [employment_type],
+                    )
+                    duplicate = cursor.fetchone()
 
                     if duplicate:
-                        return JsonResponse({"status":"error","message":f"EmploymentType '{employment_type}'already exists"},status=409)
-                    
-                    
-                    
-                    cursor.execute("""
+                        # return JsonResponse(
+                        #     {
+                        #         "status": "error",
+                        #         "message": f"EmploymentType '{employment_type}'already exists",
+                        #     },
+                        #     status=409,
+                        # )
+                        return ApiResponse.conflict_error('False', "EmploymentType '{employment_type}'already exists")
+
+                    cursor.execute(
+                        """
                         INSERT INTO employment_mst (employment_type, is_active, created_at, created_by, updated_at)
                         VALUES (%s, %s, %s, %s, %s)
                         RETURNING employment_id
-                    """, [employment_type, is_active, created_at, created_by, updated_at])
+                    """,
+                        [
+                            employment_type,
+                            is_active,
+                            created_at,
+                            created_by,
+                            updated_at,
+                        ],
+                    )
                     new_id = cursor.fetchone()[0]
-                    log_msg=f"{username} created new employment_type {employment_type}"
-                    user_activity_log(user_id,log_msg)
-                    return JsonResponse({ "status": "success","message": "Employment inserted successfully",}, status=201)
-
+                    log_msg = (
+                        f"{username} created new employment_type {employment_type}"
+                    )
+                    user_activity_log(user_id, log_msg)
+                    response_data = {
+                            "status": "success",
+                            "message": "Employment inserted successfully",
+                    }
+                    return ApiResponse.created('True','type_2',response_data)
+                    
         except DatabaseError as e:
-            return JsonResponse({"status": "error","message": "Database error","details": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 
 class GenderView(APIView):
     def post(self, request):
         data = request.data
 
-        gender_id = data.get("gender_id")  
+        gender_id = data.get("gender_id")
         gender = data.get("gender")
         is_active = data.get("is_active")
         if isinstance(is_active, str):
             if is_active.strip() == "":
-             is_active = True   
+                is_active = True
             else:
-             is_active = is_active.lower() in ["true", "1", "t", "yes"]
+                is_active = is_active.lower() in ["true", "1", "t", "yes"]
         elif is_active in [None]:
-             is_active = True 
+            is_active = True
         created_by = data.get("created_by")
 
         if not gender or created_by is None:
-            return JsonResponse({"status": "error","message": "Missing required fields"}, status=400)
-
+            return ApiResponse.not_found_error('False','Missing required fields')
+            
         updated_at = timezone.now()
 
         try:
             with connection.cursor() as cursor:
                 if gender_id:
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         SELECT gender_id FROM gender_mst
                         WHERE LOWER(gender) = LOWER(%s)
                         AND gender_id != %s
-                    """, [gender, gender_id])
+                    """,
+                        [gender, gender_id],
+                    )
                     duplicate = cursor.fetchone()
                     if duplicate:
-                        return JsonResponse(
-                            {"status": "error", "message": f"Gender '{gender}' already exists"},
-                            status=409)
-                    cursor.execute("SELECT 1 FROM gender_mst WHERE gender_id = %s", [gender_id])
+                        # return JsonResponse(
+                        #     {
+                        #         "status": "error",
+                        #         "message": f"Gender '{gender}' already exists",
+                        #     },
+                        #     status=409,
+                        # )
+                        return ApiResponse.conflict_error('False', "Gender '{gender}' already exists")
+                    cursor.execute(
+                        "SELECT 1 FROM gender_mst WHERE gender_id = %s", [gender_id]
+                    )
                     if cursor.fetchone():
-                        
-                        cursor.execute("""
+
+                        cursor.execute(
+                            """
                             UPDATE gender_mst
                             SET gender = %s,
                                 is_active = %s,
                                 updated_at = %s
                             WHERE gender_id = %s
-                        """, [gender, is_active, updated_at, gender_id])
-
-                        return JsonResponse({"status": "success","message": "Gender updated"}, status=200)
+                        """,
+                            [gender, is_active, updated_at, gender_id],
+                        )
+                        response_data = {"status": "success", "message": "Gender updated"}
+                        return ApiResponse.success('true','type_2',response_data)
                     else:
-                        return JsonResponse({"status": "error","message": "Gender ID not found"}, status=404)
+                        return ApiResponse.not_found_error('False','Gender ID not found')
                 else:
 
                     created_at = timezone.now()
-                    cursor.execute("""SELECT gender_id FROM gender_mst WHERE LOWER(gender)=LOWER(%s)""",[gender])
-                    duplicate=cursor.fetchone()
+                    cursor.execute(
+                        """SELECT gender_id FROM gender_mst WHERE LOWER(gender)=LOWER(%s)""",
+                        [gender],
+                    )
+                    duplicate = cursor.fetchone()
 
                     if duplicate:
-                        return JsonResponse({"status":"error","message":f"Gender '{gender}'already exists"},status=409)
+                        # return JsonResponse(
+                        #     {
+                        #         "status": "error",
+                        #         "message": f"Gender '{gender}'already exists",
+                        #     },
+                        #     status=409,
+                        # )
+                        return ApiResponse.conflict_error('False', "Gender '{gender}'already exists")
 
-                    
-                    
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         INSERT INTO gender_mst (gender, is_active, created_by, updated_at, created_at)
                         VALUES (%s, %s, %s, %s, %s)
                         RETURNING gender_id
-                    """, [gender, is_active, created_by, updated_at, created_at])
+                    """,
+                        [gender, is_active, created_by, updated_at, created_at],
+                    )
                     new_id = cursor.fetchone()[0]
-
-                    return JsonResponse({"status": "success","message": "Gender inserted successfully",}, status=201)
+                    response_data = {
+                            "status": "success",
+                            "message": "Gender inserted successfully",
+                    }
+                    return ApiResponse.success('true','type_2',response_data)
 
         except DatabaseError as e:
-            return JsonResponse({"status": "error","message": "Database error", "details": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
         except Exception as e:
-            return JsonResponse({"status": "error","message": "Unexpected error","details": str(e)}, status=500)
-
+            return ApiResponse.exception_error('false',str(e))
 
 
 class LineView(APIView):
     def post(self, request):
         data = request.data
-        line_id = data.get("line_id")  
+        line_id = data.get("line_id")
         line_name = data.get("line_name")
         is_active = data.get("is_active")
         if isinstance(is_active, str):
             if is_active.strip() == "":
-             is_active = True   
+                is_active = True
             else:
-             is_active = is_active.lower() in ["true", "1", "t", "yes"]
+                is_active = is_active.lower() in ["true", "1", "t", "yes"]
         elif is_active in [None]:
-             is_active = True 
+            is_active = True
         created_by = data.get("created_by")
-        line_supervisor=data.get("line_supervisor")
-        area_id=data.get("area_id")
-
+        line_supervisor = data.get("line_supervisor")
+        area_id = data.get("area_id")
 
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
 
-        if not line_name or created_by in [None, '']:
-            return JsonResponse({"status": "error","message": "Missing required fields"}, status=400)
+        if not line_name or created_by in [None, ""]:
+            return ApiResponse.validation_error('False', 'Missing required fields')
+            
         if not area_id:
-            return JsonResponse({"status": "error", "message": "Area is required"}, status=400)
-
+            return ApiResponse.validation_error('False', 'Area is required')
+            
         updated_at = timezone.now()
 
         try:
             with connection.cursor() as cursor:
                 if line_id:
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         SELECT line_id 
                         FROM line_mst 
                         WHERE LOWER(line_name) = LOWER(%s) 
                           AND line_id != %s
-                    """, [line_name, line_id])
+                    """,
+                        [line_name, line_id],
+                    )
                     duplicate = cursor.fetchone()
                     if duplicate:
-                        return JsonResponse(
-                            {"status": "error", "message": f"Line '{line_name}' already exists"},
-                            status=409
-                        )
+                        # return JsonResponse(
+                        #     {
+                        #         "status": "error",
+                        #         "message": f"Line '{line_name}' already exists",
+                        #     },
+                        #     status=409,
+                        # )
+                        return ApiResponse.conflict_error('False', "Line '{line_name}' already exists")
 
 
-                    cursor.execute("SELECT line_name FROM line_mst WHERE line_id = %s" , [line_id])
-                    result=cursor.fetchone()
+
+                    cursor.execute(
+                        "SELECT line_name FROM line_mst WHERE line_id = %s", [line_id]
+                    )
+                    result = cursor.fetchone()
                     if result:
-                        old_line=result[0]
-                        cursor.execute("""
+                        old_line = result[0]
+                        cursor.execute(
+                            """
                             UPDATE line_mst
                             SET line_name = %s,
                                 is_active = %s,
@@ -396,224 +584,302 @@ class LineView(APIView):
                                 line_supervisor=%s,
                                 area_id=%s
                             WHERE line_id = %s 
-                        """, [line_name, is_active, updated_at,  line_supervisor,area_id, line_id])
+                        """,
+                            [
+                                line_name,
+                                is_active,
+                                updated_at,
+                                line_supervisor,
+                                area_id,
+                                line_id,
+                            ],
+                        )
                         log_msg = f"{username} updated line from '{old_line}' to '{line_name}'"
                         user_activity_log(user_id, log_msg)
-                        return JsonResponse({"status": "success","message": "Line updated"}, status=200)
+                        response_data = {"status": "success", "message": "Line updated"}
+                        return ApiResponse.success('true','type_2',response_data)
                     else:
-                        return JsonResponse({"status": "error","message": "Line ID not found"}, status=404)
+                        return ApiResponse.not_found_error('False','Line ID not found')
                 else:
                     created_at = timezone.now()
-                    cursor.execute("""
-                      SELECT line_id FROM line_mst WHERE LOWER(line_name)=LOWER(%s)""",[line_name])
-                    duplicate=cursor.fetchone()
+                    cursor.execute(
+                        """
+                      SELECT line_id FROM line_mst WHERE LOWER(line_name)=LOWER(%s)""",
+                        [line_name],
+                    )
+                    duplicate = cursor.fetchone()
 
                     if duplicate:
-                        return JsonResponse({"status":"error","message":f"Line '{line_name}'already exists"},status=409)
-                    cursor.execute("""
+                        return ApiResponse.conflict_error('False', "Line '{line_name}' already exists")
+                        # return JsonResponse(
+                        #     {
+                        #         "status": "error",
+                        #         "message": f"Line '{line_name}'already exists",
+                        #     },
+                        #     status=409,
+                        # )
+                    cursor.execute(
+                        """
                         INSERT INTO line_mst (line_name, is_active, created_by, updated_at, created_at,line_supervisor, area_id)
                         VALUES (%s, %s, %s, %s, %s,%s, %s)
                         RETURNING line_id
-                    """, [line_name, is_active, created_by, updated_at, created_at, line_supervisor,area_id])
+                    """,
+                        [
+                            line_name,
+                            is_active,
+                            created_by,
+                            updated_at,
+                            created_at,
+                            line_supervisor,
+                            area_id,
+                        ],
+                    )
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new line'{line_name}'"
                     user_activity_log(user_id, log_msg)
-                    return JsonResponse({
-                        "status": "success","message": "Line inserted successfully",}, status=201)
+                    response_data = {
+                            "status": "success",
+                            "message": "Line inserted successfully",
+                    }
+                    return ApiResponse.success('True','type_2',response_data)
 
         except DatabaseError as e:
-            return JsonResponse({"status": "error","message": "Database error","details": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
         except Exception as e:
-            return JsonResponse({"status": "error","message": "Unexpected error","details": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 
 class MaintenanceTypeView(APIView):
     def post(self, request):
         data = request.data
 
-        service_id = data.get("service_id")  
+        service_id = data.get("service_id")
         service_name = data.get("service_name")
         is_active = data.get("is_active")
         if isinstance(is_active, str):
             if is_active.strip() == "":
-             is_active = True   
+                is_active = True
             else:
-             is_active = is_active.lower() in ["true", "1", "t", "yes"]
+                is_active = is_active.lower() in ["true", "1", "t", "yes"]
         elif is_active in [None]:
-             is_active = True 
+            is_active = True
         created_by = data.get("created_by")
-        
+
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
 
         if not service_name or created_by is None:
-            return JsonResponse({"status": "error","message": "Missing required fields"}, status=400)
-
+            return ApiResponse.validation_error('False', 'Missing required fields')
+            
         updated_at = timezone.now()
 
         try:
             with connection.cursor() as cursor:
                 if service_id:
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         SELECT service_id FROM maintanence_type_mst
                         WHERE LOWER(service_name) = LOWER(%s)
                           AND service_id != %s
-                    """, [service_name, service_id])
+                    """,
+                        [service_name, service_id],
+                    )
                     duplicate = cursor.fetchone()
                     if duplicate:
-                        return JsonResponse(
-                            {"status": "error", "message": f"Maintenance '{service_name}' already exists"},
-                            status=409
-                        )
-                    cursor.execute("SELECT service_name FROM maintanence_type_mst WHERE service_id = %s", [service_id])
-                    result=cursor.fetchone()
+                        # return JsonResponse(
+                        #     {
+                        #         "status": "error",
+                        #         "message": f"Maintenance '{service_name}' already exists",
+                        #     },
+                        #     status=409,
+                        # )
+                        return ApiResponse.conflict_error('False', "Maintenance '{service_name}' already exists")
+                    cursor.execute(
+                        "SELECT service_name FROM maintanence_type_mst WHERE service_id = %s",
+                        [service_id],
+                    )
+                    result = cursor.fetchone()
                     if result:
-                        old_main_type=result[0]
-                        cursor.execute("""
+                        old_main_type = result[0]
+                        cursor.execute(
+                            """
                             UPDATE maintanence_type_mst
                             SET service_name = %s,
                                 is_active = %s,
                                 updated_at = %s
                             WHERE service_id = %s
-                        """, [service_name, is_active, updated_at, service_id])
+                        """,
+                            [service_name, is_active, updated_at, service_id],
+                        )
                         log_msg = f"{username} updated service type from '{old_main_type}' to '{service_name}'"
                         user_activity_log(user_id, log_msg)
-                        return JsonResponse({"status": "success","message": "Service updated" }, status=200)
+                        response_data = {"status": "success", "message": "Service updated"}
+                        return ApiResponse.success('true','type_2',response_data)
                     else:
-                        return JsonResponse({ "status": "error", "message": "Service ID not found"}, status=404)
+                        return ApiResponse.not_found_error('False','Service ID not found')
+                        
                 else:
                     created_at = timezone.now()
-                    cursor.execute("""
-                                   SELECT service_id FROM maintanence_type_mst WHERE LOWER(service_name)=LOWER(%s)""",[service_name])
-                    
-                    duplicate=cursor.fetchone()
-                    if duplicate:
-                        return JsonResponse({"status":"error","message":f"Maintenance '{service_name}'already exists"},status=409)
+                    cursor.execute(
+                        """
+                                   SELECT service_id FROM maintanence_type_mst WHERE LOWER(service_name)=LOWER(%s)""",
+                        [service_name],
+                    )
 
-                    cursor.execute("""
+                    duplicate = cursor.fetchone()
+                    if duplicate:
+                        # return JsonResponse(
+                        #     {
+                        #         "status": "error",
+                        #         "message": f"Maintenance '{service_name}'already exists",
+                        #     },
+                        #     status=409,
+                        # )
+                        return ApiResponse.conflict_error('False', "Maintenance '{service_name}'already exists")
+
+                    cursor.execute(
+                        """
                         INSERT INTO maintanence_type_mst (
                             service_name, is_active, created_by, updated_at, created_at
                         ) VALUES (%s, %s, %s, %s, %s)
                         RETURNING service_id
-                    """, [service_name, is_active, created_by, updated_at, created_at])
+                    """,
+                        [service_name, is_active, created_by, updated_at, created_at],
+                    )
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new  service type '{service_name}'"
                     user_activity_log(user_id, log_msg)
-                    return JsonResponse({"status": "success","message": "Service inserted successfully",}, status=201)
+                    response_data = {
+                            "status": "success",
+                            "message": "Service inserted successfully",
+                    }
+                    return ApiResponse.success('True','type_2',response_data)
+
+
 
         except DatabaseError as e:
-            return JsonResponse({"status": "error","message": "Database error", "details": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
         except Exception as e:
-            return JsonResponse({"status": "error","message": "Unexpected error","details": str(e)}, status=500)
-        
+           return ApiResponse.exception_error('false',str(e))
 
 
 class ModuleMasterView(APIView):
     def post(self, request):
         data = request.data
 
-        module_id = data.get("id")  
+        module_id = data.get("id")
         module_name = data.get("module_name")
         is_active = data.get("is_active")
         if isinstance(is_active, str):
             if is_active.strip() == "":
-             is_active = True   
+                is_active = True
             else:
-             is_active = is_active.lower() in ["true", "1", "t", "yes"]
+                is_active = is_active.lower() in ["true", "1", "t", "yes"]
         elif is_active in [None]:
-             is_active = True 
+            is_active = True
 
         created_by = data.get("created_by")
-        
+
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
 
-
         if not module_name or created_by is None:
-            return JsonResponse({
-                "status": "error",
-                "message": "Missing required fields"
-            }, status=400)
-
+            return ApiResponse.validation_error('False', 'Missing required fields')
+            
         updated_at = timezone.now()
 
         try:
             with connection.cursor() as cursor:
                 if module_id:
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         SELECT id FROM module_master 
                         WHERE LOWER(module_name)=LOWER(%s) AND id != %s
-                    """, [module_name, module_id])
+                    """,
+                        [module_name, module_id],
+                    )
                     duplicate = cursor.fetchone()
                     if duplicate:
-                        return JsonResponse({
-                            "status": "error",
-                            "message": f"Module '{module_name}' already exists"
-                        }, status=409)
-                    cursor.execute("SELECT module_name FROM module_master WHERE id = %s", [module_id])
-                    result=cursor.fetchone()
+                        # return JsonResponse(
+                        #     {
+                        #         "status": "error",
+                        #         "message": f"Module '{module_name}' already exists",
+                        #     },
+                        #     status=409,
+                        # )
+                        return ApiResponse.conflict_error('False', "Module '{module_name}' already exists")
+
+                    cursor.execute(
+                        "SELECT module_name FROM module_master WHERE id = %s",
+                        [module_id],
+                    )
+                    result = cursor.fetchone()
                     if result:
-                        old_module=result[0]
-                        cursor.execute("""
+                        old_module = result[0]
+                        cursor.execute(
+                            """
                             UPDATE module_master
                             SET module_name = %s,
                                 is_active = %s,
                                 updated_at = %s
                             WHERE id = %s
-                        """, [module_name, is_active, updated_at, module_id])
+                        """,
+                            [module_name, is_active, updated_at, module_id],
+                        )
                         log_msg = f"{username} updated module from '{old_module}' to '{module_name}'"
                         user_activity_log(user_id, log_msg)
-                        return JsonResponse({
-                            "status": "success",
-                            "message": "Module updated"
-                        }, status=200)
+                        return JsonResponse(
+                            {"status": "success", "message": "Module updated"},
+                            status=200,
+                        )
                     else:
-                        return JsonResponse({
-                            "status": "error",
-                            "message": "Module ID not found"
-                        }, status=404)
+                        return ApiResponse.not_found_error('False','Module ID not found')
                 else:
                     created_at = timezone.now()
 
-                    cursor.execute("""
-                                   SELECT id FROM module_master WHERE LOWER(module_name)=LOWER(%s)""",[module_name])
-                    
-                    duplicate=cursor.fetchone()
+                    cursor.execute(
+                        """
+                                   SELECT id FROM module_master WHERE LOWER(module_name)=LOWER(%s)""",
+                        [module_name],
+                    )
+
+                    duplicate = cursor.fetchone()
                     if duplicate:
-                        return JsonResponse({"status":"error","message":f"EmploymentType '{module_name}'already exists"},status=409)
-                    
-                    
-                    cursor.execute("""
+                        # return JsonResponse(
+                        #     {
+                        #         "status": "error",
+                        #         "message": f"EmploymentType '{module_name}'already exists",
+                        #     },
+                        #     status=409,
+                        # )
+                        return ApiResponse.conflict_error('False', "EmploymentType '{module_name}'already exists")
+
+                    cursor.execute(
+                        """
                         INSERT INTO module_master (
                             module_name, is_active, created_by, created_at, updated_at
                         ) VALUES (%s, %s, %s, %s, %s)
                         RETURNING id
-                    """, [module_name, is_active, created_by, created_at, updated_at])
+                    """,
+                        [module_name, is_active, created_by, created_at, updated_at],
+                    )
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new module '{module_name}'"
                     user_activity_log(user_id, log_msg)
 
-                    return JsonResponse({
-                        "status": "success",
-                        "message": "Module inserted successfully",
-                        
-                    }, status=201)
-
+                    response_data = {
+                            "status": "success",
+                            "message": "Module inserted successfully",
+                        }
+                    return ApiResponse.created('true','type_2',data)
+                    
         except DatabaseError as e:
-            return JsonResponse({
-                "status": "error",
-                "message": "Database error",
-                "details": str(e)
-            }, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
         except Exception as e:
-            return JsonResponse({
-                "status": "error",
-                "message": "Unexpected error",
-                "details": str(e)
-            }, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 
 class ShiftMasterView(APIView):
@@ -624,91 +890,152 @@ class ShiftMasterView(APIView):
         start_time = data.get("start_time")
         end_time = data.get("end_time")
         created_by = data.get("created_by")
-        is_active=data.get("is_active",True)
-        plant=data.get("plant")
+        is_active = data.get("is_active", True)
+        plant = data.get("plant")
 
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
 
         if not all([shift_name, start_time, end_time, created_by]):
-            return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
-        
+            return JsonResponse(
+                {"status": "error", "message": "Missing required fields"}, status=400
+            )
 
         try:
             fmt = "%H:%M:%S" if len(start_time.split(":")) == 3 else "%H:%M"
             start_dt = datetime.strptime(start_time, fmt).time()
             end_dt = datetime.strptime(end_time, fmt).time()
         except ValueError:
-            return JsonResponse({"status": "error", "message": "Invalid time format, expected HH:MM or HH:MM:SS"}, status=400)
+            return JsonResponse(
+                {
+                    "status": "error",
+                    "message": "Invalid time format, expected HH:MM or HH:MM:SS",
+                },
+                status=400,
+            )
 
-       
-        if not (datetime.strptime("00:00:00", "%H:%M:%S").time() <= start_dt <= datetime.strptime("23:59:59", "%H:%M:%S").time()):
-            return JsonResponse({"status": "error", "message": "Start time must be within 24 hours"}, status=400)
+        if not (
+            datetime.strptime("00:00:00", "%H:%M:%S").time()
+            <= start_dt
+            <= datetime.strptime("23:59:59", "%H:%M:%S").time()
+        ):
+            return JsonResponse(
+                {"status": "error", "message": "Start time must be within 24 hours"},
+                status=400,
+            )
 
-        if not (datetime.strptime("00:00:00", "%H:%M:%S").time() <= end_dt <= datetime.strptime("23:59:59", "%H:%M:%S").time()):
-            return JsonResponse({"status": "error", "message": "End time must be within 24 hours"}, status=400)
+        if not (
+            datetime.strptime("00:00:00", "%H:%M:%S").time()
+            <= end_dt
+            <= datetime.strptime("23:59:59", "%H:%M:%S").time()
+        ):
+            return JsonResponse(
+                {"status": "error", "message": "End time must be within 24 hours"},
+                status=400,
+            )
 
         updated_at = timezone.now()
 
         try:
             with connection.cursor() as cursor:
                 if shift_id:
-                    
 
-                    cursor.execute("SELECT shift_name FROM shift_mst WHERE id = %s", [shift_id])
-                    result=cursor.fetchone()
+                    cursor.execute(
+                        "SELECT shift_name FROM shift_mst WHERE id = %s", [shift_id]
+                    )
+                    result = cursor.fetchone()
                     if result:
-                        old_shift=result[0]
-                        
+                        old_shift = result[0]
+
                         cursor.execute(
-                            "SELECT COUNT(*) FROM shift_mst WHERE shift_name = %s AND plant = %s AND id != %s", 
-                            [shift_name, plant, shift_id]
+                            "SELECT COUNT(*) FROM shift_mst WHERE shift_name = %s AND plant = %s AND id != %s",
+                            [shift_name, plant, shift_id],
                         )
                         duplicate_count = cursor.fetchone()[0]
-                        
+
                         if duplicate_count > 0:
                             return JsonResponse(
-                                {"status": "error", "message": "Shift name already exists in this plant"}, 
-                                status=400
+                                {
+                                    "status": "error",
+                                    "message": "Shift name already exists in this plant",
+                                },
+                                status=400,
                             )
-                        
-                        cursor.execute("""
+
+                        cursor.execute(
+                            """
                             UPDATE shift_mst
                             SET shift_name = %s, start_time = %s, end_time = %s,is_active=%s,updated_at = %s, plant= %s
                             WHERE id = %s
-                        """, [shift_name, start_time, end_time,is_active, updated_at, plant, shift_id])
+                        """,
+                            [
+                                shift_name,
+                                start_time,
+                                end_time,
+                                is_active,
+                                updated_at,
+                                plant,
+                                shift_id,
+                            ],
+                        )
                         log_msg = f"{username} updated shift from '{old_shift}' to '{shift_name}'"
                         user_activity_log(user_id, log_msg)
-                        return JsonResponse({"status": "success", "message": "Shift updated"}, status=200)
-                    
+                        return JsonResponse(
+                            {"status": "success", "message": "Shift updated"},
+                            status=200,
+                        )
+
                     else:
-                        return JsonResponse({"status": "error", "message": "Shift ID not found"}, status=404)
+                        return JsonResponse(
+                            {"status": "error", "message": "Shift ID not found"},
+                            status=404,
+                        )
                 else:
-                    cursor.execute("SELECT COUNT(*) FROM shift_mst WHERE plant = %s", [plant])
+                    cursor.execute(
+                        "SELECT COUNT(*) FROM shift_mst WHERE plant = %s", [plant]
+                    )
                     count = cursor.fetchone()[0]
 
                     if count >= 3:
                         return JsonResponse(
-                            {"status": "error", "message": "A plant cannot have more than 3 shifts"},
-                            status=400
+                            {
+                                "status": "error",
+                                "message": "A plant cannot have more than 3 shifts",
+                            },
+                            status=400,
                         )
                     created_at = timezone.now()
 
-
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         INSERT INTO shift_mst (shift_name, start_time, end_time,is_active, created_by, created_at, updated_at, plant)
                         VALUES (%s, %s, %s, %s, %s, %s,%s, %s)
                         RETURNING id
-                    """, [shift_name, start_time, end_time,is_active, created_by, created_at, updated_at, plant])
+                    """,
+                        [
+                            shift_name,
+                            start_time,
+                            end_time,
+                            is_active,
+                            created_by,
+                            created_at,
+                            updated_at,
+                            plant,
+                        ],
+                    )
 
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new shift'{shift_name}'"
                     user_activity_log(user_id, log_msg)
-                    return JsonResponse({"status": "success", "message": "Shift inserted"}, status=201)
+                    return JsonResponse(
+                        {"status": "success", "message": "Shift inserted"}, status=201
+                    )
 
         except Exception as e:
-            return JsonResponse({"status": "error", "message": "Database error", "details": str(e)}, status=500)
-
+            return JsonResponse(
+                {"status": "error", "message": "Database error", "details": str(e)},
+                status=500,
+            )
 
 
 class PlantMasterView(APIView):
@@ -720,31 +1047,29 @@ class PlantMasterView(APIView):
         is_active = data.get("is_active")
         if isinstance(is_active, str):
             if is_active.strip() == "":
-             is_active = True   
+                is_active = True
             else:
-             is_active = is_active.lower() in ["true", "1", "t", "yes"]
+                is_active = is_active.lower() in ["true", "1", "t", "yes"]
         elif is_active in [None]:
-             is_active = True 
+            is_active = True
         created_by = data.get("created_by")
-        plant_location=data.get("plant_location")
-        plant_type=data.get("plant_type")
-        address=data.get("address")
-        pincode=data.get("pincode")
-        gst_number=data.get("gst_number")
-        business_registration_number=data.get("business_registration_number")
-        plant_manager=data.get("plant_manager")
-        start_time=data.get("start_time")
-        end_time=data.get("end_time")
-
-
-
+        plant_location = data.get("plant_location")
+        plant_type = data.get("plant_type")
+        address = data.get("address")
+        pincode = data.get("pincode")
+        gst_number = data.get("gst_number")
+        business_registration_number = data.get("business_registration_number")
+        plant_manager = data.get("plant_manager")
+        start_time = data.get("start_time")
+        end_time = data.get("end_time")
 
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
 
-
         if not plant_name or created_by is None:
-            return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
+            return JsonResponse(
+                {"status": "error", "message": "Missing required fields"}, status=400
+            )
         if start_time and end_time:
             try:
                 fmt = "%H:%M:%S" if len(start_time.split(":")) == 3 else "%H:%M"
@@ -752,110 +1077,209 @@ class PlantMasterView(APIView):
                 end_dt = datetime.strptime(end_time, fmt).time()
             except ValueError:
                 return JsonResponse(
-                    {"status": "error", "message": "Start time and End time must be within 24 hours (00:00:00 - 23:59:59)"},
-                    status=400
+                    {
+                        "status": "error",
+                        "message": "Start time and End time must be within 24 hours (00:00:00 - 23:59:59)",
+                    },
+                    status=400,
                 )
 
-            if not (datetime.strptime("00:00:00", "%H:%M:%S").time() <= start_dt <= datetime.strptime("23:59:59", "%H:%M:%S").time()):
-                return JsonResponse({"status": "error", "message": "Start time must be within 24 hours"}, status=400)
+            if not (
+                datetime.strptime("00:00:00", "%H:%M:%S").time()
+                <= start_dt
+                <= datetime.strptime("23:59:59", "%H:%M:%S").time()
+            ):
+                return JsonResponse(
+                    {
+                        "status": "error",
+                        "message": "Start time must be within 24 hours",
+                    },
+                    status=400,
+                )
 
-            if not (datetime.strptime("00:00:00", "%H:%M:%S").time() <= end_dt <= datetime.strptime("23:59:59", "%H:%M:%S").time()):
-                return JsonResponse({"status": "error", "message": "End time must be within 24 hours"}, status=400)
+            if not (
+                datetime.strptime("00:00:00", "%H:%M:%S").time()
+                <= end_dt
+                <= datetime.strptime("23:59:59", "%H:%M:%S").time()
+            ):
+                return JsonResponse(
+                    {"status": "error", "message": "End time must be within 24 hours"},
+                    status=400,
+                )
 
         updated_at = timezone.now()
 
         try:
             with connection.cursor() as cursor:
                 if plant_id:
-                    cursor.execute("SELECT plant_name FROM plant_mst WHERE plant_id = %s", [plant_id])
-                    result=cursor.fetchone()
+                    cursor.execute(
+                        "SELECT plant_name FROM plant_mst WHERE plant_id = %s",
+                        [plant_id],
+                    )
+                    result = cursor.fetchone()
                     if result:
-                        old_plant=result[0]
+                        old_plant = result[0]
                         if plant_name.lower() != old_plant.lower():
-                            cursor.execute("""
+                            cursor.execute(
+                                """
                                 SELECT COUNT(*) FROM plant_mst
                                 WHERE LOWER(plant_name) = LOWER(%s) AND plant_id != %s
-                            """, [plant_name, plant_id])
+                            """,
+                                [plant_name, plant_id],
+                            )
                             if cursor.fetchone()[0] > 0:
-                                return JsonResponse({"status": "error", "message": f"Plant '{plant_name}' already exists"}, status=409)
-                        cursor.execute("""
+                                return JsonResponse(
+                                    {
+                                        "status": "error",
+                                        "message": f"Plant '{plant_name}' already exists",
+                                    },
+                                    status=409,
+                                )
+                        cursor.execute(
+                            """
                             UPDATE plant_mst
                             SET plant_name = %s, is_active = %s, updated_at = %s, plant_location=%s, plant_type=%s, address=%s, pincode=%s, gst_number=%s, business_registration_number=%s,
                                 plant_manager=%s, start_time=%s, end_time=%s
                             WHERE plant_id = %s
-                        """, [plant_name, is_active, updated_at, plant_location, plant_type, address, pincode, gst_number, business_registration_number, plant_manager,start_time,end_time,plant_id])
+                        """,
+                            [
+                                plant_name,
+                                is_active,
+                                updated_at,
+                                plant_location,
+                                plant_type,
+                                address,
+                                pincode,
+                                gst_number,
+                                business_registration_number,
+                                plant_manager,
+                                start_time,
+                                end_time,
+                                plant_id,
+                            ],
+                        )
                         log_msg = f"{username} updated plant from '{old_plant}' to '{plant_name}'"
                         user_activity_log(user_id, log_msg)
-                        return JsonResponse({"status": "success", "message": "Plant updated"}, status=200)
+                        return JsonResponse(
+                            {"status": "success", "message": "Plant updated"},
+                            status=200,
+                        )
                     else:
-                        return JsonResponse({"status": "error", "message": "Plant ID not found"}, status=404)
+                        return JsonResponse(
+                            {"status": "error", "message": "Plant ID not found"},
+                            status=404,
+                        )
                 else:
                     created_at = timezone.now()
-                    cursor.execute("""
-                                   SELECT plant_id FROM plant_mst WHERE LOWER(plant_name)=LOWER(%s)""",[plant_name])
-                    
-                    duplicate=cursor.fetchone()
+                    cursor.execute(
+                        """
+                                   SELECT plant_id FROM plant_mst WHERE LOWER(plant_name)=LOWER(%s)""",
+                        [plant_name],
+                    )
+
+                    duplicate = cursor.fetchone()
                     if duplicate:
-                        return JsonResponse({"status":"error","message":f"Plant '{plant_name}'already exists"},status=409)
-                    
-                    cursor.execute("""
+                        return JsonResponse(
+                            {
+                                "status": "error",
+                                "message": f"Plant '{plant_name}'already exists",
+                            },
+                            status=409,
+                        )
+
+                    cursor.execute(
+                        """
                         INSERT INTO plant_mst (plant_name, is_active, created_by, created_at, updated_at, plant_location, plant_type, address, pincode, gst_number, business_registration_number, plant_manager, start_time, end_time)
                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         RETURNING plant_id
-                    """, [plant_name, is_active, created_by, created_at, updated_at, plant_location, plant_type, address, pincode, gst_number, business_registration_number, plant_manager,start_time,end_time])
+                    """,
+                        [
+                            plant_name,
+                            is_active,
+                            created_by,
+                            created_at,
+                            updated_at,
+                            plant_location,
+                            plant_type,
+                            address,
+                            pincode,
+                            gst_number,
+                            business_registration_number,
+                            plant_manager,
+                            start_time,
+                            end_time,
+                        ],
+                    )
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new plant'{plant_name}'"
                     user_activity_log(user_id, log_msg)
-                    return JsonResponse({"status": "success", "message": "Plant inserted"}, status=201)
+                    return JsonResponse(
+                        {"status": "success", "message": "Plant inserted"}, status=201
+                    )
 
         except Exception as e:
-            return JsonResponse({"status": "error", "message": "Database error", "details": str(e)}, status=500)
+            return JsonResponse(
+                {"status": "error", "message": "Database error", "details": str(e)},
+                status=500,
+            )
+
 
 class BaseUrlMasterView(APIView):
     def post(self, request):
         data = request.data
 
-        base_id = data.get("id")  
+        base_id = data.get("id")
         base_url = data.get("base_url")
         url_name = data.get("url_name")
         is_active = data.get("is_active")
         if isinstance(is_active, str):
             if is_active.strip() == "":
-             is_active = True   
+                is_active = True
             else:
-             is_active = is_active.lower() in ["true", "1", "t", "yes"]
+                is_active = is_active.lower() in ["true", "1", "t", "yes"]
         elif is_active in [None]:
-             is_active = True 
+            is_active = True
         module_id = data.get("module_id")
         created_by = data.get("created_by")
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
 
         if not all([base_url, url_name, module_id, created_by]):
-            return JsonResponse({
-                "status": "error",
-                "message": "Missing required fields"
-            }, status=400)
+            return JsonResponse(
+                {"status": "error", "message": "Missing required fields"}, status=400
+            )
 
         now = timezone.now()
 
         try:
             with connection.cursor() as cursor:
                 if base_id:
-                   
-                    cursor.execute("SELECT base_url FROM base_url_master WHERE id = %s", [base_id])
-                    result=cursor.fetchone()
+
+                    cursor.execute(
+                        "SELECT base_url FROM base_url_master WHERE id = %s", [base_id]
+                    )
+                    result = cursor.fetchone()
                     if result:
-                        old_baseurl=result[0]
+                        old_baseurl = result[0]
 
                         if base_url.lower() != old_baseurl.lower():
-                            cursor.execute("""
+                            cursor.execute(
+                                """
                                 SELECT COUNT(*) FROM base_url_master 
                                 WHERE LOWER(base_url) = LOWER(%s) AND id != %s
-                            """, [base_url, base_id])
+                            """,
+                                [base_url, base_id],
+                            )
                             if cursor.fetchone()[0] > 0:
-                                return JsonResponse({"status": "error", "message": f"Base URL '{base_url}' already exists"}, status=409)
-                        cursor.execute("""
+                                return JsonResponse(
+                                    {
+                                        "status": "error",
+                                        "message": f"Base URL '{base_url}' already exists",
+                                    },
+                                    status=409,
+                                )
+                        cursor.execute(
+                            """
                             UPDATE base_url_master
                             SET base_url = %s,
                                 url_name = %s,
@@ -863,227 +1287,332 @@ class BaseUrlMasterView(APIView):
                                 module_id = %s,
                                 updated_at = %s
                             WHERE id = %s
-                        """, [base_url, url_name, is_active, module_id, now, base_id])
+                        """,
+                            [base_url, url_name, is_active, module_id, now, base_id],
+                        )
                         log_msg = f"{username} updated baseURL from '{old_baseurl}' to '{base_url}'"
                         user_activity_log(user_id, log_msg)
-                        return JsonResponse({
-                            "status": "success",
-                            "message": "Base URL updated"
-                        }, status=200)
+                        return JsonResponse(
+                            {"status": "success", "message": "Base URL updated"},
+                            status=200,
+                        )
                     else:
-                        return JsonResponse({
-                            "status": "error",
-                            "message": "ID not found"
-                        }, status=404)
+                        return JsonResponse(
+                            {"status": "error", "message": "ID not found"}, status=404
+                        )
                 else:
 
-                    cursor.execute("""
-                                   SELECT id FROM base_url_master WHERE LOWER(base_url)=LOWER(%s)""",[base_url])
-                    
-                    duplicate=cursor.fetchone()
+                    cursor.execute(
+                        """
+                                   SELECT id FROM base_url_master WHERE LOWER(base_url)=LOWER(%s)""",
+                        [base_url],
+                    )
+
+                    duplicate = cursor.fetchone()
                     if duplicate:
-                        return JsonResponse({"status":"error","message":f"Base URL '{base_url}'already exists"},status=409)
-                    
-                    cursor.execute("""
+                        return JsonResponse(
+                            {
+                                "status": "error",
+                                "message": f"Base URL '{base_url}'already exists",
+                            },
+                            status=409,
+                        )
+
+                    cursor.execute(
+                        """
                         INSERT INTO base_url_master (
                             base_url, url_name, is_active, module_id, created_by, created_at, updated_at
                         ) VALUES (%s, %s, %s, %s, %s, %s, %s)
                         RETURNING id
-                    """, [base_url, url_name, is_active, module_id, created_by, now, now])
+                    """,
+                        [
+                            base_url,
+                            url_name,
+                            is_active,
+                            module_id,
+                            created_by,
+                            now,
+                            now,
+                        ],
+                    )
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new base_url '{base_url}'"
                     user_activity_log(user_id, log_msg)
 
-                    return JsonResponse({
-                        "status": "success",
-                        "message": "Base URL inserted successfully",
-                        
-                    }, status=201)
+                    return JsonResponse(
+                        {
+                            "status": "success",
+                            "message": "Base URL inserted successfully",
+                        },
+                        status=201,
+                    )
 
         except DatabaseError as e:
-            return JsonResponse({
-                "status": "error",
-                "message": "Database error",
-                "details": str(e)
-            }, status=500)
+            return JsonResponse(
+                {"status": "error", "message": "Database error", "details": str(e)},
+                status=500,
+            )
 
         except Exception as e:
-            return JsonResponse({
-                "status": "error",
-                "message": "Unexpected error",
-                "details": str(e)
-            }, status=500)
-        
+            return JsonResponse(
+                {"status": "error", "message": "Unexpected error", "details": str(e)},
+                status=500,
+            )
+
+
 class FaultView(APIView):
     def post(self, request):
         data = request.data
 
-        fault_id = data.get("fault_id") 
+        fault_id = data.get("fault_id")
         fault_name = data.get("fault_name")
         is_active = data.get("is_active")
-        user_id = data.get("user_id")  
+        user_id = data.get("user_id")
 
         username = request.META.get("HTTP_X_USERNAME", "unknown")
 
         if not fault_name or not user_id:
-            return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
+            return JsonResponse(
+                {"status": "error", "message": "Missing required fields"}, status=400
+            )
 
         now = timezone.now()
 
         try:
             with connection.cursor() as cursor:
-                
-                cursor.execute("SELECT usertype FROM users_mst WHERE id = %s", [user_id])
+
+                cursor.execute(
+                    "SELECT usertype FROM users_mst WHERE id = %s", [user_id]
+                )
                 usertype_result = cursor.fetchone()
                 if not usertype_result or usertype_result[0] != 2:
-                    return JsonResponse({
-                        "status": "error",
-                        "message": "Invalid user_id. Only employees (usertype 2) can be assigned to faults."
-                    }, status=403)
+                    return JsonResponse(
+                        {
+                            "status": "error",
+                            "message": "Invalid user_id. Only employees (usertype 2) can be assigned to faults.",
+                        },
+                        status=403,
+                    )
 
                 if fault_id:
-                    cursor.execute("SELECT fault_name FROM fault_mst WHERE fault_id = %s", [fault_id])
+                    cursor.execute(
+                        "SELECT fault_name FROM fault_mst WHERE fault_id = %s",
+                        [fault_id],
+                    )
                     result = cursor.fetchone()
 
                     if result:
                         old_fault = result[0]
                         if fault_name.lower() != old_fault.lower():
-                            cursor.execute("""
+                            cursor.execute(
+                                """
                                 SELECT COUNT(*) FROM fault_mst
                                 WHERE LOWER(fault_name) = LOWER(%s) AND fault_id != %s
-                            """, [fault_name, fault_id])
+                            """,
+                                [fault_name, fault_id],
+                            )
                             if cursor.fetchone()[0] > 0:
-                                return JsonResponse({"status": "error", "message": f"Fault '{fault_name}' already exists"}, status=409)
-                        cursor.execute("""
+                                return JsonResponse(
+                                    {
+                                        "status": "error",
+                                        "message": f"Fault '{fault_name}' already exists",
+                                    },
+                                    status=409,
+                                )
+                        cursor.execute(
+                            """
                             UPDATE fault_mst
                             SET fault_name = %s,
                                 is_active = %s,
                                 updated_on = %s,
                                 user_id=%s
                             WHERE fault_id = %s
-                        """, [fault_name, is_active, now, user_id,fault_id])
+                        """,
+                            [fault_name, is_active, now, user_id, fault_id],
+                        )
 
                         log_msg = f"{username} updated fault from '{old_fault}' to '{fault_name}'"
                         user_activity_log(user_id, log_msg)
 
-                        return JsonResponse({"status": "success", "message": "Fault updated"}, status=200)
+                        return JsonResponse(
+                            {"status": "success", "message": "Fault updated"},
+                            status=200,
+                        )
                     else:
-                        return JsonResponse({"status": "error", "message": "Fault ID not found"}, status=404)
+                        return JsonResponse(
+                            {"status": "error", "message": "Fault ID not found"},
+                            status=404,
+                        )
                 else:
-                    
-                    cursor.execute("""
+
+                    cursor.execute(
+                        """
                         SELECT fault_id FROM fault_mst WHERE LOWER(fault_name) = LOWER(%s)
-                    """, [fault_name])
-                    
+                    """,
+                        [fault_name],
+                    )
+
                     duplicate = cursor.fetchone()
                     if duplicate:
-                        return JsonResponse({
-                            "status": "error",
-                            "message": f"Fault '{fault_name}' already exists"
-                        }, status=409)
+                        return JsonResponse(
+                            {
+                                "status": "error",
+                                "message": f"Fault '{fault_name}' already exists",
+                            },
+                            status=409,
+                        )
 
-                    
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         INSERT INTO fault_mst (fault_name, is_active, user_id, created_on, updated_on)
                         VALUES (%s, %s, %s, %s, %s)
                         RETURNING fault_id
-                    """, [fault_name, is_active, user_id, now, now])
+                    """,
+                        [fault_name, is_active, user_id, now, now],
+                    )
 
                     new_id = cursor.fetchone()[0]
 
                     log_msg = f"{username} created new fault '{fault_name}'"
                     user_activity_log(user_id, log_msg)
 
-                    return JsonResponse({
-                        "status": "success",
-                        "message": "Fault inserted successfully",
-                        "fault_id": new_id
-                    }, status=201)
+                    return JsonResponse(
+                        {
+                            "status": "success",
+                            "message": "Fault inserted successfully",
+                            "fault_id": new_id,
+                        },
+                        status=201,
+                    )
 
         except DatabaseError as e:
-            return JsonResponse({
-                "status": "error",
-                "message": "Database error",
-                "data": str(e)
-            }, status=500)
+            return JsonResponse(
+                {"status": "error", "message": "Database error", "data": str(e)},
+                status=500,
+            )
 
         except Exception as e:
-            return JsonResponse({
-                "status": "error",
-                "message": "Unexpected error",
-                "data": str(e)
-            }, status=500)
+            return JsonResponse(
+                {"status": "error", "message": "Unexpected error", "data": str(e)},
+                status=500,
+            )
+
 
 class PlanttypeView(APIView):
     def post(self, request):
         data = request.data
-        type_id = data.get("id")  
+        type_id = data.get("id")
         plant_type = data.get("plant_type")
-        is_active=data.get("is_active")
+        is_active = data.get("is_active")
 
-        username=request.META.get("HTTP_X_USERNAME","unknown")
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
-      
-        if not plant_type :
-            return JsonResponse({"status": "error","message": "Missing required fields"}, status=400)
+
+        if not plant_type:
+            return JsonResponse(
+                {"status": "error", "message": "Missing required fields"}, status=400
+            )
 
         now = timezone.now()
 
         try:
             with connection.cursor() as cursor:
                 if type_id:
-                    cursor.execute("SELECT plant_type FROM plant_type WHERE id = %s", [type_id])
-                    result=cursor.fetchone()
+                    cursor.execute(
+                        "SELECT plant_type FROM plant_type WHERE id = %s", [type_id]
+                    )
+                    result = cursor.fetchone()
                     if result:
-                        old_type=result[0]
+                        old_type = result[0]
                         if plant_type.lower() != old_type.lower():
-                            cursor.execute("""
+                            cursor.execute(
+                                """
                                 SELECT COUNT(*) FROM plant_type
                                 WHERE LOWER(plant_type) = LOWER(%s) AND id != %s
-                            """, [plant_type, type_id])
+                            """,
+                                [plant_type, type_id],
+                            )
                             if cursor.fetchone()[0] > 0:
-                                return JsonResponse({"status": "error", "message": f"Plant type '{plant_type}' already exists"}, status=409)
-                        cursor.execute("""
+                                return JsonResponse(
+                                    {
+                                        "status": "error",
+                                        "message": f"Plant type '{plant_type}' already exists",
+                                    },
+                                    status=409,
+                                )
+                        cursor.execute(
+                            """
                             UPDATE plant_type
                             SET plant_type= %s,
                                 updated_at = %s,
                                 is_active=%s
                             WHERE id = %s
-                        """, [plant_type,now,is_active,type_id])
-                        log_msg=f"{username} updated plant type from'{old_type}'to '{plant_type}'" 
-                        user_activity_log(user_id,log_msg)
+                        """,
+                            [plant_type, now, is_active, type_id],
+                        )
+                        log_msg = f"{username} updated plant type from'{old_type}'to '{plant_type}'"
+                        user_activity_log(user_id, log_msg)
 
-                        return JsonResponse({"status": "success","message": "Plant type updated"}, status=200)
+                        return JsonResponse(
+                            {"status": "success", "message": "Plant type updated"},
+                            status=200,
+                        )
                     else:
-                        return JsonResponse({"status": "error","message": "Plant type ID not found"}, status=404)
+                        return JsonResponse(
+                            {"status": "error", "message": "Plant type ID not found"},
+                            status=404,
+                        )
                 else:
 
                     now = timezone.now()
-                    cursor.execute("""SELECT id FROM plant_type WHERE LOWER(plant_type)=LOWER(%s)""",[plant_type])
-                    duplicate=cursor.fetchone()
+                    cursor.execute(
+                        """SELECT id FROM plant_type WHERE LOWER(plant_type)=LOWER(%s)""",
+                        [plant_type],
+                    )
+                    duplicate = cursor.fetchone()
 
                     if duplicate:
-                        return JsonResponse({"status":"error","message":f"Plant type'{plant_type}'already exists"},status=409)
+                        return JsonResponse(
+                            {
+                                "status": "error",
+                                "message": f"Plant type'{plant_type}'already exists",
+                            },
+                            status=409,
+                        )
 
-                    
-                    
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         INSERT INTO plant_type (plant_type, created_at, updated_at, is_active)
                         VALUES (%s, %s, %s, %s)
                         RETURNING id
-                    """, [plant_type, now, now,is_active])
+                    """,
+                        [plant_type, now, now, is_active],
+                    )
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new plant type'{plant_type}'"
                     user_activity_log(user_id, log_msg)
 
-                    return JsonResponse({"status": "success","message": "Plant type inserted successfully",}, status=201)
+                    return JsonResponse(
+                        {
+                            "status": "success",
+                            "message": "Plant type inserted successfully",
+                        },
+                        status=201,
+                    )
 
         except DatabaseError as e:
-            return JsonResponse({"status": "error","message": "Database error", "details": str(e)}, status=500)
+            return JsonResponse(
+                {"status": "error", "message": "Database error", "details": str(e)},
+                status=500,
+            )
 
         except Exception as e:
-            return JsonResponse({"status": "error","message": "Unexpected error","details": str(e)}, status=500)
-       
+            return JsonResponse(
+                {"status": "error", "message": "Unexpected error", "details": str(e)},
+                status=500,
+            )
+
+
 class AreaView(APIView):
     def post(self, request):
         data = request.data
@@ -1095,33 +1624,52 @@ class AreaView(APIView):
 
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
-      
+
         if not area_name or not plant_id:
-            return JsonResponse({"status": "error", "message": "Missing required fields (area_name and plant_id are required)"}, status=400)
+            return JsonResponse(
+                {
+                    "status": "error",
+                    "message": "Missing required fields (area_name and plant_id are required)",
+                },
+                status=400,
+            )
 
         now = timezone.now()
 
         try:
             with connection.cursor() as cursor:
                 if area_id:
-                  
-                    cursor.execute("SELECT area_name, plant FROM area_mst WHERE area_id = %s", [area_id])
+
+                    cursor.execute(
+                        "SELECT area_name, plant FROM area_mst WHERE area_id = %s",
+                        [area_id],
+                    )
                     result = cursor.fetchone()
                     if result:
                         old_name, old_plant_id = result[0], result[1]
 
-                        if area_name.lower() != old_name.lower() or plant_id != old_plant_id:
-                            cursor.execute("""
+                        if (
+                            area_name.lower() != old_name.lower()
+                            or plant_id != old_plant_id
+                        ):
+                            cursor.execute(
+                                """
                                 SELECT COUNT(*) FROM area_mst
                                 WHERE LOWER(area_name) = LOWER(%s) AND plant = %s AND area_id != %s
-                            """, [area_name, plant_id, area_id])
+                            """,
+                                [area_name, plant_id, area_id],
+                            )
                             if cursor.fetchone()[0] > 0:
-                                return JsonResponse({
-                                    "status": "error",
-                                    "message": f"Area '{area_name}' already exists for plant"
-                                }, status=409)
-                        
-                        cursor.execute("""
+                                return JsonResponse(
+                                    {
+                                        "status": "error",
+                                        "message": f"Area '{area_name}' already exists for plant",
+                                    },
+                                    status=409,
+                                )
+
+                        cursor.execute(
+                            """
                             UPDATE area_mst
                             SET area_name = %s,
                                 plant = %s,
@@ -1129,77 +1677,107 @@ class AreaView(APIView):
                                 updated_at = %s,
                                 is_active = %s
                             WHERE area_id = %s
-                        """, [area_name, plant_id, area_supervisor, now, is_active, area_id])
-                        
+                        """,
+                            [
+                                area_name,
+                                plant_id,
+                                area_supervisor,
+                                now,
+                                is_active,
+                                area_id,
+                            ],
+                        )
+
                         log_msg = f"{username} updated area from '{old_name}' (plant {old_plant_id}) to '{area_name}' (plant {plant_id})"
                         if area_supervisor:
                             log_msg += f" with supervisor {area_supervisor}"
                         user_activity_log(user_id, log_msg)
 
-                        return JsonResponse({"status": "success", "message": "Area updated"}, status=200)
+                        return JsonResponse(
+                            {"status": "success", "message": "Area updated"}, status=200
+                        )
                     else:
-                        return JsonResponse({"status": "error", "message": "Area ID not found"}, status=404)
+                        return JsonResponse(
+                            {"status": "error", "message": "Area ID not found"},
+                            status=404,
+                        )
                 else:
 
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         SELECT area_name FROM area_mst 
                         WHERE LOWER(area_name) = LOWER(%s) AND plant = %s
-                    """, [area_name, plant_id])
+                    """,
+                        [area_name, plant_id],
+                    )
                     duplicate = cursor.fetchone()
 
                     if duplicate:
-                        return JsonResponse({
-                            "status": "error", 
-                            "message": f"Area '{area_name}' already exists for plant ID {plant_id}"
-                        }, status=409)
+                        return JsonResponse(
+                            {
+                                "status": "error",
+                                "message": f"Area '{area_name}' already exists for plant ID {plant_id}",
+                            },
+                            status=409,
+                        )
 
-                    cursor.execute("SELECT plant_id FROM plant_mst WHERE plant_id = %s", [plant_id])
+                    cursor.execute(
+                        "SELECT plant_id FROM plant_mst WHERE plant_id = %s", [plant_id]
+                    )
                     plant_exists = cursor.fetchone()
                     if not plant_exists:
-                        return JsonResponse({
-                            "status": "error", 
-                            "message": f"Plant ID {plant_id} does not exist"
-                        }, status=404)
+                        return JsonResponse(
+                            {
+                                "status": "error",
+                                "message": f"Plant ID {plant_id} does not exist",
+                            },
+                            status=404,
+                        )
 
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         INSERT INTO area_mst (area_name, plant, area_supervisor, created_at, updated_at, is_active)
                         VALUES (%s, %s, %s, %s, %s, %s)
                         RETURNING area_id
-                    """, [area_name, plant_id, area_supervisor, now, now, is_active])
-                    
+                    """,
+                        [area_name, plant_id, area_supervisor, now, now, is_active],
+                    )
+
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new area '{area_name}' for plant ID {plant_id}"
                     if area_supervisor:
                         log_msg += f" with supervisor {area_supervisor}"
                     user_activity_log(user_id, log_msg)
 
-                    return JsonResponse({
-                        "status": "success",
-                        "message": "Area created successfully",
-                        "area_id": new_id
-                    }, status=201)
+                    return JsonResponse(
+                        {
+                            "status": "success",
+                            "message": "Area created successfully",
+                            "area_id": new_id,
+                        },
+                        status=201,
+                    )
 
         except DatabaseError as e:
-            return JsonResponse({
-                "status": "error",
-                "message": "Database error", 
-                "details": str(e)
-            }, status=500)
+            return JsonResponse(
+                {"status": "error", "message": "Database error", "details": str(e)},
+                status=500,
+            )
 
         except Exception as e:
-            return JsonResponse({
-                "status": "error",
-                "message": "Unexpected error",
-                "details": str(e)
-            }, status=500)
+            return JsonResponse(
+                {"status": "error", "message": "Unexpected error", "details": str(e)},
+                status=500,
+            )
+
 
 class AssetCategoryView(APIView):
-    def post(self,request):
-        data=request.data
+    def post(self, request):
+        data = request.data
 
-        print(data,'data-----')
+        print(data, "data-----")
 
-        asset_id = data.get("asset_id")  
+        asset_id = data.get("asset_id")
         asset_name = data.get("asset_name")
         is_active = data.get("is_active")
         created_by = data.get("created_by")
@@ -1208,85 +1786,124 @@ class AssetCategoryView(APIView):
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
 
-        print(username,'username')
-        print(user_id,'user_id')
+        print(username, "username")
+        print(user_id, "user_id")
 
         if not asset_name:
-            return JsonResponse({"status":"error","message":"Missing required fields",},status=400)
-        
-        updated_at=timezone.now()
-        now = timezone.now()
+            return JsonResponse(
+                {
+                    "status": "error",
+                    "message": "Missing required fields",
+                },
+                status=400,
+            )
 
+        updated_at = timezone.now()
+        now = timezone.now()
 
         try:
             with connection.cursor() as cursor:
                 if asset_id:
-                    cursor.execute("SELECT name FROM asset_category WHERE id=%s",[asset_id])
-                    result=cursor.fetchone()
+                    cursor.execute(
+                        "SELECT name FROM asset_category WHERE id=%s", [asset_id]
+                    )
+                    result = cursor.fetchone()
                     if result:
-                        old_assetCatg=result[0]
+                        old_assetCatg = result[0]
                         if asset_name.lower() != old_assetCatg.lower():
-                                cursor.execute("""
+                            cursor.execute(
+                                """
                                     SELECT COUNT(*) FROM asset_category
                                     WHERE LOWER(name) = LOWER(%s) AND id != %s
-                                """, [asset_name, asset_id])
-                                if cursor.fetchone()[0] > 0:
-                                    return JsonResponse({
+                                """,
+                                [asset_name, asset_id],
+                            )
+                            if cursor.fetchone()[0] > 0:
+                                return JsonResponse(
+                                    {
                                         "status": "error",
-                                        "message": f"Asset '{asset_name}' already exists"
-                                    }, status=409)
-                        cursor.execute("""
+                                        "message": f"Asset '{asset_name}' already exists",
+                                    },
+                                    status=409,
+                                )
+                        cursor.execute(
+                            """
                              UPDATE asset_category
                             SET name = %s,
                                 is_active = %s,
                                 updated_at = %s,
                                 updated_by = %s
                             WHERE id = %s
-                        """, [asset_name, is_active, updated_at,user_id, asset_id])
-                        log_msg=f"{username} updated designation from '{old_assetCatg}' to '{asset_name}'"
-                        user_activity_log(user_id,log_msg)
-                        return JsonResponse({"status": "success","message": "Asset Category updated"}, status=200)
+                        """,
+                            [asset_name, is_active, updated_at, user_id, asset_id],
+                        )
+                        log_msg = f"{username} updated designation from '{old_assetCatg}' to '{asset_name}'"
+                        user_activity_log(user_id, log_msg)
+                        return JsonResponse(
+                            {"status": "success", "message": "Asset Category updated"},
+                            status=200,
+                        )
                     else:
-                        return JsonResponse({
-                            "status": "error", "message": "Asset ID not found"}, status=404)
+                        return JsonResponse(
+                            {"status": "error", "message": "Asset ID not found"},
+                            status=404,
+                        )
                 else:
-                    print('jjjjjjjjj')
+                    print("jjjjjjjjj")
                     created_at = timezone.now()
                     updated_at = timezone.now()
-                    cursor.execute(""" 
+                    cursor.execute(
+                        """ 
                             SELECT id FROM asset_category
-                            WHERE LOWER(name)=LOWER(%s)""",[asset_name])
-                    duplicate=cursor.fetchone()
+                            WHERE LOWER(name)=LOWER(%s)""",
+                        [asset_name],
+                    )
+                    duplicate = cursor.fetchone()
 
                     if duplicate:
-                        return JsonResponse({"status":"error","message":f"Asset'{asset_name}' already exists"},status=409)
-                    
-                    
-                    cursor.execute("""
+                        return JsonResponse(
+                            {
+                                "status": "error",
+                                "message": f"Asset'{asset_name}' already exists",
+                            },
+                            status=409,
+                        )
+
+                    cursor.execute(
+                        """
                         INSERT INTO asset_category 
                         (name, is_active, created_at, updated_at,created_by)
                         VALUES (%s, %s, %s, %s,%s)
                         RETURNING id
-                    """, [asset_name, is_active,created_at, updated_at,user_id])
-                    print(cursor,'cursor--------')
+                    """,
+                        [asset_name, is_active, created_at, updated_at, user_id],
+                    )
+                    print(cursor, "cursor--------")
                     new_id = cursor.fetchone()[0]
-                    log_msg=f"{username} created new Asset Category'{asset_name}'"
-                    user_activity_log(user_id,log_msg)
+                    log_msg = f"{username} created new Asset Category'{asset_name}'"
+                    user_activity_log(user_id, log_msg)
 
-
-                    return JsonResponse({
-                        "status": "success","message": "Asset Category inserted successfully","asset_id":new_id}, status=201)
+                    return JsonResponse(
+                        {
+                            "status": "success",
+                            "message": "Asset Category inserted successfully",
+                            "asset_id": new_id,
+                        },
+                        status=201,
+                    )
 
         except DatabaseError as e:
-            return JsonResponse({"status": "error","message": "Fill valid details","data": str(e)}, status=500)
+            return JsonResponse(
+                {"status": "error", "message": "Fill valid details", "data": str(e)},
+                status=500,
+            )
 
         except Exception as e:
-            return JsonResponse({
-                "status": "error","message": "Unexpected error","data": str(e)}, status=500)
+            return JsonResponse(
+                {"status": "error", "message": "Unexpected error", "data": str(e)},
+                status=500,
+            )
 
-
-
-            
 
 # class AssetCategoryView(APIView):
 #     def post(self,request):
@@ -1294,7 +1911,7 @@ class AssetCategoryView(APIView):
 
 #         print(data,'data-----')
 
-#         asset_id = data.get("asset_id")  
+#         asset_id = data.get("asset_id")
 #         asset_name = data.get("asset_name")
 #         is_active = data.get("is_active")
 #         created_by = data.get("created_by")
@@ -1308,7 +1925,7 @@ class AssetCategoryView(APIView):
 
 #         if not asset_name or created_by is None:
 #             return JsonResponse({"status":"error","message":"Missing required fields",},status=400)
-        
+
 #         updated_at=timezone.now()
 
 #         try:
@@ -1335,20 +1952,20 @@ class AssetCategoryView(APIView):
 #                 else:
 #                     print('jjjjjjjjj')
 #                     created_at = timezone.now()
-#                     cursor.execute(""" 
+#                     cursor.execute("""
 #                             SELECT id FROM asset_category
 #                             WHERE LOWER(name)=LOWER(%s)""",[asset_name])
 #                     duplicate=cursor.fetchone()
 
 #                     if duplicate:
 #                         return JsonResponse({"status":"error","message":f"Designation '{asset_name}' already exists"},status=409)
-                    
-                    
+
+
 #                     cursor.execute("""
-#                         INSERT INTO asset_category 
+#                         INSERT INTO asset_category
 #                         (name, is_active, created_at, updated_at,created_by,updated_by)
 #                         VALUES (%s, %s, %s, %s, %s, %s)
-                       
+
 #                     """, [asset_name, is_active,created_at, updated_at, created_by,updated_by])
 #                     print(cursor,'cursor--------')
 #                     new_id = cursor.fetchone()[0]
@@ -1365,7 +1982,6 @@ class AssetCategoryView(APIView):
 #         except Exception as e:
 #             return JsonResponse({
 #                 "status": "error","message": "Unexpected error","data": str(e)}, status=500)
-
 
 
 # class AssetCategoryView(APIView):
@@ -1457,7 +2073,7 @@ class AssetCategoryView(APIView):
 #                     try:
 #                         cursor.execute(
 #                             """
-#                             INSERT INTO asset_category 
+#                             INSERT INTO asset_category
 #                             (name, is_active, created_at, updated_at, created_by, updated_by)
 #                             VALUES (%s, %s, %s, %s, %s, %s)
 #                             RETURNING asset_id
@@ -1491,9 +2107,3 @@ class AssetCategoryView(APIView):
 #                 {"status": "error", "message": "Unexpected error", "data": str(e)},
 #                 status=500,
 #             )
-
-
-
-
-
-
