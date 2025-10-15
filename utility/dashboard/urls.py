@@ -72,10 +72,10 @@ urlpatterns = [
     # path('', include(router.urls)),
     
     # ViewSet routes (without DRF router)
-    path('company-list', UtilityDashboardViewSet.as_view({'get': 'company_list'}), name='utility-dashboard-company-list'),
-    path('plant-list', UtilityDashboardViewSet.as_view({'get': 'plant_list'}), name='utility-dashboard-plant-list'),
-    path('dashboard-data', UtilityDashboardViewSet.as_view({'get': 'dashboard_data'}), name='utility-dashboard-dashboard-data'),
-    path('plant-hierarchy', UtilityDashboardViewSet.as_view({'get': 'plant_hierarchy'}), name='utility-dashboard-plant-hierarchy'),
+    path('company-list', UtilityDashboardViewSet.as_view({'get': 'company_list'}), name='company-list'),
+    path('plant-list', UtilityDashboardViewSet.as_view({'get': 'plant_list'}), name='plant-list'),
+    path('dashboard-data', UtilityDashboardViewSet.as_view({'get': 'dashboard_data'}), name='dashboard-data'),
+    path('plant-hierarchy', UtilityDashboardViewSet.as_view({'get': 'plant_hierarchy'}), name='plant-hierarchy'),
     
     # ===== PLANT LEVEL ENDPOINTS =======
     path('plants/list', get_plants_list_view, name='plants-list'),
