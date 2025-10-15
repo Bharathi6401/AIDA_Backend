@@ -2,13 +2,14 @@ from rest_framework.views import APIView
 from django.http import JsonResponse
 from maintenance.utils.usertask_utils import *
 import json
+from smart_maintenance.response import *
 
 
 class UserTasksByAssignee(APIView):
     def post(self, request):
         try:
             user_id = request.META.get("HTTP_X_USER_ID")
-            usertype=request.META.get("HTTP_X_USERTYPE")
+            usertype = request.META.get("HTTP_X_USERTYPE")
             range_type = request.data.get("range", "all")
             from_date = request.data.get("from_date")
             to_date = request.data.get("to_date")
@@ -35,55 +36,55 @@ class UserTasksByAssignee(APIView):
                 date_filter_sql = ""
                 date_params = []
 
-            data = get_user_tasks_by_assignee(user_id,usertype, date_filter_sql, date_params)
+            data = get_user_tasks_by_assignee(
+                user_id, usertype, date_filter_sql, date_params
+            )
             return JsonResponse(data, safe=False)
 
         except Exception as e:
-            return JsonResponse({"status": "error", "message": str(e)}, status=500)
+            return ApiResponse.exception_error("false", str(e))
 
 
 class LoginUserTasksBreakdown(APIView):
     def post(self, request):
         try:
             user_id = request.META.get("HTTP_X_USER_ID")
-            usertype=request.META.get("HTTP_X_USERTYPE")
+            usertype = request.META.get("HTTP_X_USERTYPE")
 
             if not user_id:
-                return JsonResponse(
-                    {"status": "error", "message": "Missing X-USER-ID header"},
-                    status=400,
-                )
+                return ApiResponse.validation_error("False", "Missing X-USER-ID header")
+               
             if not usertype:
-                return JsonResponse(
-                    {"status": "error", "message": "Missing X-USER-TYPE header"},
-                    status=400,
+                return ApiResponse.validation_error(
+                    "False", "Missing X-USER-TYPE header"
                 )
+
 
             usertype = int(usertype)  # safe to cast now
 
             data = get_breakdown_tasks_by_user(user_id, usertype)
-            return JsonResponse(data, safe=False)
+            return ApiResponse.success('True','type_2',data)
 
         except Exception as e:
-            return JsonResponse({"status": "error", "message": str(e)}, status=500)
+            return ApiResponse.exception_error("false", str(e))
 
 
 class LoginUserTaskSummaryCounts(APIView):
     def get(self, request):
         try:
             user_id = request.META.get("HTTP_X_USER_ID")
-            usertype=request.META.get("HTTP_X_USERTYPE")
+            usertype = request.META.get("HTTP_X_USERTYPE")
 
             if not user_id:
-                return JsonResponse(
-                    {"status": "error", "message": "Missing X-USER-ID header"},
-                    status=400,
+                return ApiResponse.validation_error(
+                    "False", "Missing X-USER-TYPE header"
                 )
+               
             if not usertype:
-                return JsonResponse(
-                    {"status": "error", "message": "Missing X-USER-TYPE header"},
-                    status=400,
+                return ApiResponse.validation_error(
+                    "False", "Missing X-USER-TYPE header"
                 )
+              
 
             usertype = int(usertype)  # safe to cast now
 
@@ -91,4 +92,4 @@ class LoginUserTaskSummaryCounts(APIView):
             return JsonResponse(data)
 
         except Exception as e:
-            return JsonResponse({"status": "error", "message": str(e)}, status=500)
+            return ApiResponse.exception_error("false", str(e))

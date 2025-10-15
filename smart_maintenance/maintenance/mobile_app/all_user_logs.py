@@ -2,7 +2,7 @@ from rest_framework.views import APIView
 from django.http import JsonResponse
 from maintenance.utils.all_user_logs_utils import *
 import json
-
+from smart_maintenance.response import *
 
 
 class AllUserActivityLogApi(APIView):
@@ -11,7 +11,7 @@ class AllUserActivityLogApi(APIView):
             data = get_user_activity_logs()
             return JsonResponse(data, safe=False)
         except Exception as e:
-            return JsonResponse({"status": "error", "message": str(e)}, status=500)
+               return ApiResponse.exception_error("false", str(e))
         
 
 
