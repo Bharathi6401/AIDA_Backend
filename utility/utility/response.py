@@ -47,3 +47,19 @@ class ApiResponse:
         return Response(
         {'status_code':401,'status': status_msg, 'error': msg },
         status=status.HTTP_401_UNAUTHORIZED)
+        
+    @staticmethod
+    def conflict_error(status_msg, msg):
+        """Return a conflict response."""
+        return Response(
+            {'status_code': 409, 'status': status_msg, 'error': msg},
+            status=status.HTTP_409_CONFLICT
+        )
+        
+    @staticmethod
+    def forbidden_error(status_msg, msg):
+        """Return a forbidden (403) response."""
+        return Response(
+            {'status_code': 403, 'status': status_msg, 'error': msg},
+            status=status.HTTP_403_FORBIDDEN
+        )

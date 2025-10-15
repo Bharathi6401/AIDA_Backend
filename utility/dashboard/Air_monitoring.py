@@ -182,7 +182,8 @@ class AirMonitoringDashboardAPIView(APIView):
                 model_ids = [row[0] for row in model_rows]
 
                 if not model_ids:
-                    return JsonResponse({"devices": [], "readings": [], "parameter_summary": {}})
+                    response_data = {"devices": [], "readings": [], "parameter_summary": {}}
+                    return ApiResponse.success('true','type_2',response_data)
 
                 # 5️⃣ Build device query dynamically
                 base_query = """

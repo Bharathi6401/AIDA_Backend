@@ -45,7 +45,7 @@ class PlantFullReadingView(APIView):
         try:
             plant_id = request.data.get("plant_id")
             if not plant_id:
-                return JsonResponse({"error": "plant_id is required"}, status=400)
+                return ApiResponse.validation_error('False', 'plant_id is required')
 
             query = """
                 SELECT 
@@ -106,8 +106,8 @@ class PlantFullReadingView(APIView):
                 for line in area["lines"]:
                     line["machines"] = list(line["machines"].values())
                 response["areas"].append(area)
-
-            return JsonResponse(response, safe=False)
-        
+                
+            return ApiResponse.success('true','type_2',response)
+           
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))

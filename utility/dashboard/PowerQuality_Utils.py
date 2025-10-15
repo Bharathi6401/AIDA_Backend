@@ -7,7 +7,6 @@ def fetch_readings(device_id, granularity="realtime"):
     Fetch latest readings or aggregated readings based on granularity
     device_id is from device_mst
     """
-    
     try:
         with connection.cursor() as cursor:
             if granularity == "realtime":

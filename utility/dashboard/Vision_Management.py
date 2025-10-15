@@ -89,12 +89,13 @@ class VisionManagementAPIView(APIView):
                     live_time = timestamp.strftime("%H:%M")
                     break
 
-            return JsonResponse({
+            response_data = {
                 "current_live_count": current_live_count,
                 "live_time": live_time,
                 "total_capacity": total_capacity,
                 "hourly_data": hourly_data
-            }, safe=False)
+            }
+            return ApiResponse.success('true','type_2',response_data)
         
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))

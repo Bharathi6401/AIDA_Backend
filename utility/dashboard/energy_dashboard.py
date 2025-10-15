@@ -131,7 +131,7 @@ class EnergyDashboardAPIView(APIView):
             shift_today_total, shift_month_total, shiftwise = get_shift_summary(today)
 
             # --- Final Response
-            return JsonResponse({
+            response_data = {
                 "today": {"date": str(today), "consumption_kwh": round(today_consumption, 2)},
                 "month": {"month": now_dt.strftime("%Y-%m"), "consumption_kwh": round(month_consumption, 2)},
                 "shiftwise_summary": {
@@ -142,7 +142,9 @@ class EnergyDashboardAPIView(APIView):
                 "daily_consumption": daily_consumption,
                 "daily_energy_table": daily_energy_table,
                 "shiftwise_energy_table": shiftwise_energy_table,
-            })
+            }
+            return ApiResponse.success('true','type_2',response_data)
+        
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
         
@@ -189,7 +191,7 @@ class EnergyDashboardAPIView(APIView):
                 for row in shift_table
             ]
 
-            return JsonResponse({
+            response_data = {
                 "today": {"date": str(today), "consumption_kwh": round(today_consumption, 2)},
                 "month": {"month": now.strftime("%Y-%m"), "consumption_kwh": round(month_consumption, 2)},
                 "shiftwise_summary": {
@@ -200,7 +202,8 @@ class EnergyDashboardAPIView(APIView):
                 "daily_consumption": daily_data,
                 "daily_energy_table": daily_table_rows,
                 "shiftwise_energy_table": shift_table_rows,
-            })
+            }
+            return ApiResponse.success('true','type_2',response_data)
             
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))

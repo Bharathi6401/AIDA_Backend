@@ -9,7 +9,6 @@ def get_today_consumption(start: datetime, end: datetime) -> float:
     """
     Calculate today's consumption by summing all positive increments.
     """
-    
     try:
         sql = """
             SELECT value
@@ -85,7 +84,6 @@ def get_monthly_consumption(start_of_month: datetime) -> float:
     Fetch total consumption (sum of values) for the current month.
     Uses raw SQL on asset_reading table.
     """
-    
     try:
         sql = """
             SELECT COALESCE(SUM(value), 0)

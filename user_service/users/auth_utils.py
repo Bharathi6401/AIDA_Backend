@@ -9,12 +9,10 @@ from django.core.files.base import ContentFile
 import logging
 from django.core.mail import send_mail
 from django.conf import settings
-
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
 
-
-
+# generate employee id
 def generate_employee_id(cursor):
     cursor.execute(
         "SELECT MAX(employee_id) FROM users_mst WHERE employee_id IS NOT NULL"
@@ -29,8 +27,7 @@ def generate_employee_id(cursor):
 
     return f"E{num:04d}"
 
-
-
+# dict fetch utils
 def dictfetchone(cursor):
     row = cursor.fetchone()
     if row is None:
@@ -38,32 +35,32 @@ def dictfetchone(cursor):
     columns = [col[0] for col in cursor.description]
     return dict(zip(columns, row))
 
-
+# dict fetch all utils
 def dictfetchall(cursor):
     columns = [col[0] for col in cursor.description]
     return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
-
+# password hashing and verification
 def hash_password(password: str) -> str:
     return make_password(password)
 
-
+# verify password
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return check_password(plain_password, hashed_password)
 
-
+# user related db operations
 def get_user_by_id(user_id):
     with connection.cursor() as cursor:
         cursor.execute("SELECT id FROM users_mst WHERE id = %s", [user_id])
         return cursor.fetchone()
 
-
+# get password by user id
 def get_password_by_id(user_id):
     with connection.cursor() as cursor:
         cursor.execute("SELECT password FROM users_mst WHERE id = %s", [user_id])
         return cursor.fetchone()
 
-
+# user authentication
 def get_user_by_credentials(email_or_id, password):
     with connection.cursor() as cursor:
 
@@ -93,7 +90,7 @@ def get_user_by_credentials(email_or_id, password):
                 return user_id, hashed_password, isactive, usertype, username
     return None
 
-
+# backup refresh token
 def get_backup_refreshToken(user_id, refresh):
     with connection.cursor() as cursor:
         cursor.execute(
@@ -107,7 +104,7 @@ def get_backup_refreshToken(user_id, refresh):
         result = cursor.fetchone()
         return result is not None
 
-
+# find refresh token
 def find_by_token(refresh_token):
     with connection.cursor() as cursor:
         cursor.execute(
@@ -119,7 +116,7 @@ def find_by_token(refresh_token):
             return result
     return None
 
-
+# location related db operations
 def find_location_by_id(id):
     with connection.cursor() as cursor:
         cursor.execute(
@@ -131,7 +128,7 @@ def find_location_by_id(id):
             return result
     return None
 
-
+# get location list
 def get_location_list():
     with connection.cursor() as cursor:
         cursor.execute(
@@ -142,7 +139,7 @@ def get_location_list():
             return result
     return None
 
-
+# delete refresh token
 def delete_by_refreshToken(id):
     with connection.cursor() as cursor:
         cursor.execute(
@@ -154,7 +151,7 @@ def delete_by_refreshToken(id):
         )
         return cursor.rowcount > 0
 
-
+# find user details along with URL and module access
 def find_URL_by_user(user_id):
     with connection.cursor() as cursor:
         cursor.execute(
@@ -242,7 +239,7 @@ def find_URL_by_user(user_id):
         else:
             return None
 
-
+# get modules with urls
 def get_modules_with_urls(user_id, usertype):
     with connection.cursor() as cursor:
         cursor.execute(
@@ -284,10 +281,7 @@ def get_modules_with_urls(user_id, usertype):
         row = cursor.fetchone()
     return row[0]
 
-
-
-
-
+# check if user exists by email or employee id
 def check_user_exists(cursor, email, employee_id):
     cursor.execute(
         """
@@ -299,49 +293,7 @@ def check_user_exists(cursor, email, employee_id):
 
     return cursor.fetchone()
 
-
-
-
-# def insert_new_user(cursor, data):
-#     raw_password = "User@123"
-#     hashedPassword = hash_password("User@123")
-#     departId = 1
-#     logger.info(hashedPassword)
-#     employee_id = generate_employee_id(cursor)
-
-#     cursor.execute(
-#         """
-#     INSERT INTO users_mst (
-#         username, gender, email, usertype, password,
-#         designation, state, address, employee_id,
-#         employment_type, plant, plant_location, contact, line, department
-#     ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-#     RETURNING id
-#     """,
-#         [
-#             data.get("username"),
-#             data.get("gender"),
-#             data.get("email"),
-#             data.get("usertype"),
-#             hashedPassword,
-#             data.get("designation"),
-#             data.get("state"),
-#             data.get("address"),
-#             employee_id,
-#             data.get("employment_type"),
-#             data.get("plant"),
-#             data.get("plant_location"),
-#             data.get("contact"),
-#             data.get("line"),
-#             departId,
-#         ],
-#     )
-
-#     user_id = cursor.fetchone()[0]
-
-
-
-
+# insert new user
 def insert_new_user(cursor, data):
     raw_password = data.get("password", "User@123")  # Get password from request or use default
     hashedPassword = hash_password(raw_password)
@@ -400,3 +352,45 @@ def insert_new_user(cursor, data):
     except Exception as e:
         logger.error(f"Failed to send email to user: {e}")
     return user_id
+
+
+# def insert_new_user(cursor, data):
+#     raw_password = "User@123"
+#     hashedPassword = hash_password("User@123")
+#     departId = 1
+#     logger.info(hashedPassword)
+#     employee_id = generate_employee_id(cursor)
+
+#     cursor.execute(
+#         """
+#     INSERT INTO users_mst (
+#         username, gender, email, usertype, password,
+#         designation, state, address, employee_id,
+#         employment_type, plant, plant_location, contact, line, department
+#     ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+#     RETURNING id
+#     """,
+#         [
+#             data.get("username"),
+#             data.get("gender"),
+#             data.get("email"),
+#             data.get("usertype"),
+#             hashedPassword,
+#             data.get("designation"),
+#             data.get("state"),
+#             data.get("address"),
+#             employee_id,
+#             data.get("employment_type"),
+#             data.get("plant"),
+#             data.get("plant_location"),
+#             data.get("contact"),
+#             data.get("line"),
+#             departId,
+#         ],
+#     )
+
+#     user_id = cursor.fetchone()[0]
+
+
+
+
