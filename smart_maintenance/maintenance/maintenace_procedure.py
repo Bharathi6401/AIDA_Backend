@@ -4,7 +4,7 @@ from django.db import connection
 from dateutil.relativedelta import relativedelta
 from datetime import datetime, date, timedelta
 from django.utils import timezone
-
+from smart_maintenance.response import *
 
 class ToggleProcedureStatusView(APIView):
     """Toggle procedure is_active status"""
