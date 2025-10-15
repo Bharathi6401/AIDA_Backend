@@ -8,6 +8,7 @@ from django.db import connection
 import logging
 import jwt
 from django.conf import settings
+from smart_maintenance.response import *
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
@@ -20,11 +21,8 @@ class CombinedReportView(APIView):
             user_id = request.META.get("HTTP_X_USER_ID")
 
             if not user_id or usertype is None:
-                return JsonResponse(
-                    {"status": "error", "message": "Missing X-USERTYPE or X-USER-ID header"},
-                    status=401,
-                )
-
+                return ApiResponse.authentication_error('False','Missing X-USERTYPE or X-USER-ID header')
+                
             usertype = int(usertype)
             user_id = int(user_id)
 
@@ -44,11 +42,8 @@ class CombinedReportView(APIView):
 
         except Exception as e:
             logger.error(f"Error in CombinedReportView: {str(e)}", exc_info=True)
-            return JsonResponse(
-                {"status": "error", "message": "Server error", "details": str(e)},
-                status=500,
-            )
-
+            return ApiResponse.exception_error('False','Server error')
+            
 
 def get_all_reports():
     with connection.cursor() as cursor:

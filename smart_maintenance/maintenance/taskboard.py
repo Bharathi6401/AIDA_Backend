@@ -3,15 +3,15 @@ from django.http import JsonResponse
 from maintenance.utils.taskboard_util import *
 import json
 from django.conf import settings
-
+from smart_maintenance.response import *
      
 class TaskDescAssign(APIView):
     def get(self, request):
         try:
             data = get_desc_assignat()
-            return JsonResponse(data, safe=False)
+            return ApiResponse.success('True','type_2',data)
         except Exception as e:
-            return  JsonResponse({"status": "error", "message": str(e)}, status=500)
+           return ApiResponse.exception_error('false', str(e))
 
 
 class TaskInsert(APIView):
@@ -21,18 +21,18 @@ class TaskInsert(APIView):
             user_id=request.META.get("HTTP_X_USER_ID")
             username=request.META.get("HTTP_X_USERNAME","unknown")
             result = update_task_schedule(data,username=username,user_id=user_id)
-            return JsonResponse(result)
+            return ApiResponse.success('True','type_2',result)
         except Exception as e:
-            return JsonResponse({"status": "error", "message": str(e)}, status=500)
+            return ApiResponse.exception_error('false', str(e))
 
 
 class TasksByTechnician(APIView):
     def get(self, request, technician_id):
         try:
             data = get_tasks_by_technician(technician_id)
-            return JsonResponse(data, safe=False)
+            return ApiResponse.success('True','type_2',data)
         except Exception as e:
-            return JsonResponse({"status": "error", "message": str(e)}, status=500)
+          return ApiResponse.exception_error('false', str(e))
 
 
 
@@ -43,10 +43,8 @@ class TaskBoardView(APIView):
             user_id=request.META.get("HTTP_X_USER_ID")
 
             if not user_id or usertype is None:
-                return JsonResponse(
-                    {"status": "error", "message": "Missing X-USERTYPE or X-USER-ID header"},
-                    status=401,
-                )
+                return ApiResponse.authentication_error('False', 'Missing X-USERTYPE or X-USER-ID header.')
+                
             usertype = int(usertype)
 
             if usertype==1:
@@ -78,7 +76,7 @@ class TaskDetails(APIView):
         date=request.data.get("date")
 
         if not date:
-            return JsonResponse({"error":"Date is required"},status=400)
+             return ApiResponse.validation_error('False', 'Date is required')
         with connection.cursor() as cursor:
             cursor.execute(""" SELECT tb.asset_master_id,mm.model_id, mm.machine_name, tb.assigned_to,u.username, tb.status, tb.maintanence_type, tb.date 
                    FROM public.task_board tb
@@ -106,20 +104,31 @@ class ApprovedorReject(APIView):
         created_by=user_id
 
         if not task_id or not status:
-            return JsonResponse({"error":"Task id required"},status=400)
-        
+            return ApiResponse.validation_error('False', 'Task id required')
         row=get_task_status(task_id)
         if not row:
-            return JsonResponse({"error":"Task not found"}, status=400)
+            return ApiResponse.validation_error('False', 'Task not found')
+        
         
         try:
             update_task_status(task_id, int(status), [note1, note2],created_by)
         except Exception as e:
-            return JsonResponse({"error": str(e)}, status=500)
+           return ApiResponse.exception_error('false', str(e))
         
         if int(status) == 3:
-            return JsonResponse({"message": "Task Approved  successfully"}, status=200)
+            data = {
+                "message": "Task Approved  successfully"
+            }
+            return ApiResponse.success('True','type_2',data)
         elif int(status) == 4:
-            return JsonResponse({"message": "Task rejected successfully"}, status=200)
+            data = {
+                "message": "Task rejected successfully"
+            }
+            return ApiResponse.success('True','type_2',data)
+            
         else:
-            return JsonResponse({"message": "Task status updated"}, status=200)
+            data = {
+                "message": "Task status updated"
+            }
+            return ApiResponse.success('True','type_2',data)
+          

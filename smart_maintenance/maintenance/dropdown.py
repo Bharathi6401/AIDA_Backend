@@ -3,6 +3,7 @@ from rest_framework.views import APIView
 from django.http import JsonResponse
 import json
 import logging
+from smart_maintenance.response import*
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
@@ -229,9 +230,8 @@ class lineByArea(APIView):
         area = data.get("area")
 
         if not area:
-            return JsonResponse(
-                {"error": "A list of plant IDs is required"}, status=400
-            )
+              return ApiResponse.validation_error('False', 'A list of plant IDs is required')
+            
 
         with connection.cursor() as cursor:
             cursor.execute(
@@ -287,8 +287,7 @@ class UsersByAreaView(APIView):
         # print(dept)
 
         if not area_ids:
-            return JsonResponse({"error": "Area(s) are required"}, status=400)
-
+            return ApiResponse.validation_error('False', 'Area(s) are required')
         if not isinstance(area_ids, list):
             area_ids = [area_ids]
         with connection.cursor() as cursor:
@@ -312,10 +311,8 @@ class UsersByAreaView(APIView):
         area = request.data.get("area", [])
 
         if not isinstance(area, list):
-            return JsonResponse(
-                {"error": "area must be a list of integers"}, status=400
-            )
-
+             return ApiResponse.validation_error('False', 'area must be a list of integers')
+          
         if not area:
             return JsonResponse([], safe=False)
 
@@ -353,9 +350,8 @@ class Shiftbyplant(APIView):
         plant=request.data.get("plant")
 
         if not plant:
-            return JsonResponse(
-                {"error": "plant IDs is required"}, status=400)
-        
+          return ApiResponse.validation_error('False', 'plant IDs is required')
+
         with connection.cursor() as cursor:
             cursor.execute("""SELECT 
                            sm.id,
@@ -389,8 +385,8 @@ class AreabyPlant(APIView):
         elif isinstance(plant, int):
             plant = [plant]
         elif not isinstance(plant, list):
-            return JsonResponse({"error": "Plants must be int or list of ints"}, status=400)
-        
+           return ApiResponse.validation_error('False', 'Plants must be int or list of ints')
+       
         with connection.cursor()as cursor:
             cursor.execute("""SELECT
                            am.area_id,
@@ -469,7 +465,7 @@ class AssetCategoryDropdownView(APIView):
             return JsonResponse(data, safe=False)
 
         except Exception as e:
-            return JsonResponse({"status": "error", "message": str(e)}, status=400)
+            return ApiResponse.validation_error('False', str(e) )
         
 class UserByPlant(APIView):
     def get(self, request):
@@ -477,8 +473,7 @@ class UserByPlant(APIView):
             user_id = request.META.get("HTTP_X_USER_ID")
 
             if not user_id:
-                return JsonResponse({"error": "user_id is required"}, status=400)
-
+               return ApiResponse.validation_error('False',  'user_id is required')
             with connection.cursor() as cursor:
                 # Get usertype first
                 cursor.execute(
@@ -492,8 +487,7 @@ class UserByPlant(APIView):
                 usertype_row = cursor.fetchone()
 
                 if not usertype_row:
-                    return JsonResponse({"error": "User not found"}, status=404)
-
+                    return ApiResponse.not_found_error('False', 'User not found')
                 usertype = usertype_row[0]
 
                 if usertype == 1:
@@ -522,11 +516,10 @@ class UserByPlant(APIView):
 
             # Build response list
             plants = [{"plant_id": r[0], "plant_name": r[1]} for r in rows]
-
-            return JsonResponse(
-                {"user_id": user_id, "usertype": usertype, "plants": plants}, 
-                status=200
-            )
+            response_data = {
+                "user_id": user_id, "usertype": usertype, "plants": plants
+            }
+            return ApiResponse.success('True','type_2',response_data)
 
         except Exception as e:
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error('False', str(e))
