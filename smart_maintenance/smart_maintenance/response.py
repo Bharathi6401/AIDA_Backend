@@ -31,7 +31,7 @@ class ApiResponse:
     def validation_error(status_msg, msg):
         """Return a validation error response."""
         return Response(
-            {"status_code": 400, "status": status_msg, "error": msg},
+            {"status_code": 400, "status": status_msg, "message": msg},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -39,7 +39,7 @@ class ApiResponse:
     def not_found_error(status_msg, msg):
         """Return a validation error response."""
         return Response(
-            {"status_code": 404, "status": status_msg, "error": msg},
+            {"status_code": 404, "status": status_msg, "message": msg},
             status=status.HTTP_404_NOT_FOUND,
         )
 
@@ -50,7 +50,7 @@ class ApiResponse:
             {
                 "status_code": 500,
                 "status": status_msg,
-                "error": msg,
+                "message": msg,
                 "traceback": traceback.format_exc(),
             },
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -60,7 +60,7 @@ class ApiResponse:
     def authentication_error(status_msg, msg):
         """Return an authentication response."""
         return Response(
-            {"status_code": 401, "status": status_msg, "error": msg},
+            {"status_code": 401, "status": status_msg, "message": msg},
             status=status.HTTP_401_UNAUTHORIZED,
         )
 
@@ -68,7 +68,7 @@ class ApiResponse:
     def conflict_error(status_msg, msg):
         """Return a conflict response."""
         return Response(
-            {"status_code": 409, "status": status_msg, "error": msg},
+            {"status_code": 409, "status": status_msg, "message": msg},
             status=status.HTTP_409_CONFLICT,
         )
 
@@ -76,7 +76,7 @@ class ApiResponse:
     def forbidden_error(status_msg, msg):
         """Return a forbidden (403) response."""
         return Response(
-            {"status_code": 403, "status": status_msg, "error": msg},
+            {"status_code": 403, "status": status_msg, "message": msg},
             status=status.HTTP_403_FORBIDDEN,
         )
 

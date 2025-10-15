@@ -10,6 +10,7 @@ from django.db import connection
 from datetime import datetime
 import logging
 from maintenance.utils.img_ref_utils import *
+from smart_maintenance.response import *
 
 logger = logging.getLogger(__name__)
 
@@ -24,9 +25,12 @@ class ImageView(APIView):
                 if reference_id <= 0:
                     raise ValueError
             except (ValueError, TypeError):
-                return JsonResponse(
-                    {"error": "Invalid or missing image ID"}, status=400
+                return ApiResponse.validation_error(
+                    "False", "Invalid or missing image ID"
                 )
+                # return JsonResponse(
+                #     {"error": "Invalid or missing image ID"}, status=400
+                # )
 
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -41,7 +45,10 @@ class ImageView(APIView):
                 row = cursor.fetchone()
 
             if not row:
-                return JsonResponse({"error": "File not found in database"}, status=404)
+                return ApiResponse.not_found_error(
+                    "False", "File not found in database"
+                )
+                # return JsonResponse({"error": "File not found in database"}, status=404)
 
             image_file_path, image_name, file_type, file_size, uploaded_at = row
             full_path = os.path.join(settings.MEDIA_ROOT, image_file_path)
@@ -64,7 +71,8 @@ class ImageView(APIView):
 
         except Exception as e:
             logger.exception("Error retrieving image")
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
+            # return JsonResponse({"error": str(e)}, status=500)
 
 
 # for multiple file view
@@ -167,15 +175,17 @@ class ImageView(APIView):
 
 class GetKeys(APIView):
     def get(self, request):
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT id, key,description, machine_id FROM public.image_reference "
-            )
-            columns = [col[0] for col in cursor.description]
-            rows = cursor.fetchall()
-        data = [dict(zip(columns, row)) for row in rows]
-        return JsonResponse(data, safe=False)
-
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT id, key,description, machine_id FROM public.image_reference "
+                )
+                columns = [col[0] for col in cursor.description]
+                rows = cursor.fetchall()
+            data = [dict(zip(columns, row)) for row in rows]
+            return ApiResponse.success('true','type_2',data)
+        except Exception as e:
+            return ApiResponse.exception_error('false',str(e))
 
 class FileUploadView(APIView):
     parser_classes = [MultiPartParser, FormParser]
@@ -238,14 +248,13 @@ class ImageUploadView(APIView):
             dept_id = request.data.get("dept_id")
             existing_reference_id = request.data.get("id")
 
-            
             print("files count:", len(files))
 
             # if not all([key, machine_id, dept_id]):
             #     return JsonResponse({"error": "key, machine_id, and dept_id are required"}, status=400)
 
             if not files:
-                return JsonResponse({"error": "No files provided"}, status=400)
+                return ApiResponse.validation_error("False", "No files provided")
 
             uploaded = []
             reference_id = None
@@ -366,37 +375,43 @@ class ImageUploadView(APIView):
                     log_user_actitvity(user_id, log_msg)
 
             if not uploaded:
-                return JsonResponse({"error": "No valid files uploaded"}, status=400)
-
-            return JsonResponse({"status": "Key uploaded successfully"}, status=201)
+                return ApiResponse.validation_error("False", "No valid files uploaded")
+            response_data = {'message':'Key uploaded successfully'}
+            return ApiResponse.created("True","type_2",response_data)
 
         except Exception as e:
             logger.exception("Upload failed")
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 
 class GetFiles(APIView):
     def get(self, request):
         flat_data = get_all_image_references()
-        return JsonResponse(flat_data, safe=False)
+        return ApiResponse.success('true','type_2',flat_data)
 
     def post(self, request):
         machine_id = request.data.get("id")
         if machine_id is None:
-            return JsonResponse({"error": "Missing 'id' in request"}, status=400)
+            return ApiResponse.validation_error("False", "Missing 'id' in request")
+            # return JsonResponse({"error": "Missing 'id' in request"}, status=400)
 
         data = get_machineWise_img_ref(machine_id)
-        return JsonResponse(data, safe=False)
+        return ApiResponse.success('true','type_2',data)
+
 
 class UpdateKeyStatus(APIView):
-    def post(self,request):
-        id=request.data.get("id")
-        is_completed=request.data.get("is_completed")
+    def post(self, request):
+        id = request.data.get("id")
+        is_completed = request.data.get("is_completed")
 
         if id is None or is_completed is None:
-            return JsonResponse({"error":"Missing fields"},status=400)
+            return ApiResponse.validation_error("False", "Missing fields")
+
         with connection.cursor() as cursor:
-            cursor.execute("""UPDATE public.image_reference
+            cursor.execute(
+                """UPDATE public.image_reference
                            SET is_completed=%s
-                           WHERE id=%s""",[is_completed,id])
-        return JsonResponse({"success":True})
+                           WHERE id=%s""",
+                [is_completed, id],
+            )
+        return JsonResponse({"success": True})
