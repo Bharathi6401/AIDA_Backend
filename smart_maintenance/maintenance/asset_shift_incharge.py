@@ -4,30 +4,34 @@ from django.db import transaction
 from maintenance.utils.asset_shift_utils import *
 import logging
 from django.conf import settings
+from smart_maintenance.response import *
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
 
+
 class MachineUserShiftView(APIView):
     def get(self, request):
         try:
-            usertype=request.META.get("HTTP_X_USERTYPE")
-            user_id=request.META.get("HTTP_X_USER_ID")
+            usertype = request.META.get("HTTP_X_USERTYPE")
+            user_id = request.META.get("HTTP_X_USER_ID")
 
             if not usertype or not user_id:
-                return JsonResponse({"status": "error", "message": "Missing X-USERTYPE or X-USERID header"}, status=401)
+                return ApiResponse.authentication_error(
+                    "False", "Missing X-USERTYPE or X-USERID header"
+                )
             try:
-                usertype = int(usertype) 
-                user_id=int(user_id)  
+                usertype = int(usertype)
+                user_id = int(user_id)
             except ValueError:
-                return JsonResponse({"status": "error", "message": "Invalid X-USERTYPE header"}, status=400)
-
+                return ApiResponse.validation_error(
+                    "False", "Invalid X-USERTYPE header"
+                )
             shift_names = get_shift_names()
 
+            rows, columns = get_machine_user_shift_data_filtered(user_id, usertype)
 
-            rows, columns = get_machine_user_shift_data_filtered(user_id,usertype)
-
-            print("COLUMNS---------------:", columns)   # or logger.info
+            print("COLUMNS---------------:", columns)  # or logger.info
             print("SAMPLE ROW----------------------:", rows[:5])
             machines = {}
             for row in rows:
@@ -73,9 +77,7 @@ class MachineUserShiftView(APIView):
 
         except Exception as e:
             logger.error(f"Error in MachineUserShiftView: {str(e)}")
-            return JsonResponse({"status": "error", "message": str(e)}, status=500)
-
-
+            return ApiResponse.exception_error("False", str(e))
 
 
 class MachineShiftInsertView(APIView):
@@ -91,9 +93,12 @@ class MachineShiftInsertView(APIView):
                     child_entries = item.get("child", [])
 
                     if not is_valid_machine_id(machine_id):
-                        return JsonResponse(
-                            {"error": f"Invalid machine_id: {machine_id}"}, status=400
+                        return ApiResponse.validation_error(
+                            "False", "Invalid machine_id: {machine_id}"
                         )
+                        # return JsonResponse(
+                        #     {"error": f"Invalid machine_id: {machine_id}"}, status=400
+                        # )
 
                     for child in child_entries:
                         shift_number = child.get("shift")
@@ -114,13 +119,12 @@ class MachineShiftInsertView(APIView):
                         message = f"{current_username} {action} user ID {user_id} to shift {shift_number} on machine ID {machine_id}"
                         log_user_activity(current_user_id, message)
 
-            return JsonResponse(
-                {"message": "Data inserted/updated successfully."}, status=200
-            )
+            data = {"message": "Data inserted/updated successfully."}
+            return ApiResponse.success("True", "type_2", data)
+           
 
         except Exception as e:
-            return JsonResponse({"error": str(e)}, status=400)
-
+            return ApiResponse("False", str(e))
 
 
 class AssetShiftInchargeFilter(APIView):
@@ -130,7 +134,9 @@ class AssetShiftInchargeFilter(APIView):
 
             def extract_ids(value):
                 if isinstance(value, list):
-                    return [str(v["id"]) for v in value if isinstance(v, dict) and "id" in v]
+                    return [
+                        str(v["id"]) for v in value if isinstance(v, dict) and "id" in v
+                    ]
                 elif isinstance(value, dict) and "id" in value:
                     return [str(value["id"])]
                 return []
@@ -198,7 +204,6 @@ class AssetShiftInchargeFilter(APIView):
 
             query += " ORDER BY mm.updated_at DESC"
 
-
             with connection.cursor() as cursor:
                 cursor.execute(query, params)
                 columns = [col[0] for col in cursor.description]
@@ -208,8 +213,7 @@ class AssetShiftInchargeFilter(APIView):
             return JsonResponse(result, safe=False, status=200)
 
         except Exception as e:
-            return JsonResponse({"error": str(e)}, status=500)
-
+           return ApiResponse.exception_error('False', str(e))
 
 # class AssetShiftInchargeFilter(APIView):
 #     def post(self, request):
@@ -231,7 +235,7 @@ class AssetShiftInchargeFilter(APIView):
 #             department = extract_ids(filters.get("Department", []))
 
 #             query = """
-#                 SELECT 
+#                 SELECT
 #                     asi.id as shift_incharge_id,
 #                     asi.shift_id,
 #                     asi.user_master_id,

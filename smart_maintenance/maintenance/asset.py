@@ -8,7 +8,7 @@ import logging
 import os
 from maintenance.utils.asset_utils import *
 from django.db import connection
-
+from smart_maintenance.response import *
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
@@ -24,23 +24,22 @@ class ModelMasterView(APIView):
     def get(self, request):
         try:
             data = get_model_master_data()
-            return JsonResponse(data, safe=False)
+            return ApiResponse.success('True','type_2',data)
         except Exception as e:
            
             print("Error:", str(e))
-            return JsonResponse({"error": "Failed to fetch data"}, status=500)
-
+            return ApiResponse.exception_error('False', 'Failed to fetch data')
 
 class FilePathView(APIView):
     def post(self, request):
         try:
             asset_id = request.data.get("asset_id")
             if not asset_id:
-                return JsonResponse({"error": "Missing asset_id"}, status=400)
-
+                return ApiResponse.validation_error('False', 'Missing asset_id' )
+                
             row = get_file_by_asset_id(asset_id)
             if not row:
-                return JsonResponse({"error": "File not found"}, status=404)
+                return ApiResponse.not_found_error('False', 'File not found')
 
             file_path, file_name, file_type = row
             full_path = os.path.join(settings.MEDIA_ROOT, file_path)
@@ -62,7 +61,7 @@ class FilePathView(APIView):
 
         except Exception as e:
             logger.error(f"Error retrieving file: {str(e)}")
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error('false', str(e))
 
 
 class ModelMasterUploadView(APIView):
@@ -133,9 +132,8 @@ class ModelMasterUploadView(APIView):
             pdf_file = request.FILES.get("pdf_file")
 
             if pdf_file and pdf_file.size > settings.MAX_MANUAL_SIZE:
-                return JsonResponse(
-                    {"message": "File is too large, contact admin."}, status=400
-                )
+                return ApiResponse.validation_error('False', 'File is too large, contact admin.' )
+
 
             logger.info(request.user.id)
 
@@ -144,13 +142,8 @@ class ModelMasterUploadView(APIView):
 
             if id:
                 if not pdf_file:
-                    return JsonResponse(
-                        {
-                            "status": "error",
-                            "message": "PDF file is required for update.",
-                        },
-                        status=400,
-                    )
+                    return ApiResponse.validation_error('False', 'PDF file is required for update.' )
+                  
                 update_model_master(
                     parsed_data,
                     id,
@@ -171,8 +164,7 @@ class ModelMasterUploadView(APIView):
                 version = get_max_version_for_asset(asset_db_id) + 1
                 insert_file_record(asset_db_id, file_info, version)
 
-            return JsonResponse(
-                {
+            response_data =  {
                     "status": "success",
                     "message": (
                         "Model updated successfully."
@@ -180,18 +172,18 @@ class ModelMasterUploadView(APIView):
                         else "Model created successfully."
                     ),
                 }
-            )
+            return ApiResponse.success('True','type_2',response_data)
 
         except Exception as e:
             logger.exception("Error in ModelMasterUploadView")
-            return JsonResponse({"status": "error", "message": str(e)}, status=400)
-
+            return ApiResponse.validation_error('False', str(e) )
 
 class MachineDetailView(APIView):
     def get(self, request):
         machine_id = request.GET.get("machine_id")
         if not machine_id:
-            return JsonResponse({"error": "Machine id is required"}, status=400)
+            return ApiResponse.validation_error('False','Machine id is required.')
+           
 
         # ---- Get machine data from model_master ----
         with connection.cursor() as cursor:
@@ -200,7 +192,7 @@ class MachineDetailView(APIView):
             machine_desc = cursor.description
 
         if not machine_row:
-            return JsonResponse({"error": "Machine not found"}, status=404)
+            return ApiResponse.not_found_error('False', 'Machine not found')
 
         machine_data = {
             machine_desc[i][0]: machine_row[i] for i in range(len(machine_desc))
@@ -261,4 +253,4 @@ class MachineDetailView(APIView):
             ),
         }
 
-        return JsonResponse(response, safe=False, status=200)
+        return ApiResponse.success('True','type_2',response)
