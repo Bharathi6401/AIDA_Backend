@@ -471,8 +471,9 @@ def create_dummy_breakdown_tasks(request):
                 )
 
             task.save()
-
-        return ApiResponse.success('True','type_2','50 dummy breakdown tasks created successfully.')
+        response_data = {'message':'50 dummy breakdown tasks created successfully.'}
+        return ApiResponse.success('True','type_2',response_data)
+    
     except Exception as e:
         return ApiResponse.exception_error('false', str(e))
 
@@ -520,6 +521,7 @@ class UserCreateView(APIView):
 
         except json.JSONDecodeError:
             return ApiResponse.validation_error('False', 'Invalid JSON format')
+        
         user_id = request.META.get("HTTP_X_USER_ID")
         username = request.META.get("HTTP_X_USERNAME")
 
@@ -563,7 +565,7 @@ class UserCreateView(APIView):
                 save_file=self.save_file,
             )
 
-            return ApiResponse.success('True','type_2', response )
+            return ApiResponse.success('True','type_2',response)
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
 
@@ -574,7 +576,7 @@ class OtherDocumentView(APIView):
         file_type = "other_documents"
 
         if not user_id:
-            return ApiResponse.validation_error('False', 'Missing user_id' )
+            return ApiResponse.validation_error('False', 'Missing user_id')
                   
         with connection.cursor() as cursor:
             cursor.execute(
@@ -670,7 +672,7 @@ class MedDocView(APIView):
 
         except Exception as e:
             logger.error(f"Error serving the file: {e}", exc_info=True)
-            return ApiResponse.exception_error('False', "An error occurred while serving the file")
+            return ApiResponse.exception_error('false',str(e))
             # return JsonResponse(
             #     {"error": "An error occurred while serving the file"}, status=500
             # )

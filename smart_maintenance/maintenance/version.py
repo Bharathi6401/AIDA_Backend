@@ -15,10 +15,11 @@ class MachinePDFVersionView(APIView):
     def get(self, request):
         try:
             data = get_machine_pdf_versions()
-            return JsonResponse(data, safe=False, status=200)
+            return ApiResponse.success('true','type_2',data)
         except Exception as e:
             # return JsonResponse({"error": str(e)}, status=500)
-            return ApiResponse.exception_error('False', str(e))
+            return ApiResponse.exception_error('false',str(e))
+
         
 class FileView(APIView):
     def post(self, request):
@@ -54,7 +55,7 @@ class FileView(APIView):
         except Exception as e:
             logger.error(f"Error retrieving file by ID: {str(e)}")
             # return JsonResponse({"error": str(e)}, status=500)
-            return ApiResponse.exception_error('False',str(e))
+            return ApiResponse.exception_error('false',str(e))
 
 
 class VersionControlFilter(APIView):
@@ -141,8 +142,9 @@ class VersionControlFilter(APIView):
                 rows = cursor.fetchall()
 
             result = [dict(zip(columns, row)) for row in rows]
-            return JsonResponse(result, safe=False, status=200)
+            return ApiResponse.success('true','type_2',result)
+           
 
         except Exception as e:
             # return JsonResponse({"error": str(e)}, status=500)
-            return ApiResponse.exception_error('False', str(e))
+            return ApiResponse.exception_error('false',str(e))
