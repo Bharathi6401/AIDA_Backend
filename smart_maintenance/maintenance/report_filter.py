@@ -14,8 +14,7 @@ class ReportFilterView(APIView):
             usertype=request.META.get("HTTP_X_USERTYPE")
 
             if not usertype:
-                 return JsonResponse({"status": "error", "message": "Missing X-USERTYPE header"}, status=401)
-
+                return ApiResponse.response_data('Missing X-USERTYPE or X-USER-ID header', status.HTTP_401_UNAUTHORIZED)
 
             usertype=int(usertype)
             data = request.data
