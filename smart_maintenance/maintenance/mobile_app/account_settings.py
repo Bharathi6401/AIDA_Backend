@@ -20,7 +20,7 @@ class GetUserDetails(APIView):
         data ={
             "user": user
         }
-        return ApiResponse.success('True', 'type_2',data )
+        return ApiResponse.success('True','type_2',data)
         
     def put(self, request):
         """
@@ -50,7 +50,7 @@ class GetUserDetails(APIView):
         response_data ={
             "message": "User details updated successfully"
         }
-        return ApiResponse.success('True', 'type_2', response_data )
+        return ApiResponse.success('True', 'type_2', response_data)
         
 
 class ChangePasswordView(APIView):
@@ -94,7 +94,7 @@ class ChangePasswordView(APIView):
             response_data ={
                     "message": "Password changed successfully"
               }
-            return ApiResponse.success('True', 'type_2', response_data )
+            return ApiResponse.success('True', 'type_2', response_data)
         
          
         except Exception as e:
