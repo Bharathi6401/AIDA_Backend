@@ -16,15 +16,15 @@ class GetOtpView(APIView):
         email = request.data.get("email")
         if not email:
             # return JsonResponse({"message": "Email is required"}, status=status.HTTP_400_BAD_REQUEST)
-            return ApiResponse.validation_error('False', "Email is required")
+            return ApiResponse.response_data('Email is required', status.HTTP_400_BAD_REQUEST)
         with connection.cursor() as cursor:
             cursor.execute("SELECT email, isactive FROM users_mst WHERE email = %s", [email])
             row = cursor.fetchone()
             if not row:
-                return ApiResponse.not_found_error('False','Email not registered')
+                return ApiResponse.response_data('Email not registered', status.HTTP_404_NOT_FOUND)
              
             if not row[1]:
-                return ApiResponse.forbidden_error('False','user is not active')
+                return ApiResponse.response_data('user is not active', status.HTTP_403_FORBIDDEN)
               
         otp = random.randint(1000, 9999)
 
@@ -96,16 +96,14 @@ class VerifyOtpView(APIView):
             otp=request.data.get("otp")
             logger.info(request.data)
             if not email or not otp:
-                return ApiResponse.validation_error('False', 'Email and OTP are required')
+                return ApiResponse.response_data('Email and OTP are required',status.HTTP_400_BAD_REQUEST)
                 
             cached_otp=cache.get(f"otp_{email}")
             if cached_otp is None:
-                return ApiResponse.validation_error('False', 'OTP expired or not requested')
-                # return JsonResponse({"message":"OTP expired or not requested"},status=status.HTTP_400_BAD_REQUEST)
+                return ApiResponse.response_data('OTP expired or not requested',status.HTTP_400_BAD_REQUEST)
             
             if str(cached_otp)!= str(otp):
-                return ApiResponse.validation_error('False', 'Invalid OTP')
-                # return JsonResponse({"message":"Invalid OTP"},status=status.HTTP_400_BAD_REQUEST)
+                return ApiResponse.response_data('Invalid OTP',status.HTTP_400_BAD_REQUEST)
             
             cache.set(f"otp_verified_{email}",True,timeout=300)
             response_data = {"message":"OTP Verified.You can reset the password"}
@@ -123,13 +121,12 @@ class UpdatePasswordView(APIView):
         new_password = request.data.get("new_password")
 
         if not email or not new_password:
-            # return JsonResponse({"message": "Email and new_password are required"}, status=status.HTTP_400_BAD_REQUEST)
-            return ApiResponse.validation_error('False', 'Email and new_password are required')
+            return ApiResponse.response_data('Email and new_password are required',status.HTTP_400_BAD_REQUEST)
+            
 
         otp_verified = cache.get(f"otp_verified_{email}")
         if not otp_verified:
-            # return JsonResponse({"message": "OTP not verified or expired"}, status=status.HTTP_400_BAD_REQUEST)
-            return ApiResponse.validation_error('False', 'OTP not verified or expired')
+            return ApiResponse.response_data('OTP not verified or expired',status.HTTP_400_BAD_REQUEST)
 
         hashed_pw = make_password(new_password)
 
@@ -139,8 +136,7 @@ class UpdatePasswordView(APIView):
             result = cursor.fetchone()
 
         if not result:
-            # return JsonResponse({"message": "User not found for the given email"}, status=status.HTTP_404_NOT_FOUND)
-            return ApiResponse.not_found_error('False','User not found for the given email')
+            return ApiResponse.response_data('User not found for the given email',status.HTTP_404_NOT_FOUND)
 
         user_id, username = result
         log_msg = f"{username} reset the password successfully"

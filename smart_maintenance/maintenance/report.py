@@ -20,7 +20,7 @@ class CombinedReportView(APIView):
             user_id = request.META.get("HTTP_X_USER_ID")
 
             if not user_id or usertype is None:
-                return ApiResponse.authentication_error('False','Missing X-USERTYPE or X-USER-ID header')
+                return ApiResponse.response_data('Missing X-USERTYPE or X-USER-ID header', status.HTTP_401_UNAUTHORIZED)
                 
             usertype = int(usertype)
             user_id = int(user_id)
@@ -37,7 +37,7 @@ class CombinedReportView(APIView):
             else:
                 combined_report = get_reports_for_lines(line_ids)
 
-            return JsonResponse(combined_report, safe=False)
+            return ApiResponse.success('true','type_2',combined_report)
 
         except Exception as e:
             logger.error(f"Error in CombinedReportView: {str(e)}", exc_info=True)

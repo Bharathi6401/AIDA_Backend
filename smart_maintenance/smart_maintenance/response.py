@@ -87,3 +87,11 @@ class ApiResponse:
             {"status_code": 204, "status": status_msg},
             status=status.HTTP_204_NO_CONTENT,
         )
+
+    @staticmethod
+    def response_data(msg,status_code):
+        """Return a dynamic response based on status_code."""
+        return Response(
+            {"message": msg, "status_code": status_code},
+            status=status_code,
+        )
