@@ -2,108 +2,129 @@ from django.db import connection
 from datetime import date, datetime, timedelta, time
 from django.utils import timezone
 from django.utils.timezone import make_aware
+from utility.response import *
 
-
-
+# Functions to fetch energy readings and calculate consumption
 def get_today_consumption(start: datetime, end: datetime) -> float:
     """
     Calculate today's consumption by summing all positive increments.
     """
-    sql = """
-        SELECT value
-        FROM asset_reading
-        WHERE timestamp >= %s AND timestamp <= %s
-        ORDER BY timestamp ASC
-    """
-    with connection.cursor() as cursor:
-        cursor.execute(sql, [start, end])
-        rows = [r[0] for r in cursor.fetchall()]
+    try:
+        sql = """
+            SELECT value
+            FROM asset_reading
+            WHERE timestamp >= %s AND timestamp <= %s
+            ORDER BY timestamp ASC
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [start, end])
+            rows = [r[0] for r in cursor.fetchall()]
 
-    if not rows:
-        return 0.0
+        if not rows:
+            return 0.0
 
-    total = 0.0
-    prev = rows[0]
-    for val in rows[1:]:
-        delta = val - prev
-        if delta > 0:
-            total += delta
-        prev = val
+        total = 0.0
+        prev = rows[0]
+        for val in rows[1:]:
+            delta = val - prev
+            if delta > 0:
+                total += delta
+            prev = val
 
-    return total
+        return total
+    
+    except Exception as e:
+        return ApiResponse.exception_error('false',str(e))
 
-
+# get last reading before a given datetime
 def get_last_reading_before(date: datetime) -> float:
     """
     Fetch the last value reading before the given date.
     """
-    sql = """
-        SELECT value
-        FROM asset_reading
-        WHERE timestamp < %s
-        ORDER BY timestamp DESC, id DESC
-        LIMIT 1
-    """
-    with connection.cursor() as cursor:
-        cursor.execute(sql, [date])
-        row = cursor.fetchone()
-    return row[0] if row else 0.0
+    try:
+        sql = """
+            SELECT value
+            FROM asset_reading
+            WHERE timestamp < %s
+            ORDER BY timestamp DESC, id DESC
+            LIMIT 1
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [date])
+            row = cursor.fetchone()
+        return row[0] if row else 0.0
 
+    except Exception as e:
+        return ApiResponse.exception_error('false',str(e))
 
+# get latest reading between two datetimes
 def get_latest_reading_between(start: datetime, end: datetime) -> float:
     """
     Fetch the latest value reading between start and end timestamps.
     """
-    sql = """
-        SELECT value
-        FROM asset_reading
-        WHERE timestamp >= %s AND timestamp <= %s
-        ORDER BY timestamp DESC, id DESC
-        LIMIT 1
-    """
-    with connection.cursor() as cursor:
-        cursor.execute(sql, [start, end])
-        row = cursor.fetchone()
-    return row[0] if row else 0.0
+    try:
+        sql = """
+            SELECT value
+            FROM asset_reading
+            WHERE timestamp >= %s AND timestamp <= %s
+            ORDER BY timestamp DESC, id DESC
+            LIMIT 1
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [start, end])
+            row = cursor.fetchone()
+        return row[0] if row else 0.0
+    
+    except Exception as e:
+        return ApiResponse.exception_error('false',str(e))
 
-
+# get total consumption for the current month
 def get_monthly_consumption(start_of_month: datetime) -> float:
     """
     Fetch total consumption (sum of values) for the current month.
     Uses raw SQL on asset_reading table.
     """
-    sql = """
-        SELECT COALESCE(SUM(value), 0)
-        FROM asset_reading
-        WHERE timestamp >= %s
-    """
-    with connection.cursor() as cursor:
-        cursor.execute(sql, [start_of_month])
-        row = cursor.fetchone()
-    return row[0] if row else 0.0
+    try:
+        sql = """
+            SELECT COALESCE(SUM(value), 0)
+            FROM asset_reading
+            WHERE timestamp >= %s
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [start_of_month])
+            row = cursor.fetchone()
+        return row[0] if row else 0.0
+    
+    except Exception as e:
+        return ApiResponse.exception_error('false',str(e))
 
-
+# get daily consumption grouped by date
 def get_daily_consumption(start_date):
     """
     Fetch daily energy consumption from asset_reading table using raw SQL.
     Groups readings by date and sums their values.
     """
-    sql = """
-        SELECT DATE(timestamp) AS date, SUM(value) AS total
-        FROM asset_reading
-        WHERE timestamp >= %s
-        GROUP BY DATE(timestamp)
-        ORDER BY DATE(timestamp)
-    """
-    with connection.cursor() as cursor:
-        cursor.execute(sql, [start_date])
-        rows = cursor.fetchall()
+    try:
+        
+        sql = """
+            SELECT DATE(timestamp) AS date, SUM(value) AS total
+            FROM asset_reading
+            WHERE timestamp >= %s
+            GROUP BY DATE(timestamp)
+            ORDER BY DATE(timestamp)
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [start_date])
+            rows = cursor.fetchall()
 
-    # Convert rows to list of dicts
-    result = [{"date": row[0], "total": row[1]} for row in rows]
-    return result
+        # Convert rows to list of dicts
+        result = [{"date": row[0], "total": row[1]} for row in rows]
+        return result
+    
+    except Exception as e:
+        return ApiResponse.exception_error('false',str(e))
 
-
+# get daily energy table with totals
 def get_daily_energy_table(start_date):
     """
     Fetch daily energy readings with:
@@ -111,228 +132,267 @@ def get_daily_energy_table(start_date):
     - cumulative total
     - month total for current month
     """
-    sql = """
-        WITH daily AS (
-            SELECT 
-                DATE(timestamp) AS date,
-                SUM(value) AS daily_total 
-            FROM asset_reading
-            WHERE timestamp >= %s
-            GROUP BY DATE(timestamp)
-            ORDER BY DATE(timestamp)
-        ),
-        cumulative AS (
-            SELECT 
-                date,
-                daily_total,
-                SUM(daily_total) OVER (ORDER BY date) AS cumulative_total,
-                SUM(CASE WHEN EXTRACT(MONTH FROM date) = EXTRACT(MONTH FROM CURRENT_DATE)
-                         THEN daily_total ELSE 0 END) OVER (ORDER BY date) AS month_total
-            FROM daily
-        )
-        SELECT *
-        FROM cumulative
-        ORDER BY date;
-    """
-    with connection.cursor() as cursor:
-        cursor.execute(sql, [start_date])
-        rows = cursor.fetchall()
-        colnames = [desc[0] for desc in cursor.description]
+    try:
+        sql = """
+            WITH daily AS (
+                SELECT 
+                    DATE(timestamp) AS date,
+                    SUM(value) AS daily_total 
+                FROM asset_reading
+                WHERE timestamp >= %s
+                GROUP BY DATE(timestamp)
+                ORDER BY DATE(timestamp)
+            ),
+            cumulative AS (
+                SELECT 
+                    date,
+                    daily_total,
+                    SUM(daily_total) OVER (ORDER BY date) AS cumulative_total,
+                    SUM(CASE WHEN EXTRACT(MONTH FROM date) = EXTRACT(MONTH FROM CURRENT_DATE)
+                            THEN daily_total ELSE 0 END) OVER (ORDER BY date) AS month_total
+                FROM daily
+            )
+            SELECT *
+            FROM cumulative
+            ORDER BY date;
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [start_date])
+            rows = cursor.fetchall()
+            colnames = [desc[0] for desc in cursor.description]
 
-    # Convert rows to list of dicts
-    result = [dict(zip(colnames, row)) for row in rows]
-    return result
+        # Convert rows to list of dicts
+        result = [dict(zip(colnames, row)) for row in rows]
+        return result
+    
+    except Exception as e:
+        return ApiResponse.exception_error('false',str(e))
 
-
+# get shiftwise energy table
 def get_shiftwise_energy_table():
     """
     Fetch shiftwise energy from asset_reading using shift_mst shift timings.
     Uses created_at::date + start_time/end_time to build timestamp ranges.
     """
-    sql = """
-        WITH shift_energy AS (
-            SELECT sm.id,
-                   DATE(sm.created_at) AS shift_date,
-                   sm.shift_name,
-                   sm.start_time,
-                   sm.end_time,
-                   COALESCE(SUM(ar.value), 0) AS energy
-            FROM shift_mst sm
-            LEFT JOIN asset_reading ar
-                ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
-               AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
-            GROUP BY sm.id, DATE(sm.created_at), sm.shift_name, sm.start_time, sm.end_time
-        ),
-        cumulative AS (
-            SELECT id,
-                   shift_date,
-                   shift_name,
-                   start_time,
-                   end_time,
-                   energy,
-                   SUM(energy) OVER (ORDER BY shift_date, start_time, id) AS cumulative
-            FROM shift_energy
-        )
-        SELECT id, shift_date AS date, shift_name, start_time, end_time, energy, cumulative
-        FROM cumulative
-        WHERE energy > 0
-        ORDER BY shift_date, start_time, id;
-    """
-    with connection.cursor() as cursor:
-        cursor.execute(sql)
-        rows = cursor.fetchall()
-        colnames = [desc[0] for desc in cursor.description]
+    try:
+        sql = """
+            WITH shift_energy AS (
+                SELECT sm.id,
+                    DATE(sm.created_at) AS shift_date,
+                    sm.shift_name,
+                    sm.start_time,
+                    sm.end_time,
+                    COALESCE(SUM(ar.value), 0) AS energy
+                FROM shift_mst sm
+                LEFT JOIN asset_reading ar
+                    ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
+                AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
+                GROUP BY sm.id, DATE(sm.created_at), sm.shift_name, sm.start_time, sm.end_time
+            ),
+            cumulative AS (
+                SELECT id,
+                    shift_date,
+                    shift_name,
+                    start_time,
+                    end_time,
+                    energy,
+                    SUM(energy) OVER (ORDER BY shift_date, start_time, id) AS cumulative
+                FROM shift_energy
+            )
+            SELECT id, shift_date AS date, shift_name, start_time, end_time, energy, cumulative
+            FROM cumulative
+            WHERE energy > 0
+            ORDER BY shift_date, start_time, id;
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql)
+            rows = cursor.fetchall()
+            colnames = [desc[0] for desc in cursor.description]
 
-    result = [dict(zip(colnames, row)) for row in rows]
-    return result
+        result = [dict(zip(colnames, row)) for row in rows]
+        return result
+    
+    except Exception as e:
+        return ApiResponse.exception_error('false',str(e))
 
+# get period range
 def get_period_range(period_type, start_date=None, end_date=None):
     """Return start_date and end_date for a given period type."""
-    today = timezone.localdate()
-    if not start_date or not end_date:
-        if period_type == "day":
-            start_date = end_date = today
-        elif period_type == "week":
-            start_date = today - timedelta(days=today.weekday())
-            end_date = start_date + timedelta(days=6)
-        elif period_type == "month":
-            start_date = today.replace(day=1)
-            next_month = (today.replace(day=28) + timedelta(days=4)).replace(day=1)
-            end_date = next_month - timedelta(days=1)
-        elif period_type == "year":
-            start_date = date(today.year, 1, 1)
-            end_date = date(today.year, 12, 31)
-    if isinstance(start_date, str):
-        start_date = datetime.strptime(start_date, "%Y-%m-%d").date()
-    if isinstance(end_date, str):
-        end_date = datetime.strptime(end_date, "%Y-%m-%d").date()
-    return start_date, end_date
+    
+    try:
+        today = timezone.localdate()
+        if not start_date or not end_date:
+            if period_type == "day":
+                start_date = end_date = today
+            elif period_type == "week":
+                start_date = today - timedelta(days=today.weekday())
+                end_date = start_date + timedelta(days=6)
+            elif period_type == "month":
+                start_date = today.replace(day=1)
+                next_month = (today.replace(day=28) + timedelta(days=4)).replace(day=1)
+                end_date = next_month - timedelta(days=1)
+            elif period_type == "year":
+                start_date = date(today.year, 1, 1)
+                end_date = date(today.year, 12, 31)
+        if isinstance(start_date, str):
+            start_date = datetime.strptime(start_date, "%Y-%m-%d").date()
+        if isinstance(end_date, str):
+            end_date = datetime.strptime(end_date, "%Y-%m-%d").date()
+        return start_date, end_date
+    
+    except Exception as e:
+        return ApiResponse.exception_error('false',str(e))
 
-
+# fetch all helper
 def fetch_all(sql, params=None):
     """Run raw SQL and return rows + column names."""
-    with connection.cursor() as cursor:
-        cursor.execute(sql, params or [])
-        rows = cursor.fetchall()
-        colnames = [desc[0] for desc in cursor.description]
-    return rows, colnames
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(sql, params or [])
+            rows = cursor.fetchall()
+            colnames = [desc[0] for desc in cursor.description]
+        return rows, colnames
+    
+    except Exception as e:
+        return ApiResponse.exception_error('false',str(e))
 
-
+# build cumulative table
 def build_cumulative(rows, label, key_format=str):
     """Build cumulative energy table with running total."""
-    cumulative = 0
-    table = []
-    for r in rows:
-        key = key_format(r[0])
-        value = round(r[1], 2)
-        cumulative += value
-        table.append({
-            "date": key,
-            "energy_kwh": value,
-            f"{label}_total_kwh": value,
-            "cumulative_kwh": cumulative,
-        })
-    return table
+    
+    try:
+        cumulative = 0
+        table = []
+        for r in rows:
+            key = key_format(r[0])
+            value = round(r[1], 2)
+            cumulative += value
+            table.append({
+                "date": key,
+                "energy_kwh": value,
+                f"{label}_total_kwh": value,
+                "cumulative_kwh": cumulative,
+            })
+        return table
+    
+    except Exception as e:
+        return ApiResponse.exception_error('false',str(e))
 
-
+# get shiftwise energy for a date range
 def get_shiftwise(start_dt, end_dt, shift_clause="", shift_params=None):
     """Return shiftwise energy table for given date range."""
-    sql_shift = f"""
-        WITH shift_energy AS (
+    
+    try:
+        sql_shift = f"""
+            WITH shift_energy AS (
+                SELECT
+                    sm.id,
+                    DATE(sm.created_at) AS shift_date,
+                    sm.shift_name,
+                    sm.start_time,
+                    sm.end_time,
+                    COALESCE(SUM(ar.value), 0) AS energy
+                FROM shift_mst sm
+                LEFT JOIN asset_reading ar
+                    ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
+                AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
+                WHERE sm.created_at BETWEEN %s AND %s {shift_clause}
+                GROUP BY sm.id, DATE(sm.created_at), sm.shift_name, sm.start_time, sm.end_time
+            )
             SELECT
-                sm.id,
-                DATE(sm.created_at) AS shift_date,
-                sm.shift_name,
-                sm.start_time,
-                sm.end_time,
-                COALESCE(SUM(ar.value), 0) AS energy
+                id,
+                shift_date AS date,
+                shift_name,
+                start_time,
+                end_time,
+                energy,
+                SUM(energy) OVER (ORDER BY shift_date, start_time, id) AS cumulative
+            FROM shift_energy
+            ORDER BY shift_date, start_time, id;
+        """
+        rows, colnames = fetch_all(sql_shift, [start_dt, end_dt] + (shift_params or []))
+        return [
+            {
+                "shift_id": row[0],
+                "date": row[1].isoformat(),
+                "shift": row[2],
+                "start_time": str(row[3]),
+                "end_time": str(row[4]),
+                "energy_kwh": round(row[5], 2),
+                "cumulative_kwh": round(row[6], 2),
+            }
+            for row in rows
+        ]
+        
+    except Exception as e:
+        return ApiResponse.exception_error('false',str(e))
+
+# get today's consumption
+def get_today_consumption(today):
+    """Return today's consumption (00:00–23:59)."""
+    
+    try:
+        start_of_day = make_aware(datetime.combine(today, time.min))
+        end_of_day = make_aware(datetime.combine(today, time.max))
+        before_today = get_last_reading_before(start_of_day)
+        latest_today = get_latest_reading_between(start_of_day, end_of_day)
+        return max(0, latest_today - before_today)
+    
+    except Exception as e:
+        return ApiResponse.exception_error('false',str(e))
+
+# get shift summary
+def get_shift_summary(today):
+    """Return today’s and month’s shift totals + shiftwise dict."""
+    
+    try:
+        # Today total
+        rows, _ = fetch_all(
+            """SELECT COALESCE(SUM(ar.value), 0)
             FROM shift_mst sm
             LEFT JOIN asset_reading ar
                 ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
-               AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
-            WHERE sm.created_at BETWEEN %s AND %s {shift_clause}
-            GROUP BY sm.id, DATE(sm.created_at), sm.shift_name, sm.start_time, sm.end_time
+                AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
+            WHERE DATE(sm.created_at) = %s""",
+            [today],
         )
-        SELECT
-            id,
-            shift_date AS date,
-            shift_name,
-            start_time,
-            end_time,
-            energy,
-            SUM(energy) OVER (ORDER BY shift_date, start_time, id) AS cumulative
-        FROM shift_energy
-        ORDER BY shift_date, start_time, id;
-    """
-    rows, colnames = fetch_all(sql_shift, [start_dt, end_dt] + (shift_params or []))
-    return [
-        {
-            "shift_id": row[0],
-            "date": row[1].isoformat(),
-            "shift": row[2],
-            "start_time": str(row[3]),
-            "end_time": str(row[4]),
-            "energy_kwh": round(row[5], 2),
-            "cumulative_kwh": round(row[6], 2),
-        }
-        for row in rows
-    ]
+        shift_today_total = rows[0][0]
 
-def get_today_consumption(today):
-    """Return today's consumption (00:00–23:59)."""
-    start_of_day = make_aware(datetime.combine(today, time.min))
-    end_of_day = make_aware(datetime.combine(today, time.max))
-    before_today = get_last_reading_before(start_of_day)
-    latest_today = get_latest_reading_between(start_of_day, end_of_day)
-    return max(0, latest_today - before_today)
+        # Month total
+        rows, _ = fetch_all(
+            """SELECT COALESCE(SUM(ar.value), 0)
+            FROM shift_mst sm
+            LEFT JOIN asset_reading ar
+                ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
+                AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
+            WHERE DATE(sm.created_at) >= %s""",
+            [today.replace(day=1)],
+        )
+        shift_month_total = rows[0][0]
 
+        # Today by shift
+        rows, _ = fetch_all(
+            """SELECT sm.shift_name, COALESCE(SUM(ar.value), 0)
+            FROM shift_mst sm
+            LEFT JOIN asset_reading ar
+                ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
+                AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
+            WHERE DATE(sm.created_at) = %s
+            GROUP BY sm.shift_name""",
+            [today],
+        )
+        today_shifts = rows
 
-def get_shift_summary(today):
-    """Return today’s and month’s shift totals + shiftwise dict."""
-    # Today total
-    rows, _ = fetch_all(
-        """SELECT COALESCE(SUM(ar.value), 0)
-           FROM shift_mst sm
-           LEFT JOIN asset_reading ar
-             ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
-            AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
-           WHERE DATE(sm.created_at) = %s""",
-        [today],
-    )
-    shift_today_total = rows[0][0]
+        # All shift names
+        rows, _ = fetch_all("SELECT DISTINCT shift_name FROM shift_mst")
+        all_shifts = [r[0] for r in rows]
 
-    # Month total
-    rows, _ = fetch_all(
-        """SELECT COALESCE(SUM(ar.value), 0)
-           FROM shift_mst sm
-           LEFT JOIN asset_reading ar
-             ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
-            AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
-           WHERE DATE(sm.created_at) >= %s""",
-        [today.replace(day=1)],
-    )
-    shift_month_total = rows[0][0]
+        # Build dict with 0 default
+        shiftwise = {f"shift_{s.lower().replace(' ', '_')}": 0 for s in all_shifts}
+        for shift_name, total in today_shifts:
+            shiftwise[f"shift_{shift_name.lower().replace(' ', '_')}"] = total or 0
 
-    # Today by shift
-    rows, _ = fetch_all(
-        """SELECT sm.shift_name, COALESCE(SUM(ar.value), 0)
-           FROM shift_mst sm
-           LEFT JOIN asset_reading ar
-             ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
-            AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
-           WHERE DATE(sm.created_at) = %s
-           GROUP BY sm.shift_name""",
-        [today],
-    )
-    today_shifts = rows
+        return shift_today_total, shift_month_total, shiftwise
 
-    # All shift names
-    rows, _ = fetch_all("SELECT DISTINCT shift_name FROM shift_mst")
-    all_shifts = [r[0] for r in rows]
-
-    # Build dict with 0 default
-    shiftwise = {f"shift_{s.lower().replace(' ', '_')}": 0 for s in all_shifts}
-    for shift_name, total in today_shifts:
-        shiftwise[f"shift_{shift_name.lower().replace(' ', '_')}"] = total or 0
-
-    return shift_today_total, shift_month_total, shiftwise
+    except Exception as e:
+        return ApiResponse.exception_error('false',str(e))

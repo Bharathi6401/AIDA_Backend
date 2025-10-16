@@ -29,7 +29,8 @@ class JWTAuthMiddleware:
             # aliases without v1
             "/api/chat/ask",
             "/api/file_manager",
-            "/api/maintenance/fetch-item/get_machine_by_id"
+            "/api/maintenance/fetch-item/get_machine_by_id",
+            "/api/maintenance/upsert-item/app-version"
         ]
 
     def __call__(self, request):
