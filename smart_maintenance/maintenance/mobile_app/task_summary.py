@@ -3,20 +3,21 @@ from django.http import JsonResponse
 from rest_framework import status
 from django.db import connection
 import datetime
+from smart_maintenance.response import *
 
 # class TaskSummary(APIView):
 #     def post(self,request):
 #         try:
 #             data= request.data
-            
+
 #             task_id = data.get("task_id")
 #             issue = data.get("issue")
 #             action_taken = data.get("action_taken")
 #             pending_action = data.get("pending_action")
-#             inventory_used = data.get("inventory_used") 
+#             inventory_used = data.get("inventory_used")
 #             if not task_id or not issue:
 #                 return JsonResponse({"error": "task_id and issue are required"}, status=status.HTTP_400_BAD_REQUEST)
-            
+
 
 #             with connection.cursor()as cursor:
 #                 for inv_id in inventory_used:
@@ -44,7 +45,7 @@ import datetime
 #                         INNER JOIN task_board tb ON ts.task_id=tb.task_id
 #                         GROUP BY ts.task_id, tb.asset_master_id, ts.issue, ts.action_taken, ts.pending_action
 #                         ORDER BY ts.task_id; """)
-                
+
 #             columns=[col[0] for col in cursor.description]
 #             results = [dict(zip(columns, row))for row in cursor.fetchall()]
 
@@ -52,48 +53,64 @@ import datetime
 #         except Exception as e:
 #             return JsonResponse({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+
 class TaskSummary(APIView):
     def post(self, request):
         try:
-            data = request.data 
+            data = request.data
             task_id = data.get("task_id")
             issue = data.get("issue")
             action_taken = data.get("action_taken")
             pending_action = data.get("pending_action")
-            inventory_used = data.get("usedInventory", []) 
+            inventory_used = data.get("usedInventory", [])
 
             if isinstance(inventory_used, int):
-               inventory_used = [inventory_used]
+                inventory_used = [inventory_used]
             elif not isinstance(inventory_used, list):
-               inventory_used = []
+                inventory_used = []
 
             if not task_id or not issue:
-                return JsonResponse({"error": "task_id and issue are required"}, status=status.HTTP_400_BAD_REQUEST)
+                return ApiResponse.validation_error(
+                    "False", "task_id and issue are required"
+                )
 
             with connection.cursor() as cursor:
 
-                cursor.execute("""
+                cursor.execute(
+                    """
                     INSERT INTO task_summary_mst
                     (task_id, issue, action_taken, pending_action, updated_at)
                     VALUES (%s, %s, %s, %s, %s)
-                """, [task_id, issue, action_taken, pending_action, datetime.datetime.now()])
+                """,
+                    [
+                        task_id,
+                        issue,
+                        action_taken,
+                        pending_action,
+                        datetime.datetime.now(),
+                    ],
+                )
 
                 for inv_id in inventory_used:
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         INSERT INTO inventory_for_task (task_id, inventory_id)
                         VALUES (%s, %s)
-                    """, [task_id, inv_id])
+                    """,
+                        [task_id, inv_id],
+                    )
 
-            return JsonResponse({"message": "Task summary created successfully"}, status=status.HTTP_201_CREATED)
+            response_data = {"message": "Task summary created successfully"}
+            return ApiResponse.created("True", "type_2", response_data)
 
         except Exception as e:
-            return JsonResponse({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return ApiResponse.exception_error("false", str(e))
 
     # def get(self, request):
     #     try:
     #       with connection.cursor() as cursor:
     #         cursor.execute("""
-    #            SELECT 
+    #            SELECT
     #             ts.task_id,
     #             ts.issue,
     #             ts.action_taken,
@@ -115,21 +132,20 @@ class TaskSummary(APIView):
     #             LEFT JOIN task_board tb ON ts.task_id = tb.task_id
     #             LEFT JOIN users_mst u ON tb.assigned_to = u.id
     #             LEFT JOIN model_master mm ON tb.asset_master_id = mm.id
-    #             GROUP BY 
+    #             GROUP BY
     #                 ts.task_id, ts.issue, ts.action_taken, ts.pending_action,
     #                 u.id, u.username, mm.id, mm.model_id, mm.machine_name
     #             ORDER BY ts.task_id;
     #         """)
-            
+
     #         columns = [col[0] for col in cursor.description]
     #         results = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
     #         return JsonResponse(results, safe=False, status=status.HTTP_200_OK)
-    
+
     #     except Exception as e:
     #       return JsonResponse({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-    
-    
+
     def post(self, request):
         try:
             range_type = request.data.get("range", "all")
@@ -143,7 +159,8 @@ class TaskSummary(APIView):
                 date_filter_sql = "AND ts.updated_at >= NOW() - INTERVAL '30 days'"
 
             with connection.cursor() as cursor:
-                cursor.execute(f"""
+                cursor.execute(
+                    f"""
                     SELECT 
                         ts.task_id,
                         ts.issue,
@@ -173,11 +190,12 @@ class TaskSummary(APIView):
                         ts.task_id, ts.issue, ts.action_taken, ts.pending_action, ts.updated_at,
                         u.id, u.username, mm.id, mm.model_id, mm.machine_name
                     ORDER BY ts.updated_at DESC;
-                """)
+                """
+                )
                 columns = [col[0] for col in cursor.description]
                 results = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
-                return JsonResponse(results, safe=False, status=status.HTTP_200_OK)
-
+                return ApiResponse.success('True', 'type_2',results)
+               
         except Exception as e:
-            return JsonResponse({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return ApiResponse.exception_error('false',str(e))
