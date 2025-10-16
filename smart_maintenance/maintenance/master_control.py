@@ -4,7 +4,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 from maintenance.utils.master_control_util import *
 from datetime import datetime
-
+from smart_maintenance.response import *
 
 
 class DepartmentView(APIView):
@@ -89,7 +89,7 @@ class DepartmentView(APIView):
             return JsonResponse({"status": "error", "message": "Database error", "data": str(e)}, status=500)
 
         except Exception as e:
-            return JsonResponse({"status": "error", "message": "Unexpected error", "data": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 
 
@@ -172,8 +172,7 @@ class DesignationView(APIView):
             return JsonResponse({"status": "error","message": "Database error","data": str(e)}, status=500)
 
         except Exception as e:
-            return JsonResponse({
-                "status": "error","message": "Unexpected error","data": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 
 
@@ -335,7 +334,7 @@ class GenderView(APIView):
             return JsonResponse({"status": "error","message": "Database error", "details": str(e)}, status=500)
 
         except Exception as e:
-            return JsonResponse({"status": "error","message": "Unexpected error","details": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 
 
@@ -425,7 +424,7 @@ class LineView(APIView):
             return JsonResponse({"status": "error","message": "Database error","details": str(e)}, status=500)
 
         except Exception as e:
-            return JsonResponse({"status": "error","message": "Unexpected error","details": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 
 class MaintenanceTypeView(APIView):
@@ -506,7 +505,7 @@ class MaintenanceTypeView(APIView):
             return JsonResponse({"status": "error","message": "Database error", "details": str(e)}, status=500)
 
         except Exception as e:
-            return JsonResponse({"status": "error","message": "Unexpected error","details": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
         
 
 
@@ -609,11 +608,7 @@ class ModuleMasterView(APIView):
             }, status=500)
 
         except Exception as e:
-            return JsonResponse({
-                "status": "error",
-                "message": "Unexpected error",
-                "details": str(e)
-            }, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 
 class ShiftMasterView(APIView):
@@ -707,7 +702,7 @@ class ShiftMasterView(APIView):
                     return JsonResponse({"status": "success", "message": "Shift inserted"}, status=201)
 
         except Exception as e:
-            return JsonResponse({"status": "error", "message": "Database error", "details": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 
 
@@ -809,7 +804,7 @@ class PlantMasterView(APIView):
                     return JsonResponse({"status": "success", "message": "Plant inserted"}, status=201)
 
         except Exception as e:
-            return JsonResponse({"status": "error", "message": "Database error", "details": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 class BaseUrlMasterView(APIView):
     def post(self, request):
@@ -908,11 +903,7 @@ class BaseUrlMasterView(APIView):
             }, status=500)
 
         except Exception as e:
-            return JsonResponse({
-                "status": "error",
-                "message": "Unexpected error",
-                "details": str(e)
-            }, status=500)
+            return ApiResponse.exception_error('false',str(e))
         
 class FaultView(APIView):
     def post(self, request):
@@ -1008,11 +999,7 @@ class FaultView(APIView):
             }, status=500)
 
         except Exception as e:
-            return JsonResponse({
-                "status": "error",
-                "message": "Unexpected error",
-                "data": str(e)
-            }, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 class PlanttypeView(APIView):
     def post(self, request):
@@ -1082,7 +1069,7 @@ class PlanttypeView(APIView):
             return JsonResponse({"status": "error","message": "Database error", "details": str(e)}, status=500)
 
         except Exception as e:
-            return JsonResponse({"status": "error","message": "Unexpected error","details": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
        
 class AreaView(APIView):
     def post(self, request):
@@ -1187,11 +1174,7 @@ class AreaView(APIView):
             }, status=500)
 
         except Exception as e:
-            return JsonResponse({
-                "status": "error",
-                "message": "Unexpected error",
-                "details": str(e)
-            }, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 class AssetCategoryView(APIView):
     def post(self,request):
@@ -1281,8 +1264,7 @@ class AssetCategoryView(APIView):
             return JsonResponse({"status": "error","message": "Fill valid details","data": str(e)}, status=500)
 
         except Exception as e:
-            return JsonResponse({
-                "status": "error","message": "Unexpected error","data": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 
 

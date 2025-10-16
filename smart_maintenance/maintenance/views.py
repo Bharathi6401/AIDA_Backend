@@ -472,7 +472,7 @@ def create_dummy_breakdown_tasks(request):
 
             task.save()
         response_data = {'message':'50 dummy breakdown tasks created successfully.'}
-        return ApiResponse.success('True','type_2',response_data)
+        return ApiResponse.created('True','type_2',response_data)
     
     except Exception as e:
         return ApiResponse.exception_error('false', str(e))
@@ -618,7 +618,7 @@ class OtherDocumentView(APIView):
 
         except Exception as e:
             logger.error(f"Error serving the file: {e}", exc_info=True)
-            return ApiResponse.exception_error('False', 'An error occurred while serving the file')
+            return ApiResponse.exception_error('false',str(e))
             # return JsonResponse(
             #     {"error": "An error occurred while serving the file"}, status=500
             # )

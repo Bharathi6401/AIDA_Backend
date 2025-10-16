@@ -1,7 +1,7 @@
 from rest_framework.views import APIView
 from django.http import JsonResponse
 from django.db import connection
-
+from smart_maintenance.response import *
 
 class InventoryFilter(APIView):
     def post(self,request):
@@ -65,10 +65,11 @@ class InventoryFilter(APIView):
                 rows = cursor.fetchall()
 
             result = [dict(zip(columns, row)) for row in rows]
-            return JsonResponse(result, safe=False, status=200)
+            # return JsonResponse(result, safe=False, status=200)
+            return ApiResponse.success('true','type_2',result)
 
         except Exception as e:
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
             
               
 class InventoryMachine_Line(APIView):
@@ -96,6 +97,7 @@ class InventoryMachine_Line(APIView):
                 rows=cursor.fetchall()
             
             result=[dict(zip(columns,row)) for row in rows]
-            return JsonResponse(result,safe=False)
+            # return JsonResponse(result,safe=False)
+            return ApiResponse.success('true','type_2',result)
         except Exception as e:
-            return JsonResponse({"error":str(e)},status=500)
+            return ApiResponse.exception_error('false',str(e))

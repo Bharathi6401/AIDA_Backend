@@ -3,7 +3,7 @@ from rest_framework.views import APIView
 from django.http import JsonResponse
 import json
 import logging
-
+from smart_maintenance.response import *
 
 
 logger = logging.getLogger(__name__)
@@ -80,38 +80,43 @@ logging.basicConfig(level=logging.DEBUG)
 
 class Linemanageview(APIView):
     def get(self, request):
-        with connection.cursor() as cursor:
-            cursor.execute("""
-                SELECT 
-                    um.id AS user_id,
-                    um.username,
-                    um.usertype,
-                    ut.user_type,
-                    COALESCE(array_agg(DISTINCT up.id) FILTER (WHERE up.id IS NOT NULL), ARRAY[]::int[]) AS plant_id,
-                    COALESCE(array_agg(DISTINCT p.plant_name) FILTER (WHERE p.plant_name IS NOT NULL), ARRAY[]::text[]) AS plants,
-                    COALESCE(array_agg(DISTINCT ul.id) FILTER (WHERE ul.id IS NOT NULL), ARRAY[]::int[]) AS line_id,
-                    COALESCE(array_agg(DISTINCT l.line_name) FILTER (WHERE l.line_name IS NOT NULL), ARRAY[]::text[]) AS lines,
-                    COALESCE(array_agg(DISTINCT ua.id) FILTER (WHERE ua.id IS NOT NULL), ARRAY[]::int[]) AS area_id,
-                    COALESCE(array_agg(DISTINCT am.area_name) FILTER (WHERE am.area_name IS NOT NULL), ARRAY[]::text[]) AS areas,
-                    COALESCE(array_agg(DISTINCT dm.department_name) FILTER (WHERE dm.department_name IS NOT NULL), ARRAY[]::text[]) AS departments,
-                    COALESCE(array_agg(DISTINCT ud.id) FILTER (WHERE ud.id IS NOT NULL), ARRAY[]::int[]) AS department_id
-                FROM users_mst um
-                LEFT JOIN users_plants up ON um.id = up.user_id
-                LEFT JOIN plant_mst p ON up.plant_id = p.plant_id
-                LEFT JOIN users_lines ul ON um.id = ul.user_id
-                LEFT JOIN line_mst l ON ul.line_id = l.line_id
-                LEFT JOIN user_type ut ON um.usertype = ut.id
-                LEFT JOIN user_department ud ON um.id = ud.user_id
-                LEFT JOIN department_mst dm ON ud.dept_id = dm.department_id
-                LEFT JOIN user_area ua ON um.id = ua.user_id
-                LEFT JOIN area_mst am ON ua.area_id = am.area_id
-                GROUP BY um.id, um.username, um.usertype, ut.user_type
-                ORDER BY um.id
-            """)
-            columns = [col[0] for col in cursor.description]
-            rows = cursor.fetchall()
-        data = [dict(zip(columns, row)) for row in rows]
-        return JsonResponse(data, safe=False)
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT 
+                        um.id AS user_id,
+                        um.username,
+                        um.usertype,
+                        ut.user_type,
+                        COALESCE(array_agg(DISTINCT up.id) FILTER (WHERE up.id IS NOT NULL), ARRAY[]::int[]) AS plant_id,
+                        COALESCE(array_agg(DISTINCT p.plant_name) FILTER (WHERE p.plant_name IS NOT NULL), ARRAY[]::text[]) AS plants,
+                        COALESCE(array_agg(DISTINCT ul.id) FILTER (WHERE ul.id IS NOT NULL), ARRAY[]::int[]) AS line_id,
+                        COALESCE(array_agg(DISTINCT l.line_name) FILTER (WHERE l.line_name IS NOT NULL), ARRAY[]::text[]) AS lines,
+                        COALESCE(array_agg(DISTINCT ua.id) FILTER (WHERE ua.id IS NOT NULL), ARRAY[]::int[]) AS area_id,
+                        COALESCE(array_agg(DISTINCT am.area_name) FILTER (WHERE am.area_name IS NOT NULL), ARRAY[]::text[]) AS areas,
+                        COALESCE(array_agg(DISTINCT dm.department_name) FILTER (WHERE dm.department_name IS NOT NULL), ARRAY[]::text[]) AS departments,
+                        COALESCE(array_agg(DISTINCT ud.id) FILTER (WHERE ud.id IS NOT NULL), ARRAY[]::int[]) AS department_id
+                    FROM users_mst um
+                    LEFT JOIN users_plants up ON um.id = up.user_id
+                    LEFT JOIN plant_mst p ON up.plant_id = p.plant_id
+                    LEFT JOIN users_lines ul ON um.id = ul.user_id
+                    LEFT JOIN line_mst l ON ul.line_id = l.line_id
+                    LEFT JOIN user_type ut ON um.usertype = ut.id
+                    LEFT JOIN user_department ud ON um.id = ud.user_id
+                    LEFT JOIN department_mst dm ON ud.dept_id = dm.department_id
+                    LEFT JOIN user_area ua ON um.id = ua.user_id
+                    LEFT JOIN area_mst am ON ua.area_id = am.area_id
+                    GROUP BY um.id, um.username, um.usertype, ut.user_type
+                    ORDER BY um.id
+                """)
+                columns = [col[0] for col in cursor.description]
+                rows = cursor.fetchall()
+            data = [dict(zip(columns, row)) for row in rows]
+            # return JsonResponse(data, safe=False)
+            return ApiResponse.success('true','type_2',data)
+        
+        except Exception as e:
+            return ApiResponse.exception_error('false',str(e))
 
 
 
@@ -127,6 +132,7 @@ class AssignlineView(APIView):
             if not user_id or not isinstance(line_ids, list):
                     return JsonResponse(
                         {"status": "error", "message": "user_id and line_ids are required"}, status=400)
+                 
             with connection.cursor() as cursor:
                 cursor.execute("DELETE FROM users_lines WHERE user_id= %s",[user_id])
                 for line_id in line_ids:
@@ -134,7 +140,7 @@ class AssignlineView(APIView):
 
             return JsonResponse({"status": "success", "message": "Lines updated successfully"})
         except Exception as e:
-            return JsonResponse({"status": "error", "message": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 
 
@@ -146,9 +152,7 @@ class LineByUserAreaId(APIView):
             user_area_ids = data.get("user_area_ids")  
 
             if not user_area_ids:
-                return JsonResponse(
-                    {"error": "user_area_ids is required"}, status=400
-                )
+                return ApiResponse.validation_error('False', 'user_area_ids is required')
 
             with connection.cursor() as cursor:
                 
@@ -181,10 +185,11 @@ class LineByUserAreaId(APIView):
                 rows = cursor.fetchall()
 
             result = [dict(zip(columns, row)) for row in rows]
-            return JsonResponse(result, safe=False)
+            # return JsonResponse(result, safe=False)
+            return ApiResponse.success('true','type_2',result)
 
         except Exception as e:
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 
 class Linefilter(APIView):
@@ -305,10 +310,11 @@ class Linefilter(APIView):
                 rows = cursor.fetchall()
 
             result = [dict(zip(columns, row)) for row in rows]
-            return JsonResponse(result, safe=False, status=200)
+            # return JsonResponse(result, safe=False, status=200)
+            return ApiResponse.success('true','type_2',result)
             
         except Exception as e:
             logger.error(f"Error in FilterUserView API: {str(e)}", exc_info=True)
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
         
 

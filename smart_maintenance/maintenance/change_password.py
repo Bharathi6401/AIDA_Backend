@@ -1,7 +1,7 @@
 from rest_framework.views import APIView
 from django.http import JsonResponse
 from maintenance.utils.change_password_util import *
-
+from smart_maintenance.response import *
 
 class ChangePasswordView(APIView):
     def post(self, request):
@@ -13,26 +13,27 @@ class ChangePasswordView(APIView):
             confirm_password = data.get("confirm_password")
 
             if not all([user_id, current_password, new_password, confirm_password]):
-                return JsonResponse({"error": "All fields are required"}, status=400)
+                return ApiResponse.validation_error('False', 'All fields are required')
 
             result = get_user_password(user_id)
             if not result:
-                return JsonResponse({"error": "User not found"}, status=404)
+                return ApiResponse.not_found_error('False','User not found')
 
             hashed_password = result[0]
 
             if not verify_current_password(current_password, hashed_password):
-                return JsonResponse({"error": "Current password is incorrect"}, status=401)
+                return ApiResponse.authentication_error('False', 'Current password is incorrect')
 
             if new_password != confirm_password:
-                return JsonResponse({"error": "New password and confirm password do not match"}, status=400)
-
+                return ApiResponse.validation_error('False', 'New password and confirm password do not match')
+        
             update_user_password(user_id, new_password)
             
             current_username = request.META.get("HTTP_X_USERNAME", "Unknown")
             log_user_activity(user_id, f"{current_username} changed password")
 
-            return JsonResponse({"message": "Password changed successfully"}, status=200)
+            response_data = {"message": "Password changed successfully"}
+            return ApiResponse.success('true','type_2',response_data)
 
         except Exception as e:
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))

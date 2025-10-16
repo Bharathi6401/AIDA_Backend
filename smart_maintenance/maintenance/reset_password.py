@@ -8,7 +8,7 @@ from django.db import connection
 from django.core.cache import cache
 from django.utils.timezone import now
 import random
-
+from smart_maintenance.response import *
 
 
 class GetOtpView(APIView):
@@ -38,10 +38,9 @@ class GetOtpView(APIView):
             [email],
             fail_silently=False,
         )
-
-        return JsonResponse({"message": "OTP sent to your email", 'timeout':timeout}, status=status.HTTP_200_OK)
-
-
+        response_data = {"message": "OTP sent to your email", 'timeout':timeout}
+        return ApiResponse.success("True", "type_2", response_data)
+        
 # class VerifyOtpAndUpdatePasswordView(APIView):
 #     def post(self, request):
 #         email = request.data.get("email")

@@ -17,16 +17,13 @@ class MachineUserShiftView(APIView):
             user_id = request.META.get("HTTP_X_USER_ID")
 
             if not usertype or not user_id:
-                return ApiResponse.authentication_error(
-                    "False", "Missing X-USERTYPE or X-USERID header"
-                )
+                return JsonResponse({"status": "error", "message": "Missing X-USERTYPE or X-USERID header"}, status=401)
             try:
                 usertype = int(usertype)
                 user_id = int(user_id)
             except ValueError:
-                return ApiResponse.validation_error(
-                    "False", "Invalid X-USERTYPE header"
-                )
+                return JsonResponse({"status": "error", "message": "Invalid X-USERTYPE header"}, status=400)
+            
             shift_names = get_shift_names()
 
             rows, columns = get_machine_user_shift_data_filtered(user_id, usertype)

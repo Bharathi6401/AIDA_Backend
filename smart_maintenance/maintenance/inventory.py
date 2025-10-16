@@ -7,6 +7,7 @@ import logging
 import jwt
 from django.conf import settings
 import logging
+from smart_maintenance.response import *
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)  
@@ -126,10 +127,11 @@ class InventoryAction(APIView):
                 columns = [col[0] for col in cursor.description]
                 rows = cursor.fetchall()
                 data = [dict(zip(columns, row)) for row in rows]
-                return JsonResponse(data, safe=False)
+                # return JsonResponse(data, safe=False)
+                return ApiResponse.success('true','type_2',data)
 
         except Exception as e:
-            return JsonResponse({"status": "error", "message": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 
     def post(self,request):
@@ -210,7 +212,7 @@ class InventoryAction(APIView):
         except DatabaseError as e:
             return JsonResponse({"status": "error","message": "Database error","data": str(e)}, status=500)
         except Exception as e:
-            return JsonResponse({"status": "error","message": "Unexpected error","data": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 
 

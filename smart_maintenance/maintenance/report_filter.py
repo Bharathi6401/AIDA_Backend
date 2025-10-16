@@ -4,7 +4,7 @@ from maintenance.utils.report_utils import *
 import jwt
 from django.conf import settings
 from django.db import connection
-
+from smart_maintenance.response import *
 
 
 
@@ -57,7 +57,7 @@ class ReportFilterView(APIView):
                 user_ids, machine_ids,
                 from_date=from_date, to_date=to_date
             )
-
-            return JsonResponse(result, safe=False)
+            return ApiResponse.success("True", "type_2", result)
+        
         except Exception as e:
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error("false", str(e))

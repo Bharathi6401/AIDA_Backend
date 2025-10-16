@@ -1,7 +1,7 @@
 from rest_framework.views import APIView
 from django.http import JsonResponse
 from maintenance.utils.user_url_util import *
-
+from smart_maintenance.response import *
 
 # class UserURLAccessView(APIView):
 #     def post(self, request):
@@ -52,15 +52,13 @@ class UserURLAccessView(APIView):
         access_list = data.get("access", [])
 
         if not user_id:
-            return JsonResponse({"error": "user_id is required"}, status=400)
-
+            return ApiResponse.validation_error('False', 'user_id is required')
+           
         try:
     
             user_type_id, user_type_name = get_user_type_info(user_id)
 
-
             upsert_user_url_access(user_id, access_list)
-
 
             all_access = fetch_user_url_access(user_id, user_type_name)
             access_response = group_access_by_module(all_access)
@@ -72,13 +70,13 @@ class UserURLAccessView(APIView):
             log_msg = f"{performed_by} updated URL access for {target_username}"
             user_log_activity(performed_by_id, log_msg)
 
-
-            return JsonResponse({
+            response_data = {
                 "user_id": user_id,
                 "user_type_id": user_type_id,
                 "user_type_name": user_type_name,
                 "modules": access_response
-            }, status=200)
+            }
+            return ApiResponse.success('true','type_2',response_data)
 
         except Exception as e:
-            return JsonResponse({"status": "error", "message": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))

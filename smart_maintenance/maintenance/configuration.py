@@ -232,7 +232,8 @@ class Assetcategory(APIView):
                 rows = cursor.fetchall()
                 data = [{"id": row[0], "asset_category": row[1], "is_active":row[2]} for row in rows]
 
-            return JsonResponse(data, safe=False)
+            # return JsonResponse(data, safe=False)
+            return ApiResponse.success('true','type_2',data)
 
         except Exception as e:
             return ApiResponse.exception_error('False', str(e))

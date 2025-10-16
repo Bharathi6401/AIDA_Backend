@@ -2,7 +2,7 @@ from rest_framework.views import APIView
 from django.http import JsonResponse
 from maintenance.utils.account_util import *
 import logging
-
+from smart_maintenance.response import *
 
 
 logger = logging.getLogger(__name__)
@@ -13,11 +13,11 @@ class AccountRetrieveView(APIView):
     def post(self, request):
         user_id = request.data.get("id")
         if not user_id:
-            return JsonResponse({"error": "Missing user ID"}, status=400)
-
+            return ApiResponse.validation_error('False', 'Missing user ID')
+        
         row = get_user_details(user_id)
         if not row:
-            return JsonResponse({"error": "User not found"}, status=404)
+            return ApiResponse.not_found_error('False', 'User not found')
 
         fields = [
             "id", "username", "gender", "gender_name", "isactive",
@@ -27,8 +27,8 @@ class AccountRetrieveView(APIView):
             "plants", "plant_names", "areas", "area_names", "department", "department_name"
         ]
 
-
-        return JsonResponse({"user": dict(zip(fields, row))}, status=200)
+        response_data = {"user": dict(zip(fields, row))}
+        return ApiResponse.success('true','type_2',response_data)
 
 
 # class AccountDetailView(APIView):
@@ -99,7 +99,7 @@ class AccountDetailView(APIView):
         user_data = request.data
 
         if "employee_id" in user_data:
-            return JsonResponse({"error": "Employee ID cannot be updated"}, status=400)
+            return ApiResponse.validation_error('False', 'Employee ID cannot be updated')
 
         modifier_id = request.META.get("HTTP_X_USER_ID")
         modifier_name = request.META.get("HTTP_X_USERNAME", "Unknown")
@@ -111,12 +111,12 @@ class AccountDetailView(APIView):
         ]
         missing = [field for field in required_fields if field not in user_data]
         if missing:
-            return JsonResponse({"error": f"Missing fields: {', '.join(missing)}"}, status=400)
+            return ApiResponse.validation_error('False', 'Missing fields: {', '.join(missing)}')
 
         user_id = user_data["id"]
         old_data = get_existing_user_data(user_id)
         if not old_data:
-            return JsonResponse({"error": "User not found"}, status=400)
+            return ApiResponse.validation_error('False', 'User not found')
 
         changed_fields = []
         for key in [
@@ -144,7 +144,7 @@ class AccountDetailView(APIView):
 
         row = get_user_details(user_id)
         if not row:
-            return JsonResponse({"error": "User not found after update"}, status=404)
+            return ApiResponse.not_found_error('False','User not found after update')
 
         fields = [
             "id", "username", "gender", "gender_name", "isactive",
@@ -153,8 +153,9 @@ class AccountDetailView(APIView):
             "email", "contact", "line", "line_name", "employee_id",
             "plant", "plant_name", "area","area_name", "department", "department_name"
         ]
-        return JsonResponse({
+        response_data = {
             "message": "User updated successfully",
             "user": dict(zip(fields, row))
-        }, status=200)
+        }
+        return ApiResponse.success('true','type_2',response_data)
 

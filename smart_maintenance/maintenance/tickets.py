@@ -37,6 +37,7 @@ class RaiseTicketView(APIView):
 
         if not all([plant_id, area_id, line_id, machine_id, maintenance_type]):
             return ApiResponse.validation_error("False", "Missing required fields")
+        
         if not fault_id and not fault_description:
             return ApiResponse.validation_error(
                 "False", "Fault must be selected or described"
@@ -301,8 +302,7 @@ class ReassignRejectedTask(APIView):
         if current_status == 4:
             update_task(task_id, 0)
         else:
-            response_data = {"error": "Current task is not rejected"}
-            return ApiResponse.success('true','type_2',response_data)
+            return ApiResponse.validation_error('False',"Current task is not rejected")
 
         response_data = {"message": "Rejected task has been reassigned successfully"}
         return ApiResponse.success('true','type_2',response_data)
@@ -328,8 +328,8 @@ class TaskImageView(APIView):
                 rows = cursor.fetchall()
 
             if not rows:
-                # return JsonResponse({"error": "No files found in database"}, status=404)
                 return ApiResponse.not_found_error("False", "No files found in database")
+            
             images = []
             for file_path, file_name, file_type in rows:
                 full_path = os.path.join(settings.MEDIA_ROOT, file_path)

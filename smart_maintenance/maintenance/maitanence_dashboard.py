@@ -1,8 +1,7 @@
 from django.http import JsonResponse
 from rest_framework.views import APIView
 from django.db import connection
-
-
+from smart_maintenance.response import *
 
 
 class DashboardSummary(APIView):
@@ -19,7 +18,8 @@ class DashboardSummary(APIView):
                 columns = [col[0] for col in cursor.description]
                 row = cursor.fetchone()
                 data = dict(zip(columns, row))
-                return JsonResponse(data, safe=False)
+                # return JsonResponse(data, safe=False)
+                return ApiResponse.success("True", "type_2", data)
+            
         except Exception as e:
-            print("Dashboard API Error:", e)
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error("false", str(e))

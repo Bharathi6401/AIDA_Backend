@@ -1,7 +1,7 @@
 from rest_framework.views import APIView
 from django.http import JsonResponse
 from django.db import connection
-
+from smart_maintenance.response import *
 
 class LinebyMachine(APIView):
     def post(self,request):
@@ -20,9 +20,10 @@ class LinebyMachine(APIView):
                 rows=cursor.fetchall()
             
             result=[dict(zip(columns,row)) for row in rows]
-            return JsonResponse(result,safe=False)
+            # return JsonResponse(result,safe=False)
+            return ApiResponse.success('true','type_2',result)
         except Exception as e:
-            return JsonResponse({"error":str(e)},status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 
 class MachineFilter(APIView):
@@ -91,10 +92,11 @@ class MachineFilter(APIView):
                 rows = cursor.fetchall()
 
             result = [dict(zip(columns, row)) for row in rows]
-            return JsonResponse(result, safe=False, status=200)
+            # return JsonResponse(result, safe=False, status=200)
+            return ApiResponse.success('true','type_2',result)
 
         except Exception as e:
-            return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
 
 
 class UserbyLine(APIView):
@@ -118,9 +120,10 @@ class UserbyLine(APIView):
                 rows=cursor.fetchall()
             
             result=[dict(zip(columns,row)) for row in rows]
-            return JsonResponse(result,safe=False)
+            # return JsonResponse(result,safe=False)
+            return ApiResponse.success('true','type_2',result)
         except Exception as e:
-            return JsonResponse({"error":str(e)},status=500)
+            return ApiResponse.exception_error('false',str(e))
 
    
 class Machinebyarea(APIView):
@@ -129,7 +132,7 @@ class Machinebyarea(APIView):
             area=request.data.get("area",[])
 
             if not isinstance(area,list):
-                return JsonResponse({"error":"area must be a list of integers"})
+                return ApiResponse.validation_error('False', 'area must be a list of integers')
 
             if not area:
                 return JsonResponse([],safe=False)
@@ -147,9 +150,10 @@ class Machinebyarea(APIView):
                 rows=cursor.fetchall()
             
             result=[dict(zip(columns,row)) for row in rows]
-            return JsonResponse(result,safe=False)
+            # return JsonResponse(result,safe=False)
+            return ApiResponse.success('true','type_2',result)
         except Exception as e:
-            return JsonResponse({"error":str(e)},status=500)
+            return ApiResponse.exception_error('false',str(e))
         
 
 
