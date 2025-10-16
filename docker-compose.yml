@@ -28,7 +28,7 @@ services:
     image: skyrichganapathy/assembly-module-service-user-service:latest
     volumes:
       - ./user_service:/app
-      - /home/ganapathy/AIDA_Documents/uploads:/home/uploads
+      - ~/AIDA_Documents/uploads:/home/uploads
     working_dir: /app
     command: python manage.py runserver 0.0.0.0:8000
     ports:
@@ -47,7 +47,7 @@ services:
     image: skyrichganapathy/assembly-module-service-smart-maintenance:latest
     volumes:
       - ./smart_maintenance:/app
-      - /home/ganapathy/AIDA_Documents/uploads:/home/uploads
+      - ~/AIDA_Documents/uploads:/home/uploads
     working_dir: /app
     command: python manage.py runserver 0.0.0.0:8000
     ports:
@@ -82,7 +82,7 @@ services:
     image: skyrichganapathy/assembly-module-service-utility:latest
     volumes:
       - ./utility:/app
-      - /home/ganapathy/AIDA_Documents/uploads:/home/uploads
+      - ~/AIDA_Documents/uploads:/home/uploads
     working_dir: /app
     command: python manage.py runserver 0.0.0.0:8000
     ports:
@@ -155,13 +155,19 @@ services:
       - LLM_MODEL_PATH=/models/Phi-3-mini-4k-instruct-q4.gguf
     volumes:
       - ./ai:/app
-      - /home/ganapathy/AIDA_Documents/uploads:/home/uploads
+      - ~/AIDA_Documents/uploads:/home/uploads
       - ./model:/models
     ports:
       - "8005:8000"
     depends_on:
       - postgres
     restart: always
+    deploy:
+      resources:
+        reservations:
+            devices:
+            - capabilities: [gpu]
+
 
   ai-chat:
     build: ./ai
@@ -181,6 +187,12 @@ services:
       - ai-extractor
       - postgres
     restart: always
+    deploy:
+      resources:
+        reservations:
+            devices:
+            - capabilities: [gpu]
+
 
   ai-agent:
     build: ./ai_agent
@@ -201,6 +213,12 @@ services:
     depends_on:
       - postgres
     restart: always
+    deploy:
+      resources:
+        reservations:
+            devices:
+            - capabilities: [gpu]
+
 
 volumes:
   postgres_data:
