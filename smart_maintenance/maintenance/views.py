@@ -175,10 +175,10 @@ class MaintenanceDashboard(APIView):
                     SELECT COUNT(*)
                     FROM task_board tb
                     JOIN model_master mm ON tb.asset_master_id = mm.id
-                    JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-                    WHERE LOWER(mt.service_name) = 'breakdown'
+                    WHERE tb.maintanence_type = 1
                     AND tb.is_active = TRUE
-                    AND mm.model_plant = %s;
+                    AND mm.model_plant = %s
+                    AND tb.status != 3
                 """,
                     [plant_id],
                 )
@@ -240,10 +240,10 @@ class MaintenanceDashboard(APIView):
                     SELECT COUNT(*)
                     FROM task_board tb
                     JOIN model_master mm ON tb.asset_master_id = mm.id
-                    JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-                    WHERE LOWER(mt.service_name) = 'preventive  maintenance'
+                    WHERE tb.maintanence_type = 2
                     AND tb.is_active = TRUE
-                    AND mm.model_plant = %s;
+                    AND mm.model_plant = %s
+                    AND tb.status !=3
                 """,
                     [plant_id],
                 )
@@ -271,8 +271,7 @@ class MaintenanceDashboard(APIView):
                         SELECT COUNT(*)
                         FROM task_board tb
                         JOIN model_master mm ON tb.asset_master_id = mm.id
-                        JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-                        WHERE LOWER(mt.service_name) = 'breakdown'
+                        WHERE tb.maintanence_type = 1
                         AND tb.is_active = TRUE
                         AND tb.date BETWEEN %s AND %s
                         AND mm.model_plant = %s;
@@ -287,8 +286,7 @@ class MaintenanceDashboard(APIView):
                         SELECT COUNT(*)
                         FROM task_board tb
                         JOIN model_master mm ON tb.asset_master_id = mm.id
-                        JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-                        WHERE LOWER(mt.service_name) = 'preventive  maintenance'
+                        WHERE tb.maintanence_type = 2
                         AND tb.is_active = TRUE
                         AND tb.date BETWEEN %s AND %s
                         AND mm.model_plant = %s;
