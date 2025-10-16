@@ -77,3 +77,11 @@ class ApiResponse:
         """Return a 204 No Content response."""
         # Usually 204 No Content responses have no body, but you can send a message if you want
         return Response({'status_code': 204, 'status': status_msg}, status=status.HTTP_204_NO_CONTENT)
+    
+    @staticmethod
+    def response_data(msg,status_code):
+        """Return a dynamic response based on status_code."""
+        return Response(
+            {"message": msg, "status_code": status_code},
+            status=status_code,
+        )
