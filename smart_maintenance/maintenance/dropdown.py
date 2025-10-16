@@ -286,7 +286,6 @@ class UsersByAreaView(APIView):
 
         if not area_ids:
             return ApiResponse.validation_error('False', 'Area(s) are required')
-
         if not isinstance(area_ids, list):
             area_ids = [area_ids]
         with connection.cursor() as cursor:

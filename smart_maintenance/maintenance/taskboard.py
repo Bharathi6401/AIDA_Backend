@@ -114,7 +114,7 @@ class ApprovedorReject(APIView):
         try:
             update_task_status(task_id, int(status), [note1, note2],created_by)
         except Exception as e:
-            return JsonResponse({"error": str(e)}, status=500)
+           return ApiResponse.exception_error('false', str(e))
         
         if int(status) == 3:
             response_data = {"message": "Task Approved  successfully"}

@@ -240,7 +240,6 @@ class ImageUploadView(APIView):
             dept_id = request.data.get("dept_id")
             existing_reference_id = request.data.get("id")
 
-            
             print("files count:", len(files))
 
             # if not all([key, machine_id, dept_id]):
@@ -394,15 +393,18 @@ class GetFiles(APIView):
         return ApiResponse.success('true','type_2',data)
 
 class UpdateKeyStatus(APIView):
-    def post(self,request):
-        id=request.data.get("id")
-        is_completed=request.data.get("is_completed")
+    def post(self, request):
+        id = request.data.get("id")
+        is_completed = request.data.get("is_completed")
 
         if id is None or is_completed is None:
             return ApiResponse.validation_error('False', "Missing fields")
         
         with connection.cursor() as cursor:
-            cursor.execute("""UPDATE public.image_reference
+            cursor.execute(
+                """UPDATE public.image_reference
                            SET is_completed=%s
-                           WHERE id=%s""",[is_completed,id])
-        return JsonResponse({"success":True})
+                           WHERE id=%s""",
+                [is_completed, id],
+            )
+        return JsonResponse({"success": True})

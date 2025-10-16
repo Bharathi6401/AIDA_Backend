@@ -241,7 +241,7 @@ def get_user_task_summary_counts(user_id, usertype):
                 """
                 SELECT
                     SUM(CASE WHEN tb.status = 3 THEN 1 ELSE 0 END) AS completed,
-                    SUM(CASE WHEN tb.status IN (0, 1) THEN 1 ELSE 0 END) AS pending
+                    SUM(CASE WHEN tb.status IN (0, 1) THEN 1 ELSE 0 END) AS pending,
                     SUM(CASE WHEN tb.status=0 THEN 1 ELSE 0 END) AS pending_task
                 FROM task_board tb
                 WHERE tb.is_active = true

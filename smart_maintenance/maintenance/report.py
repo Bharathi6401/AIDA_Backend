@@ -20,11 +20,8 @@ class CombinedReportView(APIView):
             user_id = request.META.get("HTTP_X_USER_ID")
 
             if not user_id or usertype is None:
-                return JsonResponse(
-                    {"status": "error", "message": "Missing X-USERTYPE or X-USER-ID header"},
-                    status=401,
-                )
-
+                return ApiResponse.authentication_error('False','Missing X-USERTYPE or X-USER-ID header')
+                
             usertype = int(usertype)
             user_id = int(user_id)
 
