@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1.7
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -6,11 +5,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # System deps for llama-cpp and psycopg2
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    git \
-    libgl1 \
-    libpq-dev \
-    && rm -rf /var/lib/apt/lists/*
+        build-essential cmake git libgl1 \
+    && pip install --no-cache-dir llama-cpp-python==0.2.90 \
+    && rm -rf /var/lib/apt/lists/* /root/.cache/pip
 
 WORKDIR /app
 

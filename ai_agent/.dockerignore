@@ -1,0 +1,15 @@
+model/
+models/
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+*.log
+*.pt
+*.gguf
+.env
+.git
+.vscode
+downloads/
+*.safetensors
+.git
