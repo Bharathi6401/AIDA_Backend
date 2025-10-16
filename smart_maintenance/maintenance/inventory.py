@@ -17,11 +17,13 @@ class InventoryAction(APIView):
         try:
             usertype = request.META.get("HTTP_X_USERTYPE")
             if not usertype:
-                return JsonResponse({"status": "error", "message": "Missing X-USERTYPE header"}, status=401)
+                # return JsonResponse({"status": "error", "message": "Missing X-USERTYPE header"}, status=401)
+                return ApiResponse.response_data('Missing X-USERTYPE or X-USER-ID header', status.HTTP_401_UNAUTHORIZED)
             try:
                     usertype = int(usertype)  
             except ValueError:
-                    return JsonResponse({"status": "error", "message": "Invalid X-USERTYPE header"},status=400)
+                    # return JsonResponse({"status": "error", "message": "Invalid X-USERTYPE header"},status=400)
+                    return ApiResponse.response_data('Missing X-USERTYPE or X-USER-ID header', status.HTTP_400_BAD_REQUEST)
             
             with connection.cursor() as cursor:
                 if usertype==1: 
@@ -151,7 +153,8 @@ class InventoryAction(APIView):
         user_id=request.META.get("HTTP_X_USER_ID")
 
         if not part_name :
-            return JsonResponse({"status":"error","message":"Missing required fields"})
+            # return JsonResponse({"status":"error","message":"Missing required fields"})
+            return ApiResponse.response_data('Missing required fields', status.HTTP_404_NOT_FOUND)
         
         created_at=timezone.now()
         updated_at=timezone.now()
@@ -180,9 +183,12 @@ class InventoryAction(APIView):
 
                         log_msg = f"{username} updated Inventory '{part_name}'"
                         user_log_activity(user_id,log_msg)
-                        return JsonResponse({"status":"success","message":"Inventory Updated"},status=200)
+                        response_data = {
+                            "status":"success","message":"Inventory Updated"
+                        }
+                        return ApiResponse.success('True','type_2',response_data)
                     else:
-                        return JsonResponse({"status": "error", "message": " ID not found"}, status=404)
+                        return ApiResponse.response_data('ID not found', status.HTTP_404_NOT_FOUND)
                 else:
                     cursor.execute("""
                         SELECT part_id, part_name
@@ -192,10 +198,13 @@ class InventoryAction(APIView):
                     duplicate = cursor.fetchone()
 
                     if duplicate:
-                        return  JsonResponse({
-                            "status": "error",
-                            "message":f"'{part_id,part_name}' already exist"
-                        },status=409)
+                        message = f"'{part_id,part_name}' already exist"
+                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+
+                        # return  JsonResponse({
+                        #     "status": "error",
+                        #     "message":f"'{part_id,part_name}' already exist"
+                        # },status=409)
                     
                     created_at=timezone.now()
                     cursor.execute("""
@@ -207,10 +216,10 @@ class InventoryAction(APIView):
                     new_id=cursor.fetchone()[0]
                     log_msg=f"{username} created new Inventory'{part_name}'"
                     user_log_activity(user_id,log_msg)
-
-                    return JsonResponse({"status": "success","message": "Inventory inserted successfully",}, status=201)
+                    response_data = {"status": "success","message": "Inventory inserted successfully"}
+                    return ApiResponse.success('True','type_1',response_data)
         except DatabaseError as e:
-            return JsonResponse({"status": "error","message": "Database error","data": str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
 
