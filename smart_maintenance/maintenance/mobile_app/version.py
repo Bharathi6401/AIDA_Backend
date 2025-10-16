@@ -1,7 +1,7 @@
 from django.http import JsonResponse
 from rest_framework.views import APIView
 from django.db import connection
-
+from smart_maintenance.response import *
 
 class AppVersionCheckView(APIView):
     """
@@ -12,10 +12,8 @@ class AppVersionCheckView(APIView):
         client_version = request.data.get("version")
 
         if not client_version:
-            return JsonResponse({
-                "error": "version parameter required"
-            }, status=400)
-
+            return ApiResponse.validation_error('False', 'version parameter required')
+           
         # Fetch latest version info from DB
         with connection.cursor() as cursor:
             cursor.execute("""
@@ -27,10 +25,8 @@ class AppVersionCheckView(APIView):
             row = cursor.fetchone()
 
         if not row:
-            return JsonResponse({
-                "error": "No version info found in database"
-            }, status=500)
-
+            return ApiResponse.not_found_error('False','No version info found in database')
+           
         CURRENT_VERSION, APK_URL, FORCE_UPDATE = row
 
         # Compare versions
@@ -41,15 +37,18 @@ class AppVersionCheckView(APIView):
                 return False
 
         if version_greater(CURRENT_VERSION, client_version):
-            return JsonResponse({
-                "update": True,
+            response_data = {
+                 "update": True,
                 "version": CURRENT_VERSION,
                 "apkUrl": APK_URL,
                 "forceUpdate": FORCE_UPDATE,
                 "message": "A new version is available. Please update your app."
-            }, status=200)
+            }
+            return ApiResponse.success('True','type_2',response_data)
         else:
-            return JsonResponse({
+            response_data ={
                 "update": False,
                 "message": "You are on the latest version."
-            }, status=200)
+            }
+            return ApiResponse.success('True','type_2',response_data)
+          
