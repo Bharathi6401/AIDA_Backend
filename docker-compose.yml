@@ -162,11 +162,11 @@ services:
     depends_on:
       - postgres
     restart: always
-    deploy:
-      resources:
-        reservations:
-            devices:
-            - capabilities: [gpu]
+    # deploy:
+    #   resources:
+    #     reservations:
+    #         devices:
+    #         - capabilities: [gpu]
 
 
   ai-chat:
@@ -187,11 +187,11 @@ services:
       - ai-extractor
       - postgres
     restart: always
-    deploy:
-      resources:
-        reservations:
-            devices:
-            - capabilities: [gpu]
+    # deploy:
+    #   resources:
+    #     reservations:
+    #         devices:
+    #         - capabilities: [gpu]
 
 
   ai-agent:
@@ -213,11 +213,11 @@ services:
     depends_on:
       - postgres
     restart: always
-    deploy:
-      resources:
-        reservations:
-            devices:
-            - capabilities: [gpu]
+    # deploy:
+    #   resources:
+    #     reservations:
+    #         devices:
+    #         - capabilities: [gpu]
 
 
 volumes:
