@@ -60,9 +60,7 @@ from smart_maintenance.response import *
 
 #         except Exception as e:
 #             return JsonResponse({"error": str(e)}, status=500)
-from rest_framework.views import APIView
-from django.http import JsonResponse
-from django.db import connection
+
 
 
 class TaskBoardFilterView(APIView):
@@ -85,7 +83,6 @@ class TaskBoardFilterView(APIView):
                 ]
                 return ids, names
 
-            # Extract selected filters
             status_ids, _ = extract_ids_and_names("Status")
             reason_ids, reason_names = extract_ids_and_names("Reason")
             plant_ids, plant_names = extract_ids_and_names("Plant")
@@ -104,7 +101,6 @@ class TaskBoardFilterView(APIView):
                         row_user = cursor.fetchall()
                         line_ids = [int(r[0]) for r in row_user if r[0] is not None]
 
-            # Get filtered tasks
             tasks = get_taskboard_filter_data(
                 status_ids,
                 reason_ids,
