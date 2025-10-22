@@ -992,8 +992,8 @@ class ShiftMasterView(APIView):
                     )
                     count = cursor.fetchone()[0]
 
-                    if count >= 3:
-                        return ApiResponse.response_data('A plant cannot have more than 3 shifts', status.HTTP_400_BAD_REQUEST)
+                    # if count >= 3:
+                    #     return ApiResponse.response_data('A plant cannot have more than 3 shifts', status.HTTP_400_BAD_REQUEST)
                     created_at = timezone.now()
 
                     cursor.execute(
@@ -1577,7 +1577,21 @@ class AreaView(APIView):
                     duplicate = cursor.fetchone()
 
                     if duplicate:
-                        message = f"Area '{area_name}' already exists for plant ID {plant_id}"
+                        cursor.execute(
+                            """
+                            SELECT plant_name 
+                            FROM plant_mst 
+                            WHERE plant_id = %s
+                            """,
+                            [plant_id],
+                        )
+                        plant_row = cursor.fetchone()
+                        if plant_row:
+                            plant_name = plant_row[0]
+                        else:
+                            plant_name = None
+
+                        message = f"The area '{area_name}' already exists for this {plant_name}"
                         return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
                         
                     cursor.execute(
