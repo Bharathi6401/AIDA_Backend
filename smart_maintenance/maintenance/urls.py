@@ -179,6 +179,7 @@ urlpatterns = [
     path('tasksummary',TaskSummary.as_view(),name="tasksummary"),
     path('machine_by_task',MachineTasksById.as_view(),name="machine_task"),
     path('inventory_filter',InventoryStatusAPI.as_view(),name="inventory_filter"),
+    path('inventory_reorder_request',InventoryReorderRequestAPI.as_view(),name="inventory_reorder_request"),
     path("getuserdetails",GetUserDetails.as_view(),name="getuserdtails"),
     path("change_password",ChangePasswordView.as_view,name="change_password"),
     path("upload_profile",UserProfileImageUploadView.as_view(),name="upload_profile"),

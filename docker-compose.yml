@@ -213,19 +213,15 @@ services:
     depends_on:
       - postgres
     restart: always
-    # deploy:
-    #   resources:
-    #     reservations:
-    #         devices:
-    #         - capabilities: [gpu]
+    deploy:
+      resources:
+        reservations:
+            devices:
+            - capabilities: [gpu]
 
 
 volumes:
   postgres_data:
-
-
-
-
 
 
 
