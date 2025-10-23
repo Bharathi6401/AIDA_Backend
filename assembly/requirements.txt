@@ -1,0 +1,19 @@
+# Core
+# Server
+# Utilities
+bcrypt==4.0.1
+celery[redis]==5.2.7
+cryptography==42.0.5
+django-ninja==0.22.2
+Django==4.2.11
+djangorestframework-simplejwt==5.3.0
+djangorestframework==3.14.0
+gunicorn==21.2.0
+ninja==1.11.1.4
+passlib==1.7.4
+psycopg2-binary==2.9.9
+python-dotenv==1.0.0
+redis==4.3.4
+requests==2.31.0
+uvicorn==0.23.2
+python-dateutil==2.8.2

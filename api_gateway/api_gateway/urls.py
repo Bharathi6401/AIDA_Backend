@@ -22,6 +22,7 @@ SERVICE_MAPPING = {
     "ai_chat": os.getenv("AI_CHAT_URL", "http://ai-chat:8000"),
     "ai_extractor": os.getenv("AI_EXTRACTOR_URL", "http://ai-extractor:8000"),
     "ai_agent": os.getenv("AI_AGENT_URL", "http://ai-agent:8000"),
+    "assembly":os.getenv("ASSEMBLY_SERVICE_URL","http://assembly:8000"),
 }
 
 
