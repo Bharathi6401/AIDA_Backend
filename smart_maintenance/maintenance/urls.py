@@ -121,6 +121,12 @@ urlpatterns = [
     path('area_config',Area.as_view(),name="area"),
     path("planttype_conf",Planttype.as_view(),name="planttype"),
     path("assetcategory_conf",AssetCategoryDropdownView.as_view(),name="Assetcategory"),
+
+    #assembly config
+    path("station_conf",Station.as_view(),name="station"),
+    path("sub_assembly_conf",SubAssembly.as_view(),name="subassembly"),
+    path("vehicle_type_conf",Vehicletype.as_view(),name="vehicletype"),
+
     
     # URLs for master tables insert and update
     path("department/", DepartmentView.as_view(), name="department"),
