@@ -147,6 +147,14 @@ urlpatterns = [
     path('planttype/',PlanttypeView.as_view(),name="planttype/"),
     path('area/',AreaView.as_view(),name="area/"),
 
+    # URLs for Assemly master tables insert and update
+
+    path('station/',StationView.as_view(),name="station/"),
+    path('sub_assembly/',SubAssemblyView.as_view(),name="sub_assembly/"),
+    path('vehicletype/',VehicleTypeView.as_view(),name="vehicletype/"),
+
+
+
     path("upload_profile_image",UserProfileImageUploadView.as_view(),name="upload_profile",),
     path("get_profile_image", UserProfileImage.as_view(), name="get_profile"),
     path("get_account_detail", AccountRetrieveView.as_view(), name="get_account_detail"),
