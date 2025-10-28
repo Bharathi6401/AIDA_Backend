@@ -6,6 +6,3 @@ from django.conf import settings
 from django.views import View
 
 
-class HealthCheck(APIView):
-    def get(self, request):
-        return JsonResponse({"status": "ok"})
