@@ -31,3 +31,31 @@ class VehicleByVehicletype(APIView):
             rows=cursor.fetchall()
         result=[dict(zip(columns,row))for row in rows]  
         return JsonResponse(result,safe=False)
+    
+class VehicleComponentsAPIView(APIView):
+    def post(self, request):
+        vehicle_id = request.data.get("vehicle_id")
+
+        # Validate input
+        if not vehicle_id:
+            return JsonResponse({"error": "vehicle_id is required"}, status=400)
+
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT c.id, c.name
+                    FROM vehicle_components vc
+                    JOIN component_mst c ON vc.component_id = c.id
+                    WHERE vc.vehicle_id = %s
+                """, [vehicle_id])
+                rows = cursor.fetchall()
+
+            components = [{"id": r[0], "name": r[1]} for r in rows]
+
+            return JsonResponse({
+                "vehicle_id": vehicle_id,
+                "components": components
+            }, status=200)
+
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=500)    

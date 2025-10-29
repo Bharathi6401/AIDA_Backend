@@ -10,6 +10,7 @@ urlpatterns=[
         path("report", StationCombinedReportView.as_view(), name="report"),
         path("component",Component.as_view(), name="component"),
         path("vehicle_by_vehicletype",VehicleByVehicletype.as_view(), name="vehicle_by_vehicletype"),
+        path("components_by_vehicle",VehicleComponentsAPIView.as_view(),name="components_by_vehicle")
 
 
 
