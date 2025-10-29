@@ -69,3 +69,4 @@ class Vehicletype(APIView):
             rows=cursor.fetchall()
         data=[dict(zip(columns,row))for row in rows]
         return JsonResponse(data,safe=False)
+

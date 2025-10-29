@@ -19,16 +19,13 @@ class GetVehiclesView(APIView):
                     vt.name AS vehicle_type_name,
                     v.department AS department_id,
                     d.department_name,
-                    v.area AS area_id,
-                    a.area_name,
-                    v.line AS line_id,
-                    l.line_name,
+                    v.station AS station_id,
+                    sm.station_name,
                     v.is_active As status
                 FROM vehicle_mst v
                 INNER JOIN vehicle_type vt ON vt.id = v.vehicle_type
                 INNER JOIN department_mst d ON d.department_id = v.department
-                INNER JOIN area_mst a ON a.area_id = v.area
-                INNER JOIN line_mst l ON l.line_id = v.line
+                INNER JOIN station_mst sm ON sm.id = v.station
             """
             )
             columns = [col[0] for col in cursor.description]
@@ -46,8 +43,7 @@ class Vehicle(APIView):
         model_id = data.get("model_id")
         vehicle_type = data.get("vehicle_type")
         department = data.get("department")
-        line = data.get("line")
-        area = data.get("area")
+        station = data.get("station")
         is_active = data.get("is_active", True)
 
         if not name or not model_id:
@@ -60,7 +56,7 @@ class Vehicle(APIView):
                     
                     cursor.execute("""
                         SELECT id FROM vehicle_mst 
-                        WHERE (LOWER(name) = LOWER(%s) OR model_id = %s)
+                        WHERE (LOWER(name) = LOWER(%s) AND model_id = %s)
                         AND id != %s
                     """, [name, model_id, vehicle_id])
                     duplicate = cursor.fetchone()
@@ -72,9 +68,9 @@ class Vehicle(APIView):
                     cursor.execute("""
                         UPDATE vehicle_mst
                         SET name = %s, is_active = %s, updated_at = NOW(),
-                            model_id = %s, vehicle_type = %s, department = %s, line = %s, area = %s
+                            model_id = %s, vehicle_type = %s, department = %s, station = %s
                         WHERE id = %s
-                    """, [name, is_active, model_id, vehicle_type, department, line, area, vehicle_id])
+                    """, [name, is_active, model_id, vehicle_type, department, station,vehicle_id])
 
                     response_data = {"status": "success", "message": "Vehicle updated successfully."}
                     return ApiResponse.success(True, "type_2", response_data)
@@ -93,10 +89,10 @@ class Vehicle(APIView):
 
             
                     cursor.execute("""
-                        INSERT INTO vehicle_mst (name, model_id, vehicle_type, department, line, area, is_active)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        INSERT INTO vehicle_mst (name, model_id, vehicle_type, department, station,is_active)
+                        VALUES (%s, %s, %s, %s, %s, %s)
                         RETURNING id
-                    """, [name, model_id, vehicle_type, department, line, area, is_active])
+                    """, [name, model_id, vehicle_type, department, station,is_active])
                     new_id = cursor.fetchone()[0]
 
                     response_data = {
