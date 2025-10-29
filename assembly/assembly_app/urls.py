@@ -2,9 +2,10 @@ from django.urls import path
 from .views import *
 from django.conf import settings
 from django.conf.urls.static import static
+from .live_stream_dashboard import *
 
 urlpatterns=[
-        path("health/", HealthCheck.as_view(), name="health-check"),
+        path("live_stream", LiveStreamAPIView.as_view(), name="live_stream"),
 
 
 ]
