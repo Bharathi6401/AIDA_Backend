@@ -13,6 +13,8 @@ urlpatterns=[
         path("vehicle_by_vehicletype",VehicleByVehicletype.as_view(), name="vehicle_by_vehicletype"),
         path("components_by_vehicle",VehicleComponentsAPIView.as_view(),name="components_by_vehicle"),
         path("get_vehicles", GetVehiclesView.as_view(), name="get_vehicles"),
+        path("vehicle",Vehicle.as_view(),name="vehicle"),
+        path("vehicle_type",Vehicletype.as_view(),name="vehicle_type")
 
 
 
