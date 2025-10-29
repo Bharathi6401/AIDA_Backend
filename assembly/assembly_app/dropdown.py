@@ -1,0 +1,71 @@
+from django.db import connection
+from rest_framework.views import APIView
+from django.http import JsonResponse
+import json
+import logging
+from .response import *
+
+
+
+class VehicleByVehicletype(APIView):
+    def post(self,request):
+        data=request.data
+        vehicle_type=data.get("vehicle_type")
+
+        if not vehicle_type:
+            return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
+        
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                          SELECT name,
+                           model_id,
+                           department,
+                           line,
+                           area
+                           FROM vehicle_mst
+                           WHERE vehicle_type = %s 
+                              AND is_active = true
+                           ORDER BY id ASC""",
+                           [vehicle_type])
+            columns=[col[0] for col in cursor.description]
+            rows=cursor.fetchall()
+        result=[dict(zip(columns,row))for row in rows]  
+        return JsonResponse(result,safe=False)
+    
+class VehicleComponentsAPIView(APIView):
+    def post(self, request):
+        vehicle_id = request.data.get("vehicle_id")
+
+        # Validate input
+        if not vehicle_id:
+            return JsonResponse({"error": "vehicle_id is required"}, status=400)
+
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT c.id, c.name
+                    FROM vehicle_components vc
+                    JOIN component_mst c ON vc.component_id = c.id
+                    WHERE vc.vehicle_id = %s
+                """, [vehicle_id])
+                rows = cursor.fetchall()
+
+            components = [{"id": r[0], "name": r[1]} for r in rows]
+
+            return JsonResponse({
+                "vehicle_id": vehicle_id,
+                "components": components
+            }, status=200)
+
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=500)    
+
+
+class Vehicletype(APIView):
+    def get(self,request):
+        with connection.cursor() as cursor:
+            cursor.execute("""SELECT id,name FROM vehicle_type WHERE is_active=true """)
+            columns=[col[0] for col in cursor.description]
+            rows=cursor.fetchall()
+        data=[dict(zip(columns,row))for row in rows]
+        return JsonResponse(data,safe=False)
