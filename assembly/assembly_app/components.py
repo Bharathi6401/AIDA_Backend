@@ -15,6 +15,7 @@ class Component(APIView):
                                vm.vehicle_type,
                                vt.name AS vehicle_type_name,
                                cm.torque,
+                               cm.part_number,
                                cm.is_active
                             FROM vehicle_components vc
                             INNER JOIN component_mst cm ON vc.component_id=cm.id
