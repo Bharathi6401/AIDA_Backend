@@ -4,7 +4,7 @@ from django.http import JsonResponse
 import json
 import logging
 from .response import *
-
+ 
 
 
 class VehicleByVehicletype(APIView):
@@ -61,6 +61,7 @@ class VehicleComponentsAPIView(APIView):
             return JsonResponse({"error": str(e)}, status=500)    
 
 
+<<<<<<< Updated upstream
 class Vehicletype(APIView):
     def get(self,request):
         with connection.cursor() as cursor:
@@ -70,3 +71,39 @@ class Vehicletype(APIView):
         data=[dict(zip(columns,row))for row in rows]
         return JsonResponse(data,safe=False)
 
+=======
+
+class VehicleStationTimeAPIView(APIView):
+    def post(self, request):
+        station_id = request.data.get("station_id")
+        vehicle_id = request.data.get("vehicle_id")
+        time = request.data.get("time")
+
+        # Input validation
+        if not all([station_id, vehicle_id, time]):
+            return JsonResponse(
+                {"error": "station_id, vehicle_id, and time are required"},
+                status=400
+            )
+
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    UPDATE station_mapping
+                    SET time = %s
+                    WHERE station_id = %s AND vehicle_id = %s
+                """, [
+                    time,
+                    station_id,
+                    vehicle_id
+                ])
+
+                # Check how many rows were updated
+                if cursor.rowcount == 0:
+                    return JsonResponse({"message": "No matching record found."}, status=404)
+
+            return JsonResponse({"message": "Record updated successfully."}, status=200)
+
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=500)
+>>>>>>> Stashed changes
