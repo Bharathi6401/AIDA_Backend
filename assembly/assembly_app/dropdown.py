@@ -65,7 +65,7 @@ class VehicleComponentsAPIView(APIView):
 class Vehicletype(APIView):
     def get(self,request):
         with connection.cursor() as cursor:
-            cursor.execute("""SELECT id,name FROM vehicle_type WHERE is_active=true """)
+            cursor.execute("""SELECT id AS vehicle_type_id,name AS vehicle_type_name FROM vehicle_type WHERE is_active=true """)
             columns=[col[0] for col in cursor.description]
             rows=cursor.fetchall()
         data=[dict(zip(columns,row))for row in rows]
