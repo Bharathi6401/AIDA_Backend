@@ -18,7 +18,202 @@ class ProductionDashboard(APIView):
             now = timezone.now().astimezone(kolkata_tz)
             today = now.date()
             current_time = now.time()
+            print("-----------------today------------",today)
+            assembly_line_efficiency = 0.0
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    WITH process_data AS (
+                        SELECT 
+                            ap.station_id,
+                            SUM(EXTRACT(EPOCH FROM (ap.end_time - ap.start_time)) / 60.0) AS task_time
+                        FROM assembly_process ap
+                        JOIN vehicle_mst vm ON ap.vehicle_id = vm.id
+                        WHERE ap.end_time IS NOT NULL
+                        AND DATE(ap.start_time) = %s
+                        AND vm.is_active = TRUE
+                        GROUP BY ap.station_id
+                    )
+                    SELECT 
+                        SUM(task_time) AS total_task_time,
+                        COUNT(DISTINCT station_id) AS total_workstations
+                    FROM process_data;
+                    """,
+                    [today],
+                )
 
+                row = cursor.fetchone()
+                total_task_time = row[0] or 0.0
+                total_workstations = row[1] or 0
+
+                cursor.execute("SELECT AVG(time) FROM station_mapping;")
+                cycle_time_row = cursor.fetchone()
+                cycle_time = cycle_time_row[0] or 0.0
+
+                if total_workstations > 0 and cycle_time > 0:
+                    # assembly_line_efficiency = round(
+                    #     (total_task_time / (total_workstations * cycle_time)) * 100, 2
+                    # )
+                    print("-------total_task_time-------", total_task_time)
+                    print("------total_workstations--------", total_workstations)
+                    print("----cycle_time----------", cycle_time)
+                    assembly_line_efficiency = (
+                        total_task_time / (total_workstations * cycle_time)
+                    ) * 100
+                else:
+                    assembly_line_efficiency = 0.0
+
+            ###############################################################################################################
+
+            from decimal import Decimal
+
+            apq_percentage = 0.0
+
+            with connection.cursor() as cursor:
+
+                cursor.execute(
+                    """
+                    SELECT 
+                        SUM(
+                            CASE 
+                                WHEN end_time < start_time THEN 
+                                    EXTRACT(EPOCH FROM (end_time - start_time + INTERVAL '1 day'))
+                                ELSE 
+                                    EXTRACT(EPOCH FROM (end_time - start_time))
+                            END
+                        ) AS total_planned_seconds
+                    FROM shift_mst
+                    WHERE is_active = TRUE;
+                    """
+                )
+                row = cursor.fetchone()
+                planned_seconds = float(row[0]) if row[0] is not None else 0.0
+                planned_minutes = planned_seconds / 60.0
+
+                cursor.execute(
+                    """
+                    SELECT 
+                        SUM(EXTRACT(EPOCH FROM (ap.end_time - ap.start_time))) AS total_actual_seconds
+                    FROM assembly_process ap
+                    JOIN vehicle_mst vm ON ap.vehicle_id = vm.id
+                    WHERE ap.status = 2
+                    AND ap.end_time IS NOT NULL
+                    AND DATE(ap.start_time) = %s
+                    AND vm.is_active = TRUE;
+                    """,
+                    [today],
+                )
+                row = cursor.fetchone()
+                operating_seconds = float(row[0]) if row[0] is not None else 0.0
+                operating_minutes = operating_seconds / 60.0
+
+                cursor.execute(
+                    """
+                    SELECT COUNT(DISTINCT ap.vehicle_id)
+                    FROM assembly_process ap
+                    JOIN vehicle_mst vm ON ap.vehicle_id = vm.id
+                    WHERE ap.status = 2
+                    AND ap.end_time IS NOT NULL
+                    AND DATE(ap.start_time) = %s
+                    AND vm.is_active = TRUE;
+                    """,
+                    [today],
+                )
+                row = cursor.fetchone()
+                total_pieces = int(row[0]) if row[0] is not None else 0
+
+                cursor.execute(
+                    """
+                    SELECT 
+                        SUM(sm.time) AS total_ideal_minutes
+                    FROM assembly_process ap
+                    JOIN station_mapping sm 
+                        ON ap.station_id = sm.station_id 
+                        AND ap.vehicle_id = sm.vehicle_id
+                    JOIN vehicle_mst vm ON ap.vehicle_id = vm.id
+                    WHERE ap.status = 2
+                    AND ap.end_time IS NOT NULL
+                    AND DATE(ap.start_time) = %s
+                    AND vm.is_active = TRUE;
+                    """,
+                    [today],
+                )
+                row = cursor.fetchone()
+                total_ideal_minutes = float(row[0]) if row[0] is not None else 0.0
+
+                cursor.execute(
+                    """
+                    SELECT COUNT(DISTINCT ap.vehicle_id)
+                    FROM assembly_process ap
+                    JOIN vehicle_mst vm ON ap.vehicle_id = vm.id
+                    WHERE ap.status = 2
+                    AND ap.end_time IS NOT NULL
+                    AND DATE(ap.start_time) = %s
+                    AND vm.is_active = TRUE
+                    AND ap.vehicle_id NOT IN (
+                        SELECT DISTINCT vehicle_id
+                        FROM assembly_process
+                        WHERE status = 3
+                            AND DATE(start_time) = %s
+                    );
+                    """,
+                    [today, today],
+                )
+                row = cursor.fetchone()
+                good_pieces = int(row[0]) if row[0] is not None else 0
+
+                availability = (
+                    min(operating_minutes / planned_minutes, 1.0)
+                    if planned_minutes > 0
+                    else 0.0
+                )
+                performance = (
+                    min(total_ideal_minutes / operating_minutes, 1.0)
+                    if operating_minutes > 0
+                    else 0.0
+                )
+                quality = good_pieces / total_pieces if total_pieces > 0 else 0.0
+
+                apq_percentage = round(availability * performance * quality * 100, 2)
+
+            #######################################################################################################
+
+            
+            alerts = []
+
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT 
+                        sm.station_name,
+                        al.remarks
+                    FROM assembly_losses al
+                    JOIN assembly_process ap ON al.assembly_process_id = ap.id
+                    JOIN station_mst sm ON ap.station_id = sm.id
+                    WHERE al.remarks IS NOT NULL 
+                    AND TRIM(al.remarks) != ''
+                    AND al.updated_at::date = %s 
+                    ORDER BY al.updated_at DESC
+                    LIMIT 1;
+                    """,
+                    [today],
+                )
+                
+                row = cursor.fetchone()
+                print("wwwwwwwwwwwwwwwwwwwwwww",row)
+                if row:
+                    station_name = row[0] or "Unknown Station"
+                    remarks = (row[1] or "No details").strip()
+                    print('======station_name=====',station_name)
+                    print('=====remarks======',remarks)
+                    alerts.append({
+                        "station": station_name,
+                        "issue": remarks
+                    })
+                else:
+                   return alerts
+
+            ##############################################################################################
             active_shifts = []
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -443,7 +638,7 @@ class ProductionDashboard(APIView):
                             if actual > standard and vehicle_id not in seen_vehicle_ids:
                                 seen_vehicle_ids.add(vehicle_id)
                                 idle_time = round(actual - standard, 2)
-                            
+
                                 cursor.execute(
                                     """
                                     SELECT remarks
@@ -471,7 +666,7 @@ class ProductionDashboard(APIView):
                                         "reason": reason,
                                     }
                                 )
-                     
+
                         cursor.execute(
                             """
                             SELECT DISTINCT
@@ -504,20 +699,20 @@ class ProductionDashboard(APIView):
                                 )
 
                         inefficient.sort(
-                        key=lambda x: (
-                            float(x["idle_Time"].split()[0])
-                            if "mins" in x["idle_Time"]
-                            else 0
-                        ),
-                        reverse=True,
-                    )
+                            key=lambda x: (
+                                float(x["idle_Time"].split()[0])
+                                if "mins" in x["idle_Time"]
+                                else 0
+                            ),
+                            reverse=True,
+                        )
 
                     inefficient = inefficient[:5]
             data = {
                 "total_units_produced": total_units,
-                "assembly_line_efficiency": 0,
-                "apq": 0,
-                "alerts": [{"station": 0, "issue": 0}],
+                "assembly_line_efficiency": f"{int(assembly_line_efficiency)}%",
+                "apq": f"{int(apq_percentage)}%",
+                "alerts": alerts,
                 "shift_wise_production": shift_wise_production,
                 "target_vs_actual_production": target_vs_actual,
                 "cycle_time_analysis": cycle_time_data,
