@@ -61,7 +61,6 @@ class VehicleComponentsAPIView(APIView):
             return JsonResponse({"error": str(e)}, status=500)    
 
 
-<<<<<<< Updated upstream
 class Vehicletype(APIView):
     def get(self,request):
         with connection.cursor() as cursor:
@@ -71,7 +70,6 @@ class Vehicletype(APIView):
         data=[dict(zip(columns,row))for row in rows]
         return JsonResponse(data,safe=False)
 
-=======
 
 class VehicleStationTimeAPIView(APIView):
     def post(self, request):
@@ -106,4 +104,3 @@ class VehicleStationTimeAPIView(APIView):
 
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
->>>>>>> Stashed changes

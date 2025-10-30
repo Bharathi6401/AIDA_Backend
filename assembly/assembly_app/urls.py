@@ -21,7 +21,8 @@ urlpatterns=[
         path("prod_dashboard", ProductionDashboard.as_view(), name="production_dashboard"),
         path("get_vehicles", GetVehiclesView.as_view(), name="get_vehicles"),
         path("vehicle",Vehicle.as_view(),name="vehicle"),
-        path("vehicle_type",Vehicletype.as_view(),name="vehicle_type")
+        path("vehicle_type",Vehicletype.as_view(),name="vehicle_type"),
+        path("station",Station.as_view(),name="station")
 
 =======
         path("vehicle_station_time",VehicleStationTimeAPIView.as_view(),name="ehicle_station_time")
