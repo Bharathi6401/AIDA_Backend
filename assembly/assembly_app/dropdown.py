@@ -64,9 +64,29 @@ class VehicleComponentsAPIView(APIView):
 class Vehicletype(APIView):
     def get(self,request):
         with connection.cursor() as cursor:
-            cursor.execute("""SELECT id,name FROM vehicle_type WHERE is_active=true """)
+            cursor.execute("SELECT id,name FROM vehicle_type WHERE is_active=true ")
             columns=[col[0] for col in cursor.description]
             rows=cursor.fetchall()
         data=[dict(zip(columns,row))for row in rows]
         return JsonResponse(data,safe=False)
 
+class Station(APIView):
+    def get(self,request):
+        with connection.cursor()as cursor:
+            cursor.execute("""
+                        SELECT 
+                        sm.id,
+                        sm.station_name,
+                        sm.sub_assembly_id,
+                        sa.sub_assembly_name,
+                        sm.plant,
+                        pm.plant_name  
+                        FROM station_mst sm
+                        INNER JOIN sub_assembly_mst sa ON sm.sub_assembly_id=sa.id
+                        INNER JOIN plant_mst pm ON sm.plant=pm.plant_id 
+                        WHERE sm.is_active=true
+                        ORDER BY sm.id ASC""")
+            columns=[col[0] for col in cursor.description]
+            rows=cursor.fetchall()
+        data=[dict(zip(columns,row))for row in rows]
+        return JsonResponse(data,safe=False)
