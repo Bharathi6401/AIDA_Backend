@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from django.utils import timezone
 import logging
 import pytz
+from collections import defaultdict
 
 logger = logging.getLogger(__name__)
 from datetime import datetime, timedelta
@@ -18,7 +19,7 @@ class ProductionDashboard(APIView):
             now = timezone.now().astimezone(kolkata_tz)
             today = now.date()
             current_time = now.time()
-            print("-----------------today------------",today)
+
             assembly_line_efficiency = 0.0
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -54,9 +55,7 @@ class ProductionDashboard(APIView):
                     # assembly_line_efficiency = round(
                     #     (total_task_time / (total_workstations * cycle_time)) * 100, 2
                     # )
-                    print("-------total_task_time-------", total_task_time)
-                    print("------total_workstations--------", total_workstations)
-                    print("----cycle_time----------", cycle_time)
+
                     assembly_line_efficiency = (
                         total_task_time / (total_workstations * cycle_time)
                     ) * 100
@@ -178,7 +177,6 @@ class ProductionDashboard(APIView):
 
             #######################################################################################################
 
-            
             alerts = []
 
             with connection.cursor() as cursor:
@@ -198,20 +196,16 @@ class ProductionDashboard(APIView):
                     """,
                     [today],
                 )
-                
+
                 row = cursor.fetchone()
-                print("wwwwwwwwwwwwwwwwwwwwwww",row)
+
                 if row:
                     station_name = row[0] or "Unknown Station"
                     remarks = (row[1] or "No details").strip()
-                    print('======station_name=====',station_name)
-                    print('=====remarks======',remarks)
-                    alerts.append({
-                        "station": station_name,
-                        "issue": remarks
-                    })
+
+                    alerts.append({"station": station_name, "issue": remarks})
                 else:
-                   return alerts
+                    return alerts
 
             ##############################################################################################
             active_shifts = []
@@ -253,8 +247,13 @@ class ProductionDashboard(APIView):
                             "is_current": is_current,
                         }
                     )
+            station_id_to_name = {}
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT id, station_name FROM station_mst")
+                for sid, sname in cursor.fetchall():
+                    station_id_to_name[sid] = sname
 
-            station_shift_counts = {}
+            station_shift_counts = defaultdict(dict)
 
             for shift in active_shifts:
                 with connection.cursor() as cursor:
@@ -287,14 +286,17 @@ class ProductionDashboard(APIView):
                         )
 
                     rows = cursor.fetchall()
+
                     for station_id, count in rows:
-                        if station_id not in station_shift_counts:
-                            station_shift_counts[station_id] = {}
                         station_shift_counts[station_id][shift["name"]] = count
 
             shift_wise_production = {}
+
             for station_id, shift_data in station_shift_counts.items():
-                shift_wise_production[f"Station{station_id}"] = shift_data
+                station_name = station_id_to_name.get(
+                    station_id, f"Station{station_id}"
+                )
+                shift_wise_production[station_name] = shift_data
 
             ########################################################################################
 
@@ -383,8 +385,6 @@ class ProductionDashboard(APIView):
                 )
 
                 records = cursor.fetchall()
-
-            from collections import defaultdict
 
             data_by_day = defaultdict(list)
             for row in records:
@@ -496,11 +496,11 @@ class ProductionDashboard(APIView):
 
             if not shifts:
                 rework_units_by_shift = [
-                    {"station_id": s["id"], "station": s["name"]} for s in stations
+                    {"station_id": s["id"], "station_name": s["name"]} for s in stations
                 ]
             else:
                 rework_units_by_shift = [
-                    {"station_id": s["id"], "station": s["name"]} for s in stations
+                    {"station_id": s["id"], "station_name": s["name"]} for s in stations
                 ]
 
                 station_index = {s["id"]: i for i, s in enumerate(stations)}
@@ -561,7 +561,7 @@ class ProductionDashboard(APIView):
                             """
                             SELECT 
                                 ap.vehicle_id,
-                                vm.name, 
+                                vm.name,vm.model_id,
                                 EXTRACT(EPOCH FROM (ap.end_time - ap.start_time)) / 60.0 AS actual_minutes,
                                 sm.time AS standard_minutes
                             FROM assembly_process ap
@@ -576,10 +576,12 @@ class ProductionDashboard(APIView):
                         )
 
                         for row in cursor.fetchall():
+                            print("-------rowppppppppppppppp----------", row)
                             vehicle_id = row[0]
                             vehicle_name = row[1]
-                            actual = float(row[2])
-                            standard = float(row[3])
+                            model_id = row[2]
+                            actual = float(row[3])
+                            standard = float(row[4])
 
                             if actual > 0 and standard > 0:
 
@@ -589,8 +591,9 @@ class ProductionDashboard(APIView):
                                     )
                                     top_performing.append(
                                         {
-                                            "id": str(vehicle_id),
-                                            "name": vehicle_name,
+                                            "vehicle_id": str(vehicle_id),
+                                            "vehicle_model_id": model_id,
+                                            "vehicle_name": vehicle_name,
                                             "performance": f"{performance_percent}%",
                                         }
                                     )
@@ -608,12 +611,11 @@ class ProductionDashboard(APIView):
 
                     with connection.cursor() as cursor:
 
-                        # --- PART 1: Delayed vehicles (actual > standard) ---
                         cursor.execute(
                             """
                             SELECT 
                                 ap.vehicle_id,
-                                vm.name,  
+                                vm.name,vm.model_id,
                                 EXTRACT(EPOCH FROM (ap.end_time - ap.start_time)) / 60.0 AS actual_minutes,
                                 sm.time AS standard_minutes,
                                 ap.id AS assembly_process_id
@@ -629,11 +631,13 @@ class ProductionDashboard(APIView):
                         )
 
                         for row in cursor.fetchall():
+                            print("----------rowzzz-----", row)
                             vehicle_id = row[0]
                             vehicle_name = row[1]
-                            actual = float(row[2])
-                            standard = float(row[3])
-                            assembly_process_id = row[4]
+                            model_id = row[2]
+                            actual = float(row[3])
+                            standard = float(row[4])
+                            assembly_process_id = row[5]
 
                             if actual > standard and vehicle_id not in seen_vehicle_ids:
                                 seen_vehicle_ids.add(vehicle_id)
@@ -661,6 +665,7 @@ class ProductionDashboard(APIView):
                                 inefficient.append(
                                     {
                                         "vehicle_id": str(vehicle_id),
+                                        "vehicle_model_id": model_id,
                                         "vehicle_name": vehicle_name,
                                         "idle_Time": f"{idle_time} mins",
                                         "reason": reason,
