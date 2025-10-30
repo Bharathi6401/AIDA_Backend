@@ -17,11 +17,12 @@ class VehicleByVehicletype(APIView):
         
         with connection.cursor() as cursor:
             cursor.execute("""
-                          SELECT name,
+                          SELECT 
+                           id,
+                           name,
                            model_id,
                            department,
-                           line,
-                           area
+                           station
                            FROM vehicle_mst
                            WHERE vehicle_type = %s 
                               AND is_active = true
