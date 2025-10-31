@@ -3,8 +3,7 @@ from rest_framework.views import APIView
 from django.http import JsonResponse
 import json
 import logging
-from .response import *
-
+from  assembly.response  import *
 
 class GetVehiclesView(APIView):
     def get(self, request):

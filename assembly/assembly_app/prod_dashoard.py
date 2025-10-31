@@ -2,10 +2,12 @@ from django.db import connection
 from datetime import timedelta
 from rest_framework.views import APIView
 from rest_framework.response import Response
+from django.http import JsonResponse
 from django.utils import timezone
 import logging
 import pytz
 from collections import defaultdict
+from assembly.response import *
 
 logger = logging.getLogger(__name__)
 from datetime import datetime, timedelta
@@ -14,12 +16,12 @@ from datetime import datetime, timedelta
 class ProductionDashboard(APIView):
     def get(self, request):
         try:
-
             kolkata_tz = pytz.timezone("Asia/Kolkata")
             now = timezone.now().astimezone(kolkata_tz)
             today = now.date()
             current_time = now.time()
 
+            # --- Assembly Line Efficiency ---
             assembly_line_efficiency = 0.0
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -52,24 +54,14 @@ class ProductionDashboard(APIView):
                 cycle_time = cycle_time_row[0] or 0.0
 
                 if total_workstations > 0 and cycle_time > 0:
-                    # assembly_line_efficiency = round(
-                    #     (total_task_time / (total_workstations * cycle_time)) * 100, 2
-                    # )
-
                     assembly_line_efficiency = (
                         total_task_time / (total_workstations * cycle_time)
                     ) * 100
                 else:
                     assembly_line_efficiency = 0.0
 
-            ###############################################################################################################
-
-            from decimal import Decimal
-
-            apq_percentage = 0.0
-
+            # --- APQ Percentage ---
             with connection.cursor() as cursor:
-
                 cursor.execute(
                     """
                     SELECT 
@@ -175,10 +167,8 @@ class ProductionDashboard(APIView):
 
                 apq_percentage = round(availability * performance * quality * 100, 2)
 
-            #######################################################################################################
-
+            # --- Alerts ---
             alerts = []
-
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
@@ -196,18 +186,13 @@ class ProductionDashboard(APIView):
                     """,
                     [today],
                 )
-
                 row = cursor.fetchone()
-
                 if row:
                     station_name = row[0] or "Unknown Station"
                     remarks = (row[1] or "No details").strip()
-
                     alerts.append({"station": station_name, "issue": remarks})
-                else:
-                    return alerts
 
-            ##############################################################################################
+            # --- Active Shifts & Shift-wise Production ---
             active_shifts = []
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -220,14 +205,11 @@ class ProductionDashboard(APIView):
                 )
                 for row in cursor.fetchall():
                     shift_id, shift_name, start_time, end_time = row
-
                     if isinstance(start_time, datetime):
                         start_time = start_time.time()
                     if isinstance(end_time, datetime):
                         end_time = end_time.time()
-
                     crosses_midnight = end_time < start_time
-
                     is_current = False
                     if (
                         not crosses_midnight and start_time <= current_time <= end_time
@@ -236,17 +218,19 @@ class ProductionDashboard(APIView):
                         and (current_time >= start_time or current_time <= end_time)
                     ):
                         is_current = True
-
                     active_shifts.append(
                         {
                             "id": shift_id,
                             "name": shift_name,
-                            "start_time": start_time,
-                            "end_time": end_time,
+                            "start_time": (
+                                start_time.isoformat() if start_time else None
+                            ),
+                            "end_time": end_time.isoformat() if end_time else None,
                             "crosses_midnight": crosses_midnight,
                             "is_current": is_current,
                         }
                     )
+
             station_id_to_name = {}
             with connection.cursor() as cursor:
                 cursor.execute("SELECT id, station_name FROM station_mst")
@@ -254,7 +238,6 @@ class ProductionDashboard(APIView):
                     station_id_to_name[sid] = sname
 
             station_shift_counts = defaultdict(dict)
-
             for shift in active_shifts:
                 with connection.cursor() as cursor:
                     if shift["crosses_midnight"]:
@@ -284,42 +267,28 @@ class ProductionDashboard(APIView):
                         """,
                             [shift["start_time"], shift["end_time"], today],
                         )
-
                     rows = cursor.fetchall()
-
                     for station_id, count in rows:
                         station_shift_counts[station_id][shift["name"]] = count
 
             shift_wise_production = {}
-
             for station_id, shift_data in station_shift_counts.items():
                 station_name = station_id_to_name.get(
                     station_id, f"Station{station_id}"
                 )
                 shift_wise_production[station_name] = shift_data
 
-            ########################################################################################
-
+            # --- Total Units Produced ---
             with connection.cursor() as cursor:
                 cursor.execute(
-                    """
-                    SELECT COUNT(*) 
-                    FROM assembly_process 
-                    WHERE status = 2;  -- All completed units, regardless of date or station
-                """
+                    "SELECT COUNT(*) FROM assembly_process WHERE status = 2;"
                 )
                 total_units = cursor.fetchone()[0] or 0
 
-            ################################################################################################################
-            # TARGET VS ACTUAL PRODUCTION
+            # --- Target vs Actual Production ---
             with connection.cursor() as cursor:
                 cursor.execute(
-                    """
-                    SELECT id, station_name
-                    FROM station_mst
-                    WHERE is_active = TRUE
-                    ORDER BY id;
-                """
+                    "SELECT id, station_name FROM station_mst WHERE is_active = TRUE ORDER BY id;"
                 )
                 stations = cursor.fetchall()
                 station_names = {row[0]: row[1] for row in stations}
@@ -329,8 +298,7 @@ class ProductionDashboard(APIView):
                     SELECT ap.station_id, COUNT(*)
                     FROM assembly_process ap
                     JOIN vehicle_mst vm ON ap.vehicle_id = vm.id
-                    WHERE ap.status = 2
-                    AND vm.is_active = TRUE
+                    WHERE ap.status = 2 AND vm.is_active = TRUE
                     GROUP BY ap.station_id;
                 """
                 )
@@ -356,12 +324,10 @@ class ProductionDashboard(APIView):
                     }
                     for sid in station_names.keys()
                 ]
-            ##############################################################################################
 
-            # CYCLE TIME ANALYSIS
-
-            now = datetime.now().date()
-            monday = now - timedelta(days=now.weekday())
+            # --- Cycle Time Analysis (Last 7 Days) ---
+            now_date = datetime.now().date()
+            monday = now_date - timedelta(days=now_date.weekday())
             week_days = [monday + timedelta(days=i) for i in range(7)]
             day_names = [day.strftime("%a") for day in week_days]
 
@@ -383,7 +349,6 @@ class ProductionDashboard(APIView):
                 """,
                     [monday, monday + timedelta(days=6)],
                 )
-
                 records = cursor.fetchall()
 
             data_by_day = defaultdict(list)
@@ -396,7 +361,6 @@ class ProductionDashboard(APIView):
             cycle_time_data = []
             for day, day_name in zip(week_days, day_names):
                 if day in data_by_day:
-
                     for actual, standard in data_by_day[day]:
                         cycle_time_data.append(
                             {
@@ -406,13 +370,11 @@ class ProductionDashboard(APIView):
                             }
                         )
                 else:
-
                     cycle_time_data.append(
                         {"day": day_name, "actual_time": 0, "standard_time": 0}
                     )
-            ############################################################################################################
 
-            # 4M LOSS DISTRIBUTION
+            # --- 4M Loss Distribution ---
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
@@ -437,38 +399,18 @@ class ProductionDashboard(APIView):
                 for row in rows
             ]
 
-            colour_code = [
-                "#FF8A65",
-                "#70bfc1ff",
-                "#81C784",
-                "#64B5F6",
-            ]
+            colour_code = ["#FF8A65", "#70bfc1ff", "#81C784", "#64B5F6"]
+            for i, item in enumerate(four_m_loss_distribution):
+                item["color"] = (
+                    colour_code[i] if i < len(colour_code) else colour_code[-1]
+                )
 
-            if len(four_m_loss_distribution) == len(colour_code):
-                for item, color in zip(four_m_loss_distribution, colour_code):
-                    item["color"] = color
-            else:
-
-                for i, item in enumerate(four_m_loss_distribution):
-                    item["color"] = (
-                        colour_code[i] if i < len(colour_code) else colour_code[-1]
-                    )
-
-            #############################################################################################################
-
-            # REWORK UNITS BY SHIFT
-
+            # --- Rework Units by Shift ---
             today = datetime.now().date()
-
             stations = []
             with connection.cursor() as cursor:
                 cursor.execute(
-                    """
-                    SELECT id, station_name
-                    FROM station_mst
-                    WHERE is_active = TRUE
-                    ORDER BY id;
-                """
+                    "SELECT id, station_name FROM station_mst WHERE is_active = TRUE ORDER BY id;"
                 )
                 stations = [{"id": row[0], "name": row[1]} for row in cursor.fetchall()]
 
@@ -485,6 +427,10 @@ class ProductionDashboard(APIView):
                 )
                 for row in cursor.fetchall():
                     shift_name, start_time, end_time = row
+                    if isinstance(start_time, datetime):
+                        start_time = start_time.time()
+                    if isinstance(end_time, datetime):
+                        end_time = end_time.time()
                     shifts.append(
                         {
                             "name": shift_name,
@@ -494,225 +440,196 @@ class ProductionDashboard(APIView):
                         }
                     )
 
-            if not shifts:
-                rework_units_by_shift = [
-                    {"station_id": s["id"], "station_name": s["name"]} for s in stations
-                ]
-            else:
-                rework_units_by_shift = [
-                    {"station_id": s["id"], "station_name": s["name"]} for s in stations
-                ]
+            rework_units_by_shift = [
+                {"station_id": s["id"], "station_name": s["name"]} for s in stations
+            ]
+            station_index = {s["id"]: i for i, s in enumerate(stations)}
 
-                station_index = {s["id"]: i for i, s in enumerate(stations)}
+            for idx, shift in enumerate(shifts):
+                st = shift["start_time"]
+                et = shift["end_time"]
+                crosses_midnight = shift["crosses_midnight"]
 
-                for idx, shift in enumerate(shifts):
-                    st = shift["start_time"]
-                    et = shift["end_time"]
-                    crosses_midnight = shift["crosses_midnight"]
-
-                    with connection.cursor() as cursor:
-                        if crosses_midnight:
-                            cursor.execute(
-                                """
-                                SELECT ap.station_id, COUNT(*)
-                                FROM assembly_process ap
-                                JOIN vehicle_mst vm ON ap.vehicle_id = vm.id
-                                WHERE ap.status = 3
-                                AND vm.is_active = TRUE
-                                AND (
-                                    (ap.start_time::time >= %s AND ap.start_time::date = %s)
-                                    OR
-                                    (ap.start_time::time <= %s AND ap.start_time::date = %s)
-                                )
-                                GROUP BY ap.station_id;
-                            """,
-                                [st, today, et, today + timedelta(days=1)],
-                            )
-                        else:
-                            cursor.execute(
-                                """
-                                SELECT ap.station_id, COUNT(*)
-                                FROM assembly_process ap
-                                JOIN vehicle_mst vm ON ap.vehicle_id = vm.id
-                                WHERE ap.status = 3
-                                AND vm.is_active = TRUE
-                                AND ap.start_time::time >= %s
-                                AND ap.start_time::time <= %s
-                                AND ap.start_time::date = %s
-                                GROUP BY ap.station_id;
-                            """,
-                                [st, et, today],
-                            )
-
-                        counts = {row[0]: row[1] for row in cursor.fetchall()}
-
-                        for station in stations:
-                            sid = station["id"]
-                            count = counts.get(sid, 0)
-                            shift_key = f"shift{idx + 1}"  # shift1, shift2, ...
-                            rework_units_by_shift[station_index[sid]][shift_key] = count
-
-                    #################################################################################################################
-
-                    # TOP PERFORMING STATION
-                    top_performing = []
-                    with connection.cursor() as cursor:
+                with connection.cursor() as cursor:
+                    if crosses_midnight:
                         cursor.execute(
                             """
-                            SELECT 
-                                ap.vehicle_id,
-                                vm.name,vm.model_id,
-                                EXTRACT(EPOCH FROM (ap.end_time - ap.start_time)) / 60.0 AS actual_minutes,
-                                sm.time AS standard_minutes
+                            SELECT ap.station_id, COUNT(*)
                             FROM assembly_process ap
-                            JOIN station_mapping sm 
-                                ON ap.station_id = sm.station_id 
-                                AND ap.vehicle_id = sm.vehicle_id
-                            JOIN vehicle_mst vm 
-                                ON ap.vehicle_id = vm.id
-                            WHERE ap.status = 2
-                            AND vm.is_active = TRUE;
-                            """,
-                        )
-
-                        for row in cursor.fetchall():
-                            print("-------rowppppppppppppppp----------", row)
-                            vehicle_id = row[0]
-                            vehicle_name = row[1]
-                            model_id = row[2]
-                            actual = float(row[3])
-                            standard = float(row[4])
-
-                            if actual > 0 and standard > 0:
-
-                                if actual <= standard:
-                                    performance_percent = round(
-                                        (standard / actual) * 100, 2
-                                    )
-                                    top_performing.append(
-                                        {
-                                            "vehicle_id": str(vehicle_id),
-                                            "vehicle_model_id": model_id,
-                                            "vehicle_name": vehicle_name,
-                                            "performance": f"{performance_percent}%",
-                                        }
-                                    )
-
-                    top_performing.sort(
-                        key=lambda x: float(x["performance"].rstrip("%")), reverse=True
-                    )
-
-                    top_performing = top_performing[:5]
-
-                    ####################################################################################
-                    # INEFFICIENT STATION
-                    inefficient = []
-                    seen_vehicle_ids = set()
-
-                    with connection.cursor() as cursor:
-
-                        cursor.execute(
-                            """
-                            SELECT 
-                                ap.vehicle_id,
-                                vm.name,vm.model_id,
-                                EXTRACT(EPOCH FROM (ap.end_time - ap.start_time)) / 60.0 AS actual_minutes,
-                                sm.time AS standard_minutes,
-                                ap.id AS assembly_process_id
-                            FROM assembly_process ap
-                            JOIN station_mapping sm 
-                                ON ap.station_id = sm.station_id 
-                                AND ap.vehicle_id = sm.vehicle_id
-                            JOIN vehicle_mst vm 
-                                ON ap.vehicle_id = vm.id
-                            WHERE ap.status = 2                            
-                            AND vm.is_active = TRUE;
-                            """,
-                        )
-
-                        for row in cursor.fetchall():
-                            print("----------rowzzz-----", row)
-                            vehicle_id = row[0]
-                            vehicle_name = row[1]
-                            model_id = row[2]
-                            actual = float(row[3])
-                            standard = float(row[4])
-                            assembly_process_id = row[5]
-
-                            if actual > standard and vehicle_id not in seen_vehicle_ids:
-                                seen_vehicle_ids.add(vehicle_id)
-                                idle_time = round(actual - standard, 2)
-
-                                cursor.execute(
-                                    """
-                                    SELECT remarks
-                                    FROM assembly_losses
-                                    WHERE assembly_process_id = %s
-                                    AND remarks IS NOT NULL
-                                    AND TRIM(remarks) != ''
-                                    ORDER BY id DESC
-                                    LIMIT 1;
-                                    """,
-                                    [assembly_process_id],
-                                )
-                                remark_row = cursor.fetchone()
-                                reason = (
-                                    remark_row[0]
-                                    if remark_row
-                                    else "Cycle Time Exceeded"
-                                )
-
-                                inefficient.append(
-                                    {
-                                        "vehicle_id": str(vehicle_id),
-                                        "vehicle_model_id": model_id,
-                                        "vehicle_name": vehicle_name,
-                                        "idle_Time": f"{idle_time} mins",
-                                        "reason": reason,
-                                    }
-                                )
-
-                        cursor.execute(
-                            """
-                            SELECT DISTINCT
-                                ap.vehicle_id,
-                                vm.name,
-                                al.remarks
-                            FROM assembly_losses al
-                            JOIN assembly_process ap ON al.assembly_process_id = ap.id
                             JOIN vehicle_mst vm ON ap.vehicle_id = vm.id
-                            WHERE vm.is_active = TRUE                           
-                            AND al.remarks IS NOT NULL
-                            AND TRIM(al.remarks) != '';
+                            WHERE ap.status = 3
+                            AND vm.is_active = TRUE
+                            AND (
+                                (ap.start_time::time >= %s AND ap.start_time::date = %s)
+                                OR
+                                (ap.start_time::time <= %s AND ap.start_time::date = %s)
+                            )
+                            GROUP BY ap.station_id;
+                        """,
+                            [st, today, et, today + timedelta(days=1)],
+                        )
+                    else:
+                        cursor.execute(
+                            """
+                            SELECT ap.station_id, COUNT(*)
+                            FROM assembly_process ap
+                            JOIN vehicle_mst vm ON ap.vehicle_id = vm.id
+                            WHERE ap.status = 3
+                            AND vm.is_active = TRUE
+                            AND ap.start_time::time >= %s
+                            AND ap.start_time::time <= %s
+                            AND ap.start_time::date = %s
+                            GROUP BY ap.station_id;
+                        """,
+                            [st, et, today],
+                        )
+                    counts = {row[0]: row[1] for row in cursor.fetchall()}
+                    shift_key = f"shift{idx + 1}"
+                    for station in stations:
+                        sid = station["id"]
+                        count = counts.get(sid, 0)
+                        rework_units_by_shift[station_index[sid]][shift_key] = count
+
+            # --- Top Performing Station ---
+            top_performing = []
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT 
+                        ap.vehicle_id,
+                        vm.name,
+                        vm.model_id,
+                        EXTRACT(EPOCH FROM (ap.end_time - ap.start_time)) / 60.0 AS actual_minutes,
+                        sm.time AS standard_minutes
+                    FROM assembly_process ap
+                    JOIN station_mapping sm 
+                        ON ap.station_id = sm.station_id 
+                        AND ap.vehicle_id = sm.vehicle_id
+                    JOIN vehicle_mst vm 
+                        ON ap.vehicle_id = vm.id
+                    WHERE ap.status = 2
+                    AND vm.is_active = TRUE;
+                    """
+                )
+                for row in cursor.fetchall():
+                    vehicle_id = row[0]
+                    vehicle_name = row[1]
+                    model_id = row[2]
+                    actual = float(row[3])
+                    standard = float(row[4])
+                    if actual > 0 and standard > 0 and actual <= standard:
+                        performance_percent = round((standard / actual) * 100, 2)
+                        top_performing.append(
+                            {
+                                "vehicle_id": str(vehicle_id),
+                                "vehicle_model_id": model_id,
+                                "vehicle_name": vehicle_name,
+                                "performance": f"{performance_percent}%",
+                            }
+                        )
+
+            top_performing.sort(
+                key=lambda x: float(x["performance"].rstrip("%")), reverse=True
+            )
+            top_performing = top_performing[:5]
+
+            # --- Inefficient Station ---
+            inefficient = []
+            seen_vehicle_ids = set()
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT 
+                        ap.vehicle_id,
+                        vm.name,
+                        vm.model_id,
+                        EXTRACT(EPOCH FROM (ap.end_time - ap.start_time)) / 60.0 AS actual_minutes,
+                        sm.time AS standard_minutes,
+                        ap.id AS assembly_process_id
+                    FROM assembly_process ap
+                    JOIN station_mapping sm 
+                        ON ap.station_id = sm.station_id 
+                        AND ap.vehicle_id = sm.vehicle_id
+                    JOIN vehicle_mst vm 
+                        ON ap.vehicle_id = vm.id
+                    WHERE ap.status = 2                            
+                    AND vm.is_active = TRUE;
+                    """
+                )
+                for row in cursor.fetchall():
+                    vehicle_id = row[0]
+                    vehicle_name = row[1]
+                    model_id = row[2]
+                    actual = float(row[3])
+                    standard = float(row[4])
+                    assembly_process_id = row[5]
+
+                    if actual > standard and vehicle_id not in seen_vehicle_ids:
+                        seen_vehicle_ids.add(vehicle_id)
+                        idle_time = round(actual - standard, 2)
+                        cursor.execute(
+                            """
+                            SELECT remarks
+                            FROM assembly_losses
+                            WHERE assembly_process_id = %s
+                            AND remarks IS NOT NULL
+                            AND TRIM(remarks) != ''
+                            ORDER BY id DESC
+                            LIMIT 1;
                             """,
+                            [assembly_process_id],
+                        )
+                        remark_row = cursor.fetchone()
+                        reason = remark_row[0] if remark_row else "Cycle Time Exceeded"
+                        inefficient.append(
+                            {
+                                "vehicle_id": str(vehicle_id),
+                                "vehicle_model_id": model_id,
+                                "vehicle_name": vehicle_name,
+                                "idle_Time": f"{idle_time} mins",
+                                "reason": reason,
+                            }
                         )
 
-                        for row in cursor.fetchall():
-                            vehicle_id = row[0]
-                            vehicle_name = row[1]
-                            remarks = row[2]
-
-                            if vehicle_id not in seen_vehicle_ids:
-                                seen_vehicle_ids.add(vehicle_id)
-                                inefficient.append(
-                                    {
-                                        "vehicle_id": str(vehicle_id),
-                                        "vehicle_name": vehicle_name,
-                                        "idle_Time": "0 mins",
-                                        "reason": remarks,
-                                    }
-                                )
-
-                        inefficient.sort(
-                            key=lambda x: (
-                                float(x["idle_Time"].split()[0])
-                                if "mins" in x["idle_Time"]
-                                else 0
-                            ),
-                            reverse=True,
+                cursor.execute(
+                    """
+                    SELECT DISTINCT
+                        ap.vehicle_id,
+                        vm.name,
+                        al.remarks
+                    FROM assembly_losses al
+                    JOIN assembly_process ap ON al.assembly_process_id = ap.id
+                    JOIN vehicle_mst vm ON ap.vehicle_id = vm.id
+                    WHERE vm.is_active = TRUE                           
+                    AND al.remarks IS NOT NULL
+                    AND TRIM(al.remarks) != '';
+                    """,
+                )
+                for row in cursor.fetchall():
+                    vehicle_id = row[0]
+                    vehicle_name = row[1]
+                    remarks = row[2]
+                    if vehicle_id not in seen_vehicle_ids:
+                        seen_vehicle_ids.add(vehicle_id)
+                        inefficient.append(
+                            {
+                                "vehicle_id": str(vehicle_id),
+                                "vehicle_name": vehicle_name,
+                                "idle_Time": "0 mins",
+                                "reason": remarks,
+                            }
                         )
 
-                    inefficient = inefficient[:5]
+                inefficient.sort(
+                    key=lambda x: (
+                        float(x["idle_Time"].split()[0])
+                        if "mins" in x["idle_Time"]
+                        else 0
+                    ),
+                    reverse=True,
+                )
+            inefficient = inefficient[:5]
+
             data = {
                 "total_units_produced": total_units,
                 "assembly_line_efficiency": f"{int(assembly_line_efficiency)}%",
@@ -727,8 +644,8 @@ class ProductionDashboard(APIView):
                 "inefficient_station": inefficient,
             }
 
-            return Response({"data": data}, status=200)
+            return ApiResponse.success("Dashboard Fetch Successfully", "type_1", data)
 
         except Exception as e:
             logger.exception("ProductionDashboard API failed")
-            return Response({"status": "false", "error": str(e)}, status=500)
+            return ApiResponse.exception_error("false", str(e))
