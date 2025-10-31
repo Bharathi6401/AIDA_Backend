@@ -631,7 +631,6 @@ class ProductionDashboard(APIView):
                         )
 
                         for row in cursor.fetchall():
-                            print("----------rowzzz-----", row)
                             vehicle_id = row[0]
                             vehicle_name = row[1]
                             model_id = row[2]

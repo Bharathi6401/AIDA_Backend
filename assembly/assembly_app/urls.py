@@ -8,6 +8,7 @@ from .components import *
 from .dropdown import *
 from .prod_dashoard import *
 from .vehicle import *
+from .vehicle_filter import *
 
 
 
@@ -23,6 +24,9 @@ urlpatterns=[
         path("vehicle_type",Vehicletype.as_view(),name="vehicle_type"),
         path("vehicle_station_time",VehicleStationTimeAPIView.as_view(),name="ehicle_station_time"),
         path("station",Station.as_view(),name="station"),
+        path("report_filter",AssemblyReportFilter.as_view(),name="report_filter"),
+        path("vehicle_filter",VehicleFilter.as_view(),name="vehicle_filter")
+
 
 
 

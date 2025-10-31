@@ -45,23 +45,20 @@ class Vehicle(APIView):
         station = data.get("station")
         is_active = data.get("is_active", True)
 
-        if not name or not model_id:
-            return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
+        if not model_id:
+            return ApiResponse.response_data('Missing required field: model_id', status.HTTP_400_BAD_REQUEST)
 
         try:
             with connection.cursor() as cursor:
-             
                 if vehicle_id:
-                    
                     cursor.execute("""
                         SELECT id FROM vehicle_mst 
-                        WHERE (LOWER(name) = LOWER(%s) AND model_id = %s)
-                        AND id != %s
-                    """, [name, model_id, vehicle_id])
+                        WHERE model_id = %s AND id != %s
+                    """, [model_id, vehicle_id])
                     duplicate = cursor.fetchone()
 
                     if duplicate:
-                        message = f"Vehicle '{name}' already exists for this same model"
+                        message = f"Vehicle with model_id '{model_id}' already exists."
                         return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
 
                     cursor.execute("""
@@ -69,35 +66,59 @@ class Vehicle(APIView):
                         SET name = %s, is_active = %s, updated_at = NOW(),
                             model_id = %s, vehicle_type = %s, department = %s, station = %s
                         WHERE id = %s
-                    """, [name, is_active, model_id, vehicle_type, department, station,vehicle_id])
+                    """, [name, is_active, model_id, vehicle_type, department, station, vehicle_id])
+
+                    cursor.execute("""
+                        SELECT id FROM station_mapping 
+                        WHERE vehicle_id = %s AND station_id = %s
+                    """, [vehicle_id, station])
+                    mapping = cursor.fetchone()
+
+                    if mapping:
+                        cursor.execute("""
+                            UPDATE station_mapping
+                            SET updated_at = NOW(), time = 0
+                            WHERE vehicle_id = %s AND station_id = %s
+                        """, [vehicle_id, station])
+                    else:
+                        cursor.execute("""
+                            INSERT INTO station_mapping (station_id, vehicle_id, time, created_at, updated_at)
+                            VALUES (%s, %s, 0, NOW(), NOW())
+                        """, [station, vehicle_id])
 
                     response_data = {"status": "success", "message": "Vehicle updated successfully."}
                     return ApiResponse.success(True, "type_2", response_data)
 
+
                 else:
-                   
+
                     cursor.execute("""
                         SELECT id FROM vehicle_mst 
-                        WHERE LOWER(name) = LOWER(%s) AND model_id = %s
-                    """, [name, model_id])
+                        WHERE model_id = %s
+                    """, [model_id])
                     duplicate = cursor.fetchone()
 
                     if duplicate:
-                        message = f"Vehicle '{name}' already exists for this same model"
+                        message = f"Vehicle with model_id '{model_id}' already exists."
                         return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
 
-            
+
                     cursor.execute("""
-                        INSERT INTO vehicle_mst (name, model_id, vehicle_type, department, station,is_active)
-                        VALUES (%s, %s, %s, %s, %s, %s)
+                        INSERT INTO vehicle_mst (name, model_id, vehicle_type, department, station, is_active, created_at, updated_at)
+                        VALUES (%s, %s, %s, %s, %s, %s, NOW(), NOW())
                         RETURNING id
-                    """, [name, model_id, vehicle_type, department, station,is_active])
-                    new_id = cursor.fetchone()[0]
+                    """, [name, model_id, vehicle_type, department, station, is_active])
+                    new_vehicle_id = cursor.fetchone()[0]
+
+                    cursor.execute("""
+                        INSERT INTO station_mapping (station_id, vehicle_id, time, created_at, updated_at)
+                        VALUES (%s, %s, 0, NOW(), NOW())
+                    """, [station, new_vehicle_id])
 
                     response_data = {
                         "status": "success",
                         "message": "Vehicle inserted successfully.",
-                        "vehicle_id": new_id
+                        "vehicle_id": new_vehicle_id
                     }
                     return ApiResponse.created(True, 'type_2', response_data)
 

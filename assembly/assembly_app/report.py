@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
 from.utils.report_utils import *
 from rest_framework.views import APIView
-from rest_framework import status
+from datetime import datetime
 
 class StationCombinedReportView(APIView):
     def get(self, request):
@@ -43,3 +43,44 @@ class StationCombinedReportView(APIView):
 
 
 
+
+class AssemblyReportFilter(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+
+            status = data.get("Status", [])
+            # plant= data.get("Plant", [])
+            sub_assembly= data.get("Sub Assembly", [])
+            station = data.get("Station", [])
+            vehicle = data.get("Vehicle", [])
+            date_filters = data.get("date", [])
+
+            from_date = None
+            to_date = None
+            for date_filter in date_filters:
+                if date_filter.get("id") == "fromDate":
+                    from_date = datetime.strptime(date_filter.get("fromDate"), "%d/%m/%Y").date()
+                elif date_filter.get("id") == "toDate":
+                    to_date = datetime.strptime(date_filter.get("toDate"), "%d/%m/%Y").date()
+
+            status_ids = [s["id"] for s in status] if status else []
+            # plant_ids = [p["id"] for p in plant] if plant else []
+            vehicle_ids = [v["id"] for v in vehicle] if vehicle else []
+            station_ids = [s["id"] for s in station] if station else []
+            subassembly_ids = [a["id"] for a in sub_assembly] if sub_assembly else []
+
+            result = get_report_filter_data(
+                status_ids,
+                # plant_ids,
+                subassembly_ids,
+                station_ids,
+                vehicle_ids,
+                from_date=from_date,
+                to_date=to_date
+            )
+
+            return ApiResponse.success("true", "Filtered assembly report fetched successfully", result)
+
+        except Exception as e:
+            return ApiResponse.exception_error("false", str(e))
