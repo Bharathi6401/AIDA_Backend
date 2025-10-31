@@ -88,7 +88,6 @@ class VehicleStationTimeAPIView(APIView):
         vehicle_id = request.data.get("vehicle_id")
         time = request.data.get("time")
 
-        # Input validation
         if not all([station_id, vehicle_id, time]):
             return JsonResponse(
                 {"error": "station_id, vehicle_id, and time are required"},
@@ -107,7 +106,6 @@ class VehicleStationTimeAPIView(APIView):
                     vehicle_id
                 ])
 
-                # Check how many rows were updated
                 if cursor.rowcount == 0:
                     return JsonResponse({"message": "No matching record found."}, status=404)
 
@@ -137,3 +135,65 @@ class Station(APIView):
             rows=cursor.fetchall()
         data=[dict(zip(columns,row))for row in rows]
         return JsonResponse(data,safe=False)
+
+
+class StationBySubAssembly(APIView):
+    def post(self,request):
+        data=request.data
+        sub_assembly=data.get("sub_assembly",[])
+
+        if not isinstance(sub_assembly, list):
+            return ApiResponse.validation_error('False', 'Sub assembly must be a list of integers')
+
+        if not sub_assembly:
+            return JsonResponse([], safe=False)
+        
+        
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT 
+                sm.id, sm.station_name, sm.is_active,sm.sub_assembly_id, sam.sub_assembly_name FROM station_mst sm
+                INNER JOIN sub_assembly_mst sam ON sm.sub_assembly_id=sam.id
+                WHERE sub_assembly_id=ANY(%s)""",[sub_assembly])
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+        result=[dict(zip(columns,row))for row in rows]
+        return JsonResponse(result,safe=False)
+    
+class VehiclesByStation(APIView):
+    def post(self,request):
+        data=request.data
+        station=data.get("station",[])
+
+        if not isinstance(station,list):
+            return ApiResponse.validation_error('False','Statiom must be a list of integers')
+        
+        if not station:
+            return JsonResponse([],safe=False)
+        
+        with connection.cursor() as cursor:
+            cursor.execute("""SELECT vm.id,vm.name,vm.is_active,vm.station, sm.station_name FROM vehicle_mst vm
+                          INNER JOIN station_mst sm ON vm.station=sm.id WHERE station=ANY(%s)""",[station])
+            columns=[col[0]for col in cursor.description]
+            rows=cursor.fetchall()
+        result=[dict(zip(columns,row)) for row in rows]
+        return JsonResponse(result,safe=False)
+    
+class SubAssembly(APIView):
+    def get(self,request):
+        with connection.cursor() as cursor:
+            cursor.execute("""SELECT id AS sub_assembly_id,sub_assembly_name  FROM sub_assembly_mst WHERE is_active=true ORDER BY id ASC """)
+            columns=[col[0] for col in cursor.description]
+            rows=cursor.fetchall()
+        data=[dict(zip(columns,row))for row in rows]
+        return JsonResponse(data,safe=False)
+
+class Vehicles(APIView):
+    def get(self,request):
+        with connection.cursor() as cursor:
+            cursor.execute("""SELECT id,name,is_active FROM vehicle_mst  WHERE is_active=true ORDER BY id ASC """)
+            columns=[col[0] for col in cursor.description]
+            rows=cursor.fetchall()
+        data=[dict(zip(columns,row))for row in rows]
+        return JsonResponse(data,safe=False)
+    

@@ -8,6 +8,7 @@ logging.basicConfig(level=logging.INFO)
 from.utils.report_utils import *
 from rest_framework.views import APIView
 from datetime import datetime
+from django.http import JsonResponse
 
 class StationCombinedReportView(APIView):
     def get(self, request):
@@ -84,3 +85,4 @@ class AssemblyReportFilter(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
+
