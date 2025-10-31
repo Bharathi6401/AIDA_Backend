@@ -2,7 +2,7 @@ import logging
 from django.db import connection
 from rest_framework import status
 from rest_framework.views import APIView
-from .response import *
+from  assembly.response  import *
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
 from.utils.report_utils import *
