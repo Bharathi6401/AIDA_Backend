@@ -524,7 +524,7 @@ class ProductionDashboard(APIView):
                                 "vehicle_id": str(vehicle_id),
                                 "vehicle_model_id": model_id,
                                 "vehicle_name": vehicle_name,
-                                "performance": f"{performance_percent}%",
+                                "performance": f"{int(performance_percent)}%",
                             }
                         )
 
@@ -644,7 +644,7 @@ class ProductionDashboard(APIView):
                 "inefficient_station": inefficient,
             }
 
-            return ApiResponse.success("Dashboard Fetch Successfully", "type_1", data)
+            return ApiResponse.success("Dashboard Data Fetch Successfully", "type_1", data)
 
         except Exception as e:
             logger.exception("ProductionDashboard API failed")
