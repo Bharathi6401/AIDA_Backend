@@ -6,6 +6,7 @@ from .station_mapping  import *
 
 urlpatterns=[
         path("station-mapping", StationMappingAPIView.as_view(), name="station-map"),
+        path("station_component_quantity_upsert",StationMappingUpdateAPIView.as_view(), name="component_quantity")
 
 ]
 if settings.DEBUG:

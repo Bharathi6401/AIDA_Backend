@@ -1,6 +1,8 @@
 from django.http import JsonResponse
-from django.db import connection
+from django.db import connection,transaction
 from rest_framework.views import APIView
+from datetime import datetime
+
 
 class StationMappingAPIView(APIView):
     def get(self, request):
@@ -98,3 +100,78 @@ class StationMappingAPIView(APIView):
             })
 
         return JsonResponse(data, safe=False)
+    
+    
+    
+class StationMappingUpdateAPIView(APIView):
+    def post(self, request):
+        data = request.data
+        station_id = data.get("station_id")
+        vehicles = data.get("vehicles", [])
+        now = datetime.now()
+
+        if not station_id or not vehicles:
+            return JsonResponse({"error": "Missing station_id or vehicles"}, status=400)
+
+        try:
+            with transaction.atomic():
+                with connection.cursor() as cursor:
+                    for vehicle in vehicles:
+                        vehicle_id = vehicle["vehicle_id"]
+                        minutes = vehicle.get("minutes", 0)
+                        components = vehicle.get("components", [])
+
+                        # ✅ Check if station_mapping already exists
+                        cursor.execute("""
+                            SELECT id FROM public.station_mapping
+                            WHERE station_id = %s AND vehicle_id = %s
+                        """, [station_id, vehicle_id])
+                        result = cursor.fetchone()
+
+                        if result:
+                            station_mapping_id = result[0]
+                            # Update existing mapping time
+                            cursor.execute("""
+                                UPDATE public.station_mapping
+                                SET time = %s, updated_at = %s
+                                WHERE id = %s
+                            """, [minutes, now, station_mapping_id])
+                        else:
+                            # Insert new mapping
+                            cursor.execute("""
+                                INSERT INTO public.station_mapping (station_id, vehicle_id, time, created_at, updated_at)
+                                VALUES (%s, %s, %s, %s, %s)
+                                RETURNING id
+                            """, [station_id, vehicle_id, minutes, now, now])
+                            station_mapping_id = cursor.fetchone()[0]
+
+                        # ✅ Handle Components
+                        for comp in components:
+                            component_id = comp["component_id"]
+                            quantity = comp["quantity"]
+
+                            cursor.execute("""
+                                SELECT id FROM public.station_mapping_component
+                                WHERE station_mapping_id = %s AND component = %s
+                            """, [station_mapping_id, component_id])
+                            existing = cursor.fetchone()
+
+                            if existing:
+                                # Update count
+                                cursor.execute("""
+                                    UPDATE public.station_mapping_component
+                                    SET count = %s, updated_at = %s
+                                    WHERE id = %s
+                                """, [quantity, now, existing[0]])
+                            else:
+                                # Insert new component
+                                cursor.execute("""
+                                    INSERT INTO public.station_mapping_component
+                                    (station_mapping_id, count, component, created_at, updated_at)
+                                    VALUES (%s, %s, %s, %s, %s)
+                                """, [station_mapping_id, quantity, component_id, now, now])
+
+            return JsonResponse({"message": "Station mapping updated successfully"}, status=200)
+
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=500)
