@@ -44,14 +44,24 @@ class VehicleComponentsAPIView(APIView):
         try:
             with connection.cursor() as cursor:
                 cursor.execute("""
-                    SELECT c.id, c.name
+                    SELECT 
+                        c.id, 
+                        c.name,
+                        COALESCE(SUM(smc.count), 0) AS quantity
                     FROM vehicle_components vc
                     JOIN component_mst c ON vc.component_id = c.id
+                    LEFT JOIN station_mapping_component smc 
+                        ON smc.component = c.id
                     WHERE vc.vehicle_id = %s
+                    GROUP BY c.id, c.name
+                    ORDER BY c.id ASC
                 """, [vehicle_id])
+                
                 rows = cursor.fetchall()
 
-            components = [{"id": r[0], "name": r[1]} for r in rows]
+            components = [
+                {"id": r[0], "name": r[1], "quantity": r[2]} for r in rows
+            ]
 
             return JsonResponse({
                 "vehicle_id": vehicle_id,
@@ -59,7 +69,7 @@ class VehicleComponentsAPIView(APIView):
             }, status=200)
 
         except Exception as e:
-            return JsonResponse({"error": str(e)}, status=500)    
+            return JsonResponse({"error": str(e)}, status=500)
 
 
 class Vehicletype(APIView):
