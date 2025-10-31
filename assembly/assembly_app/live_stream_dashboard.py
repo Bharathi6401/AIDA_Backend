@@ -397,34 +397,53 @@ class LiveStreamAPIView(APIView):
             with connection.cursor() as cursor:
                 cursor.execute("""
                     WITH total_stations AS (
+                        -- total stations configured per vehicle
                         SELECT vehicle_id, COUNT(DISTINCT station_id) AS total_stations
                         FROM station_mapping
                         GROUP BY vehicle_id
                     ),
                     completed_stations_today AS (
-                        SELECT vehicle_id, COUNT(DISTINCT station_id) AS completed_stations, MAX(end_time) AS last_end_time
+                        -- how many stations completed today per vehicle
+                        SELECT vehicle_id, COUNT(DISTINCT station_id) AS completed_stations
                         FROM assembly_process
-                        WHERE status = 2 AND end_time IS NOT NULL AND DATE(end_time) = CURRENT_DATE
+                        WHERE status = 2
+                        AND end_time IS NOT NULL
+                        AND DATE(end_time) = CURRENT_DATE
                         GROUP BY vehicle_id
                     ),
                     fully_completed_today AS (
-                        SELECT ts.vehicle_id, cs.last_end_time
+                        -- vehicles whose completed stations == total stations
+                        SELECT ts.vehicle_id
                         FROM total_stations ts
-                        JOIN completed_stations_today cs 
-                            ON ts.vehicle_id = cs.vehicle_id
+                        JOIN completed_stations_today cs
+                        ON ts.vehicle_id = cs.vehicle_id
                         WHERE ts.total_stations = cs.completed_stations
+                    ),
+                    last_station_time AS (
+                        -- last end_time for fully completed vehicles
+                        SELECT ap.vehicle_id, MAX(ap.end_time) AS last_end_time
+                        FROM assembly_process ap
+                        WHERE ap.status = 2
+                        AND ap.end_time IS NOT NULL
+                        AND DATE(ap.end_time) = CURRENT_DATE
+                        GROUP BY ap.vehicle_id
                     )
                     SELECT 
-                        DATE_TRUNC('hour', fc.last_end_time) AS hour_slot,
-                        COUNT(fc.vehicle_id) AS completed_vehicle_count
-                    FROM fully_completed_today fc
+                        DATE_TRUNC('hour', lst.last_end_time) AS hour_slot,
+                        COUNT(fct.vehicle_id) AS completed_vehicle_count,
+                        MAX(lst.last_end_time) AS last_completed_time
+                    FROM fully_completed_today fct
+                    JOIN last_station_time lst
+                    ON fct.vehicle_id = lst.vehicle_id
                     GROUP BY hour_slot
                     ORDER BY hour_slot;
                 """)
                 columns = [col[0] for col in cursor.description]
                 hourly_data = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
-            # ------------------------------------------------------
+
+
+                
             # 5️⃣  Stations with active losses/delays
             # ------------------------------------------------------
             with connection.cursor() as cursor:
@@ -537,14 +556,20 @@ class LiveStreamAPIView(APIView):
                 columns = [col[0] for col in cursor.description]
                 station_performance_details = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
+            target_value = 100  # Daily target (can make configurable later)
+            target_percentage = round((total_count / target_value) * 100, 2) if target_value > 0 else 0
+
             # ------------------------------------------------------
             # ✅  Final API Response
             # ------------------------------------------------------
             return Response({
                 "completed_count": total_count,
+                "target": target_value,
+                "target_percentage": target_percentage,
                 "total_station": total_station,
                 "active_station": active_station,
                 "total_rejected": total_rejected,
+                "Target":100,
                 "live_stations": live_data,
                 "data_completed_precentage": data_completed_percentage,
                 "hourly_completed_vehicles": hourly_data,
