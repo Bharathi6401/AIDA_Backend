@@ -15,6 +15,7 @@ class Component(APIView):
                                vm.vehicle_type,
                                vt.name AS vehicle_type_name,
                                cm.torque,
+                               cm.part_number,
                                cm.is_active
                             FROM vehicle_components vc
                             INNER JOIN component_mst cm ON vc.component_id=cm.id
@@ -56,7 +57,7 @@ class Component(APIView):
 
                     if duplicate:
                         return ApiResponse.response_data(
-                            'Duplicate component mapping found for another component.',
+                            f"Component name '{name}' already exists for this vehicle.",
                             status.HTTP_409_CONFLICT
                         )
 
@@ -85,7 +86,7 @@ class Component(APIView):
                     duplicate = cursor.fetchone()
 
                     if duplicate:
-                        return ApiResponse.response_data('Duplicate component mapping found.', status.HTTP_409_CONFLICT)
+                        return ApiResponse.response_data(f"Component name '{name}' already exists for this vehicle.", status.HTTP_409_CONFLICT)
 
                     cursor.execute("""
                         INSERT INTO component_mst (part_number, name, description, torque)

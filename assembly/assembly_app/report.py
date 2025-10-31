@@ -8,7 +8,6 @@ logging.basicConfig(level=logging.INFO)
 from.utils.report_utils import *
 from rest_framework.views import APIView
 from rest_framework import status
-# from .utils import ApiResponse, get_all_station_reports  # Example imports
 
 class StationCombinedReportView(APIView):
     def get(self, request):
@@ -31,7 +30,7 @@ class StationCombinedReportView(APIView):
                     status.HTTP_400_BAD_REQUEST
                 )
 
-            report_data = get_all_station_reports()
+            report_data = get_all_assembly_process()
 
             return ApiResponse.success(
                 "true",

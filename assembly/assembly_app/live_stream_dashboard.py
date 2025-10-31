@@ -8,7 +8,7 @@ class LiveStreamAPIView(APIView):
         try:
             with connection.cursor() as cursor:
                 # --- Aggregated counts ---
-                cursor.execute("SELECT COUNT(*) FROM assembly_process WHERE status = 2")
+                cursor.execute("SELECT COUNT(*) FROM assembly_process WHERE status = 2 AND DATE(end_time) = CURRENT_DATE")
                 total_count = cursor.fetchone()[0]
 
                 cursor.execute("SELECT COUNT(*) FROM station_mst")
@@ -17,7 +17,7 @@ class LiveStreamAPIView(APIView):
                 cursor.execute("SELECT COUNT(*) FROM station_mst WHERE is_active = true")
                 active_station = cursor.fetchone()[0]
 
-                cursor.execute("SELECT COUNT(*) FROM assembly_process WHERE status = 3")
+                cursor.execute("SELECT COUNT(*) FROM assembly_process WHERE status = 3 AND DATE(end_time) = CURRENT_DATE")
                 total_rejected = cursor.fetchone()[0]
 
                 # --- Latest process per station (based on created_at DESC) ---
@@ -61,31 +61,33 @@ class LiveStreamAPIView(APIView):
 
                 cursor.execute("""
                     WITH latest_process AS (
-                        SELECT DISTINCT ON (ap.station_id)
-                            ap.id,
-                            ap.vehicle_id,
-                            ap.station_id,
-                            ap.start_time,
-                            ap.end_time,
-                            ap.created_at,
-                            ap.component_id,
-                            ap.status
+                        SELECT ap.*
                         FROM assembly_process ap
-                        WHERE ap.status = 2
-                        ORDER BY ap.station_id, ap.created_at DESC
+                        INNER JOIN (
+                            SELECT station_id, MAX(created_at) AS latest_created_at
+                            FROM assembly_process
+                           
+                            GROUP BY station_id
+                        ) latest
+                        ON ap.station_id = latest.station_id
+                        AND ap.created_at = latest.latest_created_at
+                        
+                    ),
+                    latest_component AS (
+                        SELECT 
+                            smc.id AS smc_id,
+                            smc.station_mapping_id,
+                            smc.component,
+                            ROW_NUMBER() OVER (PARTITION BY smc.station_mapping_id ORDER BY smc.id DESC) AS rn
+                        FROM station_mapping_component smc
                     )
                     SELECT 
                         sm.station_name,
                         sm.id AS station_id,
                         lp.vehicle_id,
-                        lp.start_time,
-                        lp.end_time,
-                        lp.created_at,
-                        lp.status,
                         cm.part_number,
                         cm.name AS component_name,
                         cm.description,
-                        smp.time AS planned_time,
                         smc.count AS total_required,
                         COUNT(ass.scanned_serial_number) AS scanned_count,
                         ROUND(
@@ -94,29 +96,27 @@ class LiveStreamAPIView(APIView):
                                     (COUNT(ass.scanned_serial_number)::decimal / smc.count) * 100
                                 ELSE 0 
                             END, 
-                        2) AS completion_percentage,
-                        ROUND(
-                            EXTRACT(EPOCH FROM (lp.end_time - lp.start_time)) / 60, 
-                        2) AS actual_minutes
+                        2) AS completion_percentage
                     FROM latest_process lp
                     JOIN station_mst sm 
                         ON lp.station_id = sm.id
                     LEFT JOIN station_mapping smp 
                         ON smp.station_id = sm.id 
                         AND smp.vehicle_id = lp.vehicle_id
+                    LEFT JOIN latest_component lc 
+                        ON lc.station_mapping_id = smp.id AND lc.rn = 1
                     LEFT JOIN station_mapping_component smc 
-                        ON smc.station_mapping_id = smp.id
+                        ON smc.id = lc.smc_id
                     LEFT JOIN component_mst cm 
                         ON cm.id = smc.component
                     LEFT JOIN assembly_scanned_status ass 
                         ON ass.assembly_process_id = lp.id
                         AND ass.scanned_serial_number = cm.part_number
                     GROUP BY 
-                        sm.station_name, sm.id, lp.vehicle_id, lp.start_time, lp.end_time, lp.created_at,
-                        lp.status, cm.part_number, cm.name, cm.description, smp.time, smc.count
+                        sm.station_name, sm.id, lp.vehicle_id,
+                        cm.part_number, cm.name, cm.description, smc.count
                     ORDER BY sm.id;
                 """)
-
 
                 columns = [col[0] for col in cursor.description]
                 data_completed_percentage = [dict(zip(columns, row)) for row in cursor.fetchall()]
@@ -212,7 +212,7 @@ class LiveStreamAPIView(APIView):
                 "total_station": total_station,
                 "active_station": active_station,
                 "total_rejected": total_rejected,
-                # "live_stations": live_data,
+                "live_stations": live_data,
                 "data_completed_precentage":data_completed_percentage,
                 "hourly_completed_vehicles": hourly_data,
                 "stations_delay": stations_delay,
