@@ -30,7 +30,8 @@ urlpatterns=[
         path("vehicle_by_station",VehiclesByStation.as_view(),name="vehicle_by_station"),
         path("subassembly",SubAssembly.as_view(),name="subassembly"),
         path("vehicles",Vehicles.as_view(),name="vehicles"),
-        path("component_upload",ComponentUpload.as_view(),name="component_upload")
+        path("component_upload",ComponentUpload.as_view(),name="component_upload"),
+        path("component_filter",ComponentFilter.as_view(),name="component_filter")
 
 
 

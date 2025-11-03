@@ -6,6 +6,7 @@ import pandas as pd
 from django.conf import settings
 import os
 import logging
+from .utils.component_filter_utils import *
 
 class Component(APIView):
     def get(self,request):
@@ -232,3 +233,26 @@ class ComponentUpload(APIView):
         except Exception as e:
             logging.exception("Error processing Excel file:")
             return ApiResponse.exception_error(False, str(e))
+
+
+class ComponentFilter(APIView):
+    def post(self,request):
+        try:
+            data=request.data
+            status=data.get("Status",[])
+            vehicle_type=data.get("Vehicle_type",[])
+            vehicle=data.get("Vehicle",[])
+            component=data.get("Component",[])
+
+            status_ids = [s if isinstance(s, bool) else s.get("id") for s in status] if status else [] 
+            vehicle_type_ids = [v["id"] for v in vehicle_type] if vehicle_type else []
+            vehicle_ids = [m["id"] for m in vehicle] if vehicle else []
+            component_ids=[c["id"] for c in component]if component else[]
+
+            result=component_filter_data(status_ids,vehicle_type_ids,vehicle_ids,component_ids)
+            return ApiResponse.success("true","Filtered components",result)
+
+
+               
+        except Exception as e:
+             return ApiResponse.exception_error("false", str(e))
