@@ -2,6 +2,10 @@ from django.db import connection,DatabaseError
 from rest_framework.views import APIView
 from django.http import JsonResponse
 from  assembly.response  import *
+import pandas as pd
+from django.conf import settings
+import os
+import logging
 
 class Component(APIView):
     def get(self,request):
@@ -109,3 +113,122 @@ class Component(APIView):
             return ApiResponse.exception_error('false', str(e))
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
+
+
+
+
+
+
+class ComponentUpload(APIView):
+    def post(self, request):
+        try:
+            uploaded_file = request.FILES.get("file")
+
+            if not uploaded_file:
+                return ApiResponse.response_data("Missing required file", status.HTTP_400_BAD_REQUEST)
+
+            upload_dir = os.path.join(settings.MEDIA_ROOT, "uploads")
+            os.makedirs(upload_dir, exist_ok=True)
+
+            file_path = os.path.join(upload_dir, uploaded_file.name)
+            with open(file_path, "wb+") as destination:
+                for chunk in uploaded_file.chunks():
+                    destination.write(chunk)
+
+
+            df = pd.read_excel(file_path)
+
+            required_columns = ['part_number', 'name', 'description', 'torque', 'is_active', 'vehicle_model_id']
+            if not all(col in df.columns for col in required_columns):
+                return ApiResponse.response_data(
+                    f"Missing one or more required columns: {', '.join(required_columns)}",
+                    status.HTTP_400_BAD_REQUEST
+                )
+
+            inserted, updated, mapped = 0, 0, 0
+
+            with connection.cursor() as cursor:
+
+                cursor.execute("""
+                    SELECT setval(
+                        pg_get_serial_sequence('component_mst', 'id'),
+                        COALESCE((SELECT MAX(id) FROM component_mst), 1),
+                        true
+                    )
+                """)
+                cursor.execute("""
+                    SELECT setval(
+                        pg_get_serial_sequence('vehicle_components', 'id'),
+                        COALESCE((SELECT MAX(id) FROM vehicle_components), 1),
+                        true
+                    )
+                """)
+
+                for _, row in df.iterrows():
+                    part_number = str(row.get('part_number')).strip() if row.get('part_number') else None
+                    name = row.get('name')
+                    description = row.get('description')
+                    torque = row.get('torque', 0)
+                    is_active = bool(row.get('is_active', True))
+                    vehicle_model_id = row.get('vehicle_model_id')
+
+                    if not part_number:
+                        continue
+
+                    vehicle_id = None
+                    if vehicle_model_id:
+                        cursor.execute("SELECT id FROM vehicle_mst WHERE model_id = %s", [vehicle_model_id])
+                        vehicle = cursor.fetchone()
+                        if vehicle:
+                            vehicle_id = vehicle[0]
+
+                    cursor.execute("SELECT id FROM component_mst WHERE part_number = %s", [part_number])
+                    existing = cursor.fetchone()
+
+                    if existing:
+                        component_id = existing[0]
+                        cursor.execute("""
+                            UPDATE component_mst
+                            SET name=%s, description=%s, torque=%s, is_active=%s, updated_at=NOW()
+                            WHERE id=%s
+                        """, [name, description, torque, is_active, component_id])
+                        updated += 1
+                    else:
+                        cursor.execute("""
+                            INSERT INTO component_mst (part_number, name, description, torque, is_active, created_at, updated_at)
+                            VALUES (%s, %s, %s, %s, %s, NOW(), NOW())
+                            RETURNING id
+                        """, [part_number, name, description, torque, is_active])
+                        component_id = cursor.fetchone()[0]
+                        inserted += 1
+
+                    if vehicle_id:
+                        cursor.execute("""
+                            SELECT id FROM vehicle_components
+                            WHERE vehicle_id=%s AND component_id=%s
+                        """, [vehicle_id, component_id])
+                        exists = cursor.fetchone()
+
+                        if not exists:
+                            cursor.execute("""
+                                INSERT INTO vehicle_components (vehicle_id, component_id, created_at, updated_at)
+                                VALUES (%s, %s, NOW(), NOW())
+                            """, [vehicle_id, component_id])
+                            mapped += 1
+
+            response_data = {
+                "status": "success",
+                "message": f"Excel processed successfully. Inserted: {inserted}, Updated: {updated}, Linked: {mapped}",
+                "inserted": inserted,
+                "updated": updated,
+                "mapped": mapped
+            }
+            return ApiResponse.success(True, "type_2", response_data)
+
+        except DatabaseError as e:
+            logging.exception("Database error in ComponentUpload API:")
+            return ApiResponse.exception_error(False, str(e))
+
+        except Exception as e:
+            logging.exception("Error processing Excel file:")
+            return ApiResponse.exception_error(False, str(e))
