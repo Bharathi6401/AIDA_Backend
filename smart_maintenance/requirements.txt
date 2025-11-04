@@ -13,7 +13,7 @@ ninja==1.11.1.4
 passlib==1.7.4
 psycopg2-binary==2.9.9
 python-dotenv==1.0.0
-redis==4.3.4
+redis>=4.5.0,<5.0
 requests==2.31.0
 uvicorn==0.23.2
 python-dateutil==2.8.2
