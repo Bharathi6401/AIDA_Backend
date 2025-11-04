@@ -33,6 +33,38 @@ class VehicleByVehicletype(APIView):
         result=[dict(zip(columns,row))for row in rows]  
         return JsonResponse(result,safe=False)
     
+    def put(self, request):
+        data = request.data
+        vehicle_type = data.get("vehicle_type", [])
+
+        if not isinstance(vehicle_type, list):
+            return ApiResponse.validation_error('False', 'Vehicle Type must be a list of integers')
+
+        if not vehicle_type:
+            return JsonResponse([], safe=False)
+
+        placeholders = ', '.join(['%s'] * len(vehicle_type))
+
+        query = f"""
+            SELECT 
+                vm.id, 
+                vm.name,
+                vm.model_id,
+                vm.vehicle_type,
+                vt.name AS vehicle_type_name
+            FROM vehicle_mst vm
+            INNER JOIN vehicle_type vt ON vm.vehicle_type = vt.id
+            WHERE vm.vehicle_type IN ({placeholders})
+        """
+
+        with connection.cursor() as cursor:
+            cursor.execute(query, vehicle_type) 
+            columns = [col[0] for col in cursor.description]
+            rows = cursor.fetchall()
+
+        result = [dict(zip(columns, row)) for row in rows]
+        return JsonResponse(result, safe=False)
+    
 class VehicleComponentsAPIView(APIView):
     def post(self, request):
         vehicle_id = request.data.get("vehicle_id")

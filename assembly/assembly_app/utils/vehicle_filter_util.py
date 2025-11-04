@@ -61,7 +61,7 @@ def get_vehicle_filter_data(status,vehicle_type,vehicle,model_id,department,stat
     if department:
         if len(department) == 1:
             query += " AND v.department=%s"
-            params.append(status[0])
+            params.append(department[0])
         else:
             placeholders = ','.join(['%s'] * len(department))
             query += f" AND v.department IN ({placeholders})"

@@ -240,6 +240,56 @@ def find_URL_by_user(user_id):
             return None
 
 # get modules with urls
+# def get_modules_with_urls(user_id, usertype):
+#     with connection.cursor() as cursor:
+#         cursor.execute(
+#             """
+#             SELECT json_agg(
+#                 json_build_object(
+#                     'module_id', m.id,
+#                     'module_name', m.module_name,
+#                     'is_active', m.is_active,
+#                     'children', COALESCE(u.children, '[]'::json)
+#                 )
+#             ) AS result
+#             FROM module_master m
+#             LEFT JOIN LATERAL (
+#                 SELECT json_agg(
+#                     json_build_object(
+#                         'id', b.id,
+#                         'base_url', b.base_url,
+#                         'url_name', b.url_name,
+#                         'is_active', b.is_active,
+#                         'read', ua.read,
+#                         'edit', ua.edit,
+#                         'join', b.header
+#                     )
+#                 ) AS children
+#                 FROM base_url_master b
+#                 LEFT JOIN user_url_access ua 
+#                 ON ua.url_id = b.id AND ua.user_id = %s
+#                 WHERE b.module_id = m.id
+#                 AND b.base_url != '/account-setting'
+#                 AND (%s = 1 OR (ua.read = true))
+#                 AND (
+#                         %s != 5
+#                      OR b.base_url IN ('/account-setting', '/operator_panel')
+#                   )
+#                 ) u ON true
+#                 WHERE m.is_active = true
+#                 AND (%s = 1
+#                 OR m.module_name != 'Settings')
+#                 AND (
+#                     %s != 5
+#                  OR m.module_name IN ('Settings', 'Assembly')
+#               )
+#             """,
+#             [user_id, usertype, usertype, usertype,usertype],
+#         )
+#         row = cursor.fetchone()
+#     return row[0]
+
+
 def get_modules_with_urls(user_id, usertype):
     with connection.cursor() as cursor:
         cursor.execute(
@@ -267,16 +317,30 @@ def get_modules_with_urls(user_id, usertype):
                 ) AS children
                 FROM base_url_master b
                 LEFT JOIN user_url_access ua 
-                ON ua.url_id = b.id AND ua.user_id = %s
+                    ON ua.url_id = b.id AND ua.user_id = %s
                 WHERE b.module_id = m.id
-                AND b.base_url != '/account-setting'
-                AND (%s = 1 OR (ua.read = true))
-                ) u ON true
-                WHERE m.is_active = true
-                AND (%s = 1
-                OR m.module_name != 'Settings')
+                  AND b.is_active = true
+                  
+
+                  AND (
+                        %s = 1
+                     OR (%s = 2 AND b.base_url IN ('/account-setting'))
+                     OR (%s = 5 AND b.base_url IN ('/account-setting', '/operator_panel'))
+                     OR (%s NOT IN (1,2,5) AND ua.read = true)
+                  )
+            ) u ON true
+
+            WHERE m.is_active = true
+
+              AND (
+                    %s = 1
+                 OR (%s = 2 AND m.module_name IN ('Smart Maintenance'))
+                 OR (%s = 5 AND m.module_name IN ('Assembly'))
+                 OR (%s NOT IN (1,2,5))
+              )
             """,
-            [user_id, usertype, usertype],
+            [user_id, usertype, usertype, usertype, usertype,
+             usertype, usertype, usertype, usertype],
         )
         row = cursor.fetchone()
     return row[0]
