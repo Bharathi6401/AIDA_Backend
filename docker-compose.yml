@@ -5,7 +5,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "6380:6379"
     restart: always
 
   postgres:
@@ -16,7 +16,7 @@ services:
       - POSTGRES_DB=postgres
       - POSTGRES_USER=postgres
     ports:
-      - "5433:5432"
+      - "5434:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres-backups:/backups

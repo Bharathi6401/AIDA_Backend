@@ -329,6 +329,72 @@ class LiveStreamAPIView(APIView):
             # ------------------------------------------------------
             # 3️⃣  Completion percentage (per active process)
             # ------------------------------------------------------
+          
+          
+          
+            # with connection.cursor() as cursor:
+            #     cursor.execute("""
+            #         WITH latest_process AS (
+            #             SELECT ap.*
+            #             FROM assembly_process ap
+            #             INNER JOIN (
+            #                 SELECT station_id, MAX(created_at) AS latest_created_at
+            #                 FROM assembly_process
+            #                 GROUP BY station_id
+            #             ) latest
+            #             ON ap.station_id = latest.station_id
+            #             AND ap.created_at = latest.latest_created_at
+            #             WHERE ap.status = 1
+            #             AND DATE(ap.start_time) = CURRENT_DATE
+            #         ),
+            #         latest_component AS (
+            #             SELECT 
+            #                 smc.id AS smc_id,
+            #                 smc.station_mapping_id,
+            #                 smc.component,
+            #                 ROW_NUMBER() OVER (PARTITION BY smc.station_mapping_id ORDER BY smc.id DESC) AS rn
+            #             FROM station_mapping_component smc
+            #         )
+            #         SELECT 
+            #             sm.station_name,
+            #             sm.id AS station_id,
+            #             lp.vehicle_id,
+            #             cm.part_number,
+            #             cm.name AS component_name,
+            #             cm.description,
+            #             smc.count AS total_required,
+            #             COUNT(ass.scanned_serial_number) AS scanned_count,
+            #             ROUND(
+            #                 CASE 
+            #                     WHEN smc.count > 0 THEN 
+            #                         (COUNT(ass.scanned_serial_number)::decimal / smc.count) * 100
+            #                     ELSE 0 
+            #                 END, 
+            #             2) AS completion_percentage
+            #         FROM latest_process lp
+            #         JOIN station_mst sm 
+            #             ON lp.station_id = sm.id
+            #         LEFT JOIN station_mapping smp 
+            #             ON smp.station_id = sm.id 
+            #             AND smp.vehicle_id = lp.vehicle_id
+            #         LEFT JOIN latest_component lc 
+            #             ON lc.station_mapping_id = smp.id AND lc.rn = 1
+            #         LEFT JOIN station_mapping_component smc 
+            #             ON smc.id = lc.smc_id
+            #         LEFT JOIN component_mst cm 
+            #             ON cm.id = smc.component
+            #         LEFT JOIN assembly_scanned_status ass 
+            #             ON ass.assembly_process_id = lp.id
+            #             AND ass.scanned_serial_number = cm.part_number
+            #         GROUP BY 
+            #             sm.station_name, sm.id, lp.vehicle_id,
+            #             cm.part_number, cm.name, cm.description, smc.count
+            #         ORDER BY sm.id;
+            #     """)
+            #     columns = [col[0] for col in cursor.description]
+            #     data_completed_percentage = [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+
             with connection.cursor() as cursor:
                 cursor.execute("""
                     WITH latest_process AS (
@@ -337,12 +403,12 @@ class LiveStreamAPIView(APIView):
                         INNER JOIN (
                             SELECT station_id, MAX(created_at) AS latest_created_at
                             FROM assembly_process
+                            WHERE DATE(start_time) = CURRENT_DATE
                             GROUP BY station_id
                         ) latest
                         ON ap.station_id = latest.station_id
                         AND ap.created_at = latest.latest_created_at
                         WHERE ap.status = 1
-                        AND DATE(ap.start_time) = CURRENT_DATE
                     ),
                     latest_component AS (
                         SELECT 
@@ -355,21 +421,21 @@ class LiveStreamAPIView(APIView):
                     SELECT 
                         sm.station_name,
                         sm.id AS station_id,
-                        lp.vehicle_id,
-                        cm.part_number,
-                        cm.name AS component_name,
-                        cm.description,
-                        smc.count AS total_required,
-                        COUNT(ass.scanned_serial_number) AS scanned_count,
-                        ROUND(
+                        COALESCE(lp.vehicle_id, NULL) AS vehicle_id,
+                        COALESCE(cm.part_number, '') AS part_number,
+                        COALESCE(cm.name, '') AS component_name,
+                        COALESCE(cm.description, '') AS description,
+                        COALESCE(smc.count, 0) AS total_required,
+                        COALESCE(COUNT(ass.scanned_serial_number), 0) AS scanned_count,
+                        COALESCE(ROUND(
                             CASE 
                                 WHEN smc.count > 0 THEN 
                                     (COUNT(ass.scanned_serial_number)::decimal / smc.count) * 100
                                 ELSE 0 
                             END, 
-                        2) AS completion_percentage
-                    FROM latest_process lp
-                    JOIN station_mst sm 
+                        2), 0) AS completion_percentage
+                    FROM station_mst sm
+                    LEFT JOIN latest_process lp 
                         ON lp.station_id = sm.id
                     LEFT JOIN station_mapping smp 
                         ON smp.station_id = sm.id 
@@ -390,6 +456,7 @@ class LiveStreamAPIView(APIView):
                 """)
                 columns = [col[0] for col in cursor.description]
                 data_completed_percentage = [dict(zip(columns, row)) for row in cursor.fetchall()]
+
 
             # ------------------------------------------------------
             # 4️⃣  Hourly completed vehicles (finished all stations)

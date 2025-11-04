@@ -52,7 +52,7 @@ class AssemblyReportFilter(APIView):
 
             status = data.get("Status", [])
             # plant= data.get("Plant", [])
-            sub_assembly= data.get("Sub Assembly", [])
+            sub_assembly = data.get("Subassembly", [])
             station = data.get("Station", [])
             vehicle = data.get("Vehicle", [])
             date_filters = data.get("date", [])

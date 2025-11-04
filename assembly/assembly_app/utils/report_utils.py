@@ -2,9 +2,6 @@ from django.db import connection
 
 
 def get_all_assembly_process():
-    """
-    Fetch all assembly process records with calculated time_taken.
-    """
     with connection.cursor() as cursor:
         cursor.execute("""
             SELECT  
