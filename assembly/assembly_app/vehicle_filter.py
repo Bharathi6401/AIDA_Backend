@@ -10,7 +10,7 @@ class VehicleFilter(APIView):
         try:
             data=request.data
             status=data.get("Status",[])
-            vehicle_type=data.get("Vehicle_type",[])
+            vehicle_type=data.get("Vehicletype",[])
             vehicle=data.get("Vehicle",[])
             model_id=data.get("Model_id",[])
             department=data.get("Department",[])
