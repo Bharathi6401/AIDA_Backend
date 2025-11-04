@@ -116,53 +116,53 @@ services:
     restart: always
 
 
-  celery:
-    build: ./user_service
-    image: skyrichganapathy/assembly-module-service-celery:latest
-    command: celery -A user_service.celery worker --loglevel=info
-    depends_on:
-      - redis
-      - user-service
-      - postgres
-    env_file:
-      - .env
-    restart: always
+  # celery:
+  #   build: ./user_service
+  #   image: skyrichganapathy/assembly-module-service-celery:latest
+  #   command: celery -A user_service.celery worker --loglevel=info
+  #   depends_on:
+  #     - redis
+  #     - user-service
+  #     - postgres
+  #   env_file:
+  #     - .env
+  #   restart: always
 
-  celery-beat:
-    build: ./user_service
-    image: skyrichganapathy/assembly-module-service-celery-beat:latest
-    command: celery -A user_service beat --loglevel=info
-    depends_on:
-      - redis
-      - user-service
-      - postgres
-    env_file:
-      - .env
-    restart: always
+  # celery-beat:
+  #   build: ./user_service
+  #   image: skyrichganapathy/assembly-module-service-celery-beat:latest
+  #   command: celery -A user_service beat --loglevel=info
+  #   depends_on:
+  #     - redis
+  #     - user-service
+  #     - postgres
+  #   env_file:
+  #     - .env
+  #   restart: always
 
-  celery-maintenance:
-    build: ./smart_maintenance
-    image: skyrichganapathy/assembly-module-service-celery-maintenance:latest
-    command: celery -A smart_maintenance.celery worker -Q smart_maintenance --loglevel=info
-    depends_on:
-      - redis
-      - smart-maintenance
-      - postgres
-    env_file:
-      - .env
-    restart: always
+  # celery-maintenance:
+  #   build: ./smart_maintenance
+  #   image: skyrichganapathy/assembly-module-service-celery-maintenance:latest
+  #   command: celery -A smart_maintenance.celery worker -Q smart_maintenance --loglevel=info
+  #   depends_on:
+  #     - redis
+  #     - smart-maintenance
+  #     - postgres
+  #   env_file:
+  #     - .env
+  #   restart: always
 
-  celery-beat-maintenance:
-    build: ./smart_maintenance
-    image: skyrichganapathy/assembly-module-service-celery-beat-maintenance:latest
-    command: celery -A smart_maintenance beat --loglevel=info
-    depends_on:
-      - redis
-      - smart-maintenance
-      - postgres
-    env_file:
-      - .env
-    restart: always
+  # celery-beat-maintenance:
+  #   build: ./smart_maintenance
+  #   image: skyrichganapathy/assembly-module-service-celery-beat-maintenance:latest
+  #   command: celery -A smart_maintenance beat --loglevel=info
+  #   depends_on:
+  #     - redis
+  #     - smart-maintenance
+  #     - postgres
+  #   env_file:
+  #     - .env
+  #   restart: always
 
   # ai-extractor:
   #   build: ./ai
