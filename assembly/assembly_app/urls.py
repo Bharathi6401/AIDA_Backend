@@ -9,7 +9,8 @@ from .dropdown import *
 from .prod_dashoard import *
 from .vehicle import *
 from .vehicle_filter import *
-
+from .station_mapping  import *
+from .dropdown import *
 
 
 urlpatterns=[
@@ -31,9 +32,12 @@ urlpatterns=[
         path("assembly",Assembly.as_view(),name="assembly"),
         path("vehicles",Vehicles.as_view(),name="vehicles"),
         path("component_upload",ComponentUpload.as_view(),name="component_upload"),
-        path("component_filter",ComponentFilter.as_view(),name="component_filter")
+        path("component_filter",ComponentFilter.as_view(),name="component_filter"),
 
 
+        path("station-mapping", StationMappingAPIView.as_view(), name="station-map"),
+        path("station_component_quantity_upsert",StationMappingUpdateAPIView.as_view(), name="component_quantity"),
+        path('station_by_assembly', StationByAssemblyView.as_view(), name='station-by-assembly'),
 
 
 ]
