@@ -1741,7 +1741,7 @@ class StationView(APIView):
 
         station_id = data.get("station_id")
         station_name = data.get("station_name")
-        sub_assembly_id = data.get("sub_assembly_id")
+        assembly_id = data.get("assembly_id")
         is_active = data.get("is_active"),
         plant=data.get("plant")
 
@@ -1790,7 +1790,7 @@ class StationView(APIView):
                             """
                             UPDATE station_mst
                             SET station_name = %s,
-                                sub_assembly_id = %s,
+                                assembly_id = %s,
                                 is_active = %s,
                                 plant=%s,
                                 updated_at = %s
@@ -1798,7 +1798,7 @@ class StationView(APIView):
                             """,
                             [
                                 station_name,
-                                sub_assembly_id,
+                                assembly_id,
                                 is_active,
                                 plant,
                                 updated_at,
@@ -1831,13 +1831,13 @@ class StationView(APIView):
 
                     cursor.execute(
                         """
-                        INSERT INTO station_mst (station_name, sub_assembly_id, is_active, plant,created_at, updated_at)
+                        INSERT INTO station_mst (station_name, assembly_id, is_active, plant,created_at, updated_at)
                         VALUES (%s, %s, %s, %s, %s,%s)
                         RETURNING id
                         """,
                         [
                             station_name,
-                            sub_assembly_id,
+                            assembly_id,
                             is_active,
                             plant,
                             created_at,
