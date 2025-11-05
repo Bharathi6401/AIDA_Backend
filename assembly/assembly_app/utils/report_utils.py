@@ -36,7 +36,7 @@ def get_all_assembly_process():
             INNER JOIN component_mst cm ON ap.component_id=cm.id
             INNER JOIN tool_mst tm ON ap.tool_id=tm.id
             INNER JOIN plant_mst pm ON sm.plant=pm.plant_id 
-            ORDER BY id ASC;
+            ORDER BY id DESC;
         """)
         rows = cursor.fetchall()
         columns = [col[0] for col in cursor.description]
@@ -134,7 +134,7 @@ def get_report_filter_data(status, sub_assembly, station, vehicle, from_date=Non
         query += " AND DATE(ap.created_at) <= %s"
         params.append(to_date)
 
-    query += " ORDER BY ap.id ASC;"
+    query += " ORDER BY ap.id DESC;"
 
     with connection.cursor() as cursor:
         cursor.execute(query, params)
