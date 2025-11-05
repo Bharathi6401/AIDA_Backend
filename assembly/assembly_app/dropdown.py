@@ -228,4 +228,29 @@ class Vehicles(APIView):
             rows=cursor.fetchall()
         data=[dict(zip(columns,row))for row in rows]
         return JsonResponse(data,safe=False)
-    
+
+class StationByAssemblyView(APIView):
+
+    def post(self, request):
+        try:
+            subassembly_id = request.data.get('subassemblyid')
+
+            if not subassembly_id:
+                return JsonResponse({'error': 'subassemblyid is required'}, status=400)
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT id, station_name 
+                    FROM station_mst
+                    WHERE sub_assembly_id = %s AND is_active = TRUE
+                """, [subassembly_id])
+
+                rows = cursor.fetchall()
+            stations = [
+                {'id': row[0], 'station_name': row[1]}
+                for row in rows
+            ]
+
+            return JsonResponse({'stations': stations}, status=200, safe=False)
+
+        except Exception as e:
+            return JsonResponse({'error': str(e)}, status=500)
