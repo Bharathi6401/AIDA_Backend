@@ -21,11 +21,14 @@ class Component(APIView):
                                vt.name AS vehicle_type_name,
                                cm.torque,
                                cm.part_number,
+                               vc.assembly_type,
+                               at.name AS assemblt_type_name,
                                cm.is_active
                             FROM vehicle_components vc
                             INNER JOIN component_mst cm ON vc.component_id=cm.id
                             INNER JOIN vehicle_mst vm ON vc.vehicle_id=vm.id
                             INNER JOIN vehicle_type vt ON vm.vehicle_type=vt.id
+                            INNER JOIN assembly_type at ON vc.assembly_type=at.id
                             ORDER BY vc.id ASC""")
                 columns = [col[0] for col in cursor.description]
                 rows = cursor.fetchall()
@@ -44,8 +47,9 @@ class Component(APIView):
             torque = data.get("torque")
             vehicle_id = data.get("vehicle_id")
             is_active = data.get("is_active", True)
+            assembly_type=data.get("assembly_type")
 
-            if not name or not vehicle_id:
+            if not name or not vehicle_id or not assembly_type:
                 return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
 
             with connection.cursor() as cursor:
@@ -56,8 +60,9 @@ class Component(APIView):
                         JOIN component_mst cm ON vc.component_id = cm.id
                         WHERE vc.vehicle_id = %s 
                         AND cm.part_number = %s
+                        AND vc.assembly_type=%s
                         AND cm.id != %s
-                    """, [vehicle_id, part_number, component_id])
+                    """, [vehicle_id, part_number, assembly_type,component_id])
                     duplicate = cursor.fetchone()
 
                     if duplicate:
@@ -74,9 +79,11 @@ class Component(APIView):
 
                     cursor.execute("""
                         UPDATE vehicle_components
-                        SET vehicle_id=%s
+                        SET vehicle_id=%s,
+                        assembly_type=%s,
+                        updated_at=NOW()
                         WHERE component_id=%s
-                    """, [vehicle_id, component_id])
+                    """, [vehicle_id, assembly_type,component_id])
 
                     response_data = {"status": "success", "message": "Component updated successfully."}
                     return ApiResponse.success("True", "type_2", response_data)
@@ -86,8 +93,10 @@ class Component(APIView):
                         SELECT vc.id 
                         FROM vehicle_components vc
                         JOIN component_mst cm ON vc.component_id = cm.id
-                        WHERE vc.vehicle_id = %s AND cm.part_number = %s
-                    """, [vehicle_id, part_number])
+                        WHERE vc.vehicle_id = %s 
+                        AND vc.assembly_type=%s
+                        AND cm.part_number = %s
+                    """, [vehicle_id,assembly_type, part_number])
                     duplicate = cursor.fetchone()
 
                     if duplicate:
@@ -101,9 +110,10 @@ class Component(APIView):
                     new_component_id = cursor.fetchone()[0]
 
                     cursor.execute("""
-                        INSERT INTO vehicle_components (vehicle_id, component_id)
-                        VALUES (%s, %s)
-                    """, [vehicle_id, new_component_id])
+                                          
+                        INSERT INTO vehicle_components (vehicle_id, component_id, assembly_type, created_at, updated_at)
+                        VALUES (%s, %s, %s, NOW(), NOW())
+                    """, [vehicle_id, new_component_id, assembly_type])
 
                     response_data = {
                         "status": "success",
@@ -139,7 +149,7 @@ class ComponentUpload(APIView):
 
             df = pd.read_excel(file_path)
 
-            required_columns = ['part_number', 'name', 'description', 'torque', 'is_active', 'vehicle_model_id']
+            required_columns = ['part_number', 'name', 'description', 'torque', 'is_active', 'vehicle_model_id','assembly_type']
             if not all(col in df.columns for col in required_columns):
                 return ApiResponse.response_data(
                     f"Missing one or more required columns: {', '.join(required_columns)}",
@@ -172,6 +182,7 @@ class ComponentUpload(APIView):
                     torque = row.get('torque', 0)
                     is_active = bool(row.get('is_active', True))
                     vehicle_model_id = row.get('vehicle_model_id')
+                    assembly_type=row.get("assembly_type")
 
                     if not part_number:
                         continue
@@ -212,9 +223,9 @@ class ComponentUpload(APIView):
 
                         if not exists:
                             cursor.execute("""
-                                INSERT INTO vehicle_components (vehicle_id, component_id, created_at, updated_at)
+                                INSERT INTO vehicle_components (vehicle_id, component_id, assembly_type,created_at, updated_at)
                                 VALUES (%s, %s, NOW(), NOW())
-                            """, [vehicle_id, component_id])
+                            """, [vehicle_id, component_id, assembly_type])
                             mapped += 1
 
             response_data = {
@@ -242,12 +253,14 @@ class ComponentFilter(APIView):
             status=data.get("Status",[])
             vehicle_type=data.get("Vehicletype",[])
             vehicle=data.get("Vehicle",[])
+            assembly_type=data.get("Assemblytype",[])
 
             status_ids = [s if isinstance(s, bool) else s.get("id") for s in status] if status else [] 
             vehicle_type_ids = [v["id"] for v in vehicle_type] if vehicle_type else []
             vehicle_ids = [m["id"] for m in vehicle] if vehicle else []
+            assembly_type_ids=[a["id"] for a in assembly_type] if assembly_type else []
 
-            result=component_filter_data(status_ids,vehicle_type_ids,vehicle_ids)
+            result=component_filter_data(status_ids,vehicle_type_ids,vehicle_ids,assembly_type_ids)
             return ApiResponse.success("true","Filtered components",result)
 
 

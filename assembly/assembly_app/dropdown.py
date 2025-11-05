@@ -154,12 +154,12 @@ class Station(APIView):
                         SELECT 
                         sm.id,
                         sm.station_name,
-                        sm.sub_assembly_id,
-                        sa.sub_assembly_name,
+                        sm.assembly_id,
+                        sa.assembly_name,
                         sm.plant,
                         pm.plant_name  
                         FROM station_mst sm
-                        INNER JOIN sub_assembly_mst sa ON sm.sub_assembly_id=sa.id
+                        INNER JOIN assembly_mst sa ON sm.assembly_id=sa.id
                         INNER JOIN plant_mst pm ON sm.plant=pm.plant_id 
                         WHERE sm.is_active=true
                         ORDER BY sm.id ASC""")
@@ -169,24 +169,24 @@ class Station(APIView):
         return JsonResponse(data,safe=False)
 
 
-class StationBySubAssembly(APIView):
+class StationByAssembly(APIView):
     def post(self,request):
         data=request.data
-        sub_assembly=data.get("sub_assembly",[])
+        assembly=data.get("assembly",[])
 
-        if not isinstance(sub_assembly, list):
+        if not isinstance(assembly, list):
             return ApiResponse.validation_error('False', 'Sub assembly must be a list of integers')
 
-        if not sub_assembly:
+        if not assembly:
             return JsonResponse([], safe=False)
         
         
         with connection.cursor() as cursor:
             cursor.execute("""
                 SELECT 
-                sm.id, sm.station_name, sm.is_active,sm.sub_assembly_id, sam.sub_assembly_name FROM station_mst sm
-                INNER JOIN sub_assembly_mst sam ON sm.sub_assembly_id=sam.id
-                WHERE sub_assembly_id=ANY(%s)""",[sub_assembly])
+                sm.id, sm.station_name, sm.is_active,sm.assembly_id, sam.assembly_name FROM station_mst sm
+                INNER JOIN assembly_mst sam ON sm.assembly_id=sam.id
+                WHERE assembly_id=ANY(%s)""",[assembly])
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
         result=[dict(zip(columns,row))for row in rows]
@@ -211,10 +211,10 @@ class VehiclesByStation(APIView):
         result=[dict(zip(columns,row)) for row in rows]
         return JsonResponse(result,safe=False)
     
-class SubAssembly(APIView):
+class Assembly(APIView):
     def get(self,request):
         with connection.cursor() as cursor:
-            cursor.execute("""SELECT id AS sub_assembly_id,sub_assembly_name  FROM sub_assembly_mst WHERE is_active=true ORDER BY id ASC """)
+            cursor.execute("""SELECT id AS assembly_id,assembly_name  FROM assembly_mst WHERE is_active=true ORDER BY id ASC """)
             columns=[col[0] for col in cursor.description]
             rows=cursor.fetchall()
         data=[dict(zip(columns,row))for row in rows]
@@ -233,16 +233,16 @@ class StationByAssemblyView(APIView):
 
     def post(self, request):
         try:
-            subassembly_id = request.data.get('subassemblyid')
+            assembly_id = request.data.get('assemblyid')
 
-            if not subassembly_id:
-                return JsonResponse({'error': 'subassemblyid is required'}, status=400)
+            if not assembly_id:
+                return JsonResponse({'error': 'assemblyid is required'}, status=400)
             with connection.cursor() as cursor:
                 cursor.execute("""
                     SELECT id, station_name 
                     FROM station_mst
-                    WHERE sub_assembly_id = %s AND is_active = TRUE
-                """, [subassembly_id])
+                    WHERE assembly_id = %s AND is_active = TRUE
+                """, [assembly_id])
 
                 rows = cursor.fetchall()
             stations = [

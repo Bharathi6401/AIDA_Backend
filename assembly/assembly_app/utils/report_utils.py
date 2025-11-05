@@ -44,14 +44,14 @@ def get_all_assembly_process():
     return [dict(zip(columns, row)) for row in rows]
 
 
-def get_report_filter_data(status, sub_assembly, station, vehicle, from_date=None, to_date=None):
+def get_report_filter_data(status, assembly, station, vehicle, from_date=None, to_date=None):
     query = """
         SELECT  
             ap.id,
             ap.vehicle_id,
             vm.name AS vehicle_name,
-            ap.sub_assembly_id,
-            asm.sub_assembly_name,
+            ap.assembly_id,
+            asm.assembly_name,
             ap.station_id,
             sm.station_name,
             ap.status,
@@ -71,7 +71,7 @@ def get_report_filter_data(status, sub_assembly, station, vehicle, from_date=Non
             TO_CHAR(ap.created_at, 'DD-MM-YYYY') AS date
         FROM public.assembly_process ap
         INNER JOIN vehicle_mst vm ON ap.vehicle_id = vm.id
-        INNER JOIN sub_assembly_mst asm ON ap.sub_assembly_id = asm.id
+        INNER JOIN assembly_mst asm ON ap.assembly_id = asm.id
         INNER JOIN station_mst sm ON ap.station_id = sm.id
         INNER JOIN component_mst cm ON ap.component_id = cm.id
         INNER JOIN tool_mst tm ON ap.tool_id = tm.id
@@ -97,14 +97,14 @@ def get_report_filter_data(status, sub_assembly, station, vehicle, from_date=Non
     #         query += f" AND sm.plant IN ({placeholders})"
     #         params.extend(plant)
 
-    if sub_assembly:
-        if len(sub_assembly) == 1:
-            query += " AND ap.sub_assembly_id=%s"
-            params.append(sub_assembly[0])
+    if assembly:
+        if len(assembly) == 1:
+            query += " AND ap.assembly_id=%s"
+            params.append(assembly[0])
         else:
-            placeholders = ','.join(['%s'] * len(sub_assembly))
-            query += f" AND ap.sub_assembly_id IN ({placeholders})"
-            params.extend(sub_assembly)
+            placeholders = ','.join(['%s'] * len(assembly))
+            query += f" AND ap.assembly_id IN ({placeholders})"
+            params.extend(assembly)
 
     if station:
         if len(station) == 1:
