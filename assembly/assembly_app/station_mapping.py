@@ -9,8 +9,8 @@ class StationMappingAPIView(APIView):
         # Step 1: Get all active assemblies
         with connection.cursor() as cursor:
             cursor.execute("""
-                SELECT id, sub_assembly_name
-                FROM sub_assembly_mst
+                SELECT id, assembly_name
+                FROM assembly_mst
                 WHERE is_active = true
                 ORDER BY id
             """)
@@ -26,7 +26,7 @@ class StationMappingAPIView(APIView):
                 cursor.execute("""
                     SELECT id, station_name
                     FROM station_mst
-                    WHERE sub_assembly_id = %s AND is_active = true
+                    WHERE assembly_id = %s AND is_active = true
                     ORDER BY id
                 """, [assembly_id])
                 stations = cursor.fetchall()

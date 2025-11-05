@@ -52,7 +52,7 @@ class AssemblyReportFilter(APIView):
 
             status = data.get("Status", [])
             # plant= data.get("Plant", [])
-            sub_assembly = data.get("Subassembly", [])
+            assembly = data.get("Assembly", [])
             station = data.get("Station", [])
             vehicle = data.get("Vehicle", [])
             date_filters = data.get("date", [])
@@ -69,12 +69,12 @@ class AssemblyReportFilter(APIView):
             # plant_ids = [p["id"] for p in plant] if plant else []
             vehicle_ids = [v["id"] for v in vehicle] if vehicle else []
             station_ids = [s["id"] for s in station] if station else []
-            subassembly_ids = [a["id"] for a in sub_assembly] if sub_assembly else []
+            assembly_ids = [a["id"] for a in assembly] if assembly else []
 
             result = get_report_filter_data(
                 status_ids,
                 # plant_ids,
-                subassembly_ids,
+                assembly_ids,
                 station_ids,
                 vehicle_ids,
                 from_date=from_date,

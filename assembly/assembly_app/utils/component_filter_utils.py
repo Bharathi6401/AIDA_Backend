@@ -1,6 +1,6 @@
 from django.db import connection
 
-def component_filter_data(status,vehicle_type,vehicle):
+def component_filter_data(status,vehicle_type,vehicle,assembly_type):
     query="""
         SELECT vc.component_id,
                 cm.name, 
@@ -40,6 +40,15 @@ def component_filter_data(status,vehicle_type,vehicle):
             placeholders = ','.join(['%s'] * len(vehicle))
             query += f" AND vc.vehicle_id IN ({placeholders})"
             params.extend(vehicle)
+
+    if assembly_type:
+        if len(assembly_type) == 1:
+            query += " AND vc.assembly_type=%s"
+            params.append(assembly_type[0])
+        else:
+            placeholders = ','.join(['%s'] * len(assembly_type))
+            query += f" AND vc.assembly_type IN ({placeholders})"
+            params.extend(assembly_type)
 
     # if component:
     #     if len(component) == 1:
