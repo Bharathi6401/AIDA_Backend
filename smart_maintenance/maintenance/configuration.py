@@ -269,17 +269,22 @@ class Station(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
         
-class SubAssembly(APIView):
+class Assembly(APIView):
     def get(self, request):
         try:
             with connection.cursor() as cursor:
                 cursor.execute("""
                     SELECT 
                         sa.id,
-                        sa.sub_assembly_name,
-                        sa.is_active
+                        sa.assembly_name,
+                        sa.is_active,
+                        sa.assembly_type,
+                        at.name
+                               
                     FROM 
-                        sub_assembly_mst sa
+                        assembly_mst sa
+                    INNER JOIN 
+                        assembly_type at ON sa.assembly_type=at.id
                     ORDER BY 
                         sa.id ASC
                 """)

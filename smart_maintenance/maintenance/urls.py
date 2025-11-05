@@ -124,7 +124,7 @@ urlpatterns = [
 
     #assembly config
     path("station_conf",Station.as_view(),name="station"),
-    path("sub_assembly_conf",SubAssembly.as_view(),name="subassembly"),
+    path("assembly_conf",Assembly.as_view(),name="assembly"),
     path("vehicle_type_conf",Vehicletype.as_view(),name="vehicletype"),
 
     
@@ -150,7 +150,7 @@ urlpatterns = [
     # URLs for Assemly master tables insert and update
 
     path('station/',StationView.as_view(),name="station/"),
-    path('sub_assembly/',SubAssemblyView.as_view(),name="sub_assembly/"),
+    path('assembly/',AssemblyView.as_view(),name="assembly/"),
     path('vehicletype/',VehicleTypeView.as_view(),name="vehicletype/"),
 
 
