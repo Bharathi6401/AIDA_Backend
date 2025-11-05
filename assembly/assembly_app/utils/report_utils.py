@@ -8,8 +8,8 @@ def get_all_assembly_process():
                 ap.id,
                 ap.vehicle_id,
                 vm.name AS vehicle_name,
-                ap.sub_assembly_id,
-                asm.sub_assembly_name,
+                ap.assembly_id,
+                asm.assembly_name,
                 ap.station_id,
                 sm.station_name,
                 sm.plant,
@@ -31,7 +31,7 @@ def get_all_assembly_process():
                 TO_CHAR(ap.created_at, 'DD-MM-YYYY') AS date
             FROM public.assembly_process ap
             INNER JOIN vehicle_mst vm ON ap.vehicle_id =vm.id
-            INNER JOIN sub_assembly_mst asm ON ap.sub_assembly_id=asm.id
+            INNER JOIN assembly_mst asm ON ap.assembly_id=asm.id
             INNER JOIN station_mst sm ON ap.station_id=sm.id
             INNER JOIN component_mst cm ON ap.component_id=cm.id
             INNER JOIN tool_mst tm ON ap.tool_id=tm.id

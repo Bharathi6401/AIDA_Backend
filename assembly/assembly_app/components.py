@@ -22,7 +22,7 @@ class Component(APIView):
                                cm.torque,
                                cm.part_number,
                                vc.assembly_type,
-                               at.name AS assemblt_type_name,
+                               at.name AS assembly_type_name,
                                cm.is_active
                             FROM vehicle_components vc
                             INNER JOIN component_mst cm ON vc.component_id=cm.id
@@ -182,11 +182,12 @@ class ComponentUpload(APIView):
                     torque = row.get('torque', 0)
                     is_active = bool(row.get('is_active', True))
                     vehicle_model_id = row.get('vehicle_model_id')
-                    assembly_type=row.get("assembly_type")
+                    assembly_type_name = row.get("assembly_type")  # This will be the name in Excel
 
                     if not part_number:
                         continue
 
+                    # Get vehicle ID
                     vehicle_id = None
                     if vehicle_model_id:
                         cursor.execute("SELECT id FROM vehicle_mst WHERE model_id = %s", [vehicle_model_id])
@@ -194,6 +195,19 @@ class ComponentUpload(APIView):
                         if vehicle:
                             vehicle_id = vehicle[0]
 
+                    # 🔹 Convert assembly_type name → ID
+                    assembly_type_id = None
+                    if assembly_type_name:
+                        cursor.execute("SELECT id FROM assembly_type WHERE LOWER(name) = LOWER(%s)", [assembly_type_name.strip()])
+                        assembly_type_row = cursor.fetchone()
+                        if assembly_type_row:
+                            assembly_type_id = assembly_type_row[0]
+                        else:
+                            # Optionally handle missing types
+                            logging.warning(f"Assembly type '{assembly_type_name}' not found in table.")
+                            continue  # skip this row or handle it as needed
+
+                    # Check if component exists
                     cursor.execute("SELECT id FROM component_mst WHERE part_number = %s", [part_number])
                     existing = cursor.fetchone()
 
@@ -214,7 +228,8 @@ class ComponentUpload(APIView):
                         component_id = cursor.fetchone()[0]
                         inserted += 1
 
-                    if vehicle_id:
+                    # Link vehicle ↔ component
+                    if vehicle_id and assembly_type_id:
                         cursor.execute("""
                             SELECT id FROM vehicle_components
                             WHERE vehicle_id=%s AND component_id=%s
@@ -223,10 +238,11 @@ class ComponentUpload(APIView):
 
                         if not exists:
                             cursor.execute("""
-                                INSERT INTO vehicle_components (vehicle_id, component_id, assembly_type,created_at, updated_at)
-                                VALUES (%s, %s, NOW(), NOW())
-                            """, [vehicle_id, component_id, assembly_type])
+                                INSERT INTO vehicle_components (vehicle_id, component_id, assembly_type, created_at, updated_at)
+                                VALUES (%s, %s, %s, NOW(), NOW())
+                            """, [vehicle_id, component_id, assembly_type_id])
                             mapped += 1
+
 
             response_data = {
                 "status": "success",
