@@ -330,7 +330,7 @@ class StationSetup(APIView):
                 if not assembly:
                     return JsonResponse({'error': 'Assembly not found'}, status=404)
 
-                assembly_data = {
+                data = {
                     'assembly_id': assembly[0],
                     'assembly_name': assembly[1],
                     'is_active': assembly[2],
@@ -347,7 +347,7 @@ class StationSetup(APIView):
                         WHERE assembly_id = %s AND is_active = TRUE
                         ORDER BY id ASC
                     """, [assembly_id])
-                    assembly_data['stations'] = [
+                    data['stations'] = [
                         {'id': s[0], 'station_name': s[1]} for s in cursor.fetchall()
                     ]
 
@@ -367,7 +367,7 @@ class StationSetup(APIView):
                             ORDER BY id ASC
                         """, [assembly_id])
 
-                    assembly_data['vehicles'] = [
+                    data['vehicles'] = [
                         {
                             'id': v[0],
                             'name': v[1],
@@ -386,7 +386,7 @@ class StationSetup(APIView):
                         """, [vehicle_id])
                         v = cursor.fetchone()
                         if v:
-                            assembly_data['vehicle_detail'] = {
+                            data['vehicle_detail'] = {
                                 'vehicle_id': v[0],
                                 'vehicle_name': v[1],
                                 'model_id': v[2],
@@ -409,7 +409,7 @@ class StationSetup(APIView):
                         ORDER BY vm.id ASC
                     """, [assembly_id])
 
-                    assembly_data['vehicles'] = [
+                    data['vehicles'] = [
                         {
                             'id': v[0],
                             'name': v[1],
@@ -419,7 +419,7 @@ class StationSetup(APIView):
                         } for v in cursor.fetchall()
                     ]
 
-            return JsonResponse(assembly_data, safe=False, status=200)
+            return JsonResponse(data, safe=False, status=200)
 
         except Exception as e:
             return JsonResponse({'error': str(e)}, status=500)
@@ -449,7 +449,7 @@ class StationSetup(APIView):
 #                 if not assembly:
 #                     return JsonResponse({'error': 'Assembly not found'}, status=404)
 
-#                 assembly_data = {
+#                 data = {
 #                     'assembly_id': assembly[0],
 #                     'assembly_name': assembly[1],
 #                     'is_active': assembly[2],
@@ -467,7 +467,7 @@ class StationSetup(APIView):
 #                         WHERE assembly_id = %s AND is_active = TRUE
 #                         ORDER BY id ASC
 #                     """, [assembly_id])
-#                     assembly_data['stations'] = [
+#                     data['stations'] = [
 #                         {'id': s[0], 'station_name': s[1]} for s in cursor.fetchall()
 #                     ]
 
@@ -481,7 +481,7 @@ class StationSetup(APIView):
 #                         """, [vehicle_id])
 #                         v = cursor.fetchone()
 #                         if v:
-#                             assembly_data['vehicle_detail'] = {
+#                             data['vehicle_detail'] = {
 #                                 'vehicle_id': v[0],
 #                                 'vehicle_name': v[1],
 #                                 'model_id': v[2],
@@ -507,7 +507,7 @@ class StationSetup(APIView):
 #                                 ORDER BY id ASC
 #                             """, [assembly_id])
 
-#                         assembly_data['vehicles'] = [
+#                         data['vehicles'] = [
 #                             {
 #                                 'id': v[0],
 #                                 'name': v[1],
@@ -527,7 +527,7 @@ class StationSetup(APIView):
 #                         WHERE vm.assembly_id = %s
 #                         ORDER BY vm.id ASC
 #                     """, [assembly_id])
-#                     assembly_data['vehicles'] = [
+#                     data['vehicles'] = [
 #                         {
 #                             'id': v[0],
 #                             'name': v[1],
@@ -538,7 +538,7 @@ class StationSetup(APIView):
 #                         } for v in cursor.fetchall()
 #                     ]
 
-#             return JsonResponse(assembly_data, safe=False, status=200)
+#             return JsonResponse(data, safe=False, status=200)
 
 #         except Exception as e:
 #             return JsonResponse({'error': str(e)}, status=500)
