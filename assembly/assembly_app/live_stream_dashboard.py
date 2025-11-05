@@ -3,6 +3,9 @@ from rest_framework.response import Response
 from django.db import connection
 from rest_framework import status
 
+from datetime import datetime, timedelta, timezone
+import pytz
+
 # class LiveStreamAPIView(APIView):
 #     def post(self, request):
 #         try:
@@ -256,11 +259,6 @@ from rest_framework import status
 #             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
-from django.db import connection
-
 
 class LiveStreamAPIView(APIView):
     def post(self, request):
@@ -269,11 +267,58 @@ class LiveStreamAPIView(APIView):
             # 1️⃣  Aggregate counts
             # ------------------------------------------------------
             with connection.cursor() as cursor:
+
+                print('1111------')
+                # cursor.execute("""
+                #     SELECT COUNT(*) FROM assembly_process 
+                #     WHERE status = 2 AND DATE(end_time) = CURRENT_DATE
+                # """)
+                # total_count = cursor.fetchone()[0]
+
+
                 cursor.execute("""
-                    SELECT COUNT(*) FROM assembly_process 
-                    WHERE status = 2 AND DATE(end_time) = CURRENT_DATE
+                    WITH total_stations AS (
+                        -- total stations configured per vehicle
+                        SELECT vehicle_id, COUNT(DISTINCT station_id) AS total_stations
+                        FROM station_mapping
+                        GROUP BY vehicle_id
+                    ),
+                    completed_stations_today AS (
+                        -- how many stations completed today per vehicle (only status=2)
+                        SELECT vehicle_id, COUNT(DISTINCT station_id) AS completed_stations
+                        FROM assembly_process
+                        WHERE status = 2
+                        AND end_time IS NOT NULL
+                        AND DATE(end_time) = CURRENT_DATE
+                        GROUP BY vehicle_id
+                    ),
+                    rejected_or_incomplete AS (
+                        -- vehicles with any rejected or active station today
+                        SELECT DISTINCT vehicle_id
+                        FROM assembly_process
+                        WHERE DATE(start_time) = CURRENT_DATE
+                        AND status IN (1, 3)
+                    ),
+                    fully_completed_today AS (
+                        -- vehicles that finished all required stations today with no rejections/incomplete
+                        SELECT ts.vehicle_id
+                        FROM total_stations ts
+                        JOIN completed_stations_today cs
+                        ON ts.vehicle_id = cs.vehicle_id
+                        WHERE ts.total_stations = cs.completed_stations
+                        AND ts.vehicle_id NOT IN (SELECT vehicle_id FROM rejected_or_incomplete)
+                    )
+                    SELECT COUNT(vehicle_id) AS fully_completed_vehicle_count
+                    FROM fully_completed_today;
                 """)
+
                 total_count = cursor.fetchone()[0]
+
+                print(total_count,'total_count-------')
+
+                cursor.execute("SELECT CURRENT_DATE FROM assembly_process")
+                time = cursor.fetchone()
+                print("time", time)
 
                 cursor.execute("SELECT COUNT(*) FROM station_mst")
                 total_station = cursor.fetchone()[0]
@@ -461,52 +506,79 @@ class LiveStreamAPIView(APIView):
             # ------------------------------------------------------
             # 4️⃣  Hourly completed vehicles (finished all stations)
             # ------------------------------------------------------
+
+
+
+
+          # ------------------------------------------------------
+            # 4️⃣  Hourly completed vehicles (finished all stations)
+            # ------------------------------------------------------
             with connection.cursor() as cursor:
                 cursor.execute("""
                     WITH total_stations AS (
-                        -- total stations configured per vehicle
                         SELECT vehicle_id, COUNT(DISTINCT station_id) AS total_stations
                         FROM station_mapping
                         GROUP BY vehicle_id
                     ),
                     completed_stations_today AS (
-                        -- how many stations completed today per vehicle
                         SELECT vehicle_id, COUNT(DISTINCT station_id) AS completed_stations
                         FROM assembly_process
                         WHERE status = 2
                         AND end_time IS NOT NULL
-                        AND DATE(end_time) = CURRENT_DATE
+                        AND DATE(end_time AT TIME ZONE 'Asia/Kolkata') = CURRENT_DATE
                         GROUP BY vehicle_id
                     ),
+                    rejected_vehicles AS (
+                        SELECT DISTINCT vehicle_id
+                        FROM assembly_process
+                        WHERE status = 3
+                        AND DATE(start_time AT TIME ZONE 'Asia/Kolkata') = CURRENT_DATE
+                    ),
                     fully_completed_today AS (
-                        -- vehicles whose completed stations == total stations
                         SELECT ts.vehicle_id
                         FROM total_stations ts
-                        JOIN completed_stations_today cs
-                        ON ts.vehicle_id = cs.vehicle_id
+                        JOIN completed_stations_today cs ON ts.vehicle_id = cs.vehicle_id
                         WHERE ts.total_stations = cs.completed_stations
+                        AND ts.vehicle_id NOT IN (SELECT vehicle_id FROM rejected_vehicles)
                     ),
                     last_station_time AS (
-                        -- last end_time for fully completed vehicles
                         SELECT ap.vehicle_id, MAX(ap.end_time) AS last_end_time
                         FROM assembly_process ap
                         WHERE ap.status = 2
                         AND ap.end_time IS NOT NULL
-                        AND DATE(ap.end_time) = CURRENT_DATE
+                        AND DATE(ap.end_time AT TIME ZONE 'Asia/Kolkata') = CURRENT_DATE
                         GROUP BY ap.vehicle_id
                     )
                     SELECT 
-                        DATE_TRUNC('hour', lst.last_end_time) AS hour_slot,
+                        DATE_TRUNC('hour', (lst.last_end_time AT TIME ZONE 'Asia/Kolkata')) AS hour_start_ist,
                         COUNT(fct.vehicle_id) AS completed_vehicle_count,
                         MAX(lst.last_end_time) AS last_completed_time
                     FROM fully_completed_today fct
-                    JOIN last_station_time lst
-                    ON fct.vehicle_id = lst.vehicle_id
-                    GROUP BY hour_slot
-                    ORDER BY hour_slot;
+                    JOIN last_station_time lst ON fct.vehicle_id = lst.vehicle_id
+                    GROUP BY DATE_TRUNC('hour', (lst.last_end_time AT TIME ZONE 'Asia/Kolkata'))
+                    ORDER BY hour_start_ist;
                 """)
                 columns = [col[0] for col in cursor.description]
                 hourly_data = [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+            # ✅ Format time slots as "09:00-10:00" in IST
+            ist = pytz.timezone("Asia/Kolkata")
+            hourly_completed_vehicles = []
+
+            for item in hourly_data:
+                hour_start_local = item["hour_start_ist"].replace(tzinfo=None)
+                hour_end_local = hour_start_local + timedelta(hours=1)
+                last_completed_time_utc = item["last_completed_time"].replace(tzinfo=timezone.utc)
+                last_completed_time_local = last_completed_time_utc.astimezone(ist)
+
+                # Format the slot
+                formatted_slot = f"{hour_start_local.strftime('%H:%M')}-{hour_end_local.strftime('%H:%M')}"
+
+                hourly_completed_vehicles.append({
+                    "time_slot": formatted_slot,
+                    "completed_vehicle_count": int(item["completed_vehicle_count"]),
+                    "last_completed_time": last_completed_time_local.isoformat()
+                })
 
 
 
@@ -588,22 +660,47 @@ class LiveStreamAPIView(APIView):
                     SELECT
                         sm.id AS station_id,
                         sm.station_name,
-                        vm.id AS vehicle_id,
-                        vm.model_id AS current_machine,
-                        'active' AS status,
+                        COALESCE(vm.id, NULL) AS vehicle_id,
+                        COALESCE(vm.model_id, '') AS current_machine,
+                        CASE 
+                            WHEN la.vehicle_id IS NOT NULL THEN 'active'
+                            ELSE 'idle'
+                        END AS status,
                         la.start_time AS last_start_time,
                         COALESCE((
-                            SELECT COUNT(DISTINCT ap2.vehicle_id)
-                            FROM assembly_process ap2
-                            WHERE ap2.station_id = sm.id
-                            AND ap2.status = 2
-                            AND DATE(ap2.end_time) = CURRENT_DATE
+                            SELECT COUNT(*) 
+                            FROM (
+                                SELECT DISTINCT ON (ap2.vehicle_id)
+                                    ap2.vehicle_id, ap2.status
+                                FROM assembly_process ap2
+                                WHERE ap2.station_id = sm.id
+                                AND DATE(ap2.start_time) = CURRENT_DATE
+                                ORDER BY ap2.vehicle_id, ap2.end_time DESC NULLS LAST
+                            ) latest
+                            WHERE latest.status = 2
                         ), 0) AS completed_today,
+
                         COALESCE(
                             ROUND(
-                                AVG(EXTRACT(EPOCH FROM (ap3.end_time - ap3.start_time)) / 60)::numeric, 
+                                (
+                                    SELECT AVG(EXTRACT(EPOCH FROM (ap_sub.end_time - ap_sub.start_time)) / 60)
+                                    FROM (
+                                        SELECT DISTINCT ON (ap_inner.vehicle_id)
+                                            ap_inner.vehicle_id,
+                                            ap_inner.start_time,
+                                            ap_inner.end_time
+                                        FROM assembly_process ap_inner
+                                        WHERE ap_inner.station_id = sm.id
+                                        AND ap_inner.status = 2
+                                        AND ap_inner.end_time IS NOT NULL
+                                        AND DATE(ap_inner.end_time) = CURRENT_DATE
+                                        ORDER BY ap_inner.vehicle_id, ap_inner.end_time DESC
+                                    ) AS ap_sub
+                                )::numeric, 
                             2), 
                         0) AS avg_time_per_unit,
+
+                               
                         COALESCE(cp.completion_percentage, 0) AS completion_percentage
                     FROM station_mst sm
                     LEFT JOIN latest_active la 
@@ -616,8 +713,7 @@ class LiveStreamAPIView(APIView):
                         AND DATE(ap3.end_time) = CURRENT_DATE
                     LEFT JOIN completion_progress cp
                         ON cp.station_id = sm.id AND cp.vehicle_id = vm.id
-                    WHERE la.vehicle_id IS NOT NULL
-                    GROUP BY sm.id, sm.station_name, vm.id, vm.model_id, la.start_time, cp.completion_percentage
+                    GROUP BY sm.id, sm.station_name, vm.id, vm.model_id, la.start_time, la.vehicle_id, cp.completion_percentage
                     ORDER BY sm.id;
                 """)
                 columns = [col[0] for col in cursor.description]
@@ -636,10 +732,9 @@ class LiveStreamAPIView(APIView):
                 "total_station": total_station,
                 "active_station": active_station,
                 "total_rejected": total_rejected,
-                "Target":100,
                 "live_stations": live_data,
                 "data_completed_precentage": data_completed_percentage,
-                "hourly_completed_vehicles": hourly_data,
+                "hourly_completed_vehicles": hourly_completed_vehicles,
                 "stations_delay": stations_delay,
                 "station_performance_details": station_performance_details
             })
