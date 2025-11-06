@@ -10,40 +10,42 @@ class DeviceReadings(APIView):
         try:
             with connection.cursor() as cursor:
                 query = """
-                SELECT 
-                    dm.id AS device_id,
-                    dm.name AS device_name,
-                    dm.tag AS device_tag,
-                    dm.current_status_id,
-                    ast.name AS status_name,
-                    ast.display_name AS status_display_name,
-                    ast.color_code,
-                    SUM(ar.value) AS total_reading_value,
-                    MAX(ar.timestamp) AS latest_timestamp
-                FROM device_mst dm
-                INNER JOIN asset_status ast ON dm.current_status_id = ast.id
-                INNER JOIN device_parameter_mst dpm ON dm.id = dpm.device_id
-                INNER JOIN (
+                                
                     SELECT 
-                        r.device_parameter_id,
-                        r.value,
-                        r.timestamp
-                    FROM asset_reading r
-                    INNER JOIN (
+                        dm.id AS device_id,
+                        dm.name AS device_name,
+                        dm.tag AS device_tag,
+                        dm.current_status_id,
+                        ast.name AS status_name,
+                        ast.display_name AS status_display_name,
+                        ast.color_code,
+                        SUM(ar.value) AS total_reading_value,
+                        MAX(ar.timestamp) AS latest_timestamp
+                    FROM device_mst dm
+                    INNER JOIN asset_status ast ON dm.current_status_id = ast.id
+                    LEFT JOIN device_parameter_mst dpm ON dm.id = dpm.device_id
+                    LEFT JOIN (
                         SELECT 
-                            device_parameter_id,
-                            MAX(timestamp) AS latest_timestamp
-                        FROM asset_reading
-                        WHERE DATE(timestamp) = CURRENT_DATE  -- only today's readings
-                        GROUP BY device_parameter_id
-                    ) latest ON r.device_parameter_id = latest.device_parameter_id 
-                             AND r.timestamp = latest.latest_timestamp
-                ) ar ON ar.device_parameter_id = dpm.id
-                GROUP BY 
-                    dm.id, dm.name, dm.tag, dm.current_status_id, 
-                    ast.name, ast.display_name, ast.color_code
-                ORDER BY dm.id;
-                """
+                            r.device_parameter_id,
+                            r.value,
+                            r.timestamp
+                        FROM asset_reading r
+                        INNER JOIN (
+                            SELECT 
+                                device_parameter_id,
+                                MAX(timestamp) AS latest_timestamp
+                            FROM asset_reading
+                            WHERE DATE(timestamp) = CURRENT_DATE
+                            GROUP BY device_parameter_id
+                        ) latest ON r.device_parameter_id = latest.device_parameter_id 
+                                AND r.timestamp = latest.latest_timestamp
+                    ) ar ON ar.device_parameter_id = dpm.id
+                    GROUP BY 
+                        dm.id, dm.name, dm.tag, dm.current_status_id, 
+                        ast.name, ast.display_name, ast.color_code
+                    ORDER BY dm.id;
+                    """
+
                 cursor.execute(query)
                 rows = cursor.fetchall()
 
