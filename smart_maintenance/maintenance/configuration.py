@@ -319,4 +319,25 @@ class Vehicletype(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
 
+class Energysource(APIView):
+    def get(self, request):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT 
+                        id,
+                        name,
+                        unit,
+                        cost
+                    FROM 
+                        energy_sources
+                    ORDER BY id ASC
+                """)
+                columns = [col[0] for col in cursor.description]
+                rows = cursor.fetchall()
 
+            data = [dict(zip(columns, row)) for row in rows]
+            return ApiResponse.success('true', 'energy_sources_list', data)
+
+        except Exception as e:
+            return ApiResponse.exception_error('false', str(e))
