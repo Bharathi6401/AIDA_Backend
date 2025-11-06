@@ -22,6 +22,7 @@ from .views import (
     get_plant_device_parameter_map,
     get_company_device_parameter_map
 )
+from .energy_usage import *
 
 # Create router and register viewsets
 # router = DefaultRouter()
@@ -107,6 +108,10 @@ urlpatterns = [
     path('shift-by-plant', ShiftByPlant.as_view(), name='shift-by-plant'),
     path('plant', plantDropDown.as_view(), name='shift-by-plant'),
     path("air-monitoring", AirMonitoringAPIView.as_view(), name="air-monitoring"),
+
+    # =======  Energy Usage ===========
+    path("device_reading",DeviceReadings.as_view(),name="device_readings")
+
     
     
 
