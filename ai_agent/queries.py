@@ -862,7 +862,7 @@ def get_count_readings_per_parameter() -> List[Dict]:
 # Machine -> Device -> Parameter -> Reading helpers
 # ---------------------------------------------------------------------------
 
-def get_all_readings_full(limit: int = 1000) -> List[Dict]:
+def get_all_readings_full(limit: int = 10000) -> List[Dict]:
     """Return readings with machine, device and parameter metadata.
 
     This attempts to join readings to device_parameter_mst -> device_mst -> model_master
@@ -1018,6 +1018,60 @@ def get_avg_reading_per_parameter(limit: int = 1000) -> List[Dict]:
         LIMIT %s
     """
     return fetch_all(query, (limit,))
+
+
+def get_all_readings_full_summary(limit: int = 10000) -> Dict[str, Any]:
+    """Return count and rows for get_all_readings_full."""
+    rows = get_all_readings_full(limit)
+    total = len(rows) if isinstance(rows, list) else 0
+    return {"count": total, "rows": rows}
+
+
+def get_readings_between_dates_summary(from_date: str, to_date: str, limit: int = 500) -> Dict[str, Any]:
+    """Return count and rows for readings between two dates."""
+    rows = get_readings_between_dates(from_date, to_date, limit)
+    total = len(rows) if isinstance(rows, list) else 0
+    return {"count": total, "rows": rows}
+
+
+def get_high_temperature_readings_summary(threshold: float = 80.0, limit: int = 500) -> Dict[str, Any]:
+    """Return count and rows for high temperature readings."""
+    rows = get_high_temperature_readings(threshold, limit)
+    total = len(rows) if isinstance(rows, list) else 0
+    return {"count": total, "rows": rows}
+
+
+def get_readings_count_per_machine_summary(limit: int = 1000) -> Dict[str, Any]:
+    """Return per-machine counts plus totals."""
+    rows = get_readings_count_per_machine(limit)
+    count_machines = len(rows) if isinstance(rows, list) else 0
+    total_readings = 0
+    if isinstance(rows, list):
+        for r in rows:
+            try:
+                total_readings += int(r.get('total_readings', 0))
+            except Exception:
+                continue
+    return {"count": count_machines, "total_readings": total_readings, "rows": rows}
+
+
+def get_most_recent_value_per_parameter_per_device_summary(limit: int = 1000) -> Dict[str, Any]:
+    rows = get_most_recent_value_per_parameter_per_device(limit)
+    total = len(rows) if isinstance(rows, list) else 0
+    return {"count": total, "rows": rows}
+
+
+def get_avg_reading_per_parameter_summary(limit: int = 1000) -> Dict[str, Any]:
+    rows = get_avg_reading_per_parameter(limit)
+    count_rows = len(rows) if isinstance(rows, list) else 0
+    total_readings = 0
+    if isinstance(rows, list):
+        for r in rows:
+            try:
+                total_readings += int(r.get('reading_count', 0))
+            except Exception:
+                continue
+    return {"count": count_rows, "total_readings": total_readings, "rows": rows}
 
 
 def get_readings_below_zero() -> List[Dict]:
@@ -1249,6 +1303,163 @@ def get_available_machines_summary(limit: int = 100) -> Dict[str, Any]:
     if isinstance(rows, list) and limit and len(rows) > limit:
         rows = rows[:limit]
     return {"count": count, "rows": rows}
+
+
+# ============================================================================
+# ALERTS QUERIES
+# ============================================================================
+
+def get_all_alerts(limit: int = 1000) -> List[Dict]:
+    """Return recent alerts ordered by timestamp desc."""
+    query = """
+        SELECT *
+        FROM alerts
+        ORDER BY timestamp DESC
+        LIMIT %s
+    """
+    return fetch_all(query, (limit,))
+
+
+def get_all_alerts_summary(limit: int = 1000) -> Dict[str, Any]:
+    rows = get_all_alerts(limit)
+    total = len(rows) if isinstance(rows, list) else 0
+    return {"count": total, "rows": rows}
+
+
+def get_latest_alerts(limit: int = 10) -> List[Dict]:
+    query = """
+        SELECT * FROM alerts
+        ORDER BY timestamp DESC
+        LIMIT %s
+    """
+    return fetch_all(query, (limit,))
+
+
+def get_latest_alerts_summary(limit: int = 10) -> Dict[str, Any]:
+    rows = get_latest_alerts(limit)
+    return {"count": len(rows) if isinstance(rows, list) else 0, "rows": rows}
+
+
+def get_alerts_today() -> List[Dict]:
+    query = """
+        SELECT * FROM alerts
+        WHERE timestamp >= CURRENT_DATE
+          AND timestamp < (CURRENT_DATE + INTERVAL '1 day')
+        ORDER BY timestamp DESC
+    """
+    return fetch_all(query)
+
+
+def get_alerts_between_dates(from_date: str, to_date: str) -> List[Dict]:
+    query = """
+        SELECT * FROM alerts
+        WHERE timestamp >= %s::timestamp
+          AND timestamp < (%s::timestamp + INTERVAL '1 day')
+        ORDER BY timestamp ASC
+    """
+    return fetch_all(query, (from_date, to_date))
+
+
+def get_alerts_between_dates_summary(from_date: str, to_date: str) -> Dict[str, Any]:
+    rows = get_alerts_between_dates(from_date, to_date)
+    return {"count": len(rows) if isinstance(rows, list) else 0, "rows": rows}
+
+
+def get_alerts_count() -> Dict:
+    query = "SELECT COUNT(*) AS total_alerts FROM alerts"
+    return fetch_one(query)
+
+
+def get_alerts_for_shift(shift_id: int) -> List[Dict]:
+    query = "SELECT * FROM alerts WHERE shift_id = %s ORDER BY timestamp DESC"
+    return fetch_all(query, (shift_id,))
+
+
+def get_alerts_for_shift_summary(shift_id: int) -> Dict[str, Any]:
+    rows = get_alerts_for_shift(shift_id)
+    return {"count": len(rows) if isinstance(rows, list) else 0, "rows": rows}
+
+
+def get_count_alerts_by_shift() -> List[Dict]:
+    query = "SELECT shift_id, COUNT(*) AS count FROM alerts GROUP BY shift_id ORDER BY count DESC"
+    return fetch_all(query)
+
+
+def get_avg_actual_per_shift() -> List[Dict]:
+    query = "SELECT shift_id, AVG(actual_value) AS avg_actual FROM alerts GROUP BY shift_id ORDER BY shift_id"
+    return fetch_all(query)
+
+
+def get_alerts_from_line(line_id: int) -> List[Dict]:
+    query = "SELECT * FROM alerts WHERE line_id = %s ORDER BY timestamp DESC"
+    return fetch_all(query, (line_id,))
+
+
+def get_line_with_most_alerts() -> Dict:
+    query = """
+        SELECT line_id, COUNT(*) AS total_alerts
+        FROM alerts
+        GROUP BY line_id
+        ORDER BY total_alerts DESC
+        LIMIT 1
+    """
+    return fetch_one(query)
+
+
+def get_avg_actual_per_line() -> List[Dict]:
+    query = "SELECT line_id, AVG(actual_value) AS avg_actual FROM alerts GROUP BY line_id ORDER BY line_id"
+    return fetch_all(query)
+
+
+def get_alerts_by_type(alert_type_id: int) -> List[Dict]:
+    query = "SELECT * FROM alerts WHERE alert_type_id = %s ORDER BY timestamp DESC"
+    return fetch_all(query, (alert_type_id,))
+
+
+def get_count_alerts_by_type() -> List[Dict]:
+    query = "SELECT alert_type_id, COUNT(*) AS total FROM alerts GROUP BY alert_type_id ORDER BY total DESC"
+    return fetch_all(query)
+
+
+def get_alerts_by_status(status_id: int) -> List[Dict]:
+    query = "SELECT * FROM alerts WHERE status_id = %s ORDER BY timestamp DESC"
+    return fetch_all(query, (status_id,))
+
+
+def get_count_alerts_by_status() -> List[Dict]:
+    query = "SELECT status_id, COUNT(*) AS total FROM alerts GROUP BY status_id ORDER BY total DESC"
+    return fetch_all(query)
+
+
+def get_alerts_exceeding_threshold() -> List[Dict]:
+    query = "SELECT * FROM alerts WHERE actual_value > threshold ORDER BY timestamp DESC"
+    return fetch_all(query)
+
+
+def get_avg_diff_actual_threshold() -> Dict:
+    query = "SELECT AVG(actual_value - threshold) AS avg_diff FROM alerts"
+    return fetch_one(query)
+
+
+def get_max_actual_value() -> Dict:
+    query = "SELECT MAX(actual_value) AS max_actual FROM alerts"
+    return fetch_one(query)
+
+
+def get_alerts_deviation_over(percent: float = 20.0) -> List[Dict]:
+    query = "SELECT * FROM alerts WHERE (actual_value - threshold) / NULLIF(threshold,0) > %s ORDER BY timestamp DESC"
+    return fetch_all(query, (percent/100.0,))
+
+
+def get_alerts_count_by_day(limit: int = 100) -> List[Dict]:
+    query = "SELECT DATE(timestamp) AS date, COUNT(*) AS count FROM alerts GROUP BY DATE(timestamp) ORDER BY date DESC LIMIT %s"
+    return fetch_all(query, (limit,))
+
+
+def get_alerts_exceeding_threshold_summary() -> Dict[str, Any]:
+    rows = get_alerts_exceeding_threshold()
+    return {"count": len(rows) if isinstance(rows, list) else 0, "rows": rows}
+
 
 
 

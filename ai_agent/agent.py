@@ -44,9 +44,20 @@ from queries import (
     get_avg_reading_per_plant, get_top_plants_by_energy, get_count_readings_per_parameter,
     get_readings_below_zero, get_total_readings_today, get_parameter_readings_by_plant,
     get_readings_by_plant,
+    # Alerts helpers
+    get_all_alerts, get_all_alerts_summary, get_latest_alerts, get_latest_alerts_summary,
+    get_alerts_today, get_alerts_between_dates, get_alerts_between_dates_summary, get_alerts_count,
+    get_alerts_for_shift, get_alerts_for_shift_summary, get_count_alerts_by_shift, get_avg_actual_per_shift,
+    get_alerts_from_line, get_line_with_most_alerts, get_avg_actual_per_line,
+    get_alerts_by_type, get_count_alerts_by_type, get_alerts_by_status, get_count_alerts_by_status,
+    get_alerts_exceeding_threshold, get_alerts_exceeding_threshold_summary, get_avg_diff_actual_threshold, get_max_actual_value,
+    get_alerts_deviation_over, get_alerts_count_by_day,
     # Machine->Device->Parameter->Reading helpers
     get_all_readings_full, get_readings_between_dates, get_high_temperature_readings,
     get_readings_count_per_machine, get_most_recent_value_per_parameter_per_device, get_avg_reading_per_parameter,
+    # summary wrappers (return count + rows)
+    get_all_readings_full_summary, get_readings_between_dates_summary, get_high_temperature_readings_summary,
+    get_readings_count_per_machine_summary, get_most_recent_value_per_parameter_per_device_summary, get_avg_reading_per_parameter_summary,
     
     # NEW: Plant advanced queries
     get_plants_by_location, get_plants_by_state, get_plant_statistics,
@@ -141,6 +152,26 @@ TOOLS_SPEC = [
     {"name": "get_total_readings_today", "description": "Get total readings recorded today", "args": {}},
     {"name": "get_parameter_readings_by_plant", "description": "Get readings for a specific parameter grouped by plant", "args": {"parameter_id": "int"}},
     {"name": "get_readings_by_plant", "description": "Get readings for a plant by name", "args": {"plant_name": "str"}},
+    # ALERTS tools
+    {"name": "get_all_alerts", "description": "Get recent alerts (limit)", "args": {"limit": "int"}},
+    {"name": "get_latest_alerts", "description": "Get latest N alerts", "args": {"limit": "int"}},
+    {"name": "get_alerts_today", "description": "Get alerts recorded today", "args": {}},
+    {"name": "get_alerts_between_dates", "description": "Get alerts between two dates (from_date,to_date)", "args": {"from_date": "str", "to_date": "str"}},
+    {"name": "get_alerts_count", "description": "Get total number of alerts", "args": {}},
+    {"name": "get_alerts_for_shift", "description": "Get alerts for a specific shift ID", "args": {"shift_id": "int"}},
+    {"name": "get_count_alerts_by_shift", "description": "Get counts of alerts grouped by shift", "args": {}},
+    {"name": "get_avg_actual_per_shift", "description": "Get average actual_value for each shift", "args": {}},
+    {"name": "get_alerts_from_line", "description": "Get alerts recorded from a specific line ID", "args": {"line_id": "int"}},
+    {"name": "get_line_with_most_alerts", "description": "Get the line that had the most alerts", "args": {}},
+    {"name": "get_count_alerts_by_type", "description": "Get count of alerts grouped by alert_type_id", "args": {}},
+    {"name": "get_alerts_by_type", "description": "Get alerts filtered by alert_type_id", "args": {"alert_type_id": "int"}},
+    {"name": "get_count_alerts_by_status", "description": "Get count of alerts grouped by status_id", "args": {}},
+    {"name": "get_alerts_by_status", "description": "Get alerts filtered by status_id", "args": {"status_id": "int"}},
+    {"name": "get_alerts_exceeding_threshold", "description": "Get alerts where actual_value > threshold", "args": {}},
+    {"name": "get_alerts_deviation_over", "description": "Get alerts with deviation from threshold over X percent", "args": {"percent": "float"}},
+    {"name": "get_avg_diff_actual_threshold", "description": "Get average difference between actual value and threshold", "args": {}},
+    {"name": "get_max_actual_value", "description": "Get maximum actual_value recorded in alerts", "args": {}},
+    {"name": "get_alerts_count_by_day", "description": "Get count of alerts grouped by day", "args": {"limit": "int"}},
     {"name": "get_all_readings_full", "description": "Get all readings with machine/device/parameter metadata", "args": {"limit": "int"}},
     {"name": "get_readings_between_dates", "description": "Get readings between two dates (from_date,to_date)", "args": {"from_date": "str", "to_date": "str", "limit": "int"}},
     {"name": "get_high_temperature_readings", "description": "Get readings likely representing high temperature (threshold)", "args": {"threshold": "float", "limit": "int"}},
@@ -227,15 +258,35 @@ TOOLS_IMPL: Dict[str, Callable[..., Any]] = {
     "get_top_plants_by_energy": lambda limit=5: {"rows": get_top_plants_by_energy(limit)},
     "get_count_readings_per_parameter": lambda: {"rows": get_count_readings_per_parameter()},
     "get_readings_below_zero": lambda: {"rows": get_readings_below_zero()},
-    "get_all_readings_full": lambda limit=1000: {"rows": get_all_readings_full(limit)},
-    "get_readings_between_dates": lambda from_date, to_date, limit=500: {"rows": get_readings_between_dates(from_date, to_date, limit)},
-    "get_high_temperature_readings": lambda threshold=80.0, limit=500: {"rows": get_high_temperature_readings(threshold, limit)},
-    "get_readings_count_per_machine": lambda limit=1000: {"rows": get_readings_count_per_machine(limit)},
-    "get_most_recent_value_per_parameter_per_device": lambda limit=1000: {"rows": get_most_recent_value_per_parameter_per_device(limit)},
-    "get_avg_reading_per_parameter": lambda limit=1000: {"rows": get_avg_reading_per_parameter(limit)},
+    "get_all_readings_full": lambda limit=1000: {"data": get_all_readings_full_summary(limit)},
+    "get_readings_between_dates": lambda from_date, to_date, limit=500: {"data": get_readings_between_dates_summary(from_date, to_date, limit)},
+    "get_high_temperature_readings": lambda threshold=80.0, limit=500: {"data": get_high_temperature_readings_summary(threshold, limit)},
+    "get_readings_count_per_machine": lambda limit=1000: {"data": get_readings_count_per_machine_summary(limit)},
+    "get_most_recent_value_per_parameter_per_device": lambda limit=1000: {"data": get_most_recent_value_per_parameter_per_device_summary(limit)},
+    "get_avg_reading_per_parameter": lambda limit=1000: {"data": get_avg_reading_per_parameter_summary(limit)},
     "get_total_readings_today": lambda: {"data": get_total_readings_today()},
     "get_parameter_readings_by_plant": lambda parameter_id: {"rows": get_parameter_readings_by_plant(parameter_id)},
     "get_readings_by_plant": lambda plant_name: {"rows": get_readings_by_plant(plant_name)},
+    # ALERTS implementations
+    "get_all_alerts": lambda limit=1000: {"data": get_all_alerts_summary(limit)},
+    "get_latest_alerts": lambda limit=10: {"data": get_latest_alerts_summary(limit)},
+    "get_alerts_today": lambda: {"rows": get_alerts_today()},
+    "get_alerts_between_dates": lambda from_date, to_date: {"data": get_alerts_between_dates_summary(from_date, to_date)},
+    "get_alerts_count": lambda: {"data": get_alerts_count()},
+    "get_alerts_for_shift": lambda shift_id: {"data": get_alerts_for_shift_summary(shift_id)},
+    "get_count_alerts_by_shift": lambda: {"rows": get_count_alerts_by_shift()},
+    "get_avg_actual_per_shift": lambda: {"rows": get_avg_actual_per_shift()},
+    "get_alerts_from_line": lambda line_id: {"rows": get_alerts_from_line(line_id)},
+    "get_line_with_most_alerts": lambda: {"row": get_line_with_most_alerts()},
+    "get_count_alerts_by_type": lambda: {"rows": get_count_alerts_by_type()},
+    "get_alerts_by_type": lambda alert_type_id: {"rows": get_alerts_by_type(alert_type_id)},
+    "get_count_alerts_by_status": lambda: {"rows": get_count_alerts_by_status()},
+    "get_alerts_by_status": lambda status_id: {"rows": get_alerts_by_status(status_id)},
+    "get_alerts_exceeding_threshold": lambda: {"data": get_alerts_exceeding_threshold_summary()},
+    "get_alerts_deviation_over": lambda percent=20.0: {"rows": get_alerts_deviation_over(percent)},
+    "get_avg_diff_actual_threshold": lambda: {"data": get_avg_diff_actual_threshold()},
+    "get_max_actual_value": lambda: {"data": get_max_actual_value()},
+    "get_alerts_count_by_day": lambda limit=100: {"rows": get_alerts_count_by_day(limit)},
     # Convenience / user-friendly tools
     "get_available_machines_count": lambda: {"count": get_available_machines_count()},
     "get_list_available_machines": lambda: {"rows": get_list_available_machines()},
@@ -379,6 +430,86 @@ class UsersAgent:
 
         # Quick-pattern routing for common sensor/plant queries (handles many frequent questions)
         q_lower = question.lower()
+        # Alerts quick routing
+        if 'alert' in q_lower or 'alerts' in q_lower:
+            # Show all alerts
+            if any(p in q_lower for p in ('show all alerts', 'how many alerts available', 'show me all alerts', 'list all alerts', 'all alerts')):
+                return {"tool": "get_all_alerts", "args": {"limit": 1000}, "result": TOOLS_IMPL["get_all_alerts"](1000)}
+
+            # Latest N alerts
+            m_latest = re.search(r"latest\s*(\d+)\s*alerts", q_lower)
+            if m_latest:
+                n = int(m_latest.group(1))
+                return {"tool": "get_latest_alerts", "args": {"limit": n}, "result": TOOLS_IMPL["get_latest_alerts"](n)}
+            if 'latest alerts' in q_lower or 'recent alerts' in q_lower or 'recent alert' in q_lower:
+                return {"tool": "get_latest_alerts", "args": {"limit": 10}, "result": TOOLS_IMPL["get_latest_alerts"](10)}
+
+            # Alerts recorded today
+            if 'recorded today' in q_lower or 'alerts recorded today' in q_lower or 'today' in q_lower and 'alert' in q_lower:
+                return {"tool": "get_alerts_today", "args": {}, "result": TOOLS_IMPL["get_alerts_today"]()}
+
+            # Alerts between dates
+            m_dates_alert = re.search(r"between\s+(\d{4}-\d{2}-\d{2})\s+and\s+(\d{4}-\d{2}-\d{2})", q_lower)
+            if m_dates_alert:
+                fd, td = m_dates_alert.group(1), m_dates_alert.group(2)
+                return {"tool": "get_alerts_between_dates", "args": {"from_date": fd, "to_date": td}, "result": TOOLS_IMPL["get_alerts_between_dates"](fd, td)}
+
+            # Total number of alerts
+            if any(w in q_lower for w in ('total number of alerts', 'total alerts', 'how many alerts', 'number of alerts')):
+                return {"tool": "get_alerts_count", "args": {}, "result": TOOLS_IMPL["get_alerts_count"]()}
+
+            # Alerts for a shift
+            m_shift = re.search(r"shift\s*(\d+)", q_lower)
+            if m_shift and any(w in q_lower for w in ('alerts for shift', 'show alerts for shift', 'shift')):
+                sid = int(m_shift.group(1))
+                return {"tool": "get_alerts_for_shift", "args": {"shift_id": sid}, "result": TOOLS_IMPL["get_alerts_for_shift"](sid)}
+
+            # Average actual value for each shift
+            if 'average actual value' in q_lower and 'shift' in q_lower:
+                return {"tool": "get_avg_actual_per_shift", "args": {}, "result": TOOLS_IMPL["get_avg_actual_per_shift"]()}
+
+            # Alerts from a line / which line had the most alerts
+            m_line = re.search(r"line\s*(\d+)", q_lower)
+            if 'which line had the most alerts' in q_lower or 'line had the most alerts' in q_lower:
+                return {"tool": "get_line_with_most_alerts", "args": {}, "result": TOOLS_IMPL["get_line_with_most_alerts"]()}
+            if m_line and any(w in q_lower for w in ('show alerts from line', 'alerts from line', 'alerts for line')):
+                lid = int(m_line.group(1))
+                return {"tool": "get_alerts_from_line", "args": {"line_id": lid}, "result": TOOLS_IMPL["get_alerts_from_line"](lid)}
+
+            # Alerts by type (anomaly/sudden spike) and counts
+            if 'anomaly' in q_lower:
+                # alert_type_id = 2 (domain assumption)
+                return {"tool": "get_alerts_by_type", "args": {"alert_type_id": 2}, "result": TOOLS_IMPL["get_alerts_by_type"](2)}
+            if 'sudden spike' in q_lower or 'sudden spike alerts' in q_lower:
+                # alert_type_id = 3 (domain assumption)
+                return {"tool": "get_alerts_by_type", "args": {"alert_type_id": 3}, "result": TOOLS_IMPL["get_alerts_by_type"](3)}
+            if 'count alerts by type' in q_lower or 'count by type' in q_lower or 'alerts by type' in q_lower and 'count' in q_lower:
+                return {"tool": "get_count_alerts_by_type", "args": {}, "result": TOOLS_IMPL["get_count_alerts_by_type"]()}
+
+            # Alerts by status and counts
+            if 'running alerts' in q_lower or 'running alert' in q_lower:
+                return {"tool": "get_alerts_by_status", "args": {"status_id": 1}, "result": TOOLS_IMPL["get_alerts_by_status"](1)}
+            if 'stopped alerts' in q_lower or 'stopped alert' in q_lower:
+                return {"tool": "get_alerts_by_status", "args": {"status_id": 2}, "result": TOOLS_IMPL["get_alerts_by_status"](2)}
+            if 'how many alerts are in each status' in q_lower or 'alerts in each status' in q_lower or 'alerts by status' in q_lower:
+                return {"tool": "get_count_alerts_by_status", "args": {}, "result": TOOLS_IMPL["get_count_alerts_by_status"]()}
+
+            # Alerts vs threshold
+            if 'exceeds threshold' in q_lower or 'exceeding threshold' in q_lower or 'actual value exceeds threshold' in q_lower:
+                return {"tool": "get_alerts_exceeding_threshold", "args": {}, "result": TOOLS_IMPL["get_alerts_exceeding_threshold"]()}
+            if 'average difference between actual and threshold' in q_lower or 'avg difference' in q_lower:
+                return {"tool": "get_avg_diff_actual_threshold", "args": {}, "result": TOOLS_IMPL["get_avg_diff_actual_threshold"]()}
+            if 'maximum actual value' in q_lower or 'max actual' in q_lower or 'find maximum actual value' in q_lower:
+                return {"tool": "get_max_actual_value", "args": {}, "result": TOOLS_IMPL["get_max_actual_value"]()}
+            m_dev = re.search(r"(more than|greater than)\s*(\d+)%", q_lower)
+            if m_dev and 'deviation' in q_lower:
+                perc = float(m_dev.group(2))
+                return {"tool": "get_alerts_deviation_over", "args": {"percent": perc}, "result": TOOLS_IMPL["get_alerts_deviation_over"](perc)}
+
+            if 'count of alerts by day' in q_lower or 'alerts by day' in q_lower:
+                return {"tool": "get_alerts_count_by_day", "args": {"limit": 100}, "result": TOOLS_IMPL["get_alerts_count_by_day"](100)}
+
+            # If we reach here, fall through to intent/LLM for more complex alert phrasing
         # Last 24 hours readings
         if 'last 24' in q_lower or 'last 24 hours' in q_lower or '24 hours' in q_lower:
             return {"tool": "get_readings_last_24_hours", "args": {}, "result": TOOLS_IMPL["get_readings_last_24_hours"]()}
@@ -406,7 +537,7 @@ class UsersAgent:
         # Machine -> Device -> Parameter -> Reading queries
         # 1) Show all readings from all machines
         if any(phrase in q_lower for phrase in ['show me all readings', 'all readings from all machines', 'give me all readings from all machines', 'complete list of readings']):
-            return {"tool": "get_all_readings_full", "args": {"limit": 1000}, "result": TOOLS_IMPL["get_all_readings_full"](1000)}
+            return {"tool": "get_all_readings_full", "args": {"limit": 10000}, "result": TOOLS_IMPL["get_all_readings_full"](10000)}
 
         # 2) Readings between dates (e.g., between 2025-09-18 and 2025-09-19)
         m_dates = re.search(r"between\s+(\d{4}-\d{2}-\d{2})\s+and\s+(\d{4}-\d{2}-\d{2})", q_lower)
