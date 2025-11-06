@@ -4,11 +4,6 @@ from django.utils import timezone
 from datetime import timedelta
 from rest_framework.views import APIView
 
-from django.db import connection
-from utility.response import ApiResponse
-from django.utils import timezone
-from rest_framework.views import APIView
-
 
 class DeviceReadings(APIView):
     def get(self, request):
