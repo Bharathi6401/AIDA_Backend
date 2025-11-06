@@ -396,3 +396,11 @@ def get_shift_summary(today):
 
     except Exception as e:
         return ApiResponse.exception_error('false',str(e))
+    
+
+
+
+
+
+
+    
