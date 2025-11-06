@@ -1765,6 +1765,24 @@ class StationView(APIView):
 
         try:
             with connection.cursor() as cursor:
+
+                if assembly_id:
+                    cursor.execute(
+                        """
+                        SELECT is_station FROM assembly_mst WHERE id = %s
+                        """,
+                        [assembly_id],
+                    )
+                    assembly = cursor.fetchone()
+                    if not assembly:
+                        return ApiResponse.response_data("Assembly ID not found", status.HTTP_404_NOT_FOUND)
+
+                    if not assembly[0]:  # is_station = False
+                        return ApiResponse.response_data(
+                            "Cannot create or update station because 'is_station' is False in the selected assembly.",
+                            status.HTTP_400_BAD_REQUEST,
+                        )
+
                 if station_id:
                     cursor.execute(
                         """

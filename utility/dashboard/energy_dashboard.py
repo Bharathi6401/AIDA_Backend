@@ -249,3 +249,5 @@ class plantDropDown(APIView):
             return ApiResponse.success('true','type_2',data)
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
+        
+
