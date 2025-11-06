@@ -38,6 +38,7 @@ urlpatterns=[
         path("station-mapping", StationMappingAPIView.as_view(), name="station-map"),
         path("station_component_quantity_upsert",StationMappingUpdateAPIView.as_view(), name="component_quantity"),
         path('station_by_assembly', StationByAssemblyView.as_view(), name='station-by-assembly'),
+        path('station_setup', StationSetup.as_view(), name='station_setup'),
 
 
 ]

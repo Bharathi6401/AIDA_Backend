@@ -217,8 +217,12 @@ class Assembly(APIView):
             cursor.execute("""SELECT id AS assembly_id,assembly_name  FROM assembly_mst WHERE is_active=true ORDER BY id ASC """)
             columns=[col[0] for col in cursor.description]
             rows=cursor.fetchall()
+
         data=[dict(zip(columns,row))for row in rows]
+        print(data,'data')
         return JsonResponse(data,safe=False)
+    
+
 
 class Vehicles(APIView):
     def get(self,request):
@@ -228,20 +232,22 @@ class Vehicles(APIView):
             rows=cursor.fetchall()
         data=[dict(zip(columns,row))for row in rows]
         return JsonResponse(data,safe=False)
+    
+
 
 class StationByAssemblyView(APIView):
 
     def post(self, request):
         try:
-            assembly_id = request.data.get('assemblyid')
+            assembly_id = request.data.get('assembly_id')
 
             if not assembly_id:
-                return JsonResponse({'error': 'assemblyid is required'}, status=400)
+                return JsonResponse({'error': 'assembly_id is required'}, status=400)
             with connection.cursor() as cursor:
                 cursor.execute("""
                     SELECT id, station_name 
                     FROM station_mst
-                    WHERE assembly_id = %s AND is_active = TRUE
+                    WHERE sub_assembly_id = %s AND is_active = TRUE
                 """, [assembly_id])
 
                 rows = cursor.fetchall()
@@ -254,3 +260,286 @@ class StationByAssemblyView(APIView):
 
         except Exception as e:
             return JsonResponse({'error': str(e)}, status=500)
+
+
+# class StationSetup(APIView):
+#     def post(self, request):
+#         try:
+#             assembly_id = request.data.get('assembly_id')
+
+#             if not assembly_id:
+#                 return JsonResponse({'error': 'assembly_id is required'}, status=400)
+
+#             with connection.cursor() as cursor:
+#                 cursor.execute("""
+#                     SELECT id AS assembly_id, assembly_name,is_active
+#                     FROM assembly_mst
+#                     WHERE is_active = TRUE
+#                     ORDER BY id ASC
+#                 """)
+#                 columns = [col[0] for col in cursor.description]
+#                 rows = cursor.fetchall()
+
+#                 # Convert query results to list of dicts
+#                 assemblies = [dict(zip(columns, row)) for row in rows]
+
+#                 cursor.execute("""
+#                     SELECT id, station_name 
+#                     FROM station_mst
+#                     WHERE assembly_id = %s AND is_active = TRUE
+#                 """, [assembly_id])
+
+#                 rows = cursor.fetchall()
+
+#                 stations = [
+#                     {'id': row[0], 'station_name': row[1]}
+#                     for row in rows
+#                 ]
+
+#             # Return as JSON
+#             return JsonResponse({
+#                 'assemblies': assemblies,
+#                 'stations': stations
+#                 }, safe=False, status=200)
+
+#         except Exception as e:
+#             return JsonResponse({'error': str(e)}, status=500)
+
+
+
+
+class StationSetup(APIView):
+    def post(self, request):
+        try:
+            assembly_id = request.data.get('assembly_id')
+            station_id = request.data.get('station_id')
+            vehicle_id = request.data.get('vehicle_id')
+
+            if not assembly_id:
+                return JsonResponse({'error': 'assembly_id is required'}, status=400)
+
+            with connection.cursor() as cursor:
+                # Check if assembly exists
+                cursor.execute("""
+                    SELECT id, assembly_name, is_active
+                    FROM assembly_mst
+                    WHERE id = %s
+                """, [assembly_id])
+                assembly = cursor.fetchone()
+
+                if not assembly:
+                    return JsonResponse({'error': 'Assembly not found'}, status=404)
+
+                data = {
+                    'assembly_id': assembly[0],
+                    'assembly_name': assembly[1],
+                    'is_active': assembly[2],
+                    'stations': [],
+                    'vehicles': []
+                }
+
+                # --- CASE 1: ACTIVE ASSEMBLY ---
+                if assembly[2] is True:
+                    # Fetch stations
+                    cursor.execute("""
+                        SELECT id, station_name
+                        FROM station_mst
+                        WHERE assembly_id = %s AND is_active = TRUE
+                        ORDER BY id ASC
+                    """, [assembly_id])
+                    data['stations'] = [
+                        {'id': s[0], 'station_name': s[1]} for s in cursor.fetchall()
+                    ]
+
+                    # Fetch vehicles filtered by station_id (if given)
+                    if station_id:
+                        cursor.execute("""
+                            SELECT id, name, model_id, station, assembly_id
+                            FROM vehicle_mst
+                            WHERE assembly_id = %s AND station = %s
+                            ORDER BY id ASC
+                        """, [assembly_id, station_id])
+                    else:
+                        cursor.execute("""
+                            SELECT id, name, model_id, station, assembly_id
+                            FROM vehicle_mst
+                            WHERE assembly_id = %s
+                            ORDER BY id ASC
+                        """, [assembly_id])
+
+                    data['vehicles'] = [
+                        {
+                            'id': v[0],
+                            'name': v[1],
+                            'model_id': v[2],
+                            'station': v[3],
+                            'assembly_id': v[4]
+                        } for v in cursor.fetchall()
+                    ]
+
+                    if vehicle_id:
+                        cursor.execute("""
+                            SELECT vm.id, vm.name, vm.model_id, vm.station, sm.station_name, vm.assembly_id
+                            FROM vehicle_mst vm
+                            LEFT JOIN station_mst sm ON sm.id = vm.station
+                            WHERE vm.id = %s
+                        """, [vehicle_id])
+                        v = cursor.fetchone()
+                        if v:
+                            data['vehicle_detail'] = {
+                                'vehicle_id': v[0],
+                                'vehicle_name': v[1],
+                                'model_id': v[2],
+                                'station_id': v[3],
+                                'station_name': v[4],
+                                'assembly_id': v[5]
+                            }
+
+                    
+
+                # --- CASE 2: INACTIVE ASSEMBLY ---
+                else:
+                    # Fetch vehicles only (with proper JOIN order)
+                    cursor.execute("""
+                        SELECT vm.id, vm.name, vm.model_id, vm.station, vm.assembly_id
+                        FROM vehicle_mst vm
+                        JOIN assembly_mst am ON am.id = vm.assembly_id
+                        JOIN station_mst sm ON sm.id = vm.station
+                        WHERE vm.assembly_id = %s
+                        ORDER BY vm.id ASC
+                    """, [assembly_id])
+
+                    data['vehicles'] = [
+                        {
+                            'id': v[0],
+                            'name': v[1],
+                            'model_id': v[2],
+                            'station': v[3],
+                            'assembly_id': v[4]
+                        } for v in cursor.fetchall()
+                    ]
+
+            return JsonResponse(data, safe=False, status=200)
+
+        except Exception as e:
+            return JsonResponse({'error': str(e)}, status=500)
+
+
+
+
+# class StationSetup(APIView):
+#     def post(self, request):
+#         try:
+#             assembly_id = request.data.get('assembly_id')
+#             station_id = request.data.get('station_id')
+#             vehicle_id = request.data.get('vehicle_id')
+
+#             if not assembly_id:
+#                 return JsonResponse({'error': 'assembly_id is required'}, status=400)
+
+#             with connection.cursor() as cursor:
+#                 # --- Check if assembly exists ---
+#                 cursor.execute("""
+#                     SELECT id, assembly_name, is_active
+#                     FROM assembly_mst
+#                     WHERE id = %s
+#                 """, [assembly_id])
+#                 assembly = cursor.fetchone()
+
+#                 if not assembly:
+#                     return JsonResponse({'error': 'Assembly not found'}, status=404)
+
+#                 data = {
+#                     'assembly_id': assembly[0],
+#                     'assembly_name': assembly[1],
+#                     'is_active': assembly[2],
+#                     'stations': [],
+#                     'vehicles': [],
+#                     'vehicle_detail': None
+#                 }
+
+#                 # --- CASE 1: ACTIVE ASSEMBLY ---
+#                 if assembly[2] is True:
+#                     # Fetch all active stations for this assembly
+#                     cursor.execute("""
+#                         SELECT id, station_name
+#                         FROM station_mst
+#                         WHERE assembly_id = %s AND is_active = TRUE
+#                         ORDER BY id ASC
+#                     """, [assembly_id])
+#                     data['stations'] = [
+#                         {'id': s[0], 'station_name': s[1]} for s in cursor.fetchall()
+#                     ]
+
+#                     # If a specific vehicle_id is provided, show its details
+#                     if vehicle_id:
+#                         cursor.execute("""
+#                             SELECT vm.id, vm.name, vm.model_id, vm.station, sm.station_name, vm.assembly_id
+#                             FROM vehicle_mst vm
+#                             LEFT JOIN station_mst sm ON sm.id = vm.station
+#                             WHERE vm.id = %s
+#                         """, [vehicle_id])
+#                         v = cursor.fetchone()
+#                         if v:
+#                             data['vehicle_detail'] = {
+#                                 'vehicle_id': v[0],
+#                                 'vehicle_name': v[1],
+#                                 'model_id': v[2],
+#                                 'station_id': v[3],
+#                                 'station_name': v[4],
+#                                 'assembly_id': v[5]
+#                             }
+
+#                     else:
+#                         # Fetch vehicles filtered by station_id (if provided)
+#                         if station_id:
+#                             cursor.execute("""
+#                                 SELECT id, name, model_id, station, assembly_id
+#                                 FROM vehicle_mst
+#                                 WHERE assembly_id = %s AND station = %s
+#                                 ORDER BY id ASC
+#                             """, [assembly_id, station_id])
+#                         else:
+#                             cursor.execute("""
+#                                 SELECT id, name, model_id, station, assembly_id
+#                                 FROM vehicle_mst
+#                                 WHERE assembly_id = %s
+#                                 ORDER BY id ASC
+#                             """, [assembly_id])
+
+#                         data['vehicles'] = [
+#                             {
+#                                 'id': v[0],
+#                                 'name': v[1],
+#                                 'model_id': v[2],
+#                                 'station': v[3],
+#                                 'assembly_id': v[4]
+#                             } for v in cursor.fetchall()
+#                         ]
+
+#                 # --- CASE 2: INACTIVE ASSEMBLY ---
+#                 else:
+#                     # Skip stations, show vehicles directly
+#                     cursor.execute("""
+#                         SELECT vm.id, vm.name, vm.model_id, vm.station, sm.station_name, vm.assembly_id
+#                         FROM vehicle_mst vm
+#                         LEFT JOIN station_mst sm ON sm.id = vm.station
+#                         WHERE vm.assembly_id = %s
+#                         ORDER BY vm.id ASC
+#                     """, [assembly_id])
+#                     data['vehicles'] = [
+#                         {
+#                             'id': v[0],
+#                             'name': v[1],
+#                             'model_id': v[2],
+#                             'station_id': v[3],
+#                             'station_name': v[4],
+#                             'assembly_id': v[5]
+#                         } for v in cursor.fetchall()
+#                     ]
+
+#             return JsonResponse(data, safe=False, status=200)
+
+#         except Exception as e:
+#             return JsonResponse({'error': str(e)}, status=500)
+
