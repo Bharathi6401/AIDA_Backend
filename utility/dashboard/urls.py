@@ -77,6 +77,8 @@ urlpatterns = [
     path('plant-list', UtilityDashboardViewSet.as_view({'get': 'plant_list'}), name='plant-list'),
     path('dashboard-data', UtilityDashboardViewSet.as_view({'get': 'dashboard_data'}), name='dashboard-data'),
     path('plant-hierarchy', UtilityDashboardViewSet.as_view({'get': 'plant_hierarchy'}), name='plant-hierarchy'),
+    path('machine_status_dashboard',PlantReadingSummaryAPIView.as_view(),name="machine_status_dashboard"),
+    path("plant_wise_machine_status",PlantMachineStatusFilterAPIView.as_view(),name="plant_wise_machine_status"),
     
     # ===== PLANT LEVEL ENDPOINTS =======
     path('plants/list', get_plants_list_view, name='plants-list'),

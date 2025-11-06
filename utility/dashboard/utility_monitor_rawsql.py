@@ -1,6 +1,124 @@
 from django.db import connection
 from datetime import datetime, date
 
+from django.db import connection
+from django.utils import timezone
+
+
+def get_plant_status_summary(plant_ids=None):
+    """
+    Fetch plant-wise system summary for given plant IDs.
+    If plant_ids is None or empty, fetch for all active plants.
+    """
+
+    now = timezone.now()
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+    sql_query = f"""
+    WITH plant_devices AS (
+        SELECT DISTINCT
+            pm.plant_id,
+            pm.plant_name,
+            dm.id AS device_id,
+            dm.current_status_id
+        FROM plant_mst pm
+        LEFT JOIN device_mst dm 
+            ON dm.area_id = pm.plant_id OR dm.line_id = pm.plant_id
+        WHERE pm.is_active = TRUE
+        {"AND pm.plant_id IN %s" if plant_ids else ""}
+    ),
+    
+    system_readings AS (
+        SELECT 
+            pd.plant_id,
+            COUNT(CASE WHEN ap.unit IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','KVAh') THEN ar.id END) AS total_energy_readings,
+            COUNT(CASE WHEN ap.unit IN ('CFM','psi','bar','°C','mm/s','rpm','PSI','Hrs') THEN ar.id END) AS total_air_readings,
+            COUNT(CASE WHEN ap.unit IN ('L','Liters') THEN ar.id END) AS total_water_readings,
+            COUNT(CASE WHEN ap.unit IN ('m³') THEN ar.id END) AS total_gas_readings,
+            COUNT(CASE WHEN ap.unit NOT IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','KVAh',
+                                            'CFM','psi','bar','°C','mm/s','rpm','PSI','Hrs',
+                                            'L','Liters','m³') THEN ar.id END) AS total_other_readings,
+            
+            COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','KVAh') THEN ar.id END) AS today_energy_readings,
+            COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('CFM','psi','bar','°C','mm/s','rpm','PSI','Hrs') THEN ar.id END) AS today_air_readings,
+            COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('L','Liters') THEN ar.id END) AS today_water_readings,
+            COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('m³') THEN ar.id END) AS today_gas_readings,
+            COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit NOT IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','KVAh',
+                                                                  'CFM','psi','bar','°C','mm/s','rpm','PSI','Hrs',
+                                                                  'L','Liters','m³') THEN ar.id END) AS today_other_readings,
+
+            COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','KVAh') THEN ar.id END) AS month_energy_readings,
+            COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('CFM','psi','bar','°C','mm/s','rpm','PSI','Hrs') THEN ar.id END) AS month_air_readings,
+            COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('L','Liters') THEN ar.id END) AS month_water_readings,
+            COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('m³') THEN ar.id END) AS month_gas_readings,
+            COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit NOT IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','KVAh',
+                                                                  'CFM','psi','bar','°C','mm/s','rpm','PSI','Hrs',
+                                                                  'L','Liters','m³') THEN ar.id END) AS month_other_readings,
+            MAX(ar.timestamp) AS last_reading_time
+        FROM plant_devices pd
+        LEFT JOIN device_parameter_mst dpm ON dpm.device_id = pd.device_id
+        LEFT JOIN asset_parameter ap ON ap.id = dpm.parameter_id
+        LEFT JOIN asset_reading ar ON ar.device_parameter_id = dpm.id
+        GROUP BY pd.plant_id
+    ),
+
+    running_devices AS (
+        SELECT 
+            pd.plant_id,
+            COUNT(pd.device_id) AS running_devices
+        FROM plant_devices pd
+        WHERE pd.current_status_id = 1
+        GROUP BY pd.plant_id
+    )
+
+    SELECT 
+        pm.plant_id,
+        pm.plant_name,
+        COALESCE(sr.total_energy_readings, 0) AS total_energy_readings,
+        COALESCE(sr.total_air_readings, 0) AS total_air_readings,
+        COALESCE(sr.total_water_readings, 0) AS total_water_readings,
+        COALESCE(sr.total_gas_readings, 0) AS total_gas_readings,
+        COALESCE(sr.total_other_readings, 0) AS total_other_readings,
+
+        COALESCE(sr.today_energy_readings, 0) AS today_energy_readings,
+        COALESCE(sr.today_air_readings, 0) AS today_air_readings,
+        COALESCE(sr.today_water_readings, 0) AS today_water_readings,
+        COALESCE(sr.today_gas_readings, 0) AS today_gas_readings,
+        COALESCE(sr.today_other_readings, 0) AS today_other_readings,
+
+        COALESCE(sr.month_energy_readings, 0) AS month_energy_readings,
+        COALESCE(sr.month_air_readings, 0) AS month_air_readings,
+        COALESCE(sr.month_water_readings, 0) AS month_water_readings,
+        COALESCE(sr.month_gas_readings, 0) AS month_gas_readings,
+        COALESCE(sr.month_other_readings, 0) AS month_other_readings,
+
+        COALESCE(sr.last_reading_time, NULL) AS last_reading_time,
+        COALESCE(rd.running_devices, 0) AS running_devices
+    FROM plant_mst pm
+    LEFT JOIN system_readings sr ON pm.plant_id = sr.plant_id
+    LEFT JOIN running_devices rd ON pm.plant_id = rd.plant_id
+    WHERE pm.is_active = TRUE
+    {"AND pm.plant_id IN %s" if plant_ids else ""}
+    ORDER BY pm.plant_id;
+    """
+
+    # Build query parameters
+    params = [today_start] * 5 + [month_start] * 5
+    if plant_ids:
+        params = [tuple(plant_ids)] + params  # for top-level CTE
+        params.append(tuple(plant_ids))        # for final WHERE clause
+
+    with connection.cursor() as cursor:
+        cursor.execute(sql_query, params)
+        columns = [col[0] for col in cursor.description]
+        results = [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+    return {
+        "plants": results
+    }
+
+
 # Get all companies
 def get_all_companies():
     """Get all active companies"""
