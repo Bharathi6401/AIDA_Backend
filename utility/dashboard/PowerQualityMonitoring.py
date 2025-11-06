@@ -877,6 +877,9 @@ class NewPowerQualityDashboardAPIView(APIView):
                 start_date = now.replace(hour=0, minute=0, second=0, microsecond=0)
                 end_date = now
 
+            print(start_date,'333----------')  
+            print(end_date,'-------2')  
+
             ist = pytz.timezone("Asia/Kolkata")
 
             with connection.cursor() as cursor:
@@ -1171,7 +1174,7 @@ class NewPowerQualityDashboardAPIView(APIView):
                         query += " AND dpm.phase_id = %s"
                         params.append(phase_id)
 
-                query += " ORDER BY ar.timestamp DESC LIMIT 15"
+                query += " ORDER BY ar.timestamp DESC"
 
                 cursor.execute(query, params)
                 rows = cursor.fetchall()
