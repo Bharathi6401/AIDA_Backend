@@ -124,7 +124,7 @@ urlpatterns = [
     
     
         # utility config 
-     path("energysource",Energysource.as_view(),name='energysource'),   
+     path("energysource",EnergysourceView.as_view(),name='energysource'),   
 
     #assembly config
     path("station_conf",Station.as_view(),name="station"),
@@ -151,6 +151,9 @@ urlpatterns = [
     path('fault/',FaultView.as_view(),name="fault/"),
     path('planttype/',PlanttypeView.as_view(),name="planttype/"),
     path('area/',AreaView.as_view(),name="area/"),
+    
+    # utility master tables insert and update 
+    path('upsert-energysource',EnergySource.as_view(),name="energysource/"),
 
     # URLs for Assemly master tables insert and update
 

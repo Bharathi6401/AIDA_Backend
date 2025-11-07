@@ -319,7 +319,7 @@ class Vehicletype(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
 
-class Energysource(APIView):
+class EnergysourceView(APIView):
     def get(self, request):
         try:
             with connection.cursor() as cursor:
@@ -328,7 +328,7 @@ class Energysource(APIView):
                         id,
                         name,
                         unit,
-                        cost
+                        cost_per_unit
                     FROM 
                         energy_sources
                     ORDER BY id ASC

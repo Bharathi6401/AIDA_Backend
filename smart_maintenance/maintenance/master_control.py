@@ -2102,3 +2102,130 @@ class VehicleTypeView(APIView):
             return ApiResponse.exception_error("false", str(e))
 
 
+class EnergySource(APIView):
+    def post(self, request):
+        data = request.data
+
+        energy_source_id = data.get("energy_source_id")
+        name = data.get("name")
+        unit = data.get("unit")
+        cost_per_unit = data.get("cost_per_unit")
+
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
+
+        # Handle cost_per_unit conversion (can be null)
+        if cost_per_unit is not None and cost_per_unit != "":
+            try:
+                cost_per_unit = float(cost_per_unit)
+            except (TypeError, ValueError):
+                return ApiResponse.response_data("Invalid cost_per_unit value", status.HTTP_400_BAD_REQUEST)
+        else:
+            cost_per_unit = None
+
+        # Validate required fields
+        if not name:
+            return ApiResponse.response_data("Missing required field: name", status.HTTP_400_BAD_REQUEST)
+        
+        if not unit:
+            return ApiResponse.response_data("Missing required field: unit", status.HTTP_400_BAD_REQUEST)
+
+        updated_at = timezone.now()
+
+        try:
+            with connection.cursor() as cursor:
+                if energy_source_id:
+                    # Check for duplicate name (excluding current record)
+                    cursor.execute(
+                        """
+                        SELECT id FROM energy_sources
+                        WHERE LOWER(name) = LOWER(%s)
+                        AND id != %s
+                        """,
+                        [name, energy_source_id],
+                    )
+                    duplicate = cursor.fetchone()
+                    if duplicate:
+                        message = f"Energy source '{name}' already exists"
+                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+
+                    # Get current energy source name for logging
+                    cursor.execute(
+                        "SELECT name FROM energy_sources WHERE id = %s",
+                        [energy_source_id],
+                    )
+                    result = cursor.fetchone()
+                    if result:
+                        old_name = result[0]
+                        cursor.execute(
+                            """
+                            UPDATE energy_sources
+                            SET name = %s,
+                                unit = %s,
+                                cost_per_unit = %s,
+                                updated_at = %s
+                            WHERE id = %s
+                            """,
+                            [
+                                name,
+                                unit,
+                                cost_per_unit,
+                                updated_at,
+                                energy_source_id,
+                            ],
+                        )
+                        log_msg = f"{username} updated energy source from '{old_name}' to '{name}'"
+                        user_activity_log(user_id, log_msg)
+                        response_data = {
+                            "status": "success",
+                            "message": "Energy source updated successfully",
+                        }
+                        return ApiResponse.success("True", "type_2", response_data)
+                    else:
+                        return ApiResponse.response_data("Energy source ID not found", status.HTTP_404_NOT_FOUND)
+
+                else:
+                    # Insert new energy source
+                    created_at = timezone.now()
+                    
+                    # Check for duplicate name
+                    cursor.execute(
+                        """
+                        SELECT id FROM energy_sources
+                        WHERE LOWER(name) = LOWER(%s)
+                        """,
+                        [name],
+                    )
+                    duplicate = cursor.fetchone()
+                    if duplicate:
+                        message = f"Energy source '{name}' already exists"
+                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+
+                    cursor.execute(
+                        """
+                        INSERT INTO energy_sources (name, unit, cost_per_unit,updated_at)
+                        VALUES (%s, %s, %s, %s)
+                        RETURNING id
+                        """,
+                        [
+                            name,
+                            unit,
+                            cost_per_unit,
+                            updated_at,
+                        ],
+                    )
+                    new_id = cursor.fetchone()[0]
+                    log_msg = f"{username} created new energy source '{name}'"
+                    user_activity_log(user_id, log_msg)
+                    response_data = {
+                        "status": "success",
+                        "message": "Energy source created successfully",
+                        "id": new_id
+                    }
+                    return ApiResponse.created("True", "type_2", response_data)
+
+        except DatabaseError as e:
+            return ApiResponse.exception_error("false", str(e))
+
+        except Exception as e:
+            return ApiResponse.exception_error("false", str(e))
