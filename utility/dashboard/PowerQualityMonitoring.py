@@ -844,6 +844,8 @@ class PowerQualityDashboardAPIView(APIView):
             return ApiResponse.exception_error('false',str(e))
 
 # New Power Quality Dashboard API with optimized queries
+
+
 class NewPowerQualityDashboardAPIView(APIView):
     def post(self, request):
         
@@ -858,10 +860,13 @@ class NewPowerQualityDashboardAPIView(APIView):
                     dt = datetime.fromisoformat(date_str)
                 except ValueError:
                     dt = datetime.strptime(date_str, "%Y-%m-%d")
+
+                if dt.hour == 0 and dt.minute == 0 and dt.second == 0:    
                     if is_end:
                         dt = dt.replace(hour=23, minute=59, second=59)
                     else:
                         dt = dt.replace(hour=0, minute=0, second=0)
+                        
                 if dt.tzinfo is None:
                     dt = pytz.UTC.localize(dt)
                 else:
