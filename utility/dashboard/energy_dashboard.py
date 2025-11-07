@@ -15,7 +15,7 @@ class EnergyDashboardAPIView(APIView):
     def post(self, request):
         try:
             body = request.data or {}
-            shift_ids = body.get("shift_id", [])
+            shift_ids = body.get("shift", [])
             period_type = body.get("period_type", "day")
             start_date, end_date = get_period_range(
                 period_type, body.get("start_date"), body.get("end_date")
