@@ -23,6 +23,7 @@ from .views import (
     get_company_device_parameter_map
 )
 from .energy_usage import *
+from .electricity_cost import *
 
 # Create router and register viewsets
 # router = DefaultRouter()
@@ -112,7 +113,8 @@ urlpatterns = [
     path("air-monitoring", AirMonitoringAPIView.as_view(), name="air-monitoring"),
 
     # =======  Energy Usage ===========
-    path("device_reading",DeviceReadings.as_view(),name="device_readings")
+    path("device_reading",DeviceReadings.as_view(),name="device_readings"),
+    path("electricity-cost", ElectricityCostDashboardAPIView.as_view(), name="electricity_cost")
 
     
     
