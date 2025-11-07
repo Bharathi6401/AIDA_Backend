@@ -2124,7 +2124,7 @@ class EnergySource(APIView):
     def post(self, request):
         data = request.data
 
-        energy_source_id = data.get("energy_source_id")
+        id = data.get("id")
         name = data.get("name")
         unit = data.get("unit")
         cost_per_unit = data.get("cost_per_unit")
@@ -2152,7 +2152,7 @@ class EnergySource(APIView):
 
         try:
             with connection.cursor() as cursor:
-                if energy_source_id:
+                if id:
                     # Check for duplicate name (excluding current record)
                     cursor.execute(
                         """
@@ -2160,7 +2160,7 @@ class EnergySource(APIView):
                         WHERE LOWER(name) = LOWER(%s)
                         AND id != %s
                         """,
-                        [name, energy_source_id],
+                        [name, id],
                     )
                     duplicate = cursor.fetchone()
                     if duplicate:
@@ -2170,7 +2170,7 @@ class EnergySource(APIView):
                     # Get current energy source name for logging
                     cursor.execute(
                         "SELECT name FROM energy_sources WHERE id = %s",
-                        [energy_source_id],
+                        [id],
                     )
                     result = cursor.fetchone()
                     if result:
@@ -2189,7 +2189,7 @@ class EnergySource(APIView):
                                 unit,
                                 cost_per_unit,
                                 updated_at,
-                                energy_source_id,
+                                id,
                             ],
                         )
                         log_msg = f"{username} updated energy source from '{old_name}' to '{name}'"
