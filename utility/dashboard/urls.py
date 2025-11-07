@@ -22,6 +22,7 @@ from .views import (
     get_plant_device_parameter_map,
     get_company_device_parameter_map
 )
+from .energy_usage import *
 
 # Create router and register viewsets
 # router = DefaultRouter()
@@ -76,6 +77,8 @@ urlpatterns = [
     path('plant-list', UtilityDashboardViewSet.as_view({'get': 'plant_list'}), name='plant-list'),
     path('dashboard-data', UtilityDashboardViewSet.as_view({'get': 'dashboard_data'}), name='dashboard-data'),
     path('plant-hierarchy', UtilityDashboardViewSet.as_view({'get': 'plant_hierarchy'}), name='plant-hierarchy'),
+    path('machine_status_dashboard',PlantReadingSummaryAPIView.as_view(),name="machine_status_dashboard"),
+    path("plant_wise_machine_status",PlantMachineStatusFilterAPIView.as_view(),name="plant_wise_machine_status"),
     
     # ===== PLANT LEVEL ENDPOINTS =======
     path('plants/list', get_plants_list_view, name='plants-list'),
@@ -107,6 +110,10 @@ urlpatterns = [
     path('shift-by-plant', ShiftByPlant.as_view(), name='shift-by-plant'),
     path('plant', plantDropDown.as_view(), name='shift-by-plant'),
     path("air-monitoring", AirMonitoringAPIView.as_view(), name="air-monitoring"),
+
+    # =======  Energy Usage ===========
+    path("device_reading",DeviceReadings.as_view(),name="device_readings")
+
     
     
 

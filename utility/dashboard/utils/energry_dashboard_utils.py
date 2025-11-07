@@ -344,55 +344,47 @@ def get_today_consumption(today):
 # get shift summary
 def get_shift_summary(today):
     """Return today’s and month’s shift totals + shiftwise dict."""
-    
     try:
-        # Today total
-        rows, _ = fetch_all(
-            """SELECT COALESCE(SUM(ar.value), 0)
+        rows, _ = fetch_all("""
+            SELECT sm.shift_name, COALESCE(SUM(ar.value), 0)
             FROM shift_mst sm
             LEFT JOIN asset_reading ar
-                ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
-                AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
-            WHERE DATE(sm.created_at) = %s""",
-            [today],
-        )
-        shift_today_total = rows[0][0]
+                ON ar.timestamp >= (DATE(%s) + sm.start_time)
+                AND ar.timestamp <  (DATE(%s) + sm.end_time)
+            GROUP BY sm.shift_name
+        """, [today, today])
 
-        # Month total
-        rows, _ = fetch_all(
-            """SELECT COALESCE(SUM(ar.value), 0)
+        shift_today_total = sum(r[1] for r in rows)
+
+        rows_month, _ = fetch_all("""
+            SELECT sm.shift_name, COALESCE(SUM(ar.value), 0)
             FROM shift_mst sm
             LEFT JOIN asset_reading ar
-                ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
-                AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
-            WHERE DATE(sm.created_at) >= %s""",
-            [today.replace(day=1)],
-        )
-        shift_month_total = rows[0][0]
+                ON ar.timestamp >= (DATE(%s) + sm.start_time)
+                AND ar.timestamp <  (CURRENT_DATE + INTERVAL '1 day' + sm.end_time)
+            GROUP BY sm.shift_name
+        """, [today.replace(day=1)])
+        
+        shift_month_total = sum(r[1] for r in rows_month)
 
-        # Today by shift
-        rows, _ = fetch_all(
-            """SELECT sm.shift_name, COALESCE(SUM(ar.value), 0)
-            FROM shift_mst sm
-            LEFT JOIN asset_reading ar
-                ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
-                AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
-            WHERE DATE(sm.created_at) = %s
-            GROUP BY sm.shift_name""",
-            [today],
-        )
-        today_shifts = rows
-
-        # All shift names
-        rows, _ = fetch_all("SELECT DISTINCT shift_name FROM shift_mst")
-        all_shifts = [r[0] for r in rows]
-
-        # Build dict with 0 default
+        # all shift names
+        rows_shifts, _ = fetch_all("SELECT DISTINCT shift_name FROM shift_mst")
+        all_shifts = [r[0] for r in rows_shifts]
         shiftwise = {f"shift_{s.lower().replace(' ', '_')}": 0 for s in all_shifts}
-        for shift_name, total in today_shifts:
+
+        for shift_name, total in rows:
             shiftwise[f"shift_{shift_name.lower().replace(' ', '_')}"] = total or 0
 
         return shift_today_total, shift_month_total, shiftwise
 
     except Exception as e:
-        return ApiResponse.exception_error('false',str(e))
+        return ApiResponse.exception_error('false', str(e))
+
+    
+
+
+
+
+
+
+    
