@@ -378,20 +378,38 @@ def get_today_consumption(today):
 
 # get shift summary
 def get_shift_summary(today):
+
+    print(today,'today----')
     """Return today’s and month’s shift totals + shiftwise dict."""
     try:
+        
+
         rows, _ = fetch_all("""
             SELECT sm.shift_name, COALESCE(SUM(ar.value), 0)
             FROM shift_mst sm
             LEFT JOIN asset_reading ar
-                ON ar.timestamp >= (DATE(%s) + sm.start_time)
-                AND ar.timestamp <  (DATE(%s) + sm.end_time)
-                AND parameter_id IN (
-                SELECT id FROM asset_parameter
-                WHERE unit = 'kWh' AND is_active = TRUE
-            )
+                ON (
+                    (
+                        sm.end_time > sm.start_time
+                        AND ar.timestamp >= (DATE(%s) + sm.start_time)
+                        AND ar.timestamp <  (DATE(%s) + sm.end_time)
+                    )
+                    OR
+                    (
+                        sm.end_time < sm.start_time
+                        AND ar.timestamp >= (DATE(%s) + sm.start_time)
+                        AND ar.timestamp <  (DATE(%s) + INTERVAL '1 day' + sm.end_time)
+                    )
+                )
+                AND DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') IN (%s, %s)
+                AND ar.parameter_id IN (
+                    SELECT id FROM asset_parameter
+                    WHERE unit = 'kWh' AND is_active = TRUE
+                )
             GROUP BY sm.shift_name
-        """, [today, today])
+        """, [today, today, today, today, today, today + timedelta(days=1)])
+
+        print(rows, 'rows----222')
 
         shift_today_total = sum(r[1] for r in rows)
 
