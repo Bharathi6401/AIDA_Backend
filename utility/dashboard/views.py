@@ -9,12 +9,23 @@ from .utility_monitor_rawsql import *
 
 
 class PlantReadingSummaryAPIView(APIView):
+
     def get(self, request):
         try:
             now = timezone.now()
+
+            # Define time periods
             today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
             month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
+            # Last month range
+            last_month_end = month_start
+            if month_start.month == 1:
+                last_month_start = month_start.replace(year=month_start.year - 1, month=12)
+            else:
+                last_month_start = month_start.replace(month=month_start.month - 1)
+
+            # ✅ UPDATED SQL QUERY (clean categories)
             sql_query = """
             WITH plant_devices AS (
                 SELECT DISTINCT
@@ -27,37 +38,65 @@ class PlantReadingSummaryAPIView(APIView):
                     ON dm.area_id = pm.plant_id OR dm.line_id = pm.plant_id
                 WHERE pm.is_active = TRUE
             ),
-            
+
             system_readings AS (
                 SELECT 
                     pd.plant_id,
-                    -- Total readings
-                    COUNT(CASE WHEN ap.unit IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','KVAh') THEN ar.id END) AS total_energy_readings,
-                    COUNT(CASE WHEN ap.unit IN ('CFM','psi','bar','°C','mm/s','rpm','PSI','Hrs') THEN ar.id END) AS total_air_readings,
-                    COUNT(CASE WHEN ap.unit IN ('L','Liters') THEN ar.id END) AS total_water_readings,
-                    COUNT(CASE WHEN ap.unit IN ('m³') THEN ar.id END) AS total_gas_readings,
-                    COUNT(CASE WHEN ap.unit NOT IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','KVAh',
-                                                    'CFM','psi','bar','°C','mm/s','rpm','PSI','Hrs',
-                                                    'L','Liters','m³') THEN ar.id END) AS total_other_readings,
-                    
-                    -- Today's readings
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','KVAh') THEN ar.id END) AS today_energy_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('CFM','psi','bar','°C','mm/s','rpm','PSI','Hrs') THEN ar.id END) AS today_air_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('L','Liters') THEN ar.id END) AS today_water_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('m³') THEN ar.id END) AS today_gas_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit NOT IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','KVAh',
-                                                                          'CFM','psi','bar','°C','mm/s','rpm','PSI','Hrs',
-                                                                          'L','Liters','m³') THEN ar.id END) AS today_other_readings,
 
-                    -- This month's readings
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','KVAh') THEN ar.id END) AS month_energy_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('CFM','psi','bar','°C','mm/s','rpm','PSI','Hrs') THEN ar.id END) AS month_air_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('L','Liters') THEN ar.id END) AS month_water_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('m³') THEN ar.id END) AS month_gas_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit NOT IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','KVAh',
-                                                                          'CFM','psi','bar','°C','mm/s','rpm','PSI','Hrs',
-                                                                          'L','Liters','m³') THEN ar.id END) AS month_other_readings,
+                    -- TOTAL READINGS
+                    COUNT(CASE WHEN ap.unit IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh') THEN ar.id END) AS total_energy_readings,
+                    COUNT(CASE WHEN ap.unit IN ('CFM','psi','bar','Pa','kPa','°C','°F','rpm') THEN ar.id END) AS total_air_readings,
+                    COUNT(CASE WHEN ap.unit IN ('m³','m3','M³','M3','L','Liters','kL') THEN ar.id END) AS total_water_readings,
+                    COUNT(CASE WHEN ap.unit IN ('L','Liters','mL','ml','kL') THEN ar.id END) AS total_diesel_readings,
+                    COUNT(CASE WHEN ap.unit IN ('Nm³','Nm3','Sm³','Sm3','m³','m3') THEN ar.id END) AS total_gas_readings,
+                    COUNT(CASE WHEN ap.unit NOT IN (
+                        'kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh',
+                        'CFM','psi','bar','Pa','kPa','°C','°F','rpm',
+                        'm³','m3','M³','M3','L','Liters','mL','ml','kL',
+                        'Nm³','Nm3','Sm³','Sm3'
+                    ) THEN ar.id END) AS total_other_readings,
+
+                    -- TODAY'S READINGS
+                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh') THEN ar.id END) AS today_energy_readings,
+                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('CFM','psi','bar','Pa','kPa','°C','°F','rpm') THEN ar.id END) AS today_air_readings,
+                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('m³','m3','M³','M3','L','Liters','kL') THEN ar.id END) AS today_water_readings,
+                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('L','Liters','mL','ml','kL') THEN ar.id END) AS today_diesel_readings,
+                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('Nm³','Nm3','Sm³','Sm3','m³','m3') THEN ar.id END) AS today_gas_readings,
+                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit NOT IN (
+                        'kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh',
+                        'CFM','psi','bar','Pa','kPa','°C','°F','rpm',
+                        'm³','m3','M³','M3','L','Liters','mL','ml','kL',
+                        'Nm³','Nm3','Sm³','Sm3'
+                    ) THEN ar.id END) AS today_other_readings,
+
+                    -- THIS MONTH'S READINGS
+                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh') THEN ar.id END) AS month_energy_readings,
+                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('CFM','psi','bar','Pa','kPa','°C','°F','rpm') THEN ar.id END) AS month_air_readings,
+                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('m³','m3','M³','M3','L','Liters','kL') THEN ar.id END) AS month_water_readings,
+                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('L','Liters','mL','ml','kL') THEN ar.id END) AS month_diesel_readings,
+                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('Nm³','Nm3','Sm³','Sm3','m³','m3') THEN ar.id END) AS month_gas_readings,
+                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit NOT IN (
+                        'kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh',
+                        'CFM','psi','bar','Pa','kPa','°C','°F','rpm',
+                        'm³','m3','M³','M3','L','Liters','mL','ml','kL',
+                        'Nm³','Nm3','Sm³','Sm3'
+                    ) THEN ar.id END) AS month_other_readings,
+
+                    -- LAST MONTH'S READINGS
+                    COUNT(CASE WHEN ar.timestamp >= %s AND ar.timestamp < %s AND ap.unit IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh') THEN ar.id END) AS last_month_energy_readings,
+                    COUNT(CASE WHEN ar.timestamp >= %s AND ar.timestamp < %s AND ap.unit IN ('CFM','psi','bar','Pa','kPa','°C','°F','rpm') THEN ar.id END) AS last_month_air_readings,
+                    COUNT(CASE WHEN ar.timestamp >= %s AND ar.timestamp < %s AND ap.unit IN ('m³','m3','M³','M3','L','Liters','kL') THEN ar.id END) AS last_month_water_readings,
+                    COUNT(CASE WHEN ar.timestamp >= %s AND ar.timestamp < %s AND ap.unit IN ('L','Liters','mL','ml','kL') THEN ar.id END) AS last_month_diesel_readings,
+                    COUNT(CASE WHEN ar.timestamp >= %s AND ar.timestamp < %s AND ap.unit IN ('Nm³','Nm3','Sm³','Sm3','m³','m3') THEN ar.id END) AS last_month_gas_readings,
+                    COUNT(CASE WHEN ar.timestamp >= %s AND ar.timestamp < %s AND ap.unit NOT IN (
+                        'kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh',
+                        'CFM','psi','bar','Pa','kPa','°C','°F','rpm',
+                        'm³','m3','M³','M3','L','Liters','mL','ml','kL',
+                        'Nm³','Nm3','Sm³','Sm3'
+                    ) THEN ar.id END) AS last_month_other_readings,
+
                     MAX(ar.timestamp) AS last_reading_time
+
                 FROM plant_devices pd
                 LEFT JOIN device_parameter_mst dpm ON dpm.device_id = pd.device_id
                 LEFT JOIN asset_parameter ap ON ap.id = dpm.parameter_id
@@ -80,23 +119,34 @@ class PlantReadingSummaryAPIView(APIView):
                 COALESCE(sr.total_energy_readings, 0) AS total_energy_readings,
                 COALESCE(sr.total_air_readings, 0) AS total_air_readings,
                 COALESCE(sr.total_water_readings, 0) AS total_water_readings,
+                COALESCE(sr.total_diesel_readings, 0) AS total_diesel_readings,
                 COALESCE(sr.total_gas_readings, 0) AS total_gas_readings,
                 COALESCE(sr.total_other_readings, 0) AS total_other_readings,
 
                 COALESCE(sr.today_energy_readings, 0) AS today_energy_readings,
                 COALESCE(sr.today_air_readings, 0) AS today_air_readings,
                 COALESCE(sr.today_water_readings, 0) AS today_water_readings,
+                COALESCE(sr.today_diesel_readings, 0) AS today_diesel_readings,
                 COALESCE(sr.today_gas_readings, 0) AS today_gas_readings,
                 COALESCE(sr.today_other_readings, 0) AS today_other_readings,
 
                 COALESCE(sr.month_energy_readings, 0) AS month_energy_readings,
                 COALESCE(sr.month_air_readings, 0) AS month_air_readings,
                 COALESCE(sr.month_water_readings, 0) AS month_water_readings,
+                COALESCE(sr.month_diesel_readings, 0) AS month_diesel_readings,
                 COALESCE(sr.month_gas_readings, 0) AS month_gas_readings,
                 COALESCE(sr.month_other_readings, 0) AS month_other_readings,
 
+                COALESCE(sr.last_month_energy_readings, 0) AS last_month_energy_readings,
+                COALESCE(sr.last_month_air_readings, 0) AS last_month_air_readings,
+                COALESCE(sr.last_month_water_readings, 0) AS last_month_water_readings,
+                COALESCE(sr.last_month_diesel_readings, 0) AS last_month_diesel_readings,
+                COALESCE(sr.last_month_gas_readings, 0) AS last_month_gas_readings,
+                COALESCE(sr.last_month_other_readings, 0) AS last_month_other_readings,
+
                 COALESCE(sr.last_reading_time, NULL) AS last_reading_time,
                 COALESCE(rd.running_devices, 0) AS running_devices
+
             FROM plant_mst pm
             LEFT JOIN system_readings sr ON pm.plant_id = sr.plant_id
             LEFT JOIN running_devices rd ON pm.plant_id = rd.plant_id
@@ -104,25 +154,33 @@ class PlantReadingSummaryAPIView(APIView):
             ORDER BY pm.plant_id;
             """
 
-            params = [today_start] * 5 + [month_start] * 5  # parameters for today and month
+            # Parameters order (6 for today, 6 for month, 12 for last month)
+            params = (
+                [today_start] * 6 +
+                [month_start] * 6 +
+                [last_month_start, last_month_end] * 6
+            )
 
             with connection.cursor() as cursor:
                 cursor.execute(sql_query, params)
                 columns = [col[0] for col in cursor.description]
                 results = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
-
             return Response({
                 "status": "success",
+                "timestamp": now.isoformat(),
                 "plants": results
             }, status=status.HTTP_200_OK)
 
         except Exception as e:
+            import traceback
+            print("Error:", traceback.format_exc())
             return Response({
                 "status": "error",
                 "message": str(e),
                 "timestamp": timezone.now().isoformat()
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
 
 class PlantMachineStatusFilterAPIView(APIView):
     def post(self, request):
