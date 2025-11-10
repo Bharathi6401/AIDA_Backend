@@ -7,6 +7,7 @@ from dashboard.utils.energry_dashboard_utils import *
 from rest_framework import status
 from django.utils.timezone import make_aware
 from utility.response import *
+from datetime import datetime, timedelta
 
 
 
@@ -47,9 +48,18 @@ class EnergyDashboardAPIView(APIView):
             ):
                 # Same as previous GET method
                 today_consumption = get_today_consumption(today)
-                month_consumption = get_monthly_consumption(
-                    make_aware(datetime(now_dt.year, now_dt.month, 1))
-                )
+                start_of_month = make_aware(datetime(now_dt.year, now_dt.month, 1))
+                end_of_month = now_dt
+    
+                
+                now = datetime.now()
+                first_day_current_month = datetime(now.year, now.month, 1)
+                prev_month_last_date = first_day_current_month - timedelta(seconds=1)
+                # print(prev_month_last_date, "prev_month_last_date")
+                # print(end_of_month,"end_of_month")
+                
+                month_consumption = get_monthly_consumption(prev_month_last_date, end_of_month)
+
                 # shift_today_total, shift_month_total, shiftwise = get_shift_summary(today)
                 shift_today_total, shift_month_total, shiftwise = get_shift_summary(today, shift_clause, shift_params)
 

@@ -117,54 +117,70 @@ def get_latest_reading_between(start: datetime, end: datetime) -> float:
 #         return 0.0
 
 
+from django.db import connection
+from django.utils.timezone import make_aware
+from datetime import datetime, timedelta
+import pytz
 
-def get_monthly_consumption(start_of_month: datetime, end_of_month: datetime) -> float:
+def get_monthly_consumption(prev_month_last_date: datetime, end_of_month: datetime) -> float:
+    """Calculate current month's energy consumption as:
+       (current reading value - previous month's last reading value)
     """
-    Calculate total consumption for the month as:
-    (latest reading up to now) - (last reading before start_of_month)
-    """
-
     try:
-        # --- Latest value till end of month (or current date if ongoing month)
+        # --- Ensure both datetimes are timezone-aware in IST
+        ist = pytz.timezone("Asia/Kolkata")
+        if prev_month_last_date.tzinfo is None:
+            prev_month_last_date = ist.localize(prev_month_last_date)
+        if end_of_month.tzinfo is None:
+            end_of_month = ist.localize(end_of_month)
+
+        print("==== Monthly Consumption Debug ====")
+        print("Prev month last date:", prev_month_last_date)
+        print("End of month:", end_of_month)
+
+        # --- SQL to get latest (current) reading
         sql_latest = """
-        SELECT value
-        FROM asset_reading
+        SELECT value FROM asset_reading
         WHERE timestamp <= %s
         AND parameter_id IN (
-        SELECT id FROM asset_parameter
-        WHERE unit = 'kWh' AND is_active = TRUE
+            SELECT id FROM asset_parameter
+            WHERE unit = 'kWh' AND is_active = TRUE
         )
         ORDER BY timestamp DESC, id DESC
         LIMIT 1
         """
 
-        # --- Last value before month start
+        # --- SQL to get previous month's last reading
         sql_prev = """
-        SELECT value
-        FROM asset_reading
-        WHERE timestamp < %s
+        SELECT value FROM asset_reading
+        WHERE timestamp <= %s
         AND parameter_id IN (
-        SELECT id FROM asset_parameter
-        WHERE unit = 'kWh' AND is_active = TRUE
+            SELECT id FROM asset_parameter
+            WHERE unit = 'kWh' AND is_active = TRUE
         )
         ORDER BY timestamp DESC, id DESC
         LIMIT 1
         """
 
         with connection.cursor() as cursor:
+            # Get current reading (latest up to now)
             cursor.execute(sql_latest, [end_of_month])
             latest_row = cursor.fetchone()
 
-            cursor.execute(sql_prev, [start_of_month])
+            # Get last reading from previous month
+            cursor.execute(sql_prev, [prev_month_last_date])
             prev_row = cursor.fetchone()
 
-        if not latest_row:
-            return 0.0
-
-        latest_val = latest_row[0]
+        latest_val = latest_row[0] if latest_row else 0.0
         prev_val = prev_row[0] if prev_row else 0.0
 
-        return max(0.0, latest_val - prev_val)
+        consumption = round(max(0.0, latest_val - prev_val), 2)
+
+        print(f"Previous Month Value: {prev_val}")
+        print(f"Current Month Value: {latest_val}")
+        print(f"Monthly Consumption (kWh): {consumption}")
+
+        return consumption
 
     except Exception as e:
         print("Error in get_monthly_consumption:", e)
