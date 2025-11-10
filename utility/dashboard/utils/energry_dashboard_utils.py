@@ -10,10 +10,15 @@ def get_today_consumption(start: datetime, end: datetime) -> float:
     Calculate today's consumption by summing all positive increments.
     """
     try:
-        sql = """
+        sql = f"""
             SELECT value
             FROM asset_reading
             WHERE timestamp >= %s AND timestamp <= %s
+            AND parameter_id IN (
+                SELECT id FROM asset_parameter
+                WHERE unit = 'kWh' AND is_active = TRUE
+            )
+
             ORDER BY timestamp ASC
         """
         with connection.cursor() as cursor:
@@ -42,10 +47,14 @@ def get_last_reading_before(date: datetime) -> float:
     Fetch the last value reading before the given date.
     """
     try:
-        sql = """
+        sql = f"""
             SELECT value
             FROM asset_reading
             WHERE timestamp < %s
+            AND parameter_id IN (
+                SELECT id FROM asset_parameter
+                WHERE unit = 'kWh' AND is_active = TRUE
+            )
             ORDER BY timestamp DESC, id DESC
             LIMIT 1
         """
@@ -63,10 +72,14 @@ def get_latest_reading_between(start: datetime, end: datetime) -> float:
     Fetch the latest value reading between start and end timestamps.
     """
     try:
-        sql = """
+        sql = f"""
             SELECT value
             FROM asset_reading
             WHERE timestamp >= %s AND timestamp <= %s
+            AND parameter_id IN (
+                SELECT id FROM asset_parameter
+                WHERE unit = 'kWh' AND is_active = TRUE
+            )
             ORDER BY timestamp DESC, id DESC
             LIMIT 1
         """
@@ -85,10 +98,14 @@ def get_monthly_consumption(start_of_month: datetime) -> float:
     Uses raw SQL on asset_reading table.
     """
     try:
-        sql = """
+        sql = f"""
             SELECT COALESCE(SUM(value), 0)
             FROM asset_reading
             WHERE timestamp >= %s
+            AND parameter_id IN (
+                SELECT id FROM asset_parameter
+                WHERE unit = 'kWh' AND is_active = TRUE
+            )
         """
         with connection.cursor() as cursor:
             cursor.execute(sql, [start_of_month])
@@ -96,25 +113,33 @@ def get_monthly_consumption(start_of_month: datetime) -> float:
         return row[0] if row else 0.0
     
     except Exception as e:
-        return ApiResponse.exception_error('false',str(e))
+        print("Error in get_monthly_consumption:", e)
+        return 0.0
+
 
 # get daily consumption grouped by date
-def get_daily_consumption(start_date):
+def get_daily_consumption(start_date,shift_clause="", shift_params=None):
     """
     Fetch daily energy consumption from asset_reading table using raw SQL.
     Groups readings by date and sums their values.
     """
     try:
         
-        sql = """
+        sql = f"""
             SELECT DATE(timestamp) AS date, SUM(value) AS total
-            FROM asset_reading
+            FROM asset_reading ar
+            LEFT JOIN shift_mst sm ON TRUE
             WHERE timestamp >= %s
+            AND parameter_id IN (
+                SELECT id FROM asset_parameter
+                WHERE unit = 'kWh' AND is_active = TRUE
+            )
+            {shift_clause}
             GROUP BY DATE(timestamp)
             ORDER BY DATE(timestamp)
         """
         with connection.cursor() as cursor:
-            cursor.execute(sql, [start_date])
+            cursor.execute(sql, [start_date] + (shift_params or []))
             rows = cursor.fetchall()
 
         # Convert rows to list of dicts
@@ -122,10 +147,13 @@ def get_daily_consumption(start_date):
         return result
     
     except Exception as e:
-        return ApiResponse.exception_error('false',str(e))
+
+        raise Exception(f"get_daily_consumption failed: {e}")
+
+        # return ApiResponse.exception_error('false',str(e))
 
 # get daily energy table with totals
-def get_daily_energy_table(start_date):
+def get_daily_energy_table(start_date,shift_clause="", shift_params=None):
     """
     Fetch daily energy readings with:
     - daily total
@@ -133,13 +161,19 @@ def get_daily_energy_table(start_date):
     - month total for current month
     """
     try:
-        sql = """
+        sql = f"""
             WITH daily AS (
                 SELECT 
                     DATE(timestamp) AS date,
                     SUM(value) AS daily_total 
-                FROM asset_reading
+                FROM asset_reading ar
+                LEFT JOIN shift_mst sm ON TRUE
                 WHERE timestamp >= %s
+                AND parameter_id IN (
+                SELECT id FROM asset_parameter
+                WHERE unit = 'kWh' AND is_active = TRUE
+            )
+                {shift_clause}
                 GROUP BY DATE(timestamp)
                 ORDER BY DATE(timestamp)
             ),
@@ -157,7 +191,7 @@ def get_daily_energy_table(start_date):
             ORDER BY date;
         """
         with connection.cursor() as cursor:
-            cursor.execute(sql, [start_date])
+            cursor.execute(sql, [start_date] + (shift_params or []))
             rows = cursor.fetchall()
             colnames = [desc[0] for desc in cursor.description]
 
@@ -166,16 +200,18 @@ def get_daily_energy_table(start_date):
         return result
     
     except Exception as e:
-        return ApiResponse.exception_error('false',str(e))
+        raise Exception(f"get_daily_consumption failed: {e}")
+
+        # return ApiResponse.exception_error('false',str(e))
 
 # get shiftwise energy table
-def get_shiftwise_energy_table():
+def get_shiftwise_energy_table(shift_clause="", shift_params=None):
     """
     Fetch shiftwise energy from asset_reading using shift_mst shift timings.
     Uses created_at::date + start_time/end_time to build timestamp ranges.
     """
     try:
-        sql = """
+        sql = f"""
             WITH shift_energy AS (
                 SELECT sm.id,
                     DATE(sm.created_at) AS shift_date,
@@ -187,6 +223,11 @@ def get_shiftwise_energy_table():
                 LEFT JOIN asset_reading ar
                     ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
                 AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
+                AND parameter_id IN (
+                SELECT id FROM asset_parameter
+                WHERE unit = 'kWh' AND is_active = TRUE
+            )
+                WHERE 1=1 {shift_clause}
                 GROUP BY sm.id, DATE(sm.created_at), sm.shift_name, sm.start_time, sm.end_time
             ),
             cumulative AS (
@@ -205,7 +246,7 @@ def get_shiftwise_energy_table():
             ORDER BY shift_date, start_time, id;
         """
         with connection.cursor() as cursor:
-            cursor.execute(sql)
+            cursor.execute(sql, shift_params or [])
             rows = cursor.fetchall()
             colnames = [desc[0] for desc in cursor.description]
 
@@ -213,7 +254,9 @@ def get_shiftwise_energy_table():
         return result
     
     except Exception as e:
-        return ApiResponse.exception_error('false',str(e))
+        raise Exception(f"get_daily_consumption failed: {e}")
+
+        # return ApiResponse.exception_error('false',str(e))
 
 # get period range
 def get_period_range(period_type, start_date=None, end_date=None):
@@ -241,7 +284,7 @@ def get_period_range(period_type, start_date=None, end_date=None):
         return start_date, end_date
     
     except Exception as e:
-        return ApiResponse.exception_error('false',str(e))
+        return Exception('false',str(e))
 
 # fetch all helper
 def fetch_all(sql, params=None):
@@ -297,6 +340,10 @@ def get_shiftwise(start_dt, end_dt, shift_clause="", shift_params=None):
                     ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
                 AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
                 WHERE sm.created_at BETWEEN %s AND %s {shift_clause}
+                AND parameter_id IN (
+                SELECT id FROM asset_parameter
+                WHERE unit = 'kWh' AND is_active = TRUE
+            )
                 GROUP BY sm.id, DATE(sm.created_at), sm.shift_name, sm.start_time, sm.end_time
             )
             SELECT
@@ -343,16 +390,38 @@ def get_today_consumption(today):
 
 # get shift summary
 def get_shift_summary(today):
+
+    print(today,'today----')
     """Return today’s and month’s shift totals + shiftwise dict."""
     try:
+        
+
         rows, _ = fetch_all("""
             SELECT sm.shift_name, COALESCE(SUM(ar.value), 0)
             FROM shift_mst sm
             LEFT JOIN asset_reading ar
-                ON ar.timestamp >= (DATE(%s) + sm.start_time)
-                AND ar.timestamp <  (DATE(%s) + sm.end_time)
+                ON (
+                    (
+                        sm.end_time > sm.start_time
+                        AND ar.timestamp >= (DATE(%s) + sm.start_time)
+                        AND ar.timestamp <  (DATE(%s) + sm.end_time)
+                    )
+                    OR
+                    (
+                        sm.end_time < sm.start_time
+                        AND ar.timestamp >= (DATE(%s) + sm.start_time)
+                        AND ar.timestamp <  (DATE(%s) + INTERVAL '1 day' + sm.end_time)
+                    )
+                )
+                AND DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') IN (%s, %s)
+                AND ar.parameter_id IN (
+                    SELECT id FROM asset_parameter
+                    WHERE unit = 'kWh' AND is_active = TRUE
+                )
             GROUP BY sm.shift_name
-        """, [today, today])
+        """, [today, today, today, today, today, today + timedelta(days=1)])
+
+        print(rows, 'rows----222')
 
         shift_today_total = sum(r[1] for r in rows)
 
@@ -362,6 +431,10 @@ def get_shift_summary(today):
             LEFT JOIN asset_reading ar
                 ON ar.timestamp >= (DATE(%s) + sm.start_time)
                 AND ar.timestamp <  (CURRENT_DATE + INTERVAL '1 day' + sm.end_time)
+                AND parameter_id IN (
+                SELECT id FROM asset_parameter
+                WHERE unit = 'kWh' AND is_active = TRUE
+            )
             GROUP BY sm.shift_name
         """, [today.replace(day=1)])
         
@@ -378,7 +451,7 @@ def get_shift_summary(today):
         return shift_today_total, shift_month_total, shiftwise
 
     except Exception as e:
-        return ApiResponse.exception_error('false', str(e))
+        raise Exception(f"get_shift_summary failed: {e}")
 
     
 

@@ -15,7 +15,7 @@ class EnergyDashboardAPIView(APIView):
     def post(self, request):
         try:
             body = request.data or {}
-            shift_ids = body.get("shift_id", [])
+            shift_ids = body.get("shift", [])
             period_type = body.get("period_type", "day")
             start_date, end_date = get_period_range(
                 period_type, body.get("start_date"), body.get("end_date")
@@ -50,14 +50,14 @@ class EnergyDashboardAPIView(APIView):
                 )
                 shift_today_total, shift_month_total, shiftwise = get_shift_summary(today)
 
-                daily_consumption = get_daily_consumption(today.replace(day=1))
+                daily_consumption = get_daily_consumption(today.replace(day=1), shift_clause, shift_params)
                 daily_data = [
                     {"date": d["date"].isoformat(), "energy": round(d["total"], 2)}
                     for d in daily_consumption
                 ]
 
                 start_date_30 = now_dt - timedelta(days=30)
-                daily_table = get_daily_energy_table(start_date_30)
+                daily_table = get_daily_energy_table(start_date_30, shift_clause, shift_params)
                 daily_table_rows = [
                     {
                         "date": row["date"].isoformat(),
@@ -68,7 +68,7 @@ class EnergyDashboardAPIView(APIView):
                     for row in daily_table
                 ]
 
-                shift_table = get_shiftwise_energy_table()
+                shift_table = get_shiftwise_energy_table(shift_clause, shift_params)
                 shift_table_rows = [
                     {
                         "shift_id": row["id"],
