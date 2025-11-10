@@ -21,6 +21,19 @@ class ProductionDashboard(APIView):
             today = now.date()
             current_time = now.time()
 
+            # Helper functions for safe conversions
+            def safe_float(value, default=0.0):
+                try:
+                    return float(value) if value is not None else default
+                except (TypeError, ValueError):
+                    return default
+
+            def safe_int(value, default=0):
+                try:
+                    return int(value) if value is not None else default
+                except (TypeError, ValueError):
+                    return default
+
             # --- Assembly Line Efficiency ---
             assembly_line_efficiency = 0.0
             with connection.cursor() as cursor:
@@ -46,12 +59,12 @@ class ProductionDashboard(APIView):
                 )
 
                 row = cursor.fetchone()
-                total_task_time = row[0] or 0.0
-                total_workstations = row[1] or 0
+                total_task_time = safe_float(row[0]) if row else 0.0
+                total_workstations = safe_int(row[1]) if row else 0
 
                 cursor.execute("SELECT AVG(time) FROM station_mapping;")
                 cycle_time_row = cursor.fetchone()
-                cycle_time = cycle_time_row[0] or 0.0
+                cycle_time = safe_float(cycle_time_row[0]) if cycle_time_row else 0.0
 
                 if total_workstations > 0 and cycle_time > 0:
                     assembly_line_efficiency = (
@@ -61,7 +74,13 @@ class ProductionDashboard(APIView):
                     assembly_line_efficiency = 0.0
 
             # --- APQ Percentage ---
+            availability = 0.0
+            performance = 0.0
+            quality = 0.0
+            apq_percentage = 0.0
+            
             with connection.cursor() as cursor:
+                # Planned time calculation
                 cursor.execute(
                     """
                     SELECT 
@@ -78,9 +97,10 @@ class ProductionDashboard(APIView):
                     """
                 )
                 row = cursor.fetchone()
-                planned_seconds = float(row[0]) if row[0] is not None else 0.0
-                planned_minutes = planned_seconds / 60.0
+                planned_seconds = safe_float(row[0])
+                planned_minutes = planned_seconds / 60.0 if planned_seconds > 0 else 0.0
 
+                # Operating time calculation
                 cursor.execute(
                     """
                     SELECT 
@@ -95,9 +115,10 @@ class ProductionDashboard(APIView):
                     [today],
                 )
                 row = cursor.fetchone()
-                operating_seconds = float(row[0]) if row[0] is not None else 0.0
-                operating_minutes = operating_seconds / 60.0
+                operating_seconds = safe_float(row[0])
+                operating_minutes = operating_seconds / 60.0 if operating_seconds > 0 else 0.0
 
+                # Total pieces calculation
                 cursor.execute(
                     """
                     SELECT COUNT(DISTINCT ap.vehicle_id)
@@ -111,8 +132,9 @@ class ProductionDashboard(APIView):
                     [today],
                 )
                 row = cursor.fetchone()
-                total_pieces = int(row[0]) if row[0] is not None else 0
+                total_pieces = safe_int(row[0])
 
+                # Ideal time calculation
                 cursor.execute(
                     """
                     SELECT 
@@ -130,8 +152,9 @@ class ProductionDashboard(APIView):
                     [today],
                 )
                 row = cursor.fetchone()
-                total_ideal_minutes = float(row[0]) if row[0] is not None else 0.0
+                total_ideal_minutes = safe_float(row[0])
 
+                # Good pieces calculation
                 cursor.execute(
                     """
                     SELECT COUNT(DISTINCT ap.vehicle_id)
@@ -151,8 +174,9 @@ class ProductionDashboard(APIView):
                     [today, today],
                 )
                 row = cursor.fetchone()
-                good_pieces = int(row[0]) if row[0] is not None else 0
+                good_pieces = safe_int(row[0])
 
+                # APQ Calculations
                 availability = (
                     min(operating_minutes / planned_minutes, 1.0)
                     if planned_minutes > 0
@@ -180,17 +204,18 @@ class ProductionDashboard(APIView):
                     JOIN station_mst sm ON ap.station_id = sm.id
                     WHERE al.remarks IS NOT NULL 
                     AND TRIM(al.remarks) != ''
-                    AND al.updated_at::date = %s 
+                    AND DATE(al.updated_at) = %s 
                     ORDER BY al.updated_at DESC
-                    LIMIT 1;
+                    LIMIT 5;
                     """,
                     [today],
                 )
-                row = cursor.fetchone()
-                if row:
-                    station_name = row[0] or "Unknown Station"
-                    remarks = (row[1] or "No details").strip()
-                    alerts.append({"station": station_name, "issue": remarks})
+                rows = cursor.fetchall()
+                for row in rows:
+                    if row:
+                        station_name = row[0] or "Unknown Station"
+                        remarks = (row[1] or "No details").strip()
+                        alerts.append({"station": station_name, "issue": remarks})
 
             # --- Active Shifts & Shift-wise Production ---
             active_shifts = []
@@ -209,15 +234,18 @@ class ProductionDashboard(APIView):
                         start_time = start_time.time()
                     if isinstance(end_time, datetime):
                         end_time = end_time.time()
-                    crosses_midnight = end_time < start_time
+                    crosses_midnight = end_time < start_time if end_time and start_time else False
                     is_current = False
-                    if (
-                        not crosses_midnight and start_time <= current_time <= end_time
-                    ) or (
-                        crosses_midnight
-                        and (current_time >= start_time or current_time <= end_time)
-                    ):
-                        is_current = True
+                    
+                    if start_time and end_time:
+                        if (
+                            not crosses_midnight and start_time <= current_time <= end_time
+                        ) or (
+                            crosses_midnight
+                            and (current_time >= start_time or current_time <= end_time)
+                        ):
+                            is_current = True
+                    
                     active_shifts.append(
                         {
                             "id": shift_id,
@@ -245,8 +273,8 @@ class ProductionDashboard(APIView):
                             """
                             SELECT station_id, COUNT(*)
                             FROM assembly_process
-                            WHERE (start_time::time >= %s AND start_time::date = %s)
-                               OR (end_time::time <= %s AND end_time::date = %s)
+                            WHERE (start_time::time >= %s AND DATE(start_time) = %s)
+                               OR (start_time::time <= %s AND DATE(start_time) = %s)
                             GROUP BY station_id
                         """,
                             [
@@ -262,7 +290,7 @@ class ProductionDashboard(APIView):
                             SELECT station_id, COUNT(*)
                             FROM assembly_process
                             WHERE start_time::time BETWEEN %s AND %s
-                              AND start_time::date = %s
+                              AND DATE(start_time) = %s
                             GROUP BY station_id
                         """,
                             [shift["start_time"], shift["end_time"], today],
@@ -283,7 +311,7 @@ class ProductionDashboard(APIView):
                 cursor.execute(
                     "SELECT COUNT(*) FROM assembly_process WHERE status = 2;"
                 )
-                total_units = cursor.fetchone()[0] or 0
+                total_units = safe_int(cursor.fetchone()[0])
 
             # --- Target vs Actual Production ---
             with connection.cursor() as cursor:
@@ -331,48 +359,66 @@ class ProductionDashboard(APIView):
             week_days = [monday + timedelta(days=i) for i in range(7)]
             day_names = [day.strftime("%a") for day in week_days]
 
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    """
-                    SELECT 
-                        ap.start_time::date AS process_date,
-                        EXTRACT(EPOCH FROM (ap.end_time - ap.start_time)) / 60.0 AS actual_minutes,
-                        sm.time AS standard_minutes
-                    FROM assembly_process ap
-                    JOIN station_mapping sm 
-                    ON ap.station_id = sm.station_id 
-                    AND ap.vehicle_id = sm.vehicle_id
-                    WHERE ap.status = 2
-                    AND ap.end_time IS NOT NULL
-                    AND ap.start_time::date >= %s
-                    AND ap.start_time::date <= %s;
-                """,
-                    [monday, monday + timedelta(days=6)],
-                )
-                records = cursor.fetchall()
-
-            data_by_day = defaultdict(list)
-            for row in records:
-                process_date = row[0]
-                actual = round(float(row[1]), 2) if row[1] is not None else 0.0
-                standard = round(float(row[2]), 2) if row[2] is not None else 0.0
-                data_by_day[process_date].append((actual, standard))
-
-            cycle_time_data = []
-            for day, day_name in zip(week_days, day_names):
-                if day in data_by_day:
-                    for actual, standard in data_by_day[day]:
-                        cycle_time_data.append(
-                            {
-                                "day": day_name,
-                                "actual_time": actual,
-                                "standard_time": standard,
-                            }
-                        )
-                else:
-                    cycle_time_data.append(
-                        {"day": day_name, "actual_time": 0, "standard_time": 0}
+            cycle_time_analysis = []
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        """
+                        SELECT 
+                            DATE(ap.start_time) AS process_date,
+                            ap.station_id,
+                            ap.id,
+                            smt.station_name, 
+                            EXTRACT(EPOCH FROM (ap.end_time - ap.start_time)) / 60.0 AS actual_minutes,
+                            sm.time AS standard_minutes
+                        FROM assembly_process ap
+                        JOIN station_mapping sm 
+                            ON ap.station_id = sm.station_id 
+                            AND ap.vehicle_id = sm.vehicle_id
+                        JOIN station_mst smt 
+                            ON ap.station_id = smt.id
+                        WHERE ap.status = 2
+                        AND ap.end_time IS NOT NULL
+                        AND DATE(ap.start_time) >= %s
+                        AND DATE(ap.start_time) <= %s
+                        ORDER BY DATE(ap.start_time), ap.station_id;
+                        """,
+                        [monday, monday + timedelta(days=6)],
                     )
+                    records = cursor.fetchall()
+
+                # Group by day → list of station records
+                data_by_day = defaultdict(list)
+                for row in records:
+                    process_date = row[0]
+                    station_id = row[1]
+                    assemblyprocess_id = row[2]
+                    station_name = row[3] or f"Station-{station_id}"
+                    actual = safe_float(row[4])
+                    standard = safe_float(row[5])
+
+                    data_by_day[process_date].append({
+                        "assemblyprocess_id": assemblyprocess_id,
+                        "station_id": station_id,
+                        "station_name": station_name,
+                        "actual_time": actual,
+                        "standard_time": standard,
+                    })
+
+                # Build final response for Mon–Sun
+                for day, day_name in zip(week_days, day_names):
+                    cycle_time_analysis.append({
+                        "day": day_name,
+                        "stations": data_by_day.get(day, [])
+                    })
+            except Exception as e:
+                logger.error(f"Error in cycle time analysis: {str(e)}")
+                # Provide default structure if there's an error
+                for day_name in day_names:
+                    cycle_time_analysis.append({
+                        "day": day_name,
+                        "stations": []
+                    })
 
             # --- 4M Loss Distribution ---
             with connection.cursor() as cursor:
@@ -394,7 +440,7 @@ class ProductionDashboard(APIView):
                 {
                     "loss_type_id": row[0],
                     "loss_name": row[1],
-                    "total_loss_count": row[2],
+                    "total_loss_count": safe_int(row[2]),
                 }
                 for row in rows
             ]
@@ -406,7 +452,6 @@ class ProductionDashboard(APIView):
                 )
 
             # --- Rework Units by Shift ---
-            today = datetime.now().date()
             stations = []
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -436,7 +481,7 @@ class ProductionDashboard(APIView):
                             "name": shift_name,
                             "start_time": start_time,
                             "end_time": end_time,
-                            "crosses_midnight": end_time < start_time,
+                            "crosses_midnight": end_time < start_time if end_time and start_time else False,
                         }
                     )
 
@@ -460,9 +505,9 @@ class ProductionDashboard(APIView):
                             WHERE ap.status = 3
                             AND vm.is_active = TRUE
                             AND (
-                                (ap.start_time::time >= %s AND ap.start_time::date = %s)
+                                (ap.start_time::time >= %s AND DATE(ap.start_time) = %s)
                                 OR
-                                (ap.start_time::time <= %s AND ap.start_time::date = %s)
+                                (ap.start_time::time <= %s AND DATE(ap.start_time) = %s)
                             )
                             GROUP BY ap.station_id;
                         """,
@@ -478,12 +523,12 @@ class ProductionDashboard(APIView):
                             AND vm.is_active = TRUE
                             AND ap.start_time::time >= %s
                             AND ap.start_time::time <= %s
-                            AND ap.start_time::date = %s
+                            AND DATE(ap.start_time) = %s
                             GROUP BY ap.station_id;
                         """,
                             [st, et, today],
                         )
-                    counts = {row[0]: row[1] for row in cursor.fetchall()}
+                    counts = {row[0]: safe_int(row[1]) for row in cursor.fetchall()}
                     shift_key = f"shift{idx + 1}"
                     for station in stations:
                         sid = station["id"]
@@ -508,15 +553,17 @@ class ProductionDashboard(APIView):
                     JOIN vehicle_mst vm 
                         ON ap.vehicle_id = vm.id
                     WHERE ap.status = 2
+                    AND ap.end_time IS NOT NULL
                     AND vm.is_active = TRUE;
                     """
                 )
                 for row in cursor.fetchall():
                     vehicle_id = row[0]
-                    vehicle_name = row[1]
-                    model_id = row[2]
-                    actual = float(row[3])
-                    standard = float(row[4])
+                    vehicle_name = row[1] or "Unknown Vehicle"
+                    model_id = row[2] or "Unknown Model"
+                    actual = safe_float(row[3])
+                    standard = safe_float(row[4])
+                    
                     if actual > 0 and standard > 0 and actual <= standard:
                         performance_percent = round((standard / actual) * 100, 2)
                         top_performing.append(
@@ -524,7 +571,7 @@ class ProductionDashboard(APIView):
                                 "vehicle_id": str(vehicle_id),
                                 "vehicle_model_id": model_id,
                                 "vehicle_name": vehicle_name,
-                                "performance": f"{int(performance_percent)}%",
+                                "performance": f"{performance_percent:.0f}%",
                             }
                         )
 
@@ -552,16 +599,17 @@ class ProductionDashboard(APIView):
                         AND ap.vehicle_id = sm.vehicle_id
                     JOIN vehicle_mst vm 
                         ON ap.vehicle_id = vm.id
-                    WHERE ap.status = 2                            
+                    WHERE ap.status = 2
+                    AND ap.end_time IS NOT NULL                            
                     AND vm.is_active = TRUE;
                     """
                 )
                 for row in cursor.fetchall():
                     vehicle_id = row[0]
-                    vehicle_name = row[1]
-                    model_id = row[2]
-                    actual = float(row[3])
-                    standard = float(row[4])
+                    vehicle_name = row[1] or "Unknown Vehicle"
+                    model_id = row[2] or "Unknown Model"
+                    actual = safe_float(row[3])
+                    standard = safe_float(row[4])
                     assembly_process_id = row[5]
 
                     if actual > standard and vehicle_id not in seen_vehicle_ids:
@@ -596,6 +644,7 @@ class ProductionDashboard(APIView):
                     SELECT DISTINCT
                         ap.vehicle_id,
                         vm.name,
+                        vm.model_id,
                         al.remarks
                     FROM assembly_losses al
                     JOIN assembly_process ap ON al.assembly_process_id = ap.id
@@ -607,37 +656,39 @@ class ProductionDashboard(APIView):
                 )
                 for row in cursor.fetchall():
                     vehicle_id = row[0]
-                    vehicle_name = row[1]
-                    remarks = row[2]
+                    vehicle_name = row[1] or "Unknown Vehicle"
+                    model_id = row[2] or "Unknown Model"
+                    remarks = row[3] or "No reason provided"
                     if vehicle_id not in seen_vehicle_ids:
                         seen_vehicle_ids.add(vehicle_id)
                         inefficient.append(
                             {
                                 "vehicle_id": str(vehicle_id),
+                                "vehicle_model_id": model_id,
                                 "vehicle_name": vehicle_name,
                                 "idle_Time": "0 mins",
                                 "reason": remarks,
                             }
                         )
 
-                inefficient.sort(
-                    key=lambda x: (
-                        float(x["idle_Time"].split()[0])
-                        if "mins" in x["idle_Time"]
-                        else 0
-                    ),
-                    reverse=True,
-                )
+            inefficient.sort(
+                key=lambda x: (
+                    float(x["idle_Time"].split()[0])
+                    if "mins" in x["idle_Time"]
+                    else 0
+                ),
+                reverse=True,
+            )
             inefficient = inefficient[:5]
 
             data = {
                 "total_units_produced": total_units,
-                "assembly_line_efficiency": f"{int(assembly_line_efficiency)}%",
-                "apq": f"{int(apq_percentage)}%",
+                "assembly_line_efficiency": f"{assembly_line_efficiency:.0f}%",
+                "apq": f"{apq_percentage:.0f}%",
                 "alerts": alerts,
                 "shift_wise_production": shift_wise_production,
                 "target_vs_actual_production": target_vs_actual,
-                "cycle_time_analysis": cycle_time_data,
+                "cycle_time_analysis": cycle_time_analysis,
                 "four_m_loss_distribution": four_m_loss_distribution,
                 "rework_units_by_shift": rework_units_by_shift,
                 "top_performing_station": top_performing,
@@ -649,3 +700,5 @@ class ProductionDashboard(APIView):
         except Exception as e:
             logger.exception("ProductionDashboard API failed")
             return ApiResponse.exception_error("false", str(e))
+
+
