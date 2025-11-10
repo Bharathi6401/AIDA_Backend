@@ -127,7 +127,7 @@ class PlantReadingSummaryAPIView(APIView):
 class PlantMachineStatusFilterAPIView(APIView):
     def post(self, request):
         try:
-            plant_data = request.data.get("plants", [])
+            plant_data = request.data.get("Plant", [])
             plant_ids = [p.get("id") for p in plant_data if p.get("id")]
 
             data = get_plant_status_summary(plant_ids)

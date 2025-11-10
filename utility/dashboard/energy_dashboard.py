@@ -15,7 +15,8 @@ class EnergyDashboardAPIView(APIView):
     def post(self, request):
         try:
             body = request.data or {}
-            shift_ids = body.get("shift_id", [])
+            shift_ids = body.get("shift", [])
+            print(shift_ids,'shift_ids-------')
             period_type = body.get("period_type", "day")
             start_date, end_date = get_period_range(
                 period_type, body.get("start_date"), body.get("end_date")
@@ -36,6 +37,7 @@ class EnergyDashboardAPIView(APIView):
                 else:
                     shift_clause = "AND sm.id = %s"
                     shift_params.append(shift_ids)
+                    print(shift_clause,'shift_clause---2')
 
             # --- Default Data (if no filters)
             if not body or (
@@ -48,7 +50,8 @@ class EnergyDashboardAPIView(APIView):
                 month_consumption = get_monthly_consumption(
                     make_aware(datetime(now_dt.year, now_dt.month, 1))
                 )
-                shift_today_total, shift_month_total, shiftwise = get_shift_summary(today)
+                # shift_today_total, shift_month_total, shiftwise = get_shift_summary(today)
+                shift_today_total, shift_month_total, shiftwise = get_shift_summary(today, shift_clause, shift_params)
 
                 daily_consumption = get_daily_consumption(today.replace(day=1), shift_clause, shift_params)
                 daily_data = [
@@ -124,7 +127,8 @@ class EnergyDashboardAPIView(APIView):
                 month_consumption = get_monthly_consumption(
                     make_aware(datetime(now_dt.year, now_dt.month, 1))
                 )
-                shift_today_total, shift_month_total, shiftwise = get_shift_summary(today)
+                # shift_today_total, shift_month_total, shiftwise = get_shift_summary(today)
+                shift_today_total, shift_month_total, shiftwise = get_shift_summary(today, shift_clause, shift_params)
 
                 response_data = {
                     "today": {"date": str(today), "consumption_kwh": round(today_consumption, 2)},
@@ -243,7 +247,8 @@ class EnergyDashboardAPIView(APIView):
             month_consumption = get_monthly_consumption(
                 make_aware(datetime(now_dt.year, now_dt.month, 1))
             )
-            shift_today_total, shift_month_total, shiftwise = get_shift_summary(today)
+            # shift_today_total, shift_month_total, shiftwise = get_shift_summary(today)
+            shift_today_total, shift_month_total, shiftwise = get_shift_summary(today, shift_clause, shift_params)
 
             response_data = {
                 "today": {"date": str(today), "consumption_kwh": round(today_consumption, 2)},
