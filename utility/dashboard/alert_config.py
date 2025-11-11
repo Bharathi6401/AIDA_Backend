@@ -86,7 +86,7 @@ class AlertConfigView(APIView):
 
                     cursor.execute("""
                         INSERT INTO alert_config (asset_id, incharge, line, idle_limit, overload_limit,
-                                                  status, system_id, idle_time, created_at, updated_at)
+                        status, system_id, idle_time, created_at, updated_at)
                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         RETURNING id
                     """, [
