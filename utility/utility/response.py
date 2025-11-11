@@ -65,12 +65,15 @@ class ApiResponse:
         )
 
     @staticmethod
-    def created(status_msg, data=None):
-        """Return a 201 Created response."""
-        response_data = {'status_code': 201, 'status': status_msg}
-        if data is not None:
-            response_data['data'] = data
-        return Response(response_data, status=status.HTTP_201_CREATED)
+    def created(status_msg,sucess_type,data=None):
+        """Return a created (201) response."""
+        if sucess_type == "type_1":
+            return Response(
+                {"status_code": 201, "status": status_msg, "data": data},
+                status=status.HTTP_201_CREATED,
+            )
+        else:
+            return Response(data, status=status.HTTP_200_OK)
 
     @staticmethod
     def deleted(status_msg):

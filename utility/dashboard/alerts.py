@@ -260,8 +260,6 @@ class ShiftBasedAlertApi(APIView):
         else:
             system_id = get_system_id_from_path(base_url_path)
 
-        print('====system_id======',system_id)
-
         updated_at = timezone.now()
 
         try:
@@ -316,13 +314,12 @@ class ShiftBasedAlertApi(APIView):
                             shift_energy_id
                         ],
                     )
-                    
                     response_data = {
-                        "status": "success", 
-                        "message": "Shift Based alert is updated",
-                        "id": shift_energy_id
+                        'status_code':200,
+                        "message": 'Shift Based alert is updated successfully',
                     }
-                    return ApiResponse.success('True', 'type_2', response_data)
+                    return ApiResponse.created('True','type_2',response_data)
+                    
                 
                 else:
                     cursor.execute(
@@ -339,12 +336,11 @@ class ShiftBasedAlertApi(APIView):
                         return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
                     
                     created_at = timezone.now()
-                    updated_at = timezone.now()
                     cursor.execute(
                         """
                         INSERT INTO shift_based_alert 
-                        (plant, shift, shift_limit, incharge, created_at, updated_at, system_id, status)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        (plant, shift, shift_limit, incharge, created_at, system_id, status)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s)
                         RETURNING id
                         """,
                         [
@@ -353,16 +349,16 @@ class ShiftBasedAlertApi(APIView):
                             shift_limit,
                             incharge,
                             created_at,
-                            updated_at,
                             system_id,
                             status_value
                         ],
                     )
-                    new_id = cursor.fetchall()
+                    cursor.fetchall()
                     response_data = {
-                        "id": new_id
+                        'status_code':201,
+                        "message": 'Shift Based Energy created successfully',
                     }
-                    return ApiResponse.created('Shift Based Energy inserted successfully', response_data)
+                    return ApiResponse.created('True','type_2',response_data)
                    
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
