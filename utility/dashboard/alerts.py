@@ -175,7 +175,6 @@ class ShiftBasedAlertApi(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
 
-
 # Get Shift Alerts Function ::
 class GetShiftBasedAlertList(APIView):
     def post(self, request):
@@ -189,7 +188,6 @@ class GetShiftBasedAlertList(APIView):
         else:
             system_id = get_system_id_from_path(base_url_path)
         
-
         if not system_id:
             return ApiResponse.response_data("system_id is missing", status.HTTP_400_BAD_REQUEST)
            
@@ -236,6 +234,52 @@ class GetShiftBasedAlertList(APIView):
                 }
                 return ApiResponse.success('True','type_2',response_data)
 
+        except Exception as e:
+            return ApiResponse.exception_error('false', str(e))
+
+# Get Shift Incharge Function ::
+class GetShiftIncharges(APIView):
+    """
+    GET /api/shift-incharges/?shift_id=53
+    
+    Returns list of users (incharges) assigned to the given shift_id
+    via asset_shift_incharge table.
+    """
+    def get(self, request):
+        shift_id = request.query_params.get('shift_id')
+        
+        if not shift_id:
+            return ApiResponse.response_data("shift_id is required", status.HTTP_400_BAD_REQUEST)
+            
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT 
+                        asi.id,
+                        asi.shift_id,
+                        asi.user_master_id as user_id,
+                        um.username
+                    FROM asset_shift_incharge asi
+                    JOIN users_mst um ON asi.user_master_id = um.id
+                    WHERE asi.shift_id = %s
+                    ORDER BY asi.id ASC
+                """, [shift_id])
+                
+                rows = cursor.fetchall()
+                columns = ['id', 'shift_id', 'user_id', 'username']
+                
+                results = []
+                for row in rows:
+                    record = dict(zip(columns, row))
+                    results.append(record)
+                
+                response_data = {
+                    "status": "success",
+                    "message": f"Found {len(results)} incharge(s) for shift_id={shift_id}",
+                    "data": results
+                }
+                return ApiResponse.success('True','type_2',response_data)
+                
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
 
