@@ -24,6 +24,7 @@ from .views import (
 )
 from .energy_usage import *
 from .electricity_cost import *
+from .alerts import *
 
 # Create router and register viewsets
 # router = DefaultRouter()
@@ -114,10 +115,12 @@ urlpatterns = [
 
     # =======  Energy Usage ===========
     path("device_reading",DeviceReadings.as_view(),name="device_readings"),
-    path("electricity-cost", ElectricityCostDashboardAPIView.as_view(), name="electricity_cost")
+    path("electricity-cost", ElectricityCostDashboardAPIView.as_view(), name="electricity_cost"),
 
     
-    
+    path("get-all-alerts", AlertsAPIView.as_view(), name="get-all-alerts"),
+    path("get-alerts-machine", GetMachineData.as_view(), name="get-alerts-machine"),
+    path("shift-based-alert-crud", ShiftBasedAlertApi.as_view(), name="shift-based-alert-crud"),
 
 ]
 
