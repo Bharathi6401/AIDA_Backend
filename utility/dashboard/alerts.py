@@ -245,8 +245,9 @@ class GetShiftIncharges(APIView):
     Returns list of users (incharges) assigned to the given shift_id
     via asset_shift_incharge table.
     """
-    def get(self, request):
-        shift_id = request.query_params.get('shift_id')
+    def post(self, request):
+        data = request.data
+        shift_id = request.data.get('shift_id')
         
         if not shift_id:
             return ApiResponse.response_data("shift_id is required", status.HTTP_400_BAD_REQUEST)
