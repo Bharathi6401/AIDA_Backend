@@ -279,7 +279,8 @@ class Assembly(APIView):
                         sa.assembly_name,
                         sa.is_active,
                         sa.assembly_type,
-                        at.name
+                        at.name,
+                        sa.is_station
                                
                     FROM 
                         assembly_mst sa
