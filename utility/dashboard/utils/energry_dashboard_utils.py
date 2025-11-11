@@ -1,8 +1,10 @@
 from django.db import connection
 from datetime import date, datetime, timedelta, time
 from django.utils import timezone
-from django.utils.timezone import make_aware
+from django.utils.timezone import make_aware,localdate
 from utility.response import *
+
+import pytz
 
 # Functions to fetch energy readings and calculate consumption
 def get_today_consumption(start: datetime, end: datetime) -> float:
@@ -117,12 +119,9 @@ def get_latest_reading_between(start: datetime, end: datetime) -> float:
 #         return 0.0
 
 
-from django.db import connection
-from django.utils.timezone import make_aware
-from datetime import datetime, timedelta
-import pytz
 
 def get_monthly_consumption(prev_month_last_date: datetime, end_of_month: datetime) -> float:
+
     """Calculate current month's energy consumption as:
        (current reading value - previous month's last reading value)
     """
@@ -186,14 +185,17 @@ def get_monthly_consumption(prev_month_last_date: datetime, end_of_month: dateti
         print("Error in get_monthly_consumption:", e)
         return 0.0
 
-def get_daily_consumption(start_date, shift_clause="", shift_params=None):
-    
-    print(start_date,'start_date----1')
-    print(shift_clause, 'shift_clause-------1')
-    print(shift_params, 'shift_params-----1')
 
+
+def get_daily_consumption(start_date, shift_clause="", shift_params=None):
+    """
+    Fetch daily totals up to *end of today* (no future/tomorrow data).
+    """
     try:
-        # Build proper shift filter
+        today = localdate()  # e.g. 2025-11-07
+        end_of_today = make_aware(datetime.combine(today, time.max))  # 2025-11-07 23:59:59.999999+05:30
+
+        # --- Build shift filter ---
         if shift_params:
             shift_clause = f"AND sm.id IN ({','.join(['%s'] * len(shift_params))})"
         else:
@@ -205,38 +207,93 @@ def get_daily_consumption(start_date, shift_clause="", shift_params=None):
                 SUM(ar.value) AS total
             FROM asset_reading ar
             JOIN shift_mst sm
-                ON TRUE
-                AND (
-                    (
-                        sm.end_time > sm.start_time
-                        AND ar.timestamp >= (DATE(ar.timestamp) + sm.start_time)
-                        AND ar.timestamp <  (DATE(ar.timestamp) + sm.end_time)
-                    )
-                    OR
-                    (
-                        sm.end_time < sm.start_time
-                        AND ar.timestamp >= (DATE(ar.timestamp) + sm.start_time)
-                        AND ar.timestamp <  (DATE(ar.timestamp) + INTERVAL '1 day' + sm.end_time)
-                    )
-                )
-                {shift_clause}
+              ON TRUE
+             AND (
+                 (sm.end_time > sm.start_time
+                  AND ar.timestamp >= (DATE(ar.timestamp) + sm.start_time)
+                  AND ar.timestamp <  (DATE(ar.timestamp) + sm.end_time))
+              OR (sm.end_time < sm.start_time
+                  AND ar.timestamp >= (DATE(ar.timestamp) + sm.start_time)
+                  AND ar.timestamp <  (DATE(ar.timestamp) + INTERVAL '1 day' + sm.end_time))
+             )
+            {shift_clause}
             WHERE ar.timestamp >= %s
-            AND ar.parameter_id IN (
-                SELECT id FROM asset_parameter
-                WHERE unit = 'kWh' AND is_active = TRUE
-            )
+              AND ar.timestamp <= %s      -- 👈 ensures up to end of today only
+              AND ar.parameter_id IN (
+                    SELECT id FROM asset_parameter
+                    WHERE unit = 'kWh' AND is_active = TRUE
+              )
             GROUP BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
             ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
         """
 
+        params = []
+        if shift_params:
+            params.extend(shift_params)
+        params.extend([start_date, end_of_today])
+
         with connection.cursor() as cursor:
-            cursor.execute(sql, shift_params + [start_date] if shift_params else [start_date])
+            cursor.execute(sql, params)
             rows = cursor.fetchall()
 
         return [{"date": row[0], "total": row[1]} for row in rows]
 
     except Exception as e:
         raise Exception(f"get_daily_consumption failed: {e}")
+
+
+
+# def get_daily_consumption(start_date, shift_clause="", shift_params=None):
+    
+#     print(start_date,'start_date----1')
+#     print(shift_clause, 'shift_clause-------1')
+#     print(shift_params, 'shift_params-----1')
+
+#     try:
+#         # Build proper shift filter
+#         if shift_params:
+#             shift_clause = f"AND sm.id IN ({','.join(['%s'] * len(shift_params))})"
+#         else:
+#             shift_clause = ""
+
+#         sql = f"""
+#             SELECT 
+#                 DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS date,
+#                 SUM(ar.value) AS total
+#             FROM asset_reading ar
+#             JOIN shift_mst sm
+#                 ON TRUE
+#                 AND (
+#                     (
+#                         sm.end_time > sm.start_time
+#                         AND ar.timestamp >= (DATE(ar.timestamp) + sm.start_time)
+#                         AND ar.timestamp <  (DATE(ar.timestamp) + sm.end_time)
+#                     )
+#                     OR
+#                     (
+#                         sm.end_time < sm.start_time
+#                         AND ar.timestamp >= (DATE(ar.timestamp) + sm.start_time)
+#                         AND ar.timestamp <  (DATE(ar.timestamp) + INTERVAL '1 day' + sm.end_time)
+#                     )
+#                 )
+#                 {shift_clause}
+#             WHERE ar.timestamp >= %s
+#             AND ar.parameter_id IN (
+#                 SELECT id FROM asset_parameter
+#                 WHERE unit = 'kWh' AND is_active = TRUE
+#             )
+#             GROUP BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
+#             ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
+#         """
+
+#         with connection.cursor() as cursor:
+#             cursor.execute(sql, shift_params + [start_date] if shift_params else [start_date])
+#             rows = cursor.fetchall()
+
+#         return [{"date": row[0], "total": row[1]} for row in rows]
+
+#     except Exception as e:
+#         raise Exception(f"get_daily_consumption failed: {e}")
 
 
 
@@ -444,6 +501,10 @@ def get_period_range(period_type, start_date=None, end_date=None):
     
     except Exception as e:
         return Exception('false',str(e))
+
+
+
+
 
 # fetch all helper
 # def fetch_all(sql, params=None):
