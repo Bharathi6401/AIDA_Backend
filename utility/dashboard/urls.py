@@ -119,11 +119,12 @@ urlpatterns = [
     path("electricity-cost", ElectricityCostDashboardAPIView.as_view(), name="electricity_cost"),
 
     
+    path("shift-based-alert-crud", ShiftBasedAlertApi.as_view(), name="shift-based-alert-crud"),
+    path("get-shift-alert", GetShiftBasedAlertList.as_view(), name="get-shift-alert"),
+    path("get-shift-incharge", GetShiftIncharges.as_view(), name="get-shift-incharge"),
     path("get-all-alerts", AlertsAPIView.as_view(), name="get-all-alerts"),
     path("get-alerts-machine", GetMachineData.as_view(), name="get-alerts-machine"),
-    path("shift-based-alert-crud", ShiftBasedAlertApi.as_view(), name="shift-based-alert-crud"),
     path("alert_config",AlertConfigView.as_view(), name="alert_config"),
-    path("get-shift-alert", GetShiftBasedAlertList.as_view(), name="get-shift-alert"),
 
 ]
 
