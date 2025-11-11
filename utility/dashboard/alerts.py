@@ -10,14 +10,6 @@ from rest_framework import status
 
 
 def get_system_id_from_path(path: str) -> int:
-    """
-    Get system_id from base_url_master table.
-    If not found, fall back to hardcoded mapping.
-    
-    Examples:
-        '/energy_alert_configuration/' → 1
-        'gas_alert_configuration'      → 2
-    """
     if not path:
         return None
     base_url_name = None
