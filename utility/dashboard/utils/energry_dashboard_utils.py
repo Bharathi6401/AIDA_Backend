@@ -624,17 +624,66 @@ def get_today_consumption(today):
     except Exception as e:
         return ApiResponse.exception_error('false',str(e))
 
+
+
+
+from datetime import datetime, timedelta
+from django.utils import timezone
+
 def get_shift_summary(today, shift_clause="", shift_params=None):
-    """Return today’s and month’s shift totals + shiftwise dict (handles overnight shifts)."""
+    """
+    Return today's and month's shift totals for finished or current shifts.
+    Handles cross-midnight shifts correctly using shift_id linkage.
+    """
     try:
-        # --- 1️⃣ Today's shift-wise total (handles cross-midnight) ---
+        now = timezone.localtime()
+        now_time = now.time()
+
+        # 1️⃣ Fetch all active shifts
+        all_shifts, _ = fetch_all(
+            f"""
+            SELECT id, shift_name, start_time, end_time
+            FROM shift_mst
+            WHERE is_active = TRUE {shift_clause}
+            ORDER BY start_time
+            """,
+            shift_params or [],
+        )
+
+        if not all_shifts:
+            return 0.0, 0.0, {}
+
+        # 2️⃣ Determine which shifts are active/finished
+        active_shift_ids = []
+        for sid, sname, start_t, end_t in all_shifts:
+            if start_t < end_t:  # Normal shift (e.g., 06:00–14:00)
+                if now_time >= end_t:
+                    active_shift_ids.append(sid)  # finished
+                elif start_t <= now_time < end_t:
+                    active_shift_ids.append(sid)  # running
+            else:  # Cross-midnight shift (e.g., 22:30–06:00)
+                if now_time >= start_t or now_time < end_t:
+                    active_shift_ids.append(sid)
+
+        if not active_shift_ids:
+            return 0.0, 0.0, {}
+
+        placeholders = ",".join(["%s"] * len(active_shift_ids))
+        active_clause = f"AND sm.id IN ({placeholders})"
+        params = (shift_params or []) + active_shift_ids
+
+        # 3️⃣ Today's totals (match using shift_id)
         rows, _ = fetch_all(f"""
             SELECT 
                 sm.shift_name,
+                sm.start_time,
+                sm.end_time,
                 COALESCE(SUM(ar.value), 0) AS total
             FROM shift_mst sm
-            LEFT JOIN asset_reading ar
-                ON (
+            LEFT JOIN asset_reading ar 
+                ON ar.shift_id = sm.id
+            WHERE sm.is_active = TRUE {active_clause}
+              AND (
                     (
                         sm.end_time > sm.start_time
                         AND ar.timestamp >= (DATE(%s) + sm.start_time)
@@ -643,83 +692,156 @@ def get_shift_summary(today, shift_clause="", shift_params=None):
                     OR
                     (
                         sm.end_time < sm.start_time
-                        AND ar.timestamp >= (DATE(%s) + sm.start_time)
-                        AND ar.timestamp <  (DATE(%s) + INTERVAL '1 day' + sm.end_time)
+                        AND (
+                            (ar.timestamp >= (DATE(%s) + sm.start_time)
+                             AND ar.timestamp <  (DATE(%s) + INTERVAL '1 day'))
+                            OR
+                            (ar.timestamp >= (DATE(%s) + INTERVAL '1 day')
+                             AND ar.timestamp <  (DATE(%s) + INTERVAL '1 day' + sm.end_time))
+                        )
                     )
                 )
-            WHERE 
-                (
-                    -- include both the date and the next day for night shifts
-                    DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') IN (%s, %s)
-                    OR (
-                        sm.end_time < sm.start_time
-                        AND DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') = %s + INTERVAL '1 day'
-                    )
-                )
-                AND ar.parameter_id IN (
-                    SELECT id FROM asset_parameter
-                    WHERE unit = 'kWh' AND is_active = TRUE
-                )
-                {shift_clause}
-            GROUP BY sm.shift_name
-            ORDER BY sm.shift_name
-        """, [today, today, today, today, today, today, today] + (shift_params or []))
+            GROUP BY sm.shift_name, sm.start_time, sm.end_time
+            ORDER BY sm.start_time
+        """, [today, today, today, today, today, today] + params)
 
-        shift_today_total = sum(r[1] for r in rows)
+        shift_today_total = sum(r[3] for r in rows)
 
-        # --- 2️⃣ Monthly totals (first of month → today, handle overnight) ---
+        # 4️⃣ Monthly totals (based on asset_reading.timestamp)
         start_month = today.replace(day=1)
         rows_month, _ = fetch_all(f"""
             SELECT 
                 sm.shift_name,
+                sm.start_time,
+                sm.end_time,
                 COALESCE(SUM(ar.value), 0) AS total
             FROM shift_mst sm
-            LEFT JOIN asset_reading ar
-                ON (
-                    (
-                        sm.end_time > sm.start_time
-                        AND ar.timestamp >= (DATE(%s) + sm.start_time)
-                        AND ar.timestamp <  (DATE(%s) + sm.end_time)
-                    )
-                    OR
-                    (
-                        sm.end_time < sm.start_time
-                        AND ar.timestamp >= (DATE(%s) + sm.start_time)
-                        AND ar.timestamp <  (DATE(%s) + INTERVAL '1 day' + sm.end_time)
-                    )
-                )
-            WHERE 
-                DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') 
-                    BETWEEN %s AND (%s + INTERVAL '1 day')
-                AND ar.parameter_id IN (
-                    SELECT id FROM asset_parameter
-                    WHERE unit = 'kWh' AND is_active = TRUE
-                )
-                {shift_clause}
-            GROUP BY sm.shift_name
-            ORDER BY sm.shift_name
-        """, [start_month, start_month, start_month, start_month, start_month, today] + (shift_params or []))
+            LEFT JOIN asset_reading ar 
+                ON ar.shift_id = sm.id
+            WHERE sm.is_active = TRUE {active_clause}
+              AND DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
+                    BETWEEN %s AND %s
+            GROUP BY sm.shift_name, sm.start_time, sm.end_time
+            ORDER BY sm.start_time
+        """, [start_month, today] + params)
 
-        shift_month_total = sum(r[1] for r in rows_month)
+        shift_month_total = sum(r[3] for r in rows_month)
 
-        # --- 3️⃣ Get all shifts for output dictionary ---
-        safe_shift_clause = shift_clause.replace("sm.", "shift_mst.")
-        all_shifts_rows, _ = fetch_all(
-            f"SELECT shift_name FROM shift_mst WHERE 1=1 {safe_shift_clause}",
-            shift_params or [],
-        )
-        all_shifts = [r[0] for r in all_shifts_rows]
-
-        # --- 4️⃣ Prepare output dict ---
-        shiftwise = {f"shift_{s.lower().replace(' ', '_')}": 0 for s in all_shifts}
-        for shift_name, total in rows:
-            key = f"shift_{shift_name.lower().replace(' ', '_')}"
-            shiftwise[key] = round(total or 0, 2)
+        # 5️⃣ Format output
+        shiftwise = {
+            f"shift_{r[0].lower().replace(' ', '_')}": round(r[3] or 0, 2)
+            for r in rows
+        }
 
         return round(shift_today_total, 2), round(shift_month_total, 2), shiftwise
 
     except Exception as e:
         raise Exception(f"get_shift_summary failed: {e}")
+
+
+
+
+
+
+
+
+
+# def get_shift_summary(today, shift_clause="", shift_params=None):
+#     """Return today’s and month’s shift totals + shiftwise dict (handles overnight shifts)."""
+#     try:
+#         # --- 1️⃣ Today's shift-wise total (handles cross-midnight) ---
+#         rows, _ = fetch_all(f"""
+#             SELECT 
+#                 sm.shift_name,
+#                 COALESCE(SUM(ar.value), 0) AS total
+#             FROM shift_mst sm
+#             LEFT JOIN asset_reading ar
+#                 ON (
+#                     (
+#                         sm.end_time > sm.start_time
+#                         AND ar.timestamp >= (DATE(%s) + sm.start_time)
+#                         AND ar.timestamp <  (DATE(%s) + sm.end_time)
+#                     )
+#                     OR
+#                     (
+#                         sm.end_time < sm.start_time
+#                         AND ar.timestamp >= (DATE(%s) + sm.start_time)
+#                         AND ar.timestamp <  (DATE(%s) + INTERVAL '1 day' + sm.end_time)
+#                     )
+#                 )
+#             WHERE 
+#                 (
+#                     -- include both the date and the next day for night shifts
+#                     DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') IN (%s, %s)
+#                     OR (
+#                         sm.end_time < sm.start_time
+#                         AND DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') = %s + INTERVAL '1 day'
+#                     )
+#                 )
+#                 AND ar.parameter_id IN (
+#                     SELECT id FROM asset_parameter
+#                     WHERE unit = 'kWh' AND is_active = TRUE
+#                 )
+#                 {shift_clause}
+#             GROUP BY sm.shift_name
+#             ORDER BY sm.shift_name
+#         """, [today, today, today, today, today, today, today] + (shift_params or []))
+
+#         shift_today_total = sum(r[1] for r in rows)
+
+#         # --- 2️⃣ Monthly totals (first of month → today, handle overnight) ---
+#         start_month = today.replace(day=1)
+#         rows_month, _ = fetch_all(f"""
+#             SELECT 
+#                 sm.shift_name,
+#                 COALESCE(SUM(ar.value), 0) AS total
+#             FROM shift_mst sm
+#             LEFT JOIN asset_reading ar
+#                 ON (
+#                     (
+#                         sm.end_time > sm.start_time
+#                         AND ar.timestamp >= (DATE(%s) + sm.start_time)
+#                         AND ar.timestamp <  (DATE(%s) + sm.end_time)
+#                     )
+#                     OR
+#                     (
+#                         sm.end_time < sm.start_time
+#                         AND ar.timestamp >= (DATE(%s) + sm.start_time)
+#                         AND ar.timestamp <  (DATE(%s) + INTERVAL '1 day' + sm.end_time)
+#                     )
+#                 )
+#             WHERE 
+#                 DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') 
+#                     BETWEEN %s AND (%s + INTERVAL '1 day')
+#                 AND ar.parameter_id IN (
+#                     SELECT id FROM asset_parameter
+#                     WHERE unit = 'kWh' AND is_active = TRUE
+#                 )
+#                 {shift_clause}
+#             GROUP BY sm.shift_name
+#             ORDER BY sm.shift_name
+#         """, [start_month, start_month, start_month, start_month, start_month, today] + (shift_params or []))
+
+#         shift_month_total = sum(r[1] for r in rows_month)
+
+#         # --- 3️⃣ Get all shifts for output dictionary ---
+#         safe_shift_clause = shift_clause.replace("sm.", "shift_mst.")
+#         all_shifts_rows, _ = fetch_all(
+#             f"SELECT shift_name FROM shift_mst WHERE 1=1 {safe_shift_clause}",
+#             shift_params or [],
+#         )
+#         all_shifts = [r[0] for r in all_shifts_rows]
+
+#         # --- 4️⃣ Prepare output dict ---
+#         shiftwise = {f"shift_{s.lower().replace(' ', '_')}": 0 for s in all_shifts}
+#         for shift_name, total in rows:
+#             key = f"shift_{shift_name.lower().replace(' ', '_')}"
+#             shiftwise[key] = round(total or 0, 2)
+
+#         return round(shift_today_total, 2), round(shift_month_total, 2), shiftwise
+
+#     except Exception as e:
+#         raise Exception(f"get_shift_summary failed: {e}")
 
 
 
