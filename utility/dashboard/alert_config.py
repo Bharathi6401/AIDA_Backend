@@ -5,67 +5,6 @@ from django.utils import timezone
 from .alerts import *
 
 class AlertConfigView(APIView):
-    # ---------------- GET ---------------- #
-    def get(self, request):
-        try:
-            with connection.cursor() as cursor:
-                cursor.execute("""
-                    SELECT 
-                        ac.id,
-                        ac.asset_id,
-                        ac.incharge,
-                        ac.line,
-                        ac.idle_limit,
-                        ac.overload_limit,
-                        ac.status,
-                        ac.system_id,
-                        bm.base_url,
-                        bm.url_name,
-                        bm.module_id
-                    FROM alert_config ac
-                    LEFT JOIN base_url_master bm 
-                        ON ac.system_id = bm.id
-                    ORDER BY ac.id ASC
-                """)
-                columns = [col[0] for col in cursor.description]
-                rows = cursor.fetchall()
-
-            data = [
-                {
-                    "id": row[0],
-                    "asset_id": row[1],
-                    "incharge": row[2],
-                    "line": row[3],
-                    "idle_limit": row[4],
-                    "overload_limit": row[5],
-                    "status": row[6],
-                    "system_id": row[7],
-                    "system_info": {
-                        "base_url": row[8],
-                        "url_name": row[9],
-                        "module_id": row[10]
-                    }
-                }
-                for row in rows
-            ]
-
-            return Response({
-                "status_code": 200,
-                "status": "Success",
-                "message": "Alert configurations fetched successfully",
-                "data": data,
-                "count": len(data),
-                "timestamp": timezone.now()
-            })
-
-        except Exception as e:
-            return Response({
-                "status_code": 500,
-                "status": "Internal Server Error",
-                "error": f"Error fetching alert configurations: {str(e)}"
-            })
-
-    # ---------------- POST (CREATE/UPDATE) ---------------- #
     def post(self, request):
         try:
             data = request.data
