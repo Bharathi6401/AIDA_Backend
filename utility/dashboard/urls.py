@@ -121,6 +121,7 @@ urlpatterns = [
     path("get-all-alerts", AlertsAPIView.as_view(), name="get-all-alerts"),
     path("get-alerts-machine", GetMachineData.as_view(), name="get-alerts-machine"),
     path("shift-based-alert-crud", ShiftBasedAlertApi.as_view(), name="shift-based-alert-crud"),
+    path("get-shift-alert", GetShiftBasedAlertList.as_view(), name="get-shift-alert"),
 
 ]
 

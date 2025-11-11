@@ -8,7 +8,7 @@ from utility.response import ApiResponse
 from rest_framework.response import Response
 from rest_framework import status
 
-
+# Get system_id from base url ::
 def get_system_id_from_path(path: str) -> int:
     if not path:
         return None
@@ -41,6 +41,203 @@ def get_system_id_from_path(path: str) -> int:
             return 5
         case _:
             return None
+        
+# POST & PUT API Function ::
+class ShiftBasedAlertApi(APIView):
+    def post(self, request):
+
+        data = request.data
+        shift_energy_id = data.get("shift_energy_id")
+        plant_id = data.get("plant")
+        shift_id = data.get("shift")
+        shift_limit = data.get("shift_limit")
+        incharge = data.get("incharge")
+        is_active = data.get("is_active")
+        base_url_path = data.get("base_url_path")
+
+        if not plant_id:
+            return ApiResponse.response_data("Plant id is missing", status.HTTP_400_BAD_REQUEST)
+        if not shift_id:
+            return ApiResponse.response_data("Shift id is missing", status.HTTP_400_BAD_REQUEST)
+        if not shift_limit:
+            return ApiResponse.response_data("shift_limit is missing", status.HTTP_400_BAD_REQUEST)
+        if not incharge:
+            return ApiResponse.response_data("incharge is missing", status.HTTP_400_BAD_REQUEST)
+        
+        status_value = is_active if is_active is not None else True
+
+        valid_path = get_system_id_from_path(base_url_path)
+        if valid_path is None:
+            return ApiResponse.response_data("base url path is mismatch", status.HTTP_400_BAD_REQUEST)
+        else:
+            system_id = get_system_id_from_path(base_url_path)
+
+        updated_at = timezone.now()
+
+        try:
+            with connection.cursor() as cursor:
+                if shift_energy_id:
+                    
+                    cursor.execute(
+                        """
+                        SELECT plant, shift, shift_limit FROM shift_based_alert 
+                        WHERE id = %s
+                        """,
+                        [shift_energy_id],
+                    )
+                    existing_record = cursor.fetchone()
+                    
+                    if not existing_record:
+                        return ApiResponse.response_data('Shift Based Alert not found', status.HTTP_404_NOT_FOUND)
+                    
+                    cursor.execute(
+                        """
+                        SELECT id FROM shift_based_alert
+                        WHERE id != %s AND plant = %s AND shift = %s AND shift_limit = %s
+                        """,
+                        [shift_energy_id, plant_id, shift_id, shift_limit],
+                    )
+
+                    duplicate = cursor.fetchone()
+                    if duplicate:
+                        message = f"Shift Based Alert with same plant ({plant_id}), shift ({shift_id}) and shift limit ({shift_limit}) already exists"
+                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                    
+                    cursor.execute(
+                        """
+                        UPDATE shift_based_alert
+                        SET plant = %s,
+                            shift = %s,
+                            shift_limit = %s,
+                            incharge = %s,
+                            system_id = %s,
+                            updated_at = %s,
+                            status = %s
+                        WHERE id = %s
+                        """,
+                        [
+                            plant_id,
+                            shift_id,
+                            shift_limit,
+                            incharge,
+                            system_id,
+                            updated_at,
+                            status_value,
+                            shift_energy_id
+                        ],
+                    )
+                    response_data = {
+                        'status_code':200,
+                        "message": 'Shift Based alert is updated successfully',
+                    }
+                    return ApiResponse.created('True','type_2',response_data)
+                    
+                
+                else:
+                    cursor.execute(
+                        """
+                        SELECT id FROM shift_based_alert
+                        WHERE plant = %s AND shift = %s AND shift_limit = %s
+                        """,
+                        [plant_id, shift_id, shift_limit],
+                    )
+
+                    duplicate = cursor.fetchone()
+                    if duplicate:
+                        message = f"Shift Based Alert with plant_id-{plant_id}, shift_id-{shift_id} and shift limit-{shift_limit} is already exists"
+                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                    
+                    created_at = timezone.now()
+                    cursor.execute(
+                        """
+                        INSERT INTO shift_based_alert 
+                        (plant, shift, shift_limit, incharge, created_at, system_id, status)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        RETURNING id
+                        """,
+                        [
+                            plant_id,
+                            shift_id,
+                            shift_limit,
+                            incharge,
+                            created_at,
+                            system_id,
+                            status_value
+                        ],
+                    )
+                    cursor.fetchall()
+                    response_data = {
+                        'status_code':201,
+                        "message": 'Shift Based Energy created successfully',
+                    }
+                    return ApiResponse.created('True','type_2',response_data)
+                   
+        except Exception as e:
+            return ApiResponse.exception_error('false', str(e))
+
+
+# Get Shift Alerts Function ::
+class GetShiftBasedAlertList(APIView):
+    def post(self, request):
+
+        data = request.data
+        base_url_path = request.data.get("base_url_path")
+        valid_path = get_system_id_from_path(base_url_path)
+
+        if valid_path is None:
+            return ApiResponse.response_data("base url path is mismatch", status.HTTP_400_BAD_REQUEST)
+        else:
+            system_id = get_system_id_from_path(base_url_path)
+        
+
+        if not system_id:
+            return ApiResponse.response_data("system_id is missing", status.HTTP_400_BAD_REQUEST)
+           
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT 
+                        sba.id,
+                        sba.shift_limit,
+                        sba.incharge AS incharge_user_id,
+                        u.username AS incharge_username,
+                        sba.plant AS plant_id,
+                        sm.shift_name,
+                        sm.start_time,
+                        sm.end_time,
+                        sba.created_at,
+                        sba.updated_at,
+                        sba.status
+                    FROM shift_based_alert sba
+                    JOIN shift_mst sm ON sba.shift = sm.id
+                    JOIN users_mst u ON sba.incharge = u.id
+                    WHERE sba.system_id = %s
+                    ORDER BY sba.id ASC
+                """, [system_id])
+
+                rows = cursor.fetchall()
+                columns = [
+                    'id', 'shift_limit', 'incharge_user_id', 'incharge_username',
+                    'plant_id', 'shift_name', 'start_time', 'end_time',
+                    'created_at', 'updated_at', 'status'
+                ]
+
+                results = []
+                for row in rows:
+                    record = dict(zip(columns, row))
+                    record['created_at'] = record['created_at'].isoformat() if record['created_at'] else None
+                    record['updated_at'] = record['updated_at'].isoformat() if record['updated_at'] else None
+                    results.append(record)
+
+                response_data = {
+                    "status": "success",
+                    "message": f"Found {len(results)} records for system_id={system_id}",
+                    "data": results
+                }
+                return ApiResponse.success('True','type_2',response_data)
+
+        except Exception as e:
+            return ApiResponse.exception_error('false', str(e))
 
 # Alert Functions for Dashboard
 class AlertsAPIView(APIView):
@@ -223,134 +420,3 @@ class GetMachineData(APIView):
             }, status=500)
 
 
-class ShiftBasedAlertApi(APIView):
-    def post(self, request):
-
-        data = request.data
-        shift_energy_id = data.get("shift_energy_id")
-        plant_id = data.get("plant")
-        shift_id = data.get("shift")
-        shift_limit = data.get("shift_limit")
-        incharge = data.get("incharge")
-        is_active = data.get("is_active")
-        base_url_path = data.get("base_url_path")
-
-        if not plant_id:
-            return ApiResponse.response_data("Plant id is missing", status.HTTP_400_BAD_REQUEST)
-        if not shift_id:
-            return ApiResponse.response_data("Shift id is missing", status.HTTP_400_BAD_REQUEST)
-        if not shift_limit:
-            return ApiResponse.response_data("shift_limit is missing", status.HTTP_400_BAD_REQUEST)
-        if not incharge:
-            return ApiResponse.response_data("incharge is missing", status.HTTP_400_BAD_REQUEST)
-        
-        status_value = is_active if is_active is not None else True
-
-        valid_path = get_system_id_from_path(base_url_path)
-        if valid_path is None:
-            return ApiResponse.response_data("base url path is mismatch", status.HTTP_400_BAD_REQUEST)
-        else:
-            system_id = get_system_id_from_path(base_url_path)
-
-        updated_at = timezone.now()
-
-        try:
-            with connection.cursor() as cursor:
-                if shift_energy_id:
-                    
-                    cursor.execute(
-                        """
-                        SELECT plant, shift, shift_limit FROM shift_based_alert 
-                        WHERE id = %s
-                        """,
-                        [shift_energy_id],
-                    )
-                    existing_record = cursor.fetchone()
-                    
-                    if not existing_record:
-                        return ApiResponse.response_data('Shift Based Alert not found', status.HTTP_404_NOT_FOUND)
-                    
-                    cursor.execute(
-                        """
-                        SELECT id FROM shift_based_alert
-                        WHERE id != %s AND plant = %s AND shift = %s AND shift_limit = %s
-                        """,
-                        [shift_energy_id, plant_id, shift_id, shift_limit],
-                    )
-
-                    duplicate = cursor.fetchone()
-                    if duplicate:
-                        message = f"Shift Based Alert with same plant ({plant_id}), shift ({shift_id}) and shift limit ({shift_limit}) already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-                    
-                    cursor.execute(
-                        """
-                        UPDATE shift_based_alert
-                        SET plant = %s,
-                            shift = %s,
-                            shift_limit = %s,
-                            incharge = %s,
-                            system_id = %s,
-                            updated_at = %s,
-                            status = %s
-                        WHERE id = %s
-                        """,
-                        [
-                            plant_id,
-                            shift_id,
-                            shift_limit,
-                            incharge,
-                            system_id,
-                            updated_at,
-                            status_value,
-                            shift_energy_id
-                        ],
-                    )
-                    response_data = {
-                        'status_code':200,
-                        "message": 'Shift Based alert is updated successfully',
-                    }
-                    return ApiResponse.created('True','type_2',response_data)
-                    
-                
-                else:
-                    cursor.execute(
-                        """
-                        SELECT id FROM shift_based_alert
-                        WHERE plant = %s AND shift = %s AND shift_limit = %s
-                        """,
-                        [plant_id, shift_id, shift_limit],
-                    )
-
-                    duplicate = cursor.fetchone()
-                    if duplicate:
-                        message = f"Shift Based Alert with plant_id-{plant_id}, shift_id-{shift_id} and shift limit-{shift_limit} is already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-                    
-                    created_at = timezone.now()
-                    cursor.execute(
-                        """
-                        INSERT INTO shift_based_alert 
-                        (plant, shift, shift_limit, incharge, created_at, system_id, status)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s)
-                        RETURNING id
-                        """,
-                        [
-                            plant_id,
-                            shift_id,
-                            shift_limit,
-                            incharge,
-                            created_at,
-                            system_id,
-                            status_value
-                        ],
-                    )
-                    cursor.fetchall()
-                    response_data = {
-                        'status_code':201,
-                        "message": 'Shift Based Energy created successfully',
-                    }
-                    return ApiResponse.created('True','type_2',response_data)
-                   
-        except Exception as e:
-            return ApiResponse.exception_error('false', str(e))
