@@ -124,10 +124,12 @@ urlpatterns = [
     path("get-shift-incharge", GetShiftIncharges.as_view(), name="get-shift-incharge"),
     path("get-all-alerts", AlertsAPIView.as_view(), name="get-all-alerts"),
     path("get-alerts-machine", GetMachineData.as_view(), name="get-alerts-machine"),
-    path("alert_config",AlertConfigView.as_view(), name="alert_config"),
+  
+    # path("alert_config",AlertConfigView.as_view(), name="alert_config"),
+
+    path("get-all-machine-with-devices", GetAllMachineWithDevicesDataAPI.as_view(), name="get-all-machine-with-devices"),
 
 ]
-
 
 
 

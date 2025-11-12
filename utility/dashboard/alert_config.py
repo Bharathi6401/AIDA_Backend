@@ -1,106 +1,224 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
+from collections import defaultdict
 from django.db import connection
 from django.utils import timezone
 from .alerts import *
 
-class AlertConfigView(APIView):
-    def post(self, request):
+# class AlertConfigView(APIView):
+#     def post(self, request):
+#         try:
+#             data = request.data
+#             alert_id = data.get("alert_id") 
+#             asset_id = data.get("asset_id")
+#             incharge = data.get("incharge")
+#             line = data.get("line")
+#             idle_limit = data.get("idle_limit")
+#             over_load_limit = data.get("over_load_limit")
+#             is_active = data.get("is_active", True)  
+#             idle_time = data.get("idle_time")
+#             base_url_path = data.get("base_url_path")
+
+#             if not asset_id:
+#                 return ApiResponse.response_data("Asset is missing", status.HTTP_400_BAD_REQUEST)
+#             if not line:
+#                 return ApiResponse.response_data("Line is missing", status.HTTP_400_BAD_REQUEST)
+#             if not over_load_limit:
+#                 return ApiResponse.response_data("over_load_limit is missing", status.HTTP_400_BAD_REQUEST)
+#             if not incharge:
+#                 return ApiResponse.response_data("incharge is missing", status.HTTP_400_BAD_REQUEST)
+
+#             system_id = get_system_id_from_path(base_url_path)
+#             if system_id is None:
+#                 return ApiResponse.response_data("Base URL path is mismatch", status.HTTP_400_BAD_REQUEST)
+
+#             now = timezone.now()
+
+#             with connection.cursor() as cursor:
+#                 if alert_id:
+#                     cursor.execute("SELECT id FROM alert_config WHERE id = %s", [alert_id])
+#                     existing = cursor.fetchone()
+#                     if not existing:
+#                         return ApiResponse.response_data('Machine Based Alert not found', status.HTTP_404_NOT_FOUND)
+
+#                     cursor.execute("""
+#                         SELECT id FROM alert_config 
+#                         WHERE id != %s AND asset_id = %s AND line = %s AND overload_limit = %s
+#                     """, [alert_id, asset_id, line, over_load_limit])
+#                     duplicate = cursor.fetchone()
+#                     if duplicate:
+#                         message = f"Alert for machine ({asset_id}), line({line}) and overload_limit ({over_load_limit}) already exists"
+#                         return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+
+#                     cursor.execute("""
+#                         UPDATE alert_config
+#                         SET asset_id = %s,
+#                             incharge = %s,
+#                             line = %s,
+#                             idle_limit = %s,
+#                             overload_limit = %s,
+#                             status = %s,
+#                             system_id = %s,
+#                             idle_time = %s,
+#                             updated_at = %s
+#                         WHERE id = %s
+#                     """, [
+#                         asset_id, incharge, line, idle_limit, over_load_limit,
+#                         is_active, system_id, idle_time, now, alert_id
+#                     ])
+
+#                     response_data = {
+#                         'status_code': 200,
+#                         "message": 'Machine alert updated successfully',
+#                     }
+#                     return ApiResponse.success('True', 'type_2', response_data)
+#                 else:
+#                     cursor.execute("""
+#                         SELECT id FROM alert_config
+#                         WHERE asset_id = %s AND line = %s AND overload_limit = %s
+#                     """, [asset_id, line, over_load_limit])
+#                     duplicate = cursor.fetchone()
+#                     if duplicate:
+#                         message = f"Alert for machine ({asset_id}), line({line}) and overload_limit ({over_load_limit}) already exists"
+#                         return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+
+#                     created_at = timezone.now()
+#                     updated_at = timezone.now()
+
+#                     cursor.execute("""
+#                         INSERT INTO alert_config (asset_id, incharge, line, idle_limit, overload_limit,
+#                         status, system_id, idle_time, created_at, updated_at)
+#                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+#                         RETURNING id
+#                     """, [
+#                         asset_id, incharge, line, idle_limit, over_load_limit,
+#                         is_active, system_id, idle_time, created_at, updated_at
+#                     ])
+#                     new_id = cursor.fetchone()[0]
+
+#                     response_data = {
+#                         'status_code': 201,
+#                         "message": 'Machine alert created successfully',
+#                         'id': new_id
+#                     }
+#                     return ApiResponse.created('True', 'type_2', response_data)
+
+#         except Exception as e:
+#             return ApiResponse.exception_error('false', str(e))
+
+
+
+# Gell all Machine with Devices Data Functions ::
+class GetAllMachineWithDevicesDataAPI(APIView):
+    def get(self, request):
         try:
-            data = request.data
-            alert_id = data.get("alert_id") 
-            asset_id = data.get("asset_id")
-            incharge = data.get("incharge")
-            line = data.get("line")
-            idle_limit = data.get("idle_limit")
-            over_load_limit = data.get("over_load_limit")
-            is_active = data.get("is_active", True)  
-            idle_time = data.get("idle_time")
-            base_url_path = data.get("base_url_path")
-
-            if not asset_id:
-                return ApiResponse.response_data("Asset is missing", status.HTTP_400_BAD_REQUEST)
-            if not line:
-                return ApiResponse.response_data("Line is missing", status.HTTP_400_BAD_REQUEST)
-            if not over_load_limit:
-                return ApiResponse.response_data("over_load_limit is missing", status.HTTP_400_BAD_REQUEST)
-            if not incharge:
-                return ApiResponse.response_data("incharge is missing", status.HTTP_400_BAD_REQUEST)
-
-            system_id = get_system_id_from_path(base_url_path)
-            if system_id is None:
-                return ApiResponse.response_data("Base URL path is mismatch", status.HTTP_400_BAD_REQUEST)
-
-            now = timezone.now()
-
             with connection.cursor() as cursor:
-                if alert_id:
-                    cursor.execute("SELECT id FROM alert_config WHERE id = %s", [alert_id])
-                    existing = cursor.fetchone()
-                    if not existing:
-                        return ApiResponse.response_data('Machine Based Alert not found', status.HTTP_404_NOT_FOUND)
-
-                    cursor.execute("""
-                        SELECT id FROM alert_config 
-                        WHERE id != %s AND asset_id = %s AND line = %s AND overload_limit = %s
-                    """, [alert_id, asset_id, line, over_load_limit])
-                    duplicate = cursor.fetchone()
-                    if duplicate:
-                        message = f"Alert for machine ({asset_id}), line({line}) and overload_limit ({over_load_limit}) already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-
-                    cursor.execute("""
-                        UPDATE alert_config
-                        SET asset_id = %s,
-                            incharge = %s,
-                            line = %s,
-                            idle_limit = %s,
-                            overload_limit = %s,
-                            status = %s,
-                            system_id = %s,
-                            idle_time = %s,
-                            updated_at = %s
-                        WHERE id = %s
-                    """, [
-                        asset_id, incharge, line, idle_limit, over_load_limit,
-                        is_active, system_id, idle_time, now, alert_id
-                    ])
-
-                    response_data = {
-                        'status_code': 200,
-                        "message": 'Machine alert updated successfully',
+                cursor.execute("""
+                    SELECT 
+                        mm.id,
+                        mm.model_id,
+                        mm.machine_name,
+                        mm.status,
+                        lm.line_name
+                    FROM model_master mm
+                    INNER JOIN line_mst lm ON mm.model_line = lm.line_id
+                    ORDER BY mm.id
+                """)
+                
+                machines = cursor.fetchall()
+                machine_map = {
+                    mid: {
+                        "machine_id": mid,
+                        "model_id": model_id,
+                        "machine_name": name,
+                        "status": status,
+                        "line_name": line_name,
+                        "machine_total_devices_count":"",
+                        "devices": []
                     }
-                    return ApiResponse.success('True', 'type_2', response_data)
-                else:
-                    cursor.execute("""
-                        SELECT id FROM alert_config
-                        WHERE asset_id = %s AND line = %s AND overload_limit = %s
-                    """, [asset_id, line, over_load_limit])
-                    duplicate = cursor.fetchone()
-                    if duplicate:
-                        message = f"Alert for machine ({asset_id}), line({line}) and overload_limit ({over_load_limit}) already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                    for (mid, model_id, name, status, line_name) in machines
+                }
+                machine_ids = list(machine_map.keys())
 
-                    created_at = timezone.now()
-                    updated_at = timezone.now()
+                if not machine_ids:
+                    return ApiResponse.success('True', 'type_2', {
+                        "status": True,
+                        "message": "No machines found",
+                        "count": 0,
+                        "data": []
+                    })
 
-                    cursor.execute("""
-                        INSERT INTO alert_config (asset_id, incharge, line, idle_limit, overload_limit,
-                        status, system_id, idle_time, created_at, updated_at)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                        RETURNING id
-                    """, [
-                        asset_id, incharge, line, idle_limit, over_load_limit,
-                        is_active, system_id, idle_time, created_at, updated_at
-                    ])
-                    new_id = cursor.fetchone()[0]
+                cursor.execute("""
+                    SELECT 
+                        d.id,
+                        d.name,
+                        d.tag,
+                        d.current_status_id,
+                        d.asset_id
+                    FROM device_mst d
+                    WHERE d.asset_id IN %s
+                    ORDER BY d.asset_id, d.id
+                """, [tuple(machine_ids)])
+                devices = cursor.fetchall()
 
-                    response_data = {
-                        'status_code': 201,
-                        "message": 'Machine alert created successfully',
-                        'id': new_id
+                device_map = {}
+                machine_device_groups = defaultdict(list)
+
+                for dev in devices:
+                    dev_id, dev_name, tag, status_id, asset_id = dev
+                    device_obj = {
+                        "device_id": dev_id,
+                        "device_name": dev_name,
+                        "tag": tag,
+                        "current_status_id": status_id,
+                        "device_total_parameter_count": 0,
+                        "parameters": []
                     }
-                    return ApiResponse.created('True', 'type_2', response_data)
+                    device_map[dev_id] = device_obj
+                    machine_device_groups[asset_id].append(device_obj)
+
+                for mid in machine_ids:
+                    machine_map[mid]["machine_total_devices_count"] = len(machine_device_groups[mid])
+                    machine_map[mid]["devices"] = machine_device_groups[mid]
+
+                device_ids = list(device_map.keys())
+
+                if device_ids:
+                    cursor.execute("""
+                        SELECT DISTINCT
+                            dpm.device_id,
+                            ap.id AS parameter_id,
+                            ap.name AS parameter_name,
+                            ap.unit AS parameter_unit
+                        FROM device_parameter_mst dpm
+                        INNER JOIN asset_parameter ap ON dpm.parameter_id = ap.id
+                        WHERE dpm.device_id IN %s
+                        ORDER BY dpm.device_id, ap.id
+                    """, [tuple(device_ids)])
+                    params = cursor.fetchall()
+
+                    device_param_groups = defaultdict(list)
+                    for row in params:
+                        dev_id, pid, pname, punit = row
+                        device_param_groups[dev_id].append({
+                            "parameter_id": pid,
+                            "name": pname,
+                            "unit": punit
+                        })
+
+                    for dev_id, param_list in device_param_groups.items():
+                        if dev_id in device_map:
+                            device_map[dev_id]["parameters"] = param_list
+                            device_map[dev_id]["device_total_parameter_count"] = len(param_list)
+
+                results = list(machine_map.values())
+                response_data = {
+                    "status": True,
+                    "message": "Machine data with devices and parameters fetched successfully",
+                    "count": len(results),
+                    "data": results
+                }
+                return ApiResponse.success('True', 'type_2', response_data)
 
         except Exception as e:
-            return ApiResponse.exception_error('false', str(e))
+            return ApiResponse.exception_error("false", str(e))
