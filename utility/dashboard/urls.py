@@ -125,6 +125,7 @@ urlpatterns = [
     path("get-all-alerts", AlertsAPIView.as_view(), name="get-all-alerts"),
     path("get-alerts-machine", GetMachineData.as_view(), name="get-alerts-machine"),
     path("alert_config",AlertConfigView.as_view(), name="alert_config"),
+    path("machine_alert_config",GetAlertConfig.as_view(), name="machine_alert_config")
 
 ]
 

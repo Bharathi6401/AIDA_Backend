@@ -14,6 +14,9 @@ class DeviceReadings(APIView):
                     dm.id AS device_id,
                     dm.name AS device_name,
                     dm.tag AS device_tag,
+                    dm.asset_id AS machine_id,
+                    mm.model_id AS model_id,
+                    mm.machine_name AS machine_name,
                     dm.current_status_id,
                     ast.name AS status_name,
                     ast.display_name AS status_display_name,
@@ -23,6 +26,7 @@ class DeviceReadings(APIView):
                 FROM device_mst dm
                 INNER JOIN asset_status ast ON dm.current_status_id = ast.id
                 INNER JOIN device_parameter_mst dpm ON dm.id = dpm.device_id
+                JOIN model_master mm ON dm.asset_id = mm.id
                 INNER JOIN (
                     SELECT 
                         r.device_parameter_id,
@@ -40,25 +44,27 @@ class DeviceReadings(APIView):
                              AND r.timestamp = latest.latest_timestamp
                 ) ar ON ar.device_parameter_id = dpm.id
                 GROUP BY 
-                    dm.id, dm.name, dm.tag, dm.current_status_id, 
+                    dm.id, dm.name, dm.tag,dm.asset_id,mm.id,mm.model_id,mm.machine_name,dm.current_status_id, 
                     ast.name, ast.display_name, ast.color_code
                 ORDER BY dm.id;
                 """
                 cursor.execute(query)
                 rows = cursor.fetchall()
-
             devices_data = []
             for row in rows:
                 devices_data.append({
                     'device_id': row[0],
                     'device_name': row[1],
                     'device_tag': row[2],
-                    'current_status_id': row[3],
-                    'status_name': row[4],
-                    'status_display': row[5],
-                    'status_color': row[6],
-                    'today_total_reading': float(row[7]) if row[7] is not None else None,
-                    'latest_timestamp': row[8],
+                    'machine_id': row[3],
+                    'model_id': row[4],
+                    'machine_name': row[5],
+                    'current_status_id': row[6],
+                    'status_name': row[7],
+                    'status_display': row[8],
+                    'status_color': row[9],
+                    'today_total_reading': float(row[10]) if row[10] is not None else None,
+                    'latest_timestamp': row[11],
                 })
 
             return ApiResponse.success(
