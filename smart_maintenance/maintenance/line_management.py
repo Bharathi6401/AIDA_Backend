@@ -106,6 +106,7 @@ class Linemanageview(APIView):
                     LEFT JOIN department_mst dm ON ud.dept_id = dm.department_id
                     LEFT JOIN user_area ua ON um.id = ua.user_id
                     LEFT JOIN area_mst am ON ua.area_id = am.area_id
+                    WHERE um.usertype !=1
                     GROUP BY um.id, um.username, um.usertype, ut.user_type
                     ORDER BY um.id
                 """)
