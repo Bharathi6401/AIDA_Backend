@@ -365,9 +365,6 @@ class AlertsAPIView(APIView):
                 'other': result_dict.get('other', 0.0),
             }
 
-            print('=====System value================',system_result)
-            print('=====result value================',result)
-
             final_output = {}
             all_keys = set(result.keys()) | set(system_result.keys())
 
