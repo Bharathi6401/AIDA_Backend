@@ -253,7 +253,6 @@ class ComponentUpload(APIView):
             if not uploaded_file:
                 return ApiResponse.response_data("Missing required file", status.HTTP_400_BAD_REQUEST)
 
-            # --- Save uploaded file ---
             upload_dir = os.path.join(settings.MEDIA_ROOT, "uploads")
             os.makedirs(upload_dir, exist_ok=True)
 
@@ -262,7 +261,6 @@ class ComponentUpload(APIView):
                 for chunk in uploaded_file.chunks():
                     destination.write(chunk)
 
-            # --- Read Excel file ---
             df = pd.read_excel(file_path)
 
             required_columns = [
@@ -279,7 +277,6 @@ class ComponentUpload(APIView):
             inserted, updated, mapped = 0, 0, 0
 
             with connection.cursor() as cursor:
-                # --- Sync DB sequences ---
                 cursor.execute("""
                     SELECT setval(
                         pg_get_serial_sequence('component_mst', 'id'),
@@ -295,7 +292,6 @@ class ComponentUpload(APIView):
                     )
                 """)
 
-                # --- Preload lookup data ---
                 cursor.execute("SELECT id, LOWER(name) FROM vehicle_mst")  # FIXED
                 vehicle_lookup = {str(v[1]).lower().strip(): v[0] for v in cursor.fetchall()}
 
@@ -305,7 +301,6 @@ class ComponentUpload(APIView):
                 logging.info(f"Vehicle lookup loaded: {vehicle_lookup}")
                 logging.info(f"Assembly lookup loaded: {assembly_lookup}")
 
-                # --- Process Excel rows ---
                 for _, row in df.iterrows():
                     part_number = str(row.get('part_number')).strip() if row.get('part_number') else None
                     if not part_number:
@@ -328,7 +323,6 @@ class ComponentUpload(APIView):
                         logging.warning(f"Skipping row for part '{part_number}': vehicle_id={vehicle_id}, assembly_type_id={assembly_type_id}")
                         continue
 
-                    # --- Insert or update component_mst ---
                     cursor.execute("SELECT id FROM component_mst WHERE part_number = %s", [part_number])
                     existing = cursor.fetchone()
 
@@ -351,7 +345,6 @@ class ComponentUpload(APIView):
                         inserted += 1
                         logging.info(f"Inserted new component: {part_number} (ID={component_id})")
 
-                    # --- Map to vehicle_components ---
                     cursor.execute("""
                         SELECT id FROM vehicle_components
                         WHERE vehicle_id=%s AND component_id=%s
@@ -366,7 +359,6 @@ class ComponentUpload(APIView):
                         mapped += 1
                         logging.info(f"Mapped component {component_id} to vehicle {vehicle_id} (assembly {assembly_type_id})")
 
-            # --- Response summary ---
             response_data = {
                 "status": "success",
                 "message": f"Excel processed successfully. Inserted: {inserted}, Updated: {updated}, Linked: {mapped}",
