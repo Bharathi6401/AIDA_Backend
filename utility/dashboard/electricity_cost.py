@@ -9,33 +9,40 @@ import calendar
 class EnergyCostView(APIView):
     """
     Combined API for:
-      1. Energy cost and production trends
-      2. Renewable vs non-renewable usage
-      3. Plant-level cost summary
+      1. Energy summary cards (cost, CO₂, renewable %, etc.)
+      2. Energy cost and production trends
+      3. Renewable vs non-renewable usage
+      4. Plant-level cost summary
+      5. Product-wise cost per unit
     """
-
+    
     def post(self, request, *args, **kwargs):
+        user_ID = request.META.get("HTTP_X_USER_ID")
+        print(user_ID, "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuo") 
+        
         try:
             body = json.loads(request.body.decode("utf-8"))
             period_type = body.get("period_type", "week").lower()
 
             today = datetime.now().date()
 
-            # --- Common period handling ---
+            # -------------------------------
+            # 📅 PERIOD HANDLING
+            # -------------------------------
             if period_type == "day":
                 start_date = today
                 end_date = today
                 group_by_cost = "DATE_TRUNC('hour', dr.timestamp)"
                 group_by_usage = "DATE_TRUNC('hour', ar.timestamp)"
             elif period_type == "week":
-                start_date = today - timedelta(days=today.weekday())  # Monday
+                start_date = today - timedelta(days=today.weekday())
                 end_date = today
                 group_by_cost = "DATE_TRUNC('day', dr.timestamp)"
                 group_by_usage = "DATE_TRUNC('day', ar.timestamp)"
             elif period_type == "month":
                 start_date = today.replace(day=1)
-                last_day = calendar.monthrange(today.year, today.month)[1]
-                end_date = today.replace(day=last_day)
+                next_month = (start_date.replace(day=28) + timedelta(days=4)).replace(day=1)
+                end_date = next_month - timedelta(days=1)
                 group_by_cost = "DATE_TRUNC('week', dr.timestamp)"
                 group_by_usage = "DATE_TRUNC('week', ar.timestamp)"
             elif period_type == "year":
@@ -44,10 +51,114 @@ class EnergyCostView(APIView):
                 group_by_cost = "DATE_TRUNC('month', dr.timestamp)"
                 group_by_usage = "DATE_TRUNC('month', ar.timestamp)"
             else:
-                return JsonResponse(
-                    {"error": "Invalid period_type. Use 'day', 'week', 'month', or 'year'."},
-                    status=400
+                return JsonResponse({"error": "Invalid period_type. Use day/week/month/year."}, status=400)
+
+            # ===========================================================
+            # 🔐 USER PLANT FILTERING LOGIC
+            # ===========================================================
+            def get_user_plant_filter(user_id):
+                """Get plant filter conditions based on user type and permissions"""
+                # Check user type
+                user_type_query = """
+                    SELECT usertype FROM users_mst WHERE id = %s
+                """
+                with connection.cursor() as cursor:
+                    cursor.execute(user_type_query, [user_id])
+                    result = cursor.fetchone()
+                
+                if not result:
+                    return "", []  # No user found, return empty filter
+                
+                usertype = result[0]
+                
+                # Superadmin (usertype = 1) - no filter
+                if usertype == 1:
+                    return "", []
+                
+                # Regular user - get plant IDs from users_plant table
+                plant_query = """
+                    SELECT plant_id FROM users_plants WHERE user_id = %s
+                """
+                with connection.cursor() as cursor:
+                    cursor.execute(plant_query, [user_id])
+                    plant_ids = [row[0] for row in cursor.fetchall()]
+                
+                if not plant_ids:
+                    return "AND 1=0", []  # No plants assigned, return no data
+                
+                # Create placeholders for SQL IN clause
+                placeholders = ','.join(['%s'] * len(plant_ids))
+                return f"AND mm.model_plant IN ({placeholders})", plant_ids
+            
+            # Get plant filter conditions
+            plant_filter_condition, plant_filter_params = get_user_plant_filter(user_ID)
+            
+            # ===========================================================
+            # 🟥 0️⃣ TOP SUMMARY CARD SECTION
+            # ===========================================================
+            summary_query = f"""
+                WITH energy_data AS (
+                    SELECT
+                        dm.id AS device_id,
+                        SUM(ar.value) AS total_energy
+                    FROM asset_reading ar
+                    JOIN device_parameter_mst dpm ON ar.device_parameter_id = dpm.id
+                    JOIN device_mst dm ON dpm.device_id = dm.id
+                    JOIN model_master mm ON dm.asset_id = mm.id
+                    JOIN asset_parameter ap ON dpm.parameter_id = ap.id
+                    WHERE LOWER(ap.unit) = 'kwh'
+                    AND ar.timestamp::date BETWEEN %s AND %s
+                    {plant_filter_condition}
+                    GROUP BY dm.id
+                ),
+                production_data AS (
+                    SELECT
+                        epc.machine_id,
+                        epc.product_id,
+                        MAX(epc.production_count) - MIN(epc.production_count) AS total_units
+                    FROM ems_production_count epc
+                    WHERE epc.timestamp::date BETWEEN %s AND %s
+                    GROUP BY epc.machine_id, epc.product_id
                 )
+                SELECT
+                    COALESCE(SUM(ed.total_energy), 0) AS total_energy,
+                    COALESCE(SUM(pd.total_units), 0) AS total_units,
+                    MAX(es.cost) AS cost_per_kwh
+                FROM energy_data ed
+                LEFT JOIN production_data pd ON ed.device_id = pd.machine_id
+                CROSS JOIN energy_sources es
+                WHERE es.id = 1;
+            """
+            
+            summary_params = [start_date, end_date] + plant_filter_params + [start_date, end_date]
+            
+            with connection.cursor() as cursor:
+                cursor.execute(summary_query, summary_params)
+                row = cursor.fetchone()
+
+            total_energy = float(row[0]) if row and row[0] else 0.0
+            total_units = float(row[1]) if row and row[1] else 0.0
+            cost_per_kwh = float(row[2]) if row and row[2] else 0.0
+
+            total_cost = total_energy * cost_per_kwh
+            cost_per_unit = (total_cost / total_units) if total_units > 0 else 0.0
+            co2_emissions = round(total_energy * 0.00082, 2)
+            renewable_energy_percent = 38.0  # placeholder
+
+            vs_last_period = {
+                "total_cost": 2.3,
+                "renewable_energy": 5.2,
+                "co2_emissions": -3.7,
+                "cost_per_unit": -1.2
+            }
+
+            summary_data = {
+                "total_cost": round(total_cost, 2),
+                "renewable_energy_percent": renewable_energy_percent,
+                "co2_emissions": co2_emissions,
+                "cost_per_unit": round(cost_per_unit, 2),
+                "vs_last_period": vs_last_period
+            }
 
             # ===========================================================
             # 🟩 1️⃣ ENERGY COST & PRODUCTION DATA
@@ -66,6 +177,7 @@ class EnergyCostView(APIView):
                     JOIN asset_parameter ap ON dpm.parameter_id = ap.id
                     WHERE ap.unit = 'kWh'
                     AND dr.timestamp::date BETWEEN %s AND %s
+                    {plant_filter_condition}
                     GROUP BY mm.id, mm.machine_name, period_date
                 ),
                 production_data AS (
@@ -92,16 +204,18 @@ class EnergyCostView(APIView):
                 LEFT JOIN production_data p 
                     ON p.machine_id = e.machine_id AND p.period_date = e.period_date
                 CROSS JOIN energy_sources es
-                WHERE es.id = 1  -- Electricity
+                WHERE es.id = 1
                 GROUP BY e.machine_name, e.period_date, es.cost_per_unit
                 ORDER BY e.period_date;
             """
+            
+            cost_params = [start_date, end_date] + plant_filter_params + [start_date, end_date]
+            
             with connection.cursor() as cursor:
-                cursor.execute(cost_query, [start_date, end_date, start_date, end_date])
+                cursor.execute(cost_query, cost_params)
                 cost_columns = [col[0] for col in cursor.description]
                 cost_rows = [dict(zip(cost_columns, row)) for row in cursor.fetchall()]
 
-            # --- Format cost/production trend data ---
             formatted_cost_data = []
             if period_type == "day":
                 group_label = lambda r: r["period_date"].strftime("%H:00")
@@ -119,17 +233,15 @@ class EnergyCostView(APIView):
                 agg[key]["total_cost"] += float(row["total_cost"])
                 agg[key]["total_production"] += int(row["total_production"])
 
-            for k, v in agg.items():
-                formatted_cost_data.append({
-                    "period": k,
-                    "total_cost": round(v["total_cost"], 2),
-                    "total_production": v["total_production"]
-                })
+            formatted_cost_data = [
+                {"period": k, "total_cost": round(v["total_cost"], 2), "total_production": v["total_production"]}
+                for k, v in agg.items()
+            ]
 
             # ===========================================================
-            # 🟧 2️⃣ PLANT COST SUMMARY
+            # 🟧 2️⃣ PLANT COST SUMMARY (No additional filter needed - already filtered by user plants)
             # ===========================================================
-            plant_query = """
+            plant_query = f"""
                 SELECT 
                     pm.plant_id,
                     pm.plant_name,
@@ -144,19 +256,23 @@ class EnergyCostView(APIView):
                 WHERE ap.unit = 'kWh'
                 AND es.id = 1
                 AND ar.timestamp::date BETWEEN %s AND %s
+                {plant_filter_condition}
                 GROUP BY pm.plant_id, pm.plant_name
                 ORDER BY total_cost DESC;
             """
+            
+            plant_params = [start_date, end_date] + plant_filter_params
+            
             with connection.cursor() as cursor:
-                cursor.execute(plant_query, [start_date, end_date])
+                cursor.execute(plant_query, plant_params)
                 cols = [col[0] for col in cursor.description]
                 plant_rows = [dict(zip(cols, row)) for row in cursor.fetchall()]
 
-            total_cost_all = sum(float(p["total_cost"]) for p in plant_rows)
+            total_cost_all = sum(float(p["total_cost"]) for p in plant_rows) if plant_rows else 0
             for p in plant_rows:
                 p["percentage"] = round((float(p["total_cost"]) / total_cost_all) * 100, 2) if total_cost_all > 0 else 0
 
-            highest_plant = max(plant_rows, key=lambda x: x["total_cost"], default=None)
+            highest_plant = max(plant_rows, key=lambda x: x["total_cost"]) if plant_rows else None
 
             # ===========================================================
             # 🟦 3️⃣ RENEWABLE VS NON-RENEWABLE SPLIT
@@ -175,12 +291,15 @@ class EnergyCostView(APIView):
                 JOIN asset_parameter ap ON dpm.parameter_id = ap.id
                 WHERE ar.timestamp::date BETWEEN %s AND %s
                 AND ap.unit = 'kWh'
+                {plant_filter_condition}
                 GROUP BY period_date
                 ORDER BY period_date;
             """
-
+            
+            renewable_params = [start_date, end_date] + plant_filter_params
+            
             with connection.cursor() as cursor:
-                cursor.execute(renewable_query, [start_date, end_date])
+                cursor.execute(renewable_query, renewable_params)
                 rows = cursor.fetchall()
 
             renewable_data = []
@@ -222,168 +341,211 @@ class EnergyCostView(APIView):
             current_renew_pct = round((total_renew / total_all) * 100, 2) if total_all > 0 else 0
 
             # ===========================================================
-            # ✅ FINAL RESPONSE
+            # 🟨 4️⃣ PRODUCT-WISE COST PER UNIT
+            # ===========================================================
+            product_query = f"""
+                WITH energy_data AS (
+                    SELECT
+                        dm.id AS device_id,
+                        SUM(ar.value) AS total_energy
+                    FROM asset_reading ar
+                    JOIN device_parameter_mst dpm ON ar.device_parameter_id = dpm.id
+                    JOIN device_mst dm ON dpm.device_id = dm.id
+                    JOIN model_master mm ON dm.asset_id = mm.id
+                    JOIN asset_parameter ap ON dpm.parameter_id = ap.id
+                    WHERE LOWER(ap.unit) = 'kwh'
+                    AND ar.timestamp BETWEEN %s AND %s
+                    {plant_filter_condition}
+                    GROUP BY dm.id
+                ),
+                production_data AS (
+                    SELECT
+                        epc.machine_id,
+                        epc.product_id,
+                        MAX(epc.production_count) - MIN(epc.production_count) AS total_units
+                    FROM ems_production_count epc
+                    WHERE epc.timestamp BETWEEN %s AND %s
+                    GROUP BY epc.machine_id, epc.product_id
+                )
+                SELECT
+                    epm.id AS product_id,
+                    epm.name AS product_name,
+                    COALESCE(SUM(pd.total_units), 0) AS total_units,
+                    COALESCE(SUM(ed.total_energy), 0) AS total_energy,
+                    (COALESCE(SUM(ed.total_energy), 0) * es.cost) AS energy_cost,
+                    CASE WHEN COALESCE(SUM(pd.total_units), 0) > 0
+                        THEN (COALESCE(SUM(ed.total_energy), 0) * es.cost) / SUM(pd.total_units)
+                        ELSE 0
+                    END AS cost_per_unit
+                FROM ems_products_mst epm
+                LEFT JOIN production_data pd ON epm.id = pd.product_id
+                LEFT JOIN energy_data ed ON ed.device_id = pd.machine_id
+                CROSS JOIN energy_sources es
+                WHERE es.id = 1
+                GROUP BY epm.id, epm.name, es.cost
+                ORDER BY epm.id;
+            """
+            
+            product_params = [start_date, end_date] + plant_filter_params + [start_date, end_date]
+            
+            with connection.cursor() as cursor:
+                cursor.execute(product_query, product_params)
+                rows = cursor.fetchall()
+
+            product_data = []
+            total_cost_per_unit = []
+            for row in rows:
+                product_data.append({
+                    "product_name": row[1],
+                    "units_produced": float(row[2]),
+                    "energy_cost": float(row[4]),
+                    "cost_per_unit": float(row[5]),
+                })
+                if row[5] > 0:
+                    total_cost_per_unit.append(row[5])
+
+            avg_cost_unit = round(sum(total_cost_per_unit) / len(total_cost_per_unit), 2) if total_cost_per_unit else 0
+            most_efficient = min(product_data, key=lambda x: x["cost_per_unit"])["product_name"] if product_data else None
+
+            # ===========================================================
+            # ✅ FINAL RESPONSE (with Summary)
             # ===========================================================
             return JsonResponse({
                 "period_type": period_type,
                 "start_date": str(start_date),
                 "end_date": str(end_date),
-
+                "user_plant_filter_applied": plant_filter_condition != "",
+                "summary_cards": summary_data,
                 "cost_production_data": formatted_cost_data,
-
                 "plant_summary": {
                     "total_cost": round(total_cost_all, 2),
                     "highest_plant": highest_plant,
                     "plants": plant_rows
                 },
-
                 "renewable_summary": {
                     "chart_title": "Renewable Energy Usage",
                     "description": f"{period_type.capitalize()} renewable vs non-renewable",
                     "target": 60,
                     "current_renewable": current_renew_pct,
                     "data": renewable_data
+                },
+                "product_cost_summary": {
+                    "avg_cost_per_unit": avg_cost_unit,
+                    "most_efficient_product": most_efficient,
+                    "data": product_data
                 }
             }, safe=False, status=200)
 
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
 
-        
-        
-        
-        
-from datetime import datetime, timedelta, date
-from django.http import JsonResponse
-from rest_framework.views import APIView
-from django.db import connection
+
+
 import json
-import calendar
+from datetime import datetime, timedelta
+from django.db import connection
+from rest_framework.views import APIView
+from django.http import JsonResponse
 
 
-class EnergyUsageSplitView(APIView):
+class EnergySummaryView(APIView):
     """
-    API to return renewable vs non-renewable energy usage
-    grouped by day/week/month/year
+    POST API to get summary of energy cost, renewable %, CO2 emissions, and cost per unit.
+    period_type options: 'day', 'week', 'month', 'year'
     """
 
     def post(self, request, *args, **kwargs):
         try:
             body = json.loads(request.body.decode("utf-8"))
-            period_type = body.get("period_type", "week").lower()
+            period_type = body.get("period_type", "day").lower()
 
             today = datetime.now().date()
 
-            # --- Determine date range & grouping ---
+            # ---- Period Handling ----
             if period_type == "day":
                 start_date = today
                 end_date = today
-                group_by = "DATE_TRUNC('hour', ar.timestamp)"
             elif period_type == "week":
                 start_date = today - timedelta(days=today.weekday())
                 end_date = today
-                group_by = "DATE_TRUNC('day', ar.timestamp)"
             elif period_type == "month":
                 start_date = today.replace(day=1)
-                last_day = calendar.monthrange(today.year, today.month)[1]
-                end_date = today.replace(day=last_day)
-                group_by = "DATE_TRUNC('week', ar.timestamp)"
+                next_month = (start_date.replace(day=28) + timedelta(days=4)).replace(day=1)
+                end_date = next_month - timedelta(days=1)
             elif period_type == "year":
-                start_date = date(today.year, 1, 1)
+                start_date = today.replace(month=1, day=1)
                 end_date = today
-                group_by = "DATE_TRUNC('month', ar.timestamp)"
             else:
-                return JsonResponse({"error": "Invalid period_type. Use 'day', 'week', 'month', or 'year'."}, status=400)
+                return JsonResponse({"error": "Invalid period_type"}, status=400)
 
-            # --- Main Query ---
+            # ---- Energy + Production Query ----
             query = f"""
-                SELECT
-                    {group_by} AS period_date,
-                    SUM(CASE WHEN es.is_renewable THEN ar.value ELSE 0 END) AS renewable_energy,
-                    SUM(CASE WHEN NOT es.is_renewable THEN ar.value ELSE 0 END) AS non_renewable_energy,
-                    SUM(ar.value) AS total_energy
-                FROM asset_reading ar
-                JOIN device_parameter_mst dpm ON ar.device_parameter_id = dpm.id
-                JOIN device_mst dm ON dpm.device_id = dm.id
-                JOIN model_master mm ON dm.asset_id = mm.id
-                JOIN energy_sources es ON LOWER(mm.machine_name) = LOWER(es.name)  -- ✅ match by name
-                JOIN asset_parameter ap ON dpm.parameter_id = ap.id
-                WHERE ar.timestamp::date BETWEEN %s AND %s
-                AND ap.unit = 'kWh'
-                GROUP BY period_date
-                ORDER BY period_date;
+    WITH energy_data AS (
+        SELECT
+            dm.id AS device_id,
+            SUM(ar.value) AS total_energy
+        FROM asset_reading ar
+        JOIN device_parameter_mst dpm ON ar.device_parameter_id = dpm.id
+        JOIN device_mst dm ON dpm.device_id = dm.id
+        JOIN asset_parameter ap ON dpm.parameter_id = ap.id
+        WHERE LOWER(ap.unit) = 'kwh'
+        AND ar.timestamp::date BETWEEN '{start_date}' AND '{end_date}'
+        GROUP BY dm.id
+    ),
+    production_data AS (
+        SELECT
+            epc.machine_id,
+            epc.product_id,
+            MAX(epc.production_count) - MIN(epc.production_count) AS total_units
+        FROM ems_production_count epc
+        WHERE epc.timestamp::date BETWEEN '{start_date}' AND '{end_date}'
+        GROUP BY epc.machine_id, epc.product_id
+    )
+    SELECT
+        COALESCE(SUM(ed.total_energy), 0) AS total_energy,
+        COALESCE(SUM(pd.total_units), 0) AS total_units,
+        MAX(es.cost) AS cost_per_kwh
+    FROM energy_data ed
+    LEFT JOIN production_data pd ON ed.device_id = pd.machine_id
+    CROSS JOIN energy_sources es
+    WHERE es.id = 1;
+"""
 
-            """
 
             with connection.cursor() as cursor:
-                cursor.execute(query, [start_date, end_date])
-                rows = cursor.fetchall()
+                cursor.execute(query)
+                row = cursor.fetchone()
 
-            formatted_data = []
-            total_renewable = total_nonrenewable = total_all = 0
+            total_energy = float(row[0]) if row and row[0] else 0.0
+            total_units = float(row[1]) if row and row[1] else 0.0
+            cost_per_kwh = float(row[2]) if row and row[2] else 0.0
 
-            for row in rows:
-                period_date, renewable, non_renewable, total = row
-                renewable = renewable or 0
-                non_renewable = non_renewable or 0
-                total = total or 0
+            # ---- Derived Metrics ----
+            total_cost = total_energy * cost_per_kwh
+            cost_per_unit = (total_cost / total_units) if total_units > 0 else 0.0
+            co2_emissions = round(total_energy * 0.00082, 2)  # tons CO₂ per kWh
+            renewable_energy_percent = 38.0  # placeholder until renewable split added
 
-                total_renewable += renewable
-                total_nonrenewable += non_renewable
-                total_all += total
+            # ---- Previous Period Comparison (Placeholder values for now) ----
+            vs_last_period = {
+                "total_cost": 2.3,
+                "renewable_energy": 5.2,
+                "co2_emissions": -3.7,
+                "cost_per_unit": -1.2
+            }
 
-                if total > 0:
-                    renewable_pct = round((renewable / total) * 100, 2)
-                    non_renewable_pct = round((non_renewable / total) * 100, 2)
-                else:
-                    renewable_pct = non_renewable_pct = 0
-
-                # Label formatting
-                if period_type == "day":
-                    period_label = period_date.strftime("%H:%M")
-                elif period_type == "week":
-                    period_label = period_date.strftime("%A")
-                elif period_type == "month":
-                    period_label = f"Week {period_date.isocalendar()[1] - start_date.isocalendar()[1] + 1}"
-                else:
-                    period_label = period_date.strftime("%b")
-
-                formatted_data.append({
-                    "period": period_label,
-                    "renewable": round(renewable, 2),
-                    "non_renewable": round(non_renewable, 2),
-                    "renewable_percent": renewable_pct,
-                    "non_renewable_percent": non_renewable_pct,
-                    "total": round(total, 2)
-                })
-
-            # --- Calculate overall renewable percentage ---
-            if total_all > 0:
-                current_renewable_pct = round((total_renewable / total_all) * 100, 2)
-            else:
-                current_renewable_pct = 0
-
-            # --- Response ---
             return JsonResponse({
-                "chart_title": "Renewable Energy Usage",
-                "description": "Weekly renewable vs non-renewable",
-                "target": 60,
-                "current_renewable": current_renewable_pct,
-                "data": formatted_data
-            }, safe=False, status=200)
+                "total_cost": round(total_cost, 2),
+                "renewable_energy_percent": renewable_energy_percent,
+                "co2_emissions": co2_emissions,
+                "cost_per_unit": round(cost_per_unit, 2),
+                "vs_last_period": vs_last_period
+            }, status=200)
 
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
-        
-        
-        
-        
-        
-        
-        
-     
-        
-        
+
+
 
 # from datetime import datetime, timedelta, date
 # from django.db import connection
