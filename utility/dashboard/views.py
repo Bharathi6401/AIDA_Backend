@@ -149,12 +149,13 @@ class PlantReadingSummaryAPIView(APIView):
 
 
 class PlantMachineStatusFilterAPIView(APIView):
+    CATEGORY_IDS = [2, 4]
     def post(self, request):
         try:
             plant_data = request.data.get("Plant", [])
             plant_ids = [p.get("id") for p in plant_data if p.get("id")]
 
-            data = get_plant_status_summary(plant_ids)
+            data = get_plant_status_summary(plant_ids=plant_ids, category_ids=self.CATEGORY_IDS)
 
             return Response({
                 "status": "success",
