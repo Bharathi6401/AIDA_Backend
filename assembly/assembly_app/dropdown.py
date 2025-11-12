@@ -175,7 +175,7 @@ class StationByAssembly(APIView):
         assembly=data.get("assembly",[])
 
         if not isinstance(assembly, list):
-            return ApiResponse.validation_error('False', 'Sub assembly must be a list of integers')
+            return ApiResponse.validation_error('False', 'Assembly must be a list of integers')
 
         if not assembly:
             return JsonResponse([], safe=False)
