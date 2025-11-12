@@ -200,6 +200,7 @@ class GetShiftBasedAlertList(APIView):
                         sba.incharge AS incharge_user_id,
                         u.username AS incharge_username,
                         sba.plant AS plant_id,
+                        pm.plant_name,
                         sm.shift_name,
                         sm.start_time,
                         sm.end_time,
@@ -209,6 +210,7 @@ class GetShiftBasedAlertList(APIView):
                     FROM shift_based_alert sba
                     JOIN shift_mst sm ON sba.shift = sm.id
                     JOIN users_mst u ON sba.incharge = u.id
+                    JOIN plant_mst pm ON sba.plant = pm.plant_id
                     WHERE sba.system_id = %s
                     ORDER BY sba.id ASC
                 """, [system_id])
@@ -216,7 +218,7 @@ class GetShiftBasedAlertList(APIView):
                 rows = cursor.fetchall()
                 columns = [
                     'id', 'shift_limit', 'incharge_user_id', 'incharge_username',
-                    'plant_id', 'shift_name', 'start_time', 'end_time',
+                    'plant_id','plant_name','shift_name', 'start_time', 'end_time',
                     'created_at', 'updated_at', 'status'
                 ]
 
@@ -239,26 +241,20 @@ class GetShiftBasedAlertList(APIView):
 
 # Get Shift Incharge Function ::
 class GetShiftIncharges(APIView):
-    """
-    GET /api/shift-incharges/?shift_id=53
-    
-    Returns list of users (incharges) assigned to the given shift_id
-    via asset_shift_incharge table.
-    """
+   
     def post(self, request):
         data = request.data
         shift_id = request.data.get('shift_id')
         
         if not shift_id:
             return ApiResponse.response_data("shift_id is required", status.HTTP_400_BAD_REQUEST)
-            
         try:
             with connection.cursor() as cursor:
                 cursor.execute("""
                     SELECT 
                         asi.id,
                         asi.shift_id,
-                        asi.user_master_id as user_id,
+                        asi.user_master_id AS user_id,
                         um.username
                     FROM asset_shift_incharge asi
                     JOIN users_mst um ON asi.user_master_id = um.id
