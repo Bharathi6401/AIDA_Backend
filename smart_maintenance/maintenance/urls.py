@@ -53,6 +53,7 @@ from .maintenace_procedure import *
 from .line_management import *
 from maintenance.mobile_app.account_settings import*
 from maintenance.mobile_app.version import *
+from maintenance.company_details import *
 
 urlpatterns = [
     path("newuser", UserListView.as_view(), name="new_user"),
@@ -239,6 +240,7 @@ urlpatterns = [
     path('toggle-procedure-status', ToggleProcedureStatusView.as_view(),  name="ToggleProcedureStatusView"),
     path('app-version', AppVersionCheckView.as_view(),  name="app-version"),
     path("update-schedule-category", UpdateScheduleCategoryView.as_view(), name="update-schedule-category"),
+    path("company_details", CompanyDetails.as_view(), name="maintenance.company_details")
 
 
 

@@ -1779,7 +1779,7 @@ class StationView(APIView):
 
                     if not assembly[0]:  # is_station = False
                         return ApiResponse.response_data(
-                            "Cannot create or update station because 'is_station' is False in the selected assembly.",
+                            "Cannot create or update station for this Assembly.",
                             status.HTTP_400_BAD_REQUEST,
                         )
 

@@ -321,11 +321,13 @@ class StationSetup(APIView):
             with connection.cursor() as cursor:
                 # Check if assembly exists
                 cursor.execute("""
-                    SELECT id, assembly_name, is_active
+                    SELECT id, assembly_name, is_active,is_station
                     FROM assembly_mst
                     WHERE id = %s
                 """, [assembly_id])
                 assembly = cursor.fetchone()
+
+                print(assembly,'assembly--------')
 
                 if not assembly:
                     return JsonResponse({'error': 'Assembly not found'}, status=404)
@@ -334,12 +336,14 @@ class StationSetup(APIView):
                     'assembly_id': assembly[0],
                     'assembly_name': assembly[1],
                     'is_active': assembly[2],
+                    'is_station': assembly[3],
                     'stations': [],
                     'vehicles': []
                 }
 
                 # --- CASE 1: ACTIVE ASSEMBLY ---
-                if assembly[2] is True:
+                if assembly[3] is True:
+                    print('1-true------')
                     # Fetch stations
                     cursor.execute("""
                         SELECT id, station_name
@@ -356,26 +360,26 @@ class StationSetup(APIView):
                         cursor.execute("""
                             SELECT id, name, model_id, station, assembly_id
                             FROM vehicle_mst
-                            WHERE assembly_id = %s AND station = %s
+                            WHERE station = %s
                             ORDER BY id ASC
-                        """, [assembly_id, station_id])
-                    else:
-                        cursor.execute("""
-                            SELECT id, name, model_id, station, assembly_id
-                            FROM vehicle_mst
-                            WHERE assembly_id = %s
-                            ORDER BY id ASC
-                        """, [assembly_id])
+                        """, [station_id])
+                    # else:
+                    #     cursor.execute("""
+                    #         SELECT id, name, model_id, station, assembly_id
+                    #         FROM vehicle_mst
+                    #         WHERE assembly_id = %s
+                    #         ORDER BY id ASC
+                    #     """, [assembly_id])
 
-                    data['vehicles'] = [
-                        {
-                            'id': v[0],
-                            'name': v[1],
-                            'model_id': v[2],
-                            'station': v[3],
-                            'assembly_id': v[4]
-                        } for v in cursor.fetchall()
-                    ]
+                        data['vehicles'] = [
+                            {
+                                'id': v[0],
+                                'name': v[1],
+                                'model_id': v[2],
+                                'station': v[3],
+                                'assembly_id': v[4]
+                            } for v in cursor.fetchall()
+                        ]
 
                     if vehicle_id:
                         cursor.execute("""
@@ -395,16 +399,33 @@ class StationSetup(APIView):
                                 'assembly_id': v[5]
                             }
 
+                            cursor.execute("""
+                                SELECT cm.id, cm.name, cm.torque, cm.part_number
+                                FROM component_mst cm
+                                JOIN vehicle_components vc ON vc.component_id = cm.id
+                                WHERE vc.vehicle_id = %s
+                                ORDER BY cm.id ASC
+                            """, [vehicle_id])
+
+                            data['vehicle_detail']['vehicle_components'] = [
+                                {
+                                    'id': c[0],
+                                    'component_name': c[1],
+                                    'torque': c[2],
+                                    'part_number': c[3]
+                                }
+                                for c in cursor.fetchall()
+                            ]
+
                     
 
                 # --- CASE 2: INACTIVE ASSEMBLY ---
                 else:
                     # Fetch vehicles only (with proper JOIN order)
                     cursor.execute("""
-                        SELECT vm.id, vm.name, vm.model_id, vm.station, vm.assembly_id
+                        SELECT vm.id, vm.name, vm.model_id, vm.assembly_id
                         FROM vehicle_mst vm
                         JOIN assembly_mst am ON am.id = vm.assembly_id
-                        JOIN station_mst sm ON sm.id = vm.station
                         WHERE vm.assembly_id = %s
                         ORDER BY vm.id ASC
                     """, [assembly_id])
@@ -414,10 +435,45 @@ class StationSetup(APIView):
                             'id': v[0],
                             'name': v[1],
                             'model_id': v[2],
-                            'station': v[3],
-                            'assembly_id': v[4]
+                            'assembly_id': v[3]
                         } for v in cursor.fetchall()
                     ]
+
+                    if vehicle_id:
+                        cursor.execute("""
+                            SELECT vm.id, vm.name, vm.model_id,vm.assembly_id
+                            FROM vehicle_mst vm
+                            LEFT JOIN assembly_mst am ON am.id = vm.assembly_id
+                            WHERE vm.id = %s
+                                     
+                        """, [vehicle_id])
+                        v = cursor.fetchone()
+                        if v:
+                            data['vehicle_detail'] = {
+                                'vehicle_id': v[0],
+                                'vehicle_name': v[1],
+                                'model_id': v[2],
+                                'assembly_id': v[3],
+                                'vehicle_components':[]
+                            }
+
+                            cursor.execute("""
+                                SELECT cm.id, cm.name, cm.torque, cm.part_number
+                                FROM component_mst cm
+                                JOIN vehicle_components vc ON vc.component_id = cm.id
+                                WHERE vc.vehicle_id = %s
+                                ORDER BY cm.id ASC
+                            """, [vehicle_id])
+
+                            data['vehicle_detail']['vehicle_components'] = [
+                                {
+                                    'id': c[0],
+                                    'component_name': c[1],
+                                    'torque': c[2],
+                                    'part_number': c[3]
+                                }
+                                for c in cursor.fetchall()
+                            ]
 
             return JsonResponse(data, safe=False, status=200)
 
