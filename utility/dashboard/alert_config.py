@@ -1,8 +1,11 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
+from collections import defaultdict
 from django.db import connection
 from django.utils import timezone
 from .alerts import *
+from django.db import transaction, connection
+from rest_framework import status
 
 class AlertConfigView(APIView):
     def post(self, request):
@@ -101,6 +104,335 @@ class AlertConfigView(APIView):
                         'id': new_id
                     }
                     return ApiResponse.created('True', 'type_2', response_data)
+
+        except Exception as e:
+            return ApiResponse.exception_error('false', str(e))
+
+# Gell all Machine with Devices Data Functions ::
+class GetAllMachineWithDevicesDataAPI(APIView):
+    def get(self, request):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT 
+                        mm.id,
+                        mm.model_id,
+                        mm.machine_name,
+                        mm.status,
+                        lm.line_name
+                    FROM model_master mm
+                    INNER JOIN line_mst lm ON mm.model_line = lm.line_id
+                    ORDER BY mm.id
+                """)
+
+                machines = cursor.fetchall()
+                machine_map = {
+                    mid: {
+                        "machine_id": mid,
+                        "model_id": model_id,
+                        "machine_name": name,
+                        "status": status,
+                        "line_name": line_name,
+                        "machine_total_devices_count":"",
+                        "devices": []
+                    }
+                    for (mid, model_id, name, status, line_name) in machines
+                }
+                machine_ids = list(machine_map.keys())
+
+                if not machine_ids:
+                    return ApiResponse.success('True', 'type_2', {
+                        "status": True,
+                        "message": "No machines found",
+                        "count": 0,
+                        "data": []
+                    })
+
+                cursor.execute("""
+                    SELECT 
+                        d.id,
+                        d.name,
+                        d.tag,
+                        d.current_status_id,
+                        d.asset_id
+                    FROM device_mst d
+                    WHERE d.asset_id IN %s
+                    ORDER BY d.asset_id, d.id
+                """, [tuple(machine_ids)])
+                devices = cursor.fetchall()
+
+                device_map = {}
+                machine_device_groups = defaultdict(list)
+
+                for dev in devices:
+                    dev_id, dev_name, tag, status_id, asset_id = dev
+                    device_obj = {
+                        "device_id": dev_id,
+                        "device_name": dev_name,
+                        "tag": tag,
+                        "current_status_id": status_id,
+                        "device_total_parameter_count": 0,
+                        "parameters": []
+                    }
+                    device_map[dev_id] = device_obj
+                    machine_device_groups[asset_id].append(device_obj)
+
+                for mid in machine_ids:
+                    machine_map[mid]["machine_total_devices_count"] = len(machine_device_groups[mid])
+                    machine_map[mid]["devices"] = machine_device_groups[mid]
+
+                device_ids = list(device_map.keys())
+
+                if device_ids:
+                    cursor.execute("""
+                        SELECT DISTINCT
+                            dpm.device_id,
+                            ap.id AS parameter_id,
+                            ap.name AS parameter_name,
+                            ap.unit AS parameter_unit
+                        FROM device_parameter_mst dpm
+                        INNER JOIN asset_parameter ap ON dpm.parameter_id = ap.id
+                        WHERE dpm.device_id IN %s
+                        ORDER BY dpm.device_id, ap.id
+                    """, [tuple(device_ids)])
+                    params = cursor.fetchall()
+
+                    device_param_groups = defaultdict(list)
+                    for row in params:
+                        dev_id, pid, pname, punit = row
+                        device_param_groups[dev_id].append({
+                            "parameter_id": pid,
+                            "name": pname,
+                            "unit": punit
+                        })
+
+                    for dev_id, param_list in device_param_groups.items():
+                        if dev_id in device_map:
+                            device_map[dev_id]["parameters"] = param_list
+                            device_map[dev_id]["device_total_parameter_count"] = len(param_list)
+
+                results = list(machine_map.values())
+                response_data = {
+                    "status": True,
+                    "message": "Machine data with devices and parameters fetched successfully",
+                    "count": len(results),
+                    "data": results
+                }
+                return ApiResponse.success('True', 'type_2', response_data)
+
+        except Exception as e:
+            return ApiResponse.exception_error('false', str(e))
+
+class GetAlertConfig(APIView):
+    """
+    Example:
+    POST /api/get-alert-config/
+    {
+        "base_url_path": "energy_alert_configuration"
+    }
+
+    This will map system_id = 1 and fetch all alerts for system_id 1.
+    """
+
+    def post(self, request):
+        try:
+            base_url_path = request.data.get("base_url_path")
+
+            # Step 1: Validate path
+            if not base_url_path:
+                return ApiResponse.response_data("base_url_path is missing", status.HTTP_400_BAD_REQUEST)
+
+            # Step 2: Get system_id from path
+            system_id = get_system_id_from_path(base_url_path)
+            if not system_id:
+                return ApiResponse.response_data("Base URL path is mismatch", status.HTTP_400_BAD_REQUEST)
+
+            # Step 3: Query data
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT 
+                        ac.id,
+                        ac.asset_id,
+                        ac.incharge,
+                        ac.line,
+                        ac.idle_limit,
+                        ac.overload_limit,
+                        ac.status,
+                        ac.system_id,
+                        ac.idle_time,
+                        ac.created_at,
+                        ac.updated_at
+                    FROM alert_config ac
+                    WHERE ac.system_id = %s
+                    ORDER BY ac.id ASC
+                """, [system_id])
+
+                rows = cursor.fetchall()
+
+                columns = [
+                    'id',
+                    'asset_id',
+                    'incharge',
+                    'line',
+                    'idle_limit',
+                    'overload_limit',
+                    'status',
+                    'system_id',
+                    'idle_time',
+                    'created_at',
+                    'updated_at',
+                ]
+
+                results = [dict(zip(columns, row)) for row in rows]
+
+            # Step 4: Response
+            response_data = {
+                "status": "success",
+                "message": f"Found {len(results)} alert configuration(s) for system_id={system_id}",
+                "data": results
+            }
+
+            return ApiResponse.success('True', 'type_2', response_data)
+
+        except Exception as e:
+            return ApiResponse.exception_error('false', str(e))
+
+# Create and Update Machine Based Alert Config Parameter ::
+class MachineBasedAlertConfigParameter(APIView):
+    def post(self, request):
+        data = request.data
+
+        idempotency_key = request.META.get('HTTP_X_IDEMPOTENCY_KEY') or data.get('idempotency_key')
+        if idempotency_key:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT 1 FROM alert_config WHERE idempotency_key = %s LIMIT 1",
+                    [idempotency_key]
+                )
+                if cursor.fetchone():
+                    return Response({
+                        "message": "Request already processed (idempotent)",
+                        "status_code": status.HTTP_200_OK
+                    }, status=status.HTTP_200_OK)
+
+        asset_id = data.get("asset_id")
+        base_url_path = data.get("base_url_path")
+        device_parameter_array = data.get("device_parameter_array", [])
+
+        errors = []
+        if not isinstance(asset_id, int) or asset_id <= 0:
+            errors.append("asset_id must be a positive integer")
+        if not base_url_path or not isinstance(base_url_path, str):
+            errors.append("base_url_path is required and must be a non-empty string")
+        if not isinstance(device_parameter_array, list) or not device_parameter_array:
+            errors.append("device_parameter_array must be a non-empty list")
+
+        if errors:
+            return Response({"error": "; ".join(errors)}, status=status.HTTP_400_BAD_REQUEST)
+
+        for idx, param in enumerate(device_parameter_array):
+            if not isinstance(param, dict):
+                errors.append(f"Item {idx} must be an object")
+                continue
+            required = {"device_id", "parameter_id", "idle_limit", "overload_limit"}
+            missing = required - param.keys()
+            if missing:
+                errors.append(f"Item {idx} missing keys: {missing}")
+                continue
+            if not all(isinstance(param[k], (int, float)) for k in required):
+                errors.append(f"Item {idx}: all values must be numeric")
+
+        if errors:
+            return Response({"error": "; ".join(errors)}, status=status.HTTP_400_BAD_REQUEST)
+
+        system_id = get_system_id_from_path(base_url_path)
+        if system_id is None:
+            return Response({"error": "Base URL path is invalid or mismatched"}, status=status.HTTP_400_BAD_REQUEST)
+
+        status_value = data.get("status", True)
+        now = timezone.now().isoformat() 
+
+        try:
+            with transaction.atomic():
+                with connection.cursor() as cursor:
+
+                    cursor.execute(
+                        "SELECT id FROM alert_config WHERE asset_id = %s AND system_id = %s",
+                        [asset_id, system_id]
+                    )
+                    row = cursor.fetchone()
+                    if row:
+                        alert_config_id = row[0]
+                        cursor.execute(
+                            "UPDATE alert_config SET status = %s, updated_at = %s WHERE id = %s",
+                            [status_value, now, alert_config_id]
+                        )
+                        was_created = False
+                    else:
+                        idempotency_vals = [idempotency_key] if idempotency_key else []
+                        idempotency_cols = ", idempotency_key" if idempotency_key else ""
+                        idempotency_placeholder = ", %s" if idempotency_key else ""
+                        cursor.execute(
+                            f"""
+                            INSERT INTO alert_config 
+                            (asset_id, system_id, status, created_at, updated_at{idempotency_cols})
+                            VALUES (%s, %s, %s, %s, %s{idempotency_placeholder})
+                            RETURNING id
+                            """,
+                            [asset_id, system_id, status_value, now, now] + idempotency_vals
+                        )
+                        alert_config_id = cursor.fetchone()[0]
+                        was_created = True
+
+                    inserted_count = 0
+                    updated_count = 0
+
+                    for param in device_parameter_array:
+                        device_id = param["device_id"]
+                        parameter_id = param["parameter_id"]
+                        idle_limit = param["idle_limit"]
+                        overload_limit = param["overload_limit"]
+
+                        # Check if exists
+                        cursor.execute(
+                            """
+                            SELECT 1 FROM alert_config_parameter_limits
+                            WHERE alert_config_id = %s AND device_id = %s AND parameter_id = %s
+                            """,
+                            [alert_config_id, device_id, parameter_id]
+                        )
+
+                        if cursor.fetchone():
+                            # UPDATE Action 
+                            cursor.execute(
+                                """
+                                UPDATE alert_config_parameter_limits
+                                SET idle_limit = %s, overload_limit = %s, updated_at = %s
+                                WHERE alert_config_id = %s AND device_id = %s AND parameter_id = %s
+                                """,
+                                [idle_limit, overload_limit, now, alert_config_id, device_id, parameter_id]
+                            )
+                            updated_count += 1
+                        else:
+                            # INSERT Action
+                            cursor.execute(
+                                """
+                                INSERT INTO alert_config_parameter_limits
+                                (alert_config_id, device_id, parameter_id, idle_limit, overload_limit, created_at, updated_at)
+                                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                                """,
+                                [alert_config_id, device_id, parameter_id, idle_limit, overload_limit, now, now]
+                            )
+                            inserted_count += 1
+
+                    return Response({
+                        "status_code": status.HTTP_201_CREATED if was_created else status.HTTP_200_OK,
+                        "message": "Alert configuration processed successfully",
+                        "alert_config_id": alert_config_id,
+                        "parameters_inserted": inserted_count,
+                        "parameters_updated": updated_count,
+                        "total_parameters": inserted_count + updated_count
+                    }, status=status.HTTP_201_CREATED if was_created else status.HTTP_200_OK)
 
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
