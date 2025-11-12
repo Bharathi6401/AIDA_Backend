@@ -114,7 +114,12 @@ urlpatterns = [
 
     # =======  Energy Usage ===========
     path("device_reading",DeviceReadings.as_view(),name="device_readings"),
-    path("electricity-cost", ElectricityCostDashboardAPIView.as_view(), name="electricity_cost")
+    path("electricity-cost", EnergyCostView.as_view(), name="electricity_cost"),
+    path("electricity-cost-renewable", EnergyUsageSplitView.as_view(), name="electricity_cost-plant"),
+    # path("electricity-cost-product", EnergyCostByProductView.as_view(), name="electricity_cost-plant"),
+
+    
+
 
     
     
