@@ -104,3 +104,77 @@ class AlertConfigView(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
+
+class GetAlertConfig(APIView):
+    """
+    Example:
+    POST /api/get-alert-config/
+    {
+        "base_url_path": "energy_alert_configuration"
+    }
+
+    This will map system_id = 1 and fetch all alerts for system_id 1.
+    """
+
+    def post(self, request):
+        try:
+            base_url_path = request.data.get("base_url_path")
+
+            # Step 1: Validate path
+            if not base_url_path:
+                return ApiResponse.response_data("base_url_path is missing", status.HTTP_400_BAD_REQUEST)
+
+            # Step 2: Get system_id from path
+            system_id = get_system_id_from_path(base_url_path)
+            if not system_id:
+                return ApiResponse.response_data("Base URL path is mismatch", status.HTTP_400_BAD_REQUEST)
+
+            # Step 3: Query data
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT 
+                        ac.id,
+                        ac.asset_id,
+                        ac.incharge,
+                        ac.line,
+                        ac.idle_limit,
+                        ac.overload_limit,
+                        ac.status,
+                        ac.system_id,
+                        ac.idle_time,
+                        ac.created_at,
+                        ac.updated_at
+                    FROM alert_config ac
+                    WHERE ac.system_id = %s
+                    ORDER BY ac.id ASC
+                """, [system_id])
+
+                rows = cursor.fetchall()
+
+                columns = [
+                    'id',
+                    'asset_id',
+                    'incharge',
+                    'line',
+                    'idle_limit',
+                    'overload_limit',
+                    'status',
+                    'system_id',
+                    'idle_time',
+                    'created_at',
+                    'updated_at',
+                ]
+
+                results = [dict(zip(columns, row)) for row in rows]
+
+            # Step 4: Response
+            response_data = {
+                "status": "success",
+                "message": f"Found {len(results)} alert configuration(s) for system_id={system_id}",
+                "data": results
+            }
+
+            return ApiResponse.success('True', 'type_2', response_data)
+
+        except Exception as e:
+            return ApiResponse.exception_error('false', str(e))
