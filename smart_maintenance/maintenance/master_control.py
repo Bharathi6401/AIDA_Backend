@@ -2128,6 +2128,7 @@ class EnergySource(APIView):
         name = data.get("name")
         unit = data.get("unit")
         cost_per_unit = data.get("cost_per_unit")
+        currency=data.get("currency")
 
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
@@ -2181,7 +2182,8 @@ class EnergySource(APIView):
                             SET name = %s,
                                 unit = %s,
                                 cost_per_unit = %s,
-                                updated_at = %s
+                                updated_at = %s,
+                                currency=%s
                             WHERE id = %s
                             """,
                             [
@@ -2189,6 +2191,7 @@ class EnergySource(APIView):
                                 unit,
                                 cost_per_unit,
                                 updated_at,
+                                currency,
                                 id,
                             ],
                         )
@@ -2221,8 +2224,8 @@ class EnergySource(APIView):
 
                     cursor.execute(
                         """
-                        INSERT INTO energy_sources (name, unit, cost_per_unit,updated_at)
-                        VALUES (%s, %s, %s, %s)
+                        INSERT INTO energy_sources (name, unit, cost_per_unit,updated_at,currency)
+                        VALUES (%s, %s, %s, %s,%s)
                         RETURNING id
                         """,
                         [
@@ -2230,6 +2233,7 @@ class EnergySource(APIView):
                             unit,
                             cost_per_unit,
                             updated_at,
+                            currency,
                         ],
                     )
                     new_id = cursor.fetchone()[0]
