@@ -2129,6 +2129,8 @@ class EnergySource(APIView):
         unit = data.get("unit")
         cost_per_unit = data.get("cost_per_unit")
         currency=data.get("currency")
+        is_active=data.get("is_active",True)
+        is_renewable=data.get("is_renewable")
 
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
@@ -2183,7 +2185,9 @@ class EnergySource(APIView):
                                 unit = %s,
                                 cost_per_unit = %s,
                                 updated_at = %s,
-                                currency=%s
+                                currency=%s,
+                                is_active=%s,
+                                is_renewable=%s
                             WHERE id = %s
                             """,
                             [
@@ -2192,6 +2196,8 @@ class EnergySource(APIView):
                                 cost_per_unit,
                                 updated_at,
                                 currency,
+                                is_active,
+                                is_renewable,
                                 id,
                             ],
                         )
@@ -2224,8 +2230,8 @@ class EnergySource(APIView):
 
                     cursor.execute(
                         """
-                        INSERT INTO energy_sources (name, unit, cost_per_unit,updated_at,currency)
-                        VALUES (%s, %s, %s, %s,%s)
+                        INSERT INTO energy_sources (name, unit, cost_per_unit,updated_at,currency,is_active,is_renewable)
+                        VALUES (%s, %s, %s, %s,%s,%s,%s)
                         RETURNING id
                         """,
                         [
@@ -2234,6 +2240,8 @@ class EnergySource(APIView):
                             cost_per_unit,
                             updated_at,
                             currency,
+                            is_active,
+                            is_renewable,
                         ],
                     )
                     new_id = cursor.fetchone()[0]

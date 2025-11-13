@@ -46,7 +46,7 @@ class plantDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT plant_id, plant_name FROM plant_mst WHERE is_active = true ORDER BY plant_name ASC"
+                "SELECT plant_id, plant_name FROM plant_mst WHERE is_active = true ORDER BY plant_id ASC"
             )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
