@@ -560,9 +560,9 @@ class LineView(APIView):
                         """
                         SELECT line_id 
                         FROM line_mst 
-                        WHERE LOWER(line_name) = LOWER(%s) 
+                        WHERE LOWER(line_name) =LOWER(%s)
                           AND line_id != %s
-                    """,
+                        """,
                         [line_name, line_id],
                     )
                     duplicate = cursor.fetchone()
@@ -611,10 +611,13 @@ class LineView(APIView):
                 else:
                     created_at = timezone.now()
                     cursor.execute(
-                        """
-                      SELECT line_id FROM line_mst WHERE LOWER(line_name)=LOWER(%s)""",
-                        [line_name],
-                    )
+                     """
+                            SELECT line_id 
+                            FROM line_mst 
+                            WHERE LOWER(line_name) = LOWER(%s)
+                            """,
+                                            [line_name],
+                                        )
                     duplicate = cursor.fetchone()
 
                     if duplicate:
