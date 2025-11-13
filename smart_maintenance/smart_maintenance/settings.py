@@ -147,7 +147,7 @@ CELERY_BEAT_SCHEDULE = {
     # Runs every 10 minutes; adjust as needed
     "trigger-ai-extraction": {
         "task": "smart_maintenance.trigger_extraction",
-        "schedule": 120.0,
+        "schedule": 300.0,
         "options": {
             "queue": "smart_maintenance",
         },
