@@ -330,7 +330,9 @@ class EnergysourceView(APIView):
                         es.unit,
                         es.cost_per_unit,
                         es.currency,
-                        cm.currency AS currency_name
+                        cm.currency AS currency_name,
+                        es.is_active,
+                        es.is_renewable
                     FROM 
                         energy_sources es
                     INNER JOIN currency_mst cm ON es.currency=cm.id
