@@ -241,7 +241,8 @@ urlpatterns = [
     path('app-version', AppVersionCheckView.as_view(),  name="app-version"),
     path("update-schedule-category", UpdateScheduleCategoryView.as_view(), name="update-schedule-category"),
     path("company_details", CompanyDetails.as_view(), name="maintenance.company_details"),
-    path("currency",currency.as_view(),name="currency"),
+    path("currency",Currency.as_view(),name="currency"),
+    path("module",Module.as_view(),name="module"),
 
 
 
