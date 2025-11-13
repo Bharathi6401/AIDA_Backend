@@ -43,31 +43,67 @@ class ToggleProcedureStatusView(APIView):
             return ApiResponse.exception_error('false',str(e))
 
 
+# class MachineListView(APIView):
+#     """Get all machines for dropdown"""
+
+#     def get(self, request):
+#         try:
+#             with connection.cursor() as cursor:
+#                 cursor.execute(
+#                     """
+#                     SELECT mm.id, mm.model_id, mm.machine_name
+#                     FROM model_master mm
+#                     INNER JOIN asset_category ac ON mm.asset_category_id = ac.id
+#                     WHERE ac.id = 1
+                            
+#                             """
+#                 )
+#                 rows = cursor.fetchall()
+
+#             machines = [
+#                 {"id": row[0], "model_id": row[1], "machine_name": row[2]} for row in rows
+#             ]
+#             # return JsonResponse({"machines": machines}, safe=False)
+#             data = {"machines": machines}
+#             return ApiResponse.success("True", "type_2", data)
+#         except Exception as e:
+#             return ApiResponse.exception_error('false',str(e))
+
+
+
 class MachineListView(APIView):
-    """Get all machines for dropdown"""
+    """Get all Maintenance department machines for dropdown"""
 
     def get(self, request):
         try:
             with connection.cursor() as cursor:
-                cursor.execute(
-                    """
-                    SELECT mm.id, mm.model_id, mm.machine_name
+                cursor.execute("""
+                    SELECT 
+                        mm.id, 
+                        mm.model_id, 
+                        mm.machine_name
                     FROM model_master mm
-                    INNER JOIN asset_category ac ON mm.asset_category_id = ac.id
-                    WHERE ac.id = 1
-                            
-                            """
-                )
+                    INNER JOIN asset_category ac 
+                        ON mm.asset_category_id = ac.id
+                    INNER JOIN department_mst dm 
+                        ON mm.department = dm.department_id
+                    WHERE LOWER(TRIM(dm.department_name)) = 'maintenance'
+                    ORDER BY mm.machine_name ASC
+                """)
                 rows = cursor.fetchall()
 
             machines = [
-                {"id": row[0], "model_id": row[1], "machine_name": row[2]} for row in rows
+                {"id": row[0], "model_id": row[1], "machine_name": row[2]} 
+                for row in rows
             ]
-            # return JsonResponse({"machines": machines}, safe=False)
+
             data = {"machines": machines}
             return ApiResponse.success("True", "type_2", data)
+
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error('false', str(e))
+
+
 
 class AdjustScheduleView(APIView):
     def post(self, request):
