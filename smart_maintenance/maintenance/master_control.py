@@ -1791,7 +1791,7 @@ class StationView(APIView):
                     cursor.execute(
                         """
                         SELECT id FROM station_mst
-                        WHERE (LOWER(station_name) = LOWER(%s) AND plant=%s)
+                        WHERE (LOWER(station_name) = LOWER(%s) AND assembly_id=%s)
                         AND id != %s
                         """,
                         [station_name, station_id,plant],
@@ -1842,7 +1842,7 @@ class StationView(APIView):
                     cursor.execute(
                         """
                         SELECT id FROM station_mst
-                        WHERE LOWER(station_name) = LOWER(%s) AND plant=%s
+                        WHERE LOWER(station_name) = LOWER(%s) AND assembly_id=%s
                         """,
                         [station_name,plant],
                     )

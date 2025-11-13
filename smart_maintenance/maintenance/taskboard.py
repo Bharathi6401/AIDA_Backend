@@ -43,10 +43,14 @@ class TaskBoardView(APIView):
             usertype=request.META.get("HTTP_X_USERTYPE")
             user_id=request.META.get("HTTP_X_USER_ID")
 
-            if not user_id or usertype is None:
-                return ApiResponse.authentication_error('False','Missing X-USERTYPE or X-USER-ID header')
-            usertype = int(usertype)
-
+            if not usertype or usertype.lower() == "none":
+                return ApiResponse.authentication_error('False','Missing or invalid X-USERTYPE header')
+            
+            try:
+                usertype = int(usertype)
+            except ValueError:
+                return ApiResponse.authentication_error('False', f'Invalid X-USERTYPE header: {usertype}')
+            
             if usertype==1:
                 tasks = get_all_tasks()
             else:

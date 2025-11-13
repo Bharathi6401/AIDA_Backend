@@ -68,10 +68,10 @@ def get_all_reports():
                 ) AS time_taken,
                 COALESCE(json_agg(tn.note) FILTER (WHERE tn.id IS NOT NULL), '[]') AS notes
             FROM task_board t
-            INNER JOIN model_master am ON am.id = t.asset_master_id
+            LEFT JOIN model_master am ON am.id = t.asset_master_id
             LEFT JOIN line_mst lm ON am.model_line = lm.line_id
-            INNER JOIN maintanence_type_mst mt ON t.maintanence_type=mt.service_id
-            INNER JOIN users_mst um ON um.id = t.assigned_to
+            LEFT JOIN maintanence_type_mst mt ON t.maintanence_type=mt.service_id
+            LEFT JOIN users_mst um ON um.id = t.assigned_to
             LEFT JOIN task_notes tn ON t.task_id=tn.task_id
             WHERE t.is_active = TRUE
             GROUP BY 
@@ -114,9 +114,9 @@ def get_reports_for_lines(line_ids):
                     ) AS time_taken,
                     COALESCE(json_agg(tn.note) FILTER (WHERE tn.id IS NOT NULL), '[]') AS notes
                 FROM task_board t
-                INNER JOIN model_master am ON am.id = t.asset_master_id
+                LEFT JOIN model_master am ON am.id = t.asset_master_id
                 LEFT JOIN line_mst lm ON am.model_line = lm.line_id
-                INNER JOIN users_mst um ON um.id = t.assigned_to
+                LEFT JOIN users_mst um ON um.id = t.assigned_to
                 LEFT JOIN task_notes tn ON t.task_id=tn.task_id
                 WHERE t.is_active = TRUE
                   AND am.model_line = %s
@@ -148,9 +148,9 @@ def get_reports_for_lines(line_ids):
                     ) AS time_taken,
                      COALESCE(json_agg(tn.note) FILTER (WHERE tn.id IS NOT NULL), '[]') AS notes
                 FROM task_board t
-                INNER JOIN model_master am ON am.id = t.asset_master_id
+                LEFT JOIN model_master am ON am.id = t.asset_master_id
                 LEFT JOIN line_mst lm ON am.model_line = lm.line_id
-                INNER JOIN users_mst um ON um.id = t.assigned_to
+                LEFT JOIN users_mst um ON um.id = t.assigned_to
                 WHERE t.is_active = TRUE
                   AND am.model_line = ANY(%s)
                 GROUP BY 
