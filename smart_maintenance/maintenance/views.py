@@ -187,7 +187,7 @@ class MaintenanceDashboard(APIView):
                     SELECT COUNT(*)
                     FROM task_board tb
                     JOIN model_master mm ON tb.asset_master_id = mm.id
-                    AND tb.status !=3
+                    AND tb.status IN (0, 1, 2)
                     AND mm.model_plant = %s;
                 """,
                     [plant_id],
