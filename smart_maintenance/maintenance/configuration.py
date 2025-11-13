@@ -65,8 +65,7 @@ class Plant(APIView):
                                 pm.business_registration_number,
                                 pm.plant_manager,
                                 um.username AS manager_name,
-                                pm.start_time,
-                                pm.end_time
+                                pm.day_start_time
                             FROM plant_mst pm 
                             INNER JOIN plant_type pt ON pm.plant_type=pt.id
                             INNER JOIN users_mst um ON pm.plant_manager=um.id

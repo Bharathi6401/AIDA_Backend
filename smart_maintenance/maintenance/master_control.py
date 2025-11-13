@@ -1049,8 +1049,9 @@ class PlantMasterView(APIView):
         gst_number = data.get("gst_number")
         business_registration_number = data.get("business_registration_number")
         plant_manager = data.get("plant_manager")
-        start_time = data.get("start_time")
-        end_time = data.get("end_time")
+        day_start_time = data.get("day_start_time")
+        # start_time = data.get("start_time")
+        # end_time = data.get("end_time")
 
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
@@ -1058,29 +1059,29 @@ class PlantMasterView(APIView):
         if not plant_name or created_by is None:
             return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
 
-        if start_time and end_time:
-            try:
-                fmt = "%H:%M:%S" if len(start_time.split(":")) == 3 else "%H:%M"
-                start_dt = datetime.strptime(start_time, fmt).time()
-                end_dt = datetime.strptime(end_time, fmt).time()
-            except ValueError:
-                return ApiResponse.response_data('Start time and End time must be within 24 hours (00:00:00 - 23:59:59)', status.HTTP_400_BAD_REQUEST)
+        # if start_time and end_time:
+        #     try:
+        #         fmt = "%H:%M:%S" if len(start_time.split(":")) == 3 else "%H:%M"
+        #         start_dt = datetime.strptime(start_time, fmt).time()
+        #         end_dt = datetime.strptime(end_time, fmt).time()
+        #     except ValueError:
+        #         return ApiResponse.response_data('Start time and End time must be within 24 hours (00:00:00 - 23:59:59)', status.HTTP_400_BAD_REQUEST)
                 
-            if not (
-                datetime.strptime("00:00:00", "%H:%M:%S").time()
-                <= start_dt
-                <= datetime.strptime("23:59:59", "%H:%M:%S").time()
-            ):
+        #     if not (
+        #         datetime.strptime("00:00:00", "%H:%M:%S").time()
+        #         <= start_dt
+        #         <= datetime.strptime("23:59:59", "%H:%M:%S").time()
+        #     ):
                 
-                return ApiResponse.response_data('Start time must be within 24 hours', status.HTTP_400_BAD_REQUEST)
+        #         return ApiResponse.response_data('Start time must be within 24 hours', status.HTTP_400_BAD_REQUEST)
 
-            if not (
-                datetime.strptime("00:00:00", "%H:%M:%S").time()
-                <= end_dt
-                <= datetime.strptime("23:59:59", "%H:%M:%S").time()
-            ):
+        #     if not (
+        #         datetime.strptime("00:00:00", "%H:%M:%S").time()
+        #         <= end_dt
+        #         <= datetime.strptime("23:59:59", "%H:%M:%S").time()
+        #     ):
         
-                return ApiResponse.response_data('End time must be within 24 hours', status.HTTP_400_BAD_REQUEST)
+        #         return ApiResponse.response_data('End time must be within 24 hours', status.HTTP_400_BAD_REQUEST)
 
         updated_at = timezone.now()
 
@@ -1110,7 +1111,7 @@ class PlantMasterView(APIView):
                             """
                             UPDATE plant_mst
                             SET plant_name = %s, is_active = %s, updated_at = %s, plant_location=%s, plant_type=%s, address=%s, pincode=%s, gst_number=%s, business_registration_number=%s,
-                                plant_manager=%s, start_time=%s, end_time=%s
+                                plant_manager=%s, day_start_time=%s
                             WHERE plant_id = %s
                         """,
                             [
@@ -1124,8 +1125,8 @@ class PlantMasterView(APIView):
                                 gst_number,
                                 business_registration_number,
                                 plant_manager,
-                                start_time,
-                                end_time,
+                                day_start_time,
+                                # end_time,
                                 plant_id,
                             ],
                         )
@@ -1153,7 +1154,7 @@ class PlantMasterView(APIView):
                     cursor.execute(
                         """
                         INSERT INTO plant_mst (plant_name, is_active, created_by, created_at, updated_at, plant_location, plant_type, address, pincode, gst_number, business_registration_number, plant_manager, start_time, end_time)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         RETURNING plant_id
                     """,
                         [
@@ -1169,8 +1170,8 @@ class PlantMasterView(APIView):
                             gst_number,
                             business_registration_number,
                             plant_manager,
-                            start_time,
-                            end_time,
+                            day_start_time,
+                            # end_time,
                         ],
                     )
                     new_id = cursor.fetchone()[0]
