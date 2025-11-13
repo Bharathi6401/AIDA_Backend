@@ -1156,7 +1156,7 @@ class PlantMasterView(APIView):
                         
                     cursor.execute(
                         """
-                        INSERT INTO plant_mst (plant_name, is_active, created_by, created_at, updated_at, plant_location, plant_type, address, pincode, gst_number, business_registration_number, plant_manager, start_time, end_time)
+                        INSERT INTO plant_mst (plant_name, is_active, created_by, created_at, updated_at, plant_location, plant_type, address, pincode, gst_number, business_registration_number, plant_manager,day_start_time)
                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         RETURNING plant_id
                     """,
@@ -1174,7 +1174,6 @@ class PlantMasterView(APIView):
                             business_registration_number,
                             plant_manager,
                             day_start_time,
-                            # end_time,
                         ],
                     )
                     new_id = cursor.fetchone()[0]

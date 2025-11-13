@@ -182,6 +182,21 @@ from decimal import Decimal
 #     return [dict(zip(columns, row)) for row in rows]
 
 
+def get_department_name(asset_id):
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT TRIM(LOWER(dm.department_name))
+            FROM model_master mm
+            JOIN department_mst dm ON mm.department = dm.department_id
+            WHERE mm.id = %s
+        """, [asset_id])
+        result = cursor.fetchone()
+        print(result,'result---2')
+        return result[0] if result else None
+
+
+
+
 def get_model_master_data():
     def json_serializer(obj):
         if isinstance(obj, (datetime, date)):
@@ -345,11 +360,16 @@ def get_max_version_for_asset(asset_id):
         return cursor.fetchone()[0]
 
 
+
 def insert_file_record(asset_id, file_info, version):
+    department_name = get_department_name(asset_id)
+    print(department_name,'department_name-------')
+    extraction_status = 0 if department_name == "maintenance" else 1
+
     with connection.cursor() as cursor:
         cursor.execute("""
-            INSERT INTO file_manager (asset_id, file_name, file_type, file_path, file_size, version)
-            VALUES (%s, %s, %s, %s, %s, %s)
+            INSERT INTO file_manager (asset_id, file_name, file_type, file_path, file_size, version,extraction_status)
+            VALUES (%s, %s, %s, %s, %s, %s,%s)
         """, [
             asset_id,
             file_info["filename"],
@@ -357,4 +377,8 @@ def insert_file_record(asset_id, file_info, version):
             file_info["filepath"],
             file_info["file_size"],
             version,
+            extraction_status,
         ])
+
+
+

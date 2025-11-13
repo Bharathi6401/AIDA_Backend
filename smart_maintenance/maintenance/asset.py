@@ -101,6 +101,7 @@ class ModelMasterUploadView(APIView):
         try:
             data = request.data
             id = data.get("id")
+            print(id,'-------j-----------')
 
             parsed_data = {
                 "model_id": str(data.get("model_id")),
@@ -175,6 +176,9 @@ class ModelMasterUploadView(APIView):
         except Exception as e:
             logger.exception("Error in ModelMasterUploadView")
             return ApiResponse.exception_error('false',str(e))
+
+
+
 
 class MachineDetailView(APIView):
     def get(self, request):
