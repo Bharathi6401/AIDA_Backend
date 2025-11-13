@@ -46,7 +46,7 @@ class plantDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT plant_id, plant_name FROM plant_mst WHERE is_active = true ORDER BY plant_name ASC"
+                "SELECT plant_id, plant_name FROM plant_mst WHERE is_active = true ORDER BY plant_id ASC"
             )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
@@ -522,3 +522,13 @@ class UserByPlant(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
+
+
+class currency(APIView):
+    def get(self,request):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT id, currency FROM currency_mst WHERE is_active=true ORDER BY id ASC")
+            columns=[col[0] for col in cursor.description]
+            rows=cursor.fetchall()
+        data=[dict(zip(columns,row))for row in rows]
+        return JsonResponse(data,safe=False)

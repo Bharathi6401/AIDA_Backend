@@ -51,7 +51,8 @@ class Plant(APIView):
     def get(self, request):
         try:
             with connection.cursor() as cursor:
-                cursor.execute("""SELECT 
+                cursor.execute("""
+                               SELECT 
                                 pm.plant_id, 
                                 pm.plant_name, 
                                 pm.is_active, 
@@ -66,13 +67,11 @@ class Plant(APIView):
                                 um.username AS manager_name,
                                 pm.start_time,
                                 pm.end_time
-                            FROM 
-                                plant_mst pm
-                                INNER JOIN
-                                plant_type pt ON pm.plant_type=pt.id
-                                INNER JOIN 
-                                users_mst um ON pm.plant_manager=um.id
+                            FROM plant_mst pm 
+                            INNER JOIN plant_type pt ON pm.plant_type=pt.id
+                            INNER JOIN users_mst um ON pm.plant_manager=um.id
                             ORDER BY pm.plant_id ASC""")
+                
                 columns = [col[0] for col in cursor.description]
                 rows = cursor.fetchall()
 
@@ -326,12 +325,15 @@ class EnergysourceView(APIView):
             with connection.cursor() as cursor:
                 cursor.execute("""
                     SELECT 
-                        id,
-                        name,
-                        unit,
-                        cost_per_unit
+                        es.id,
+                        es.name,
+                        es.unit,
+                        es.cost_per_unit,
+                        es.currency,
+                        cm.currency AS currency_name
                     FROM 
-                        energy_sources
+                        energy_sources es
+                    INNER JOIN currency_mst cm ON es.currency=cm.id
                     ORDER BY id ASC
                 """)
                 columns = [col[0] for col in cursor.description]

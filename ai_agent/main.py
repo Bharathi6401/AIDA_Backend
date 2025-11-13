@@ -36,37 +36,46 @@ def format_response(tool: str, result: Dict[str, Any], args: Dict[str, Any]) -> 
         message = result.get('message', 'No relevant data found')
         return message, {}
     
+    # Get rows from result - handle both direct and nested structures
+    rows = result.get('rows', [])
+    
+    # Check for nested data structure: {data: {count: X, rows: [...]}}
+    if not rows and 'data' in result:
+        nested_data = result.get('data', {})
+        if isinstance(nested_data, dict):
+            rows = nested_data.get('rows', [])
+    
+    # Check if data is empty - return appropriate message
+    if len(rows) == 0:
+        return "No data available in the database", result
+    
     # User responses
     if tool == 'get_active_users_count':
-        rows = result.get('rows', [])
         count = len(rows)
         return f"Active users: {count}", {"count": count, "rows": rows}
     
     elif tool == 'get_inactive_users_count':
         count = result.get('count', 0)
-        rows = result.get('rows', [])
         return f"Inactive users: {count}", {"count": count, "rows": rows}
     
     elif tool == 'get_users_by_role':
-        rows = result.get('rows', [])
         parts = [f"{r.get('role')}: {r.get('count')}" for r in rows]
         return ", ".join(parts) if parts else "No users found", result
     
     elif tool in ['list_all_users', 'list_active_users', 'list_inactive_users']:
-        rows = result.get('rows', [])
         return f"Found {len(rows)} users", result
     
     elif tool == 'search_users_by_name':
-        rows = result.get('rows', [])
         return f"Found {len(rows)} matching users", result
     
     # Task/Report responses
     elif tool == 'get_all_reports':
-        rows = result.get('rows', [])
         return f"Retrieved {len(rows)} reports", result
     
+    elif tool == 'get_all_alerts':
+        return f"Retrieved {len(rows)} alerts", result
+    
     elif tool == 'get_tasks_by_status':
-        rows = result.get('rows', [])
         status_map = {0: 'pending', 1: 'in progress', 2: 'on hold', 3: 'completed'}
         if rows and 'status' in rows[0]:
             status_name = status_map.get(rows[0]['status'], 'unknown')
@@ -74,24 +83,17 @@ def format_response(tool: str, result: Dict[str, Any], args: Dict[str, Any]) -> 
         return f"Found {len(rows)} tasks", result
     
     elif tool == 'get_tasks_by_priority':
-        rows = result.get('rows', [])
         priority = rows[0].get('priority', 'unknown') if rows else 'unknown'
         return f"Found {len(rows)} {priority} priority tasks", result
     
     elif tool == 'get_tasks_by_date_range':
-        rows = result.get('rows', [])
         from_date = args.get('from_date', 'N/A')
         to_date = args.get('to_date', 'N/A')
-        
-        if len(rows) == 0:
-            return f"No reports found between {from_date} and {to_date}", {
-                "count": 0, "rows": [], "from_date": from_date, "to_date": to_date
-            }
         return f"Found {len(rows)} reports between {from_date} and {to_date}", {
             "count": len(rows), "rows": rows, "from_date": from_date, "to_date": to_date
         }
     
-    # Default fallback
+    # Default fallback - only show "Response ready" if there is data
     else:
         return "Response ready", result
 
@@ -181,6 +183,215 @@ def root():
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)
+
+
+
+
+
+
+
+
+
+
+
+
+# # main.py - Enhanced FastAPI Application
+
+# from fastapi import FastAPI, HTTPException
+# from pydantic import BaseModel
+# from typing import Any, Dict
+# import time
+# import random
+# import asyncio
+
+# from agent import UsersAgent
+
+# app = FastAPI(
+#     title="AI Agent - Enhanced Industrial Management System", 
+#     version="3.0.0",
+#     description="AI assistant with support for users, tasks, machines, plants, areas, and sensor readings"
+# )
+# agent = UsersAgent()
+
+
+# class AskRequest(BaseModel):
+#     question: str
+
+
+# class AskResponse(BaseModel):
+#     status: bool
+#     answer: str
+#     data: Dict[str, Any] | None = None
+#     tool_call: Dict[str, Any] | None = None
+
+
+# def format_response(tool: str, result: Dict[str, Any], args: Dict[str, Any]) -> tuple[str, Dict[str, Any]]:
+#     """Format response based on the tool used"""
+    
+#     # Handle no relevant data
+#     if tool == 'no_relevant_data':
+#         message = result.get('message', 'No relevant data found')
+#         return message, {}
+    
+#     # User responses
+#     if tool == 'get_active_users_count':
+#         rows = result.get('rows', [])
+#         count = len(rows)
+#         return f"Active users: {count}", {"count": count, "rows": rows}
+    
+#     elif tool == 'get_inactive_users_count':
+#         count = result.get('count', 0)
+#         rows = result.get('rows', [])
+#         return f"Inactive users: {count}", {"count": count, "rows": rows}
+    
+#     elif tool == 'get_users_by_role':
+#         rows = result.get('rows', [])
+#         parts = [f"{r.get('role')}: {r.get('count')}" for r in rows]
+#         return ", ".join(parts) if parts else "No users found", result
+    
+#     elif tool in ['list_all_users', 'list_active_users', 'list_inactive_users']:
+#         rows = result.get('rows', [])
+#         return f"Found {len(rows)} users", result
+    
+#     elif tool == 'search_users_by_name':
+#         rows = result.get('rows', [])
+#         return f"Found {len(rows)} matching users", result
+    
+#     # Task/Report responses
+#     elif tool == 'get_all_reports':
+#         rows = result.get('rows', [])
+#         return f"Retrieved {len(rows)} reports", result
+    
+#     elif tool == 'get_tasks_by_status':
+#         rows = result.get('rows', [])
+#         status_map = {0: 'pending', 1: 'in progress', 2: 'on hold', 3: 'completed'}
+#         if rows and 'status' in rows[0]:
+#             status_name = status_map.get(rows[0]['status'], 'unknown')
+#             return f"Found {len(rows)} {status_name} tasks", result
+#         return f"Found {len(rows)} tasks", result
+    
+#     elif tool == 'get_tasks_by_priority':
+#         rows = result.get('rows', [])
+#         priority = rows[0].get('priority', 'unknown') if rows else 'unknown'
+#         return f"Found {len(rows)} {priority} priority tasks", result
+    
+#     elif tool == 'get_tasks_by_date_range':
+#         rows = result.get('rows', [])
+#         from_date = args.get('from_date', 'N/A')
+#         to_date = args.get('to_date', 'N/A')
+        
+#         if len(rows) == 0:
+#             return f"No reports found between {from_date} and {to_date}", {
+#                 "count": 0, "rows": [], "from_date": from_date, "to_date": to_date
+#             }
+#         return f"Found {len(rows)} reports between {from_date} and {to_date}", {
+#             "count": len(rows), "rows": rows, "from_date": from_date, "to_date": to_date
+#         }
+    
+#     # Default fallback
+#     else:
+#         return "Response ready", result
+
+
+# @app.post("/agent/report", response_model=AskResponse)
+# async def ask(req: AskRequest):
+#     """Main endpoint to ask questions to the AI agent with 5-10 second delay"""
+#     try:
+#         # Generate random delay between 5 and 10 seconds
+#         delay_seconds = random.uniform(5, 10)
+        
+#         # Add delay using asyncio.sleep for non-blocking delay
+#         await asyncio.sleep(delay_seconds)
+        
+#         # Process the request
+#         routed = agent.route(req.question)
+#         tool = routed.get('tool')
+#         result = routed.get('result', {})
+#         args = routed.get('args', {})
+        
+#         answer, data = format_response(tool, result, args)
+        
+#         return AskResponse(
+#             status=True,
+#             answer=answer,
+#             data=data,
+#             tool_call={"tool": tool, "args": args}
+#         )
+    
+#     except Exception as e:
+#         raise HTTPException(status_code=500, detail=str(e))
+
+
+# # Alternative: Synchronous delay version (if you don't want async)
+# @app.post("/agent/report/sync", response_model=AskResponse)
+# def ask_sync(req: AskRequest):
+#     """Synchronous version with blocking delay"""
+#     try:
+#         # Generate random delay between 5 and 10 seconds
+#         delay_seconds = random.uniform(5, 10)
+        
+#         # Add blocking delay
+#         time.sleep(delay_seconds)
+        
+#         # Process the request
+#         routed = agent.route(req.question)
+#         tool = routed.get('tool')
+#         result = routed.get('result', {})
+#         args = routed.get('args', {})
+        
+#         answer, data = format_response(tool, result, args)
+        
+#         return AskResponse(
+#             status=True,
+#             answer=answer,
+#             data=data,
+#             tool_call={"tool": tool, "args": args}
+#         )
+    
+#     except Exception as e:
+#         raise HTTPException(status_code=500, detail=str(e))
+
+
+# @app.get("/health")
+# def health():
+#     """Health check endpoint"""
+#     return {"status": True, "service": "ai_agent_enhanced", "message": "OK"}
+
+
+# @app.get("/")
+# def root():
+#     """Root endpoint with API information"""
+#     return {
+#         "service": "AI Agent - Enhanced Industrial Management System",
+#         "version": "3.0.0",
+#         "description": "Multi-table AI assistant with 5-10 second response delay",
+#         "endpoints": {
+#             "/agent/report": "POST - Ask questions (async with delay)",
+#             "/agent/report/sync": "POST - Ask questions (sync with delay)",
+#             "/health": "GET - Health check",
+#             "/": "GET - API information"
+#         },
+#         "note": "All /agent/report endpoints include a random 5-10 second delay before responding"
+#     }
+
+
+# if __name__ == "__main__":
+#     import uvicorn
+#     uvicorn.run(app, host="0.0.0.0", port=8000)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
