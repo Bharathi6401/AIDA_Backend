@@ -135,6 +135,7 @@ urlpatterns = [
     path("alert_config",AlertConfigView.as_view(), name="alert_config"),
     path("machine_alert_config",GetAlertConfig.as_view(), name="machine_alert_config"),
     path("post-machine_alert_config",MachineBasedAlertConfigParameter.as_view(), name="post-machine_alert_config"),
+    path("get-machine_alert_config-parameter",GetMachineAlertConfigParameters.as_view(), name="get-machine_alert_config-parameter"),
 
 ]
 
