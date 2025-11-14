@@ -47,11 +47,11 @@ class InventoryAction(APIView):
                             mm.area_id,
                             am.area_name           
                         FROM inventory_mst im
-                        INNER JOIN department_mst d ON im.department = d.department_id
-                        INNER JOIN model_master mm ON im.machine_id = mm.id
-                        INNER JOIN line_mst lm ON mm.model_line= lm.line_id
-                        INNER JOIN plant_mst pm ON mm.model_plant =pm.plant_id
-                        INNER JOIN area_mst am ON mm.area_id =am.area_id
+                        LEFT JOIN department_mst d ON im.department = d.department_id
+                        LEFT JOIN model_master mm ON im.machine_id = mm.id
+                        LEFT JOIN line_mst lm ON mm.model_line= lm.line_id
+                        LEFT JOIN plant_mst pm ON mm.model_plant =pm.plant_id
+                        LEFT JOIN area_mst am ON mm.area_id =am.area_id
                     """)
                 else:  
                     cursor.execute("""
@@ -88,11 +88,11 @@ class InventoryAction(APIView):
                                 mm.area_id,
                                 am.area_name   
                             FROM inventory_mst im
-                            INNER JOIN department_mst d ON im.department = d.department_id
-                            INNER JOIN model_master mm ON im.machine_id = mm.id
-                            INNER JOIN line_mst lm ON mm.model_line= lm.line_id
-                            INNER JOIN plant_mst pm ON mm.model_plant =pm.plant_id
-                            INNER JOIN area_mst am ON mm.area_id =am.area_id
+                            LEFT JOIN department_mst d ON im.department = d.department_id
+                            LEFT JOIN model_master mm ON im.machine_id = mm.id
+                            LEFT JOIN line_mst lm ON mm.model_line= lm.line_id
+                            LEFT JOIN plant_mst pm ON mm.model_plant =pm.plant_id
+                            LEFT JOIN area_mst am ON mm.area_id =am.area_id
                             WHERE mm.model_line = %s
                         """, [line_ids[0]])
                     else:
@@ -117,11 +117,11 @@ class InventoryAction(APIView):
                                 mm.area_id,
                                 am.area_name    
                                 FROM inventory_mst im
-                            INNER JOIN department_mst d ON im.department = d.department_id
-                            INNER JOIN model_master mm ON im.machine_id = mm.id
-                            INNER JOIN line_mst lm ON mm.model_line= lm.line_id
-                            INNER JOIN plant_mst pm ON mm.model_plant =pm.plant_id
-                            INNER JOIN area_mst am ON mm.area_id =am.area_id
+                            LEFT JOIN department_mst d ON im.department = d.department_id
+                            LEFT JOIN model_master mm ON im.machine_id = mm.id
+                            LEFT JOIN line_mst lm ON mm.model_line= lm.line_id
+                            LEFT JOIN plant_mst pm ON mm.model_plant =pm.plant_id
+                            LEFT JOIN area_mst am ON mm.area_id =am.area_id
                             WHERE mm.model_line IN ({placeholders})
                         """
                         cursor.execute(query, line_ids)
@@ -184,7 +184,7 @@ class InventoryAction(APIView):
                         log_msg = f"{username} updated Inventory '{part_name}'"
                         user_log_activity(user_id,log_msg)
                         response_data = {
-                            "status":"success","message":"Inventory Updated"
+                            "status":"success","message":"Inventory Updated successfully"
                         }
                         return ApiResponse.success('True','type_2',response_data)
                     else:
@@ -216,7 +216,7 @@ class InventoryAction(APIView):
                     new_id=cursor.fetchone()[0]
                     log_msg=f"{username} created new Inventory'{part_name}'"
                     user_log_activity(user_id,log_msg)
-                    response_data = {"status": "success","message": "Inventory inserted successfully"}
+                    response_data = {"status": "success","message": "Inventory created successfully"}
                     return ApiResponse.success('True','type_1',response_data)
         except DatabaseError as e:
             return ApiResponse.exception_error('false',str(e))

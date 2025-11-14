@@ -243,6 +243,9 @@ urlpatterns = [
     path("company_details", CompanyDetails.as_view(), name="maintenance.company_details"),
     path("currency",Currency.as_view(),name="currency"),
     path("module",Module.as_view(),name="module"),
+    path("mttr_mtbf",MTTR_MTBF.as_view(),name="mttr_mtbf"),
+    path("mttr_mtbf/",MTTRMTBFView.as_view(),name="mttr_mtbf/")
+
 
 
 
