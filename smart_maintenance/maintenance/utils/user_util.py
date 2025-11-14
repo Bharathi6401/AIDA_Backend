@@ -14,6 +14,7 @@ import logging
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
 
+
 def dictfetchall(cursor):
     columns = [col[0] for col in cursor.description]
     return [dict(zip(columns, row)) for row in cursor.fetchall()]
@@ -21,8 +22,6 @@ def dictfetchall(cursor):
 
 def hash_password(password: str) -> str:
     return make_password(password)
-
-
 
 
 # def generate_employee_id(cursor):
@@ -38,24 +37,26 @@ def hash_password(password: str) -> str:
 #             max_number = max(max_number, num)
 
 #     new_number = max_number + 1
-#     return f"E{new_number:04d}" 
+#     return f"E{new_number:04d}"
+
 
 def generate_employee_id(cursor):
-    cursor.execute("""
+    cursor.execute(
+        """
         SELECT COUNT(employee_id) 
         FROM users_mst
         WHERE employee_id IS NOT NULL
-    """)
+    """
+    )
     count = cursor.fetchone()[0] or 0
     new_number = count + 1
     return f"E{new_number:04d}"
 
 
-
-
 def fetch_all_users():
     with connection.cursor() as cursor:
-        cursor.execute("""
+        cursor.execute(
+            """
             SELECT 
                 u.id, 
                 u.username, 
@@ -109,114 +110,178 @@ def fetch_all_users():
                 ue.employment_type,bg.blood_group_name, bg.id
 
             ORDER BY u.updated_at DESC
-        """)
+        """
+        )
         result = dictfetchall(cursor)
 
         # Convert comma-separated strings to lists
         for user in result:
-            user["plant_name"] = user["plant_name"].split(",") if user["plant_name"] else ["Not Assigned"]
-            user["plant_ids"] = [int(x) for x in user["plant_ids"].split(",")] if user["plant_ids"] else []
-            user["line_name"] = user["line_name"].split(",") if user["line_name"] else ["Not Assigned"]
-            user["line_ids"] = [int(x) for x in user["line_ids"].split(",")] if user["line_ids"] else []
-            user["area_name"] = user["area_name"].split(",") if user["area_name"] else ["Not Assigned"]
-            user["area_ids"] = [int(x) for x in user["area_ids"].split(",")] if user["area_ids"] else []
-            user["department_name"] = user["department_name"].split(",") if user["department_name"] else ["Not Assigned"]
-            user["department_ids"] = [int(x) for x in user["department_ids"].split(",")] if user["department_ids"] else []
+            user["plant_name"] = (
+                user["plant_name"].split(",")
+                if user["plant_name"]
+                else ["Not Assigned"]
+            )
+            user["plant_ids"] = (
+                [int(x) for x in user["plant_ids"].split(",")]
+                if user["plant_ids"]
+                else []
+            )
+            user["line_name"] = (
+                user["line_name"].split(",") if user["line_name"] else ["Not Assigned"]
+            )
+            user["line_ids"] = (
+                [int(x) for x in user["line_ids"].split(",")]
+                if user["line_ids"]
+                else []
+            )
+            user["area_name"] = (
+                user["area_name"].split(",") if user["area_name"] else ["Not Assigned"]
+            )
+            user["area_ids"] = (
+                [int(x) for x in user["area_ids"].split(",")]
+                if user["area_ids"]
+                else []
+            )
+            user["department_name"] = (
+                user["department_name"].split(",")
+                if user["department_name"]
+                else ["Not Assigned"]
+            )
+            user["department_ids"] = (
+                [int(x) for x in user["department_ids"].split(",")]
+                if user["department_ids"]
+                else []
+            )
 
         return result
 
 
-
-
-
 def upsert_user(data, user_id=None, current_user=None, files=None, save_file=None):
-    plain_password = "User@123"        
+    plain_password = "User@123"
     password = hash_password(plain_password)
     plant_ids = data.get("plant", [])
-    area_ids=data.get("area",[])
+    area_ids = data.get("area", [])
     department_ids = data.get("department", [])
     creator_id = current_user.get("id")
 
     try:
-        plant_ids = json.loads(data.get("plant", "[]")) if isinstance(data.get("plant"), str) else data.get("plant", [])
-        area_ids=json.loads(data.get("area", "[]")) if isinstance(data.get("area"), str) else data.get("area", [])
-        department_ids=json.loads(data.get("department", "[]")) if isinstance(data.get("department"), str) else data.get("department", [])
+        plant_ids = (
+            json.loads(data.get("plant", "[]"))
+            if isinstance(data.get("plant"), str)
+            else data.get("plant", [])
+        )
+        area_ids = (
+            json.loads(data.get("area", "[]"))
+            if isinstance(data.get("area"), str)
+            else data.get("area", [])
+        )
+        department_ids = (
+            json.loads(data.get("department", "[]"))
+            if isinstance(data.get("department"), str)
+            else data.get("department", [])
+        )
 
     except json.JSONDecodeError:
-        return {"error": "Invalid plant or area format. Must be list or valid JSON string like '[1,2]'."}, 400
+        return {
+            "error": "Invalid plant or area format. Must be list or valid JSON string like '[1,2]'."
+        }, 400
 
-    
     if not data.get("email"):
         return {"error": "Email ID required."}, 400
 
     with connection.cursor() as cursor:
-        
+
         if "employee_id" in data:
-         cursor.execute("SELECT employee_id FROM users_mst WHERE id = %s", [user_id])
-         current_emp_id = cursor.fetchone()[0]
-         if data["employee_id"] != current_emp_id:
-          return {"error": "Employee ID cannot be changed once assigned."}, 400
-
-
+            cursor.execute("SELECT employee_id FROM users_mst WHERE id = %s", [user_id])
+            current_emp_id = cursor.fetchone()[0]
+            if data["employee_id"] != current_emp_id:
+                return {"error": "Employee ID cannot be changed once assigned."}, 400
 
         if user_id:
-            cursor.execute("""
+            cursor.execute(
+                """
                 UPDATE users_mst SET
                     username=%s, gender=%s, isactive=%s, usertype=%s, designation=%s,
                     address=%s, employment_type=%s,
                     email=%s, contact=%s, password=%s,dob=%s, blood_group=%s
                 WHERE id = %s
-            """, [
-                data["username"], data["gender"], data["isactive"],
-                data["usertype"], data["designation"],
-                data["address"], data["employment_type"], 
-                data["email"], data["contact"], password,
-                data["dob"], data["blood_group"], user_id
-            ])
+            """,
+                [
+                    data["username"],
+                    data["gender"],
+                    data["isactive"],
+                    data["usertype"],
+                    data["designation"],
+                    data["address"],
+                    data["employment_type"],
+                    data["email"],
+                    data["contact"],
+                    password,
+                    data["dob"],
+                    data["blood_group"],
+                    user_id,
+                ],
+            )
 
             cursor.execute("DELETE FROM users_plants WHERE user_id = %s", [user_id])
             cursor.execute("DELETE FROM user_area WHERE user_id = %s", [user_id])
             cursor.execute("DELETE FROM user_department WHERE user_id = %s", [user_id])
 
-
             for pid in plant_ids:
-                cursor.execute("""
+                cursor.execute(
+                    """
                     INSERT INTO users_plants (user_id, plant_id) 
                     VALUES (%s, %s) ON CONFLICT DO NOTHING
-                """, [user_id, pid])
+                """,
+                    [user_id, pid],
+                )
 
-            
             for aid in area_ids:
-                cursor.execute("""INSERT INTO user_area(user_id,area_id)
-                               VALUES (%s, %s) ON CONFLICT DO NOTHING""",[user_id,aid])
-                
-            for dept_id in department_ids:
-                cursor.execute("""
-                    INSERT INTO user_department (user_id, dept_id) 
-                    VALUES (%s, %s)ON CONFLICT DO NOTHING""",[user_id,dept_id])
+                cursor.execute(
+                    """INSERT INTO user_area(user_id,area_id)
+                               VALUES (%s, %s) ON CONFLICT DO NOTHING""",
+                    [user_id, aid],
+                )
 
+            for dept_id in department_ids:
+                cursor.execute(
+                    """
+                    INSERT INTO user_department (user_id, dept_id) 
+                    VALUES (%s, %s)ON CONFLICT DO NOTHING""",
+                    [user_id, dept_id],
+                )
 
             if files:
                 for file_key, file in files.items():
                     file_metadata = save_file(file, user_id, file_key)
                     if file_metadata:
-                        cursor.execute("""
+                        cursor.execute(
+                            """
                             UPDATE user_document_mst SET isactive = FALSE
                             WHERE user_id = %s AND name = %s
-                        """, [user_id, file_key])
-                        cursor.execute("""
+                        """,
+                            [user_id, file_key],
+                        )
+                        cursor.execute(
+                            """
                             INSERT INTO user_document_mst 
                             (user_id, name, file_name, file_path, file_size, file_type, uploaded_at, isactive)
                             VALUES (%s, %s, %s, %s, %s, %s, %s, TRUE)
-                        """, [
-                            user_id, file_key, file_metadata["filename"],
-                            file_metadata["filepath"], file_metadata["file_size"],
-                            file_metadata["filetype"], datetime.now()
-                        ])
+                        """,
+                            [
+                                user_id,
+                                file_key,
+                                file_metadata["filename"],
+                                file_metadata["filepath"],
+                                file_metadata["file_size"],
+                                file_metadata["filetype"],
+                                datetime.now(),
+                            ],
+                        )
             return {"message": "User updated successfully"}, 200
 
         else:
-            
+
             employee_id = generate_employee_id(cursor)
             # if employee_id:
             #     cursor.execute("""
@@ -230,57 +295,86 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
             #                 "message":f"'Employee Id already exist"
             #             },status=409)
             if user_id:
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT id FROM users_mst
                     WHERE email = %s AND id != %s
-                """, [data["email"], user_id])
+                """,
+                    [data["email"], user_id],
+                )
             else:
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT id FROM users_mst
                     WHERE email = %s
-                """, [data["email"]])
+                """,
+                    [data["email"]],
+                )
 
             if cursor.fetchone():
                 return {"error": "Email already exists."}, 400
 
-            cursor.execute("""
+            cursor.execute(
+                """
                 INSERT INTO users_mst (
                     username, gender, isactive, usertype, designation, address,
                     employment_type, email, contact,
                     employee_id, password, dob, blood_group, created_by
                 ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
-            """, [
-                data["username"], data["gender"], data["isactive"],
-                data["usertype"], data["designation"], data["address"],
-                data["employment_type"], data["email"], data["contact"],
-                employee_id, password, data["dob"], data["blood_group"], creator_id
-            ])
+            """,
+                [
+                    data["username"],
+                    data["gender"],
+                    data["isactive"],
+                    data["usertype"],
+                    data["designation"],
+                    data["address"],
+                    data["employment_type"],
+                    data["email"],
+                    data["contact"],
+                    employee_id,
+                    password,
+                    data["dob"],
+                    data["blood_group"],
+                    creator_id,
+                ],
+            )
             new_user_id = cursor.fetchone()[0]
 
             for pid in plant_ids:
-                cursor.execute("""
+                cursor.execute(
+                    """
                     INSERT INTO users_plants (user_id, plant_id) 
                     VALUES (%s, %s)
-                """, [new_user_id, pid])
-
+                """,
+                    [new_user_id, pid],
+                )
 
             for aid in area_ids:
-                cursor.execute("""INSERT INTO user_area(user_id,area_id)
-                    VALUES (%s, %s) """,[new_user_id,aid])
-                
+                cursor.execute(
+                    """INSERT INTO user_area(user_id,area_id)
+                    VALUES (%s, %s) """,
+                    [new_user_id, aid],
+                )
+
             for dept_id in department_ids:
-                cursor.execute("""
+                cursor.execute(
+                    """
                     INSERT INTO user_department (user_id, dept_id) 
                     VALUES (%s, %s)
-                """, [new_user_id, dept_id])
+                """,
+                    [new_user_id, dept_id],
+                )
 
-            
-
-            cursor.execute("""
-                INSERT INTO user_url_access (user_id, url_id, read, edit)
-                SELECT %s, id, (id=10), (id=10) FROM base_url_master
-            """, [new_user_id])
+            cursor.execute(
+                """
+            INSERT INTO user_url_access (user_id, url_id, read, edit)
+            VALUES (%s, 10, TRUE, TRUE)
+            ON CONFLICT (user_id, url_id) DO NOTHING
+        """,
+                [new_user_id],
+            )
 
             try:
                 send_mail(
@@ -296,7 +390,7 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
                         Please log in and change your password.""",
                     from_email=settings.DEFAULT_FROM_EMAIL,
                     recipient_list=[data["email"]],
-                    fail_silently=False
+                    fail_silently=False,
                 )
             except Exception as e:
                 logger.error(f"Failed to send email to user: {e}")
@@ -305,41 +399,20 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
                 for file_key, file in files.items():
                     file_metadata = save_file(file, new_user_id, file_key)
                     if file_metadata:
-                        cursor.execute("""
+                        cursor.execute(
+                            """
                             INSERT INTO user_document_mst 
                             (user_id, name, file_name, file_path, file_size, file_type, uploaded_at, isactive)
                             VALUES (%s, %s, %s, %s, %s, %s, %s, TRUE)
-                        """, [
-                            new_user_id, file_key, file_metadata["filename"],
-                            file_metadata["filepath"], file_metadata["file_size"],
-                            file_metadata["filetype"], datetime.now()
-                        ])
+                        """,
+                            [
+                                new_user_id,
+                                file_key,
+                                file_metadata["filename"],
+                                file_metadata["filepath"],
+                                file_metadata["file_size"],
+                                file_metadata["filetype"],
+                                datetime.now(),
+                            ],
+                        )
             return {"message": "User inserted successfully"}, 201
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

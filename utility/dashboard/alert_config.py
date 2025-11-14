@@ -1,11 +1,11 @@
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from collections import defaultdict
+from .alerts import *
 from django.db import connection
 from django.utils import timezone
-from .alerts import *
-from django.db import transaction, connection
 from rest_framework import status
+from collections import defaultdict
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from django.db import transaction, connection
 
 class AlertConfigView(APIView):
     def post(self, request):
@@ -107,133 +107,9 @@ class AlertConfigView(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
-
-# Gell all Machine with Devices Data Functions ::
-class GetAllMachineWithDevicesDataAPI(APIView):
-    def get(self, request):
-        try:
-            with connection.cursor() as cursor:
-                cursor.execute("""
-                    SELECT 
-                        mm.id,
-                        mm.model_id,
-                        mm.machine_name,
-                        mm.status,
-                        lm.line_name
-                    FROM model_master mm
-                    INNER JOIN line_mst lm ON mm.model_line = lm.line_id
-                    ORDER BY mm.id
-                """)
-
-                machines = cursor.fetchall()
-                machine_map = {
-                    mid: {
-                        "machine_id": mid,
-                        "model_id": model_id,
-                        "machine_name": name,
-                        "status": status,
-                        "line_name": line_name,
-                        "machine_total_devices_count":"",
-                        "devices": []
-                    }
-                    for (mid, model_id, name, status, line_name) in machines
-                }
-                machine_ids = list(machine_map.keys())
-
-                if not machine_ids:
-                    return ApiResponse.success('True', 'type_2', {
-                        "status": True,
-                        "message": "No machines found",
-                        "count": 0,
-                        "data": []
-                    })
-
-                cursor.execute("""
-                    SELECT 
-                        d.id,
-                        d.name,
-                        d.tag,
-                        d.current_status_id,
-                        d.asset_id
-                    FROM device_mst d
-                    WHERE d.asset_id IN %s
-                    ORDER BY d.asset_id, d.id
-                """, [tuple(machine_ids)])
-                devices = cursor.fetchall()
-
-                device_map = {}
-                machine_device_groups = defaultdict(list)
-
-                for dev in devices:
-                    dev_id, dev_name, tag, status_id, asset_id = dev
-                    device_obj = {
-                        "device_id": dev_id,
-                        "device_name": dev_name,
-                        "tag": tag,
-                        "current_status_id": status_id,
-                        "device_total_parameter_count": 0,
-                        "parameters": []
-                    }
-                    device_map[dev_id] = device_obj
-                    machine_device_groups[asset_id].append(device_obj)
-
-                for mid in machine_ids:
-                    machine_map[mid]["machine_total_devices_count"] = len(machine_device_groups[mid])
-                    machine_map[mid]["devices"] = machine_device_groups[mid]
-
-                device_ids = list(device_map.keys())
-
-                if device_ids:
-                    cursor.execute("""
-                        SELECT DISTINCT
-                            dpm.device_id,
-                            ap.id AS parameter_id,
-                            ap.name AS parameter_name,
-                            ap.unit AS parameter_unit
-                        FROM device_parameter_mst dpm
-                        INNER JOIN asset_parameter ap ON dpm.parameter_id = ap.id
-                        WHERE dpm.device_id IN %s
-                        ORDER BY dpm.device_id, ap.id
-                    """, [tuple(device_ids)])
-                    params = cursor.fetchall()
-
-                    device_param_groups = defaultdict(list)
-                    for row in params:
-                        dev_id, pid, pname, punit = row
-                        device_param_groups[dev_id].append({
-                            "parameter_id": pid,
-                            "name": pname,
-                            "unit": punit
-                        })
-
-                    for dev_id, param_list in device_param_groups.items():
-                        if dev_id in device_map:
-                            device_map[dev_id]["parameters"] = param_list
-                            device_map[dev_id]["device_total_parameter_count"] = len(param_list)
-
-                results = list(machine_map.values())
-                response_data = {
-                    "status": True,
-                    "message": "Machine data with devices and parameters fetched successfully",
-                    "count": len(results),
-                    "data": results
-                }
-                return ApiResponse.success('True', 'type_2', response_data)
-
-        except Exception as e:
-            return ApiResponse.exception_error('false', str(e))
-
+        
 class GetAlertConfig(APIView):
-    """
-    Example:
-    POST /api/get-alert-config/
-    {
-        "base_url_path": "energy_alert_configuration"
-    }
-
-    This will map system_id = 1 and fetch all alerts for system_id 1.
-    """
-
+    
     def post(self, request):
         try:
             base_url_path = request.data.get("base_url_path")
@@ -297,6 +173,88 @@ class GetAlertConfig(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
 
+# Pass Machine id and Device id to Get Limits
+def get_device_paramenter_config_limits(asset_id, device_id):
+
+    if not asset_id:
+        return ApiResponse.response_data("asset_id is missing", status.HTTP_400_BAD_REQUEST)
+    if not device_id:
+        return ApiResponse.response_data("device_id is missing", status.HTTP_400_BAD_REQUEST)
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT id 
+            FROM alert_config 
+            WHERE asset_id = %s
+            """,
+            [asset_id]
+        )
+        alert_config_row = cursor.fetchone()
+        if not alert_config_row:
+            return []
+
+        alert_config_id = alert_config_row[0]
+        cursor.execute(
+            """
+            SELECT 
+                acpl.device_id,
+                dm.name,
+                acpl.parameter_id,
+                ap.name,
+                acpl.idle_limit,
+                acpl.overload_limit
+            FROM alert_config_parameter_limits acpl
+            JOIN device_mst dm ON acpl.device_id = dm.id
+            JOIN asset_parameter ap ON acpl.parameter_id = ap.id
+            WHERE acpl.alert_config_id = %s
+              AND acpl.device_id = %s
+            ORDER BY acpl.device_id, acpl.parameter_id
+            """,
+            [alert_config_id, device_id]
+        )
+        rows = cursor.fetchall()
+
+        device_parameters = [
+            {
+                "device_id": row[0],
+                "device_name": row[1],
+                "parameter_id": row[2],   
+                "parameter_name": row[3],
+                "idle_limit": float(row[4]) if row[4] is not None else None,
+                "overload_limit": float(row[5]) if row[5] is not None else None,
+            }
+            for row in rows
+        ]
+    return device_parameters
+
+# Get Machine Alert Configurations Parameter ::
+class GetMachineAlertConfigParameters(APIView):
+    def post(self, request):
+        try:
+            device_id = request.data.get("device_id")
+            asset_id = request.data.get("asset_id")
+
+            if asset_id is None:
+                return ApiResponse.response_data("asset_id is required", status.HTTP_400_BAD_REQUEST)
+            if device_id is None:
+                return ApiResponse.response_data("device_id is required", status.HTTP_400_BAD_REQUEST)
+            
+            try:
+                device_id = int(device_id)
+            except (ValueError, TypeError):
+                return ApiResponse.response_data("device_id must be an integer", status.HTTP_400_BAD_REQUEST)
+
+            device_parameters = get_device_paramenter_config_limits(asset_id, device_id)
+
+            response_data = {
+                "device_parameters": device_parameters,
+            }
+            return ApiResponse.success('True', 'type_2', response_data)
+
+        except Exception as e:
+            return ApiResponse.exception_error('false', str(e))
+
 # Create and Update Machine Based Alert Config Parameter ::
 class MachineBasedAlertConfigParameter(APIView):
     def post(self, request):
@@ -316,6 +274,8 @@ class MachineBasedAlertConfigParameter(APIView):
                     }, status=status.HTTP_200_OK)
 
         asset_id = data.get("asset_id")
+        #asset_device_id = data.get("device_id") #:Todo
+
         base_url_path = data.get("base_url_path")
         device_parameter_array = data.get("device_parameter_array", [])
 
@@ -393,7 +353,6 @@ class MachineBasedAlertConfigParameter(APIView):
                         idle_limit = param["idle_limit"]
                         overload_limit = param["overload_limit"]
 
-                        # Check if exists
                         cursor.execute(
                             """
                             SELECT 1 FROM alert_config_parameter_limits
@@ -425,14 +384,219 @@ class MachineBasedAlertConfigParameter(APIView):
                             )
                             inserted_count += 1
 
+                        # device_parameters = get_device_paramenter_config_limits(asset_id, asset_device_id)
+
                     return Response({
                         "status_code": status.HTTP_201_CREATED if was_created else status.HTTP_200_OK,
                         "message": "Alert configuration processed successfully",
                         "alert_config_id": alert_config_id,
                         "parameters_inserted": inserted_count,
                         "parameters_updated": updated_count,
-                        "total_parameters": inserted_count + updated_count
+                        "total_parameters": inserted_count + updated_count,
+                        # "device_parameters": device_parameters,
                     }, status=status.HTTP_201_CREATED if was_created else status.HTTP_200_OK)
+
+        except Exception as e:
+            return ApiResponse.exception_error('false', str(e))
+        
+# Get All Machine Device With Parameter ::
+class GetAllMachineWithDevicesDataAPI(APIView):
+    def get(self, request):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT 
+                        mm.id,
+                        mm.model_id,
+                        mm.machine_name,
+                        mm.status,
+                        lm.line_name
+                    FROM model_master mm
+                    LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
+                    ORDER BY mm.id
+                """)
+
+                machines = cursor.fetchall()
+                machine_map = {}
+                for row in machines:
+                    mid, model_id, name, status, line_name = row
+                    machine_map[mid] = {
+                        "machine_id": mid,
+                        "model_id": model_id,
+                        "machine_name": name,
+                        "status": status,
+                        "line_name": line_name or "-",
+                        "machine_total_devices_count": 0,
+                        "devices": []
+                    }
+
+                machine_ids = list(machine_map.keys())
+                if not machine_ids:
+                    return ApiResponse.success('True', 'type_2', {
+                        "status": True,
+                        "message": "No machines found",
+                        "count": 0,
+                        "data": []
+                    })
+
+                cursor.execute("""
+                    SELECT 
+                        d.id,
+                        d.name,
+                        d.tag,
+                        d.current_status_id,
+                        d.asset_id
+                    FROM device_mst d
+                    WHERE d.asset_id IN %s
+                    ORDER BY d.asset_id, d.id
+                """, [tuple(machine_ids)])
+                devices = cursor.fetchall()
+
+                device_map = {}
+                machine_device_groups = defaultdict(list)
+
+                for dev in devices:
+                    dev_id, dev_name, tag, status_id, asset_id = dev
+                    device_obj = {
+                        "device_id": dev_id,
+                        "device_name": dev_name,
+                        "tag": tag,
+                        "current_status_id": status_id,
+                        "device_total_parameter_count": 0,
+                        "parameters": []
+                    }
+                    device_map[dev_id] = device_obj
+                    if asset_id in machine_map:
+                        machine_device_groups[asset_id].append(device_obj)
+
+                for mid in machine_ids:
+                    machine_map[mid]["devices"] = machine_device_groups[mid]
+                    machine_map[mid]["machine_total_devices_count"] = len(machine_device_groups[mid])
+
+                device_ids = list(device_map.keys())
+                if device_ids:
+                    cursor.execute("""
+                        SELECT 
+                            dpm.device_id,
+                            ap.id AS parameter_id,
+                            ap.name AS parameter_name,
+                            ap.unit AS parameter_unit
+                        FROM device_parameter_mst dpm
+                        INNER JOIN asset_parameter ap ON dpm.parameter_id = ap.id
+                        WHERE dpm.device_id IN %s
+                        GROUP BY dpm.device_id, ap.id, ap.name, ap.unit
+                        ORDER BY dpm.device_id, ap.id
+                    """, [tuple(device_ids)])
+                    params = cursor.fetchall()
+
+                    device_param_groups = defaultdict(list)
+                    for row in params:
+                        dev_id, pid, pname, punit = row
+                        device_param_groups[dev_id].append({
+                            "parameter_id": pid,
+                            "name": pname,
+                            "unit": punit
+                        })
+
+                    for dev_id, param_list in device_param_groups.items():
+                        if dev_id in device_map:
+                            device_map[dev_id]["parameters"] = param_list
+                            device_map[dev_id]["device_total_parameter_count"] = len(param_list)
+
+                results = list(machine_map.values())
+                response_data = {
+                    "status": True,
+                    "message": "Machine device-parameter configuration fetched successfully.",
+                    "count": len(results),
+                    "data": results
+                }
+                return ApiResponse.success('True', 'type_2', response_data)
+
+        except Exception as e:
+            return ApiResponse.exception_error('false', str(e))
+        
+############################## Testing ######################################################
+
+class GetTestMachineAlertConfigParameters(APIView):
+    def post(self, request):
+        
+        device_id = request.data.get("device_id")
+        asset_id = request.data.get("asset_id")
+
+        if asset_id is None:
+            return ApiResponse.response_data("asset_id is required", status.HTTP_400_BAD_REQUEST)
+        if device_id is None:
+            return ApiResponse.response_data("device_id is required", status.HTTP_400_BAD_REQUEST)
+
+        try:
+            device_id = int(device_id)
+            asset_id = int(asset_id)
+        except (ValueError, TypeError):
+            return ApiResponse.response_data(
+                "Both device_id and asset_id must be integers",
+                status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT 
+                        d.id,
+                        d.name,
+                        d.tag,
+                        d.current_status_id,
+                        d.asset_id
+                    FROM device_mst d
+                    WHERE d.asset_id = %s AND d.id = %s
+                """, [asset_id, device_id])
+
+                row = cursor.fetchone()
+                if not row:
+                    return ApiResponse.response_data(
+                        "Device not found for the given asset_id and device_id",
+                        status.HTTP_404_NOT_FOUND
+                    )
+
+                dev_id, dev_name, tag, status_id, asset_id_db = row
+                device_obj = {
+                    "device_id": dev_id,
+                    "device_name": dev_name,
+                    "tag": tag,
+                    "current_status_id": status_id,
+                    "device_total_parameter_count": 0,
+                    "parameters": []
+                }
+
+                cursor.execute("""
+                    SELECT DISTINCT ON (ap.id)
+                        ap.id AS parameter_id,
+                        ap.name AS parameter_name,
+                        ap.unit AS parameter_unit
+                    FROM device_parameter_mst dpm
+                    INNER JOIN asset_parameter ap ON dpm.parameter_id = ap.id
+                    WHERE dpm.device_id = %s
+                    ORDER BY ap.id
+                """, [dev_id])
+
+                params = cursor.fetchall()
+                param_list = [
+                    {
+                        "parameter_id": pid,
+                        "name": pname,
+                        "unit": punit
+                    }
+                    for pid, pname, punit in params
+                ]
+
+                device_obj["parameters"] = param_list
+                device_obj["device_total_parameter_count"] = len(param_list)
+
+                device_parameters = get_device_paramenter_config_limits(asset_id, device_id)
+                device_obj["available_device_parameters_limit_count"] = len(device_parameters)
+                device_obj["device_parameters"] = device_parameters
+
+                response_data = [device_obj]
+                return ApiResponse.success('True', 'type_2', response_data)
 
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))

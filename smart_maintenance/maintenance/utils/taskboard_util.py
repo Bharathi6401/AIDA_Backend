@@ -214,14 +214,14 @@ def get_all_tasks():
                 lm.line_name,
                 mm.model_plant AS plant_id,
                 pm.plant_name
-            FROM task_board tb
-            INNER JOIN maintanence_type_mst mt ON tb.maintanence_type=mt.service_id
-            INNER JOIN users_mst u ON tb.assigned_to=u.id
-            INNER JOIN model_master mm ON tb.asset_master_id=mm.id
+           FROM task_board tb
+            LEFT JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+            LEFT JOIN users_mst u ON tb.assigned_to = u.id
+            LEFT JOIN model_master mm ON tb.asset_master_id = mm.id
             LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
-            INNER JOIN plant_mst pm ON mm.model_plant=pm.plant_id
+            LEFT JOIN plant_mst pm ON mm.model_plant = pm.plant_id
             WHERE tb.is_active = true
-            ORDER BY tb.assigned_at DESC
+
         """)
         columns = [col[0] for col in cursor.description]
         return [dict(zip(columns, row)) for row in cursor.fetchall()]
@@ -256,9 +256,9 @@ def get_all_tasks_for_line(line_ids):
                     mm.model_line AS line_id,
                     lm.line_name
                 FROM task_board tb
-                INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-                INNER JOIN users_mst u ON tb.assigned_to = u.id
-                INNER JOIN model_master mm ON tb.asset_master_id = mm.id
+                LEFT JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+                LEFT JOIN users_mst u ON tb.assigned_to = u.id
+                LEFT JOIN model_master mm ON tb.asset_master_id = mm.id
                 LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
                 WHERE tb.is_active = true
                   AND mm.model_line = %s
@@ -284,9 +284,9 @@ def get_all_tasks_for_line(line_ids):
                     mm.model_line AS line_id,
                     lm.line_name
                 FROM task_board tb
-                INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-                INNER JOIN users_mst u ON tb.assigned_to = u.id
-                INNER JOIN model_master mm ON tb.asset_master_id = mm.id
+                LEFT JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+                LEFT JOIN users_mst u ON tb.assigned_to = u.id
+                LEFT JOIN model_master mm ON tb.asset_master_id = mm.id
                 LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
                 WHERE tb.is_active = true
                   AND mm.model_line IN %s

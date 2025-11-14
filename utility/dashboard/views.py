@@ -6,348 +6,187 @@ from rest_framework.response import Response
 from rest_framework import status
 import datetime
 from .utility_monitor_rawsql import *
-class PlantReadingSummaryAPIView(APIView):
-
-    def get(self, request):
-        try:
-            now = timezone.now()
-
-            # Define time periods
-            today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-            month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-
-            # Last month range
-            last_month_end = month_start
-            if month_start.month == 1:
-                last_month_start = month_start.replace(year=month_start.year - 1, month=12)
-            else:
-                last_month_start = month_start.replace(month=month_start.month - 1)
-
-            # ✅ UPDATED SQL QUERY (clean categories)
-            sql_query = """
-            WITH plant_devices AS (
-                SELECT DISTINCT
-                    pm.plant_id,
-                    pm.plant_name,
-                    dm.id AS device_id,
-                    dm.current_status_id
-                FROM plant_mst pm
-                LEFT JOIN device_mst dm 
-                    ON dm.area_id = pm.plant_id OR dm.line_id = pm.plant_id
-                WHERE pm.is_active = TRUE
-            ),
-
-            system_readings AS (
-                SELECT 
-                    pd.plant_id,
-
-                    -- TOTAL READINGS
-                    COUNT(CASE WHEN ap.unit IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh') THEN ar.id END) AS total_energy_readings,
-                    COUNT(CASE WHEN ap.unit IN ('CFM','psi','bar','Pa','kPa','°C','°F','rpm') THEN ar.id END) AS total_air_readings,
-                    COUNT(CASE WHEN ap.unit IN ('m³','m3','M³','M3','L','Liters','kL') THEN ar.id END) AS total_water_readings,
-                    COUNT(CASE WHEN ap.unit IN ('L','Liters','mL','ml','kL') THEN ar.id END) AS total_diesel_readings,
-                    COUNT(CASE WHEN ap.unit IN ('Nm³','Nm3','Sm³','Sm3','m³','m3') THEN ar.id END) AS total_gas_readings,
-                    COUNT(CASE WHEN ap.unit NOT IN (
-                        'kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh',
-                        'CFM','psi','bar','Pa','kPa','°C','°F','rpm',
-                        'm³','m3','M³','M3','L','Liters','mL','ml','kL',
-                        'Nm³','Nm3','Sm³','Sm3'
-                    ) THEN ar.id END) AS total_other_readings,
-
-                    -- TODAY'S READINGS
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh') THEN ar.id END) AS today_energy_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('CFM','psi','bar','Pa','kPa','°C','°F','rpm') THEN ar.id END) AS today_air_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('m³','m3','M³','M3','L','Liters','kL') THEN ar.id END) AS today_water_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('L','Liters','mL','ml','kL') THEN ar.id END) AS today_diesel_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('Nm³','Nm3','Sm³','Sm3','m³','m3') THEN ar.id END) AS today_gas_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit NOT IN (
-                        'kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh',
-                        'CFM','psi','bar','Pa','kPa','°C','°F','rpm',
-                        'm³','m3','M³','M3','L','Liters','mL','ml','kL',
-                        'Nm³','Nm3','Sm³','Sm3'
-                    ) THEN ar.id END) AS today_other_readings,
-
-                    -- THIS MONTH'S READINGS
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh') THEN ar.id END) AS month_energy_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('CFM','psi','bar','Pa','kPa','°C','°F','rpm') THEN ar.id END) AS month_air_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('m³','m3','M³','M3','L','Liters','kL') THEN ar.id END) AS month_water_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('L','Liters','mL','ml','kL') THEN ar.id END) AS month_diesel_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('Nm³','Nm3','Sm³','Sm3','m³','m3') THEN ar.id END) AS month_gas_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit NOT IN (
-                        'kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh',
-                        'CFM','psi','bar','Pa','kPa','°C','°F','rpm',
-                        'm³','m3','M³','M3','L','Liters','mL','ml','kL',
-                        'Nm³','Nm3','Sm³','Sm3'
-                    ) THEN ar.id END) AS month_other_readings,
-
-                    -- LAST MONTH'S READINGS
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ar.timestamp < %s AND ap.unit IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh') THEN ar.id END) AS last_month_energy_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ar.timestamp < %s AND ap.unit IN ('CFM','psi','bar','Pa','kPa','°C','°F','rpm') THEN ar.id END) AS last_month_air_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ar.timestamp < %s AND ap.unit IN ('m³','m3','M³','M3','L','Liters','kL') THEN ar.id END) AS last_month_water_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ar.timestamp < %s AND ap.unit IN ('L','Liters','mL','ml','kL') THEN ar.id END) AS last_month_diesel_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ar.timestamp < %s AND ap.unit IN ('Nm³','Nm3','Sm³','Sm3','m³','m3') THEN ar.id END) AS last_month_gas_readings,
-                    COUNT(CASE WHEN ar.timestamp >= %s AND ar.timestamp < %s AND ap.unit NOT IN (
-                        'kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh',
-                        'CFM','psi','bar','Pa','kPa','°C','°F','rpm',
-                        'm³','m3','M³','M3','L','Liters','mL','ml','kL',
-                        'Nm³','Nm3','Sm³','Sm3'
-                    ) THEN ar.id END) AS last_month_other_readings,
-
-                    MAX(ar.timestamp) AS last_reading_time
-
-                FROM plant_devices pd
-                LEFT JOIN device_parameter_mst dpm ON dpm.device_id = pd.device_id
-                LEFT JOIN asset_parameter ap ON ap.id = dpm.parameter_id
-                LEFT JOIN asset_reading ar ON ar.device_parameter_id = dpm.id
-                GROUP BY pd.plant_id
-            ),
-
-            running_devices AS (
-                SELECT 
-                    pd.plant_id,
-                    COUNT(pd.device_id) AS running_devices
-                FROM plant_devices pd
-                WHERE pd.current_status_id = 1
-                GROUP BY pd.plant_id
-            )
-
-            SELECT 
-                pm.plant_id,
-                pm.plant_name,
-                COALESCE(sr.total_energy_readings, 0) AS total_energy_readings,
-                COALESCE(sr.total_air_readings, 0) AS total_air_readings,
-                COALESCE(sr.total_water_readings, 0) AS total_water_readings,
-                COALESCE(sr.total_diesel_readings, 0) AS total_diesel_readings,
-                COALESCE(sr.total_gas_readings, 0) AS total_gas_readings,
-                COALESCE(sr.total_other_readings, 0) AS total_other_readings,
-
-                COALESCE(sr.today_energy_readings, 0) AS today_energy_readings,
-                COALESCE(sr.today_air_readings, 0) AS today_air_readings,
-                COALESCE(sr.today_water_readings, 0) AS today_water_readings,
-                COALESCE(sr.today_diesel_readings, 0) AS today_diesel_readings,
-                COALESCE(sr.today_gas_readings, 0) AS today_gas_readings,
-                COALESCE(sr.today_other_readings, 0) AS today_other_readings,
-
-                COALESCE(sr.month_energy_readings, 0) AS month_energy_readings,
-                COALESCE(sr.month_air_readings, 0) AS month_air_readings,
-                COALESCE(sr.month_water_readings, 0) AS month_water_readings,
-                COALESCE(sr.month_diesel_readings, 0) AS month_diesel_readings,
-                COALESCE(sr.month_gas_readings, 0) AS month_gas_readings,
-                COALESCE(sr.month_other_readings, 0) AS month_other_readings,
-
-                COALESCE(sr.last_month_energy_readings, 0) AS last_month_energy_readings,
-                COALESCE(sr.last_month_air_readings, 0) AS last_month_air_readings,
-                COALESCE(sr.last_month_water_readings, 0) AS last_month_water_readings,
-                COALESCE(sr.last_month_diesel_readings, 0) AS last_month_diesel_readings,
-                COALESCE(sr.last_month_gas_readings, 0) AS last_month_gas_readings,
-                COALESCE(sr.last_month_other_readings, 0) AS last_month_other_readings,
-
-                COALESCE(sr.last_reading_time, NULL) AS last_reading_time,
-                COALESCE(rd.running_devices, 0) AS running_devices
-
-            FROM plant_mst pm
-            LEFT JOIN system_readings sr ON pm.plant_id = sr.plant_id
-            LEFT JOIN running_devices rd ON pm.plant_id = rd.plant_id
-            WHERE pm.is_active = TRUE
-            ORDER BY pm.plant_id;
-            """
-
-            # Parameters order (6 for today, 6 for month, 12 for last month)
-            params = (
-                [today_start] * 6 +
-                [month_start] * 6 +
-                [last_month_start, last_month_end] * 6
-            )
-
-            with connection.cursor() as cursor:
-                cursor.execute(sql_query, params)
-                columns = [col[0] for col in cursor.description]
-                results = [dict(zip(columns, row)) for row in cursor.fetchall()]
-
-            return Response({
-                "status": "success",
-                "timestamp": now.isoformat(),
-                "plants": results
-            }, status=status.HTTP_200_OK)
-
-        except Exception as e:
-            import traceback
-            print("Error:", traceback.format_exc())
-            return Response({
-                "status": "error",
-                "message": str(e),
-                "timestamp": timezone.now().isoformat()
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-
-class PlantMachineStatusFilterAPIView(APIView):
-    def post(self, request):
-        try:
-            plant_data = request.data.get("Plant", [])
-            plant_ids = [p.get("id") for p in plant_data if p.get("id")]
-
-            data = get_plant_status_summary(plant_ids)
-
-            return Response({
-                "status": "success",
-                **data
-            }, status=status.HTTP_200_OK)
-
-        except Exception as e:
-            return Response({
-                "status": "error",
-                "message": str(e)
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
 # class PlantReadingSummaryAPIView(APIView):
-#     CATEGORY_IDS = [2, 4]
 
-#     def get(self, request, *args, **kwargs):
-#         query = """
-#             SELECT
-#                 mm.id AS machine_id,
-#                 mm.machine_name,
-#                 mm.model_plant AS plant_id,
+#     def get(self, request):
+#         try:
+#             now = timezone.now()
+
+#             # Define time periods
+#             today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+#             month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+#             # Last month range
+#             last_month_end = month_start
+#             if month_start.month == 1:
+#                 last_month_start = month_start.replace(year=month_start.year - 1, month=12)
+#             else:
+#                 last_month_start = month_start.replace(month=month_start.month - 1)
+
+#             # ✅ UPDATED SQL QUERY (clean categories)
+#             sql_query = """
+#             WITH plant_devices AS (
+#                 SELECT DISTINCT
+#                     pm.plant_id,
+#                     pm.plant_name,
+#                     dm.id AS device_id,
+#                     dm.current_status_id
+#                 FROM plant_mst pm
+#                 LEFT JOIN device_mst dm 
+#                     ON dm.area_id = pm.plant_id OR dm.line_id = pm.plant_id
+#                 WHERE pm.is_active = TRUE
+#             ),
+
+#             system_readings AS (
+#                 SELECT 
+#                     pd.plant_id,
+
+#                     -- TOTAL READINGS
+#                     COUNT(CASE WHEN ap.unit IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh') THEN ar.id END) AS total_energy_readings,
+#                     COUNT(CASE WHEN ap.unit IN ('CFM','psi','bar','Pa','kPa','°C','°F','rpm') THEN ar.id END) AS total_air_readings,
+#                     COUNT(CASE WHEN ap.unit IN ('m³','m3','M³','M3','L','Liters','kL') THEN ar.id END) AS total_water_readings,
+#                     COUNT(CASE WHEN ap.unit IN ('L','Liters','mL','ml','kL') THEN ar.id END) AS total_diesel_readings,
+#                     COUNT(CASE WHEN ap.unit IN ('Nm³','Nm3','Sm³','Sm3','m³','m3') THEN ar.id END) AS total_gas_readings,
+#                     COUNT(CASE WHEN ap.unit NOT IN (
+#                         'kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh',
+#                         'CFM','psi','bar','Pa','kPa','°C','°F','rpm',
+#                         'm³','m3','M³','M3','L','Liters','mL','ml','kL',
+#                         'Nm³','Nm3','Sm³','Sm3'
+#                     ) THEN ar.id END) AS total_other_readings,
+
+#                     -- TODAY'S READINGS
+#                     COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh') THEN ar.id END) AS today_energy_readings,
+#                     COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('CFM','psi','bar','Pa','kPa','°C','°F','rpm') THEN ar.id END) AS today_air_readings,
+#                     COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('m³','m3','M³','M3','L','Liters','kL') THEN ar.id END) AS today_water_readings,
+#                     COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('L','Liters','mL','ml','kL') THEN ar.id END) AS today_diesel_readings,
+#                     COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('Nm³','Nm3','Sm³','Sm3','m³','m3') THEN ar.id END) AS today_gas_readings,
+#                     COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit NOT IN (
+#                         'kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh',
+#                         'CFM','psi','bar','Pa','kPa','°C','°F','rpm',
+#                         'm³','m3','M³','M3','L','Liters','mL','ml','kL',
+#                         'Nm³','Nm3','Sm³','Sm3'
+#                     ) THEN ar.id END) AS today_other_readings,
+
+#                     -- THIS MONTH'S READINGS
+#                     COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh') THEN ar.id END) AS month_energy_readings,
+#                     COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('CFM','psi','bar','Pa','kPa','°C','°F','rpm') THEN ar.id END) AS month_air_readings,
+#                     COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('m³','m3','M³','M3','L','Liters','kL') THEN ar.id END) AS month_water_readings,
+#                     COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('L','Liters','mL','ml','kL') THEN ar.id END) AS month_diesel_readings,
+#                     COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit IN ('Nm³','Nm3','Sm³','Sm3','m³','m3') THEN ar.id END) AS month_gas_readings,
+#                     COUNT(CASE WHEN ar.timestamp >= %s AND ap.unit NOT IN (
+#                         'kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh',
+#                         'CFM','psi','bar','Pa','kPa','°C','°F','rpm',
+#                         'm³','m3','M³','M3','L','Liters','mL','ml','kL',
+#                         'Nm³','Nm3','Sm³','Sm3'
+#                     ) THEN ar.id END) AS month_other_readings,
+
+#                     -- LAST MONTH'S READINGS
+#                     COUNT(CASE WHEN ar.timestamp >= %s AND ar.timestamp < %s AND ap.unit IN ('kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh') THEN ar.id END) AS last_month_energy_readings,
+#                     COUNT(CASE WHEN ar.timestamp >= %s AND ar.timestamp < %s AND ap.unit IN ('CFM','psi','bar','Pa','kPa','°C','°F','rpm') THEN ar.id END) AS last_month_air_readings,
+#                     COUNT(CASE WHEN ar.timestamp >= %s AND ar.timestamp < %s AND ap.unit IN ('m³','m3','M³','M3','L','Liters','kL') THEN ar.id END) AS last_month_water_readings,
+#                     COUNT(CASE WHEN ar.timestamp >= %s AND ar.timestamp < %s AND ap.unit IN ('L','Liters','mL','ml','kL') THEN ar.id END) AS last_month_diesel_readings,
+#                     COUNT(CASE WHEN ar.timestamp >= %s AND ar.timestamp < %s AND ap.unit IN ('Nm³','Nm3','Sm³','Sm3','m³','m3') THEN ar.id END) AS last_month_gas_readings,
+#                     COUNT(CASE WHEN ar.timestamp >= %s AND ar.timestamp < %s AND ap.unit NOT IN (
+#                         'kW','kWh','kVA','kVAR','V','A','Hz','PF','VAH','kVAh',
+#                         'CFM','psi','bar','Pa','kPa','°C','°F','rpm',
+#                         'm³','m3','M³','M3','L','Liters','mL','ml','kL',
+#                         'Nm³','Nm3','Sm³','Sm3'
+#                     ) THEN ar.id END) AS last_month_other_readings,
+
+#                     MAX(ar.timestamp) AS last_reading_time
+
+#                 FROM plant_devices pd
+#                 LEFT JOIN device_parameter_mst dpm ON dpm.device_id = pd.device_id
+#                 LEFT JOIN asset_parameter ap ON ap.id = dpm.parameter_id
+#                 LEFT JOIN asset_reading ar ON ar.device_parameter_id = dpm.id
+#                 GROUP BY pd.plant_id
+#             ),
+
+#             running_devices AS (
+#                 SELECT 
+#                     pd.plant_id,
+#                     COUNT(pd.device_id) AS running_devices
+#                 FROM plant_devices pd
+#                 WHERE pd.current_status_id = 1
+#                 GROUP BY pd.plant_id
+#             )
+
+#             SELECT 
+#                 pm.plant_id,
 #                 pm.plant_name,
-#                 dm.id AS device_id,
-#                 dm.name AS device_name,
-#                 ap.id AS parameter_id,
-#                 ap.name AS parameter_name,
-#                 ap.unit AS parameter_unit,
-#                 SUM(CASE WHEN ar.timestamp::date = CURRENT_DATE THEN ar.value ELSE 0 END) AS today_value,
-#                 SUM(CASE WHEN date_trunc('month', ar.timestamp) = date_trunc('month', CURRENT_DATE) THEN ar.value ELSE 0 END) AS this_month_value,
-#                 SUM(CASE WHEN date_trunc('month', ar.timestamp) = date_trunc('month', CURRENT_DATE - INTERVAL '1 month') THEN ar.value ELSE 0 END) AS last_month_value
-#             FROM public.asset_reading ar
-#             JOIN public.device_parameter_mst dpm ON ar.device_parameter_id = dpm.id
-#             JOIN public.device_mst dm ON dpm.device_id = dm.id
-#             JOIN public.asset_parameter ap ON dpm.parameter_id = ap.id
-#             JOIN public.model_master mm ON dm.asset_id = mm.id
-#             JOIN public.plant_mst pm ON mm.model_plant = pm.plant_id
-#             WHERE mm.asset_category_id IN %s
-#             GROUP BY mm.id, mm.machine_name, mm.model_plant, pm.plant_name, pm.plant_id, dm.id, dm.name, ap.id, ap.name, ap.unit
-#             ORDER BY pm.plant_name, mm.machine_name, dm.name;
-#         """
+#                 COALESCE(sr.total_energy_readings, 0) AS total_energy_readings,
+#                 COALESCE(sr.total_air_readings, 0) AS total_air_readings,
+#                 COALESCE(sr.total_water_readings, 0) AS total_water_readings,
+#                 COALESCE(sr.total_diesel_readings, 0) AS total_diesel_readings,
+#                 COALESCE(sr.total_gas_readings, 0) AS total_gas_readings,
+#                 COALESCE(sr.total_other_readings, 0) AS total_other_readings,
 
-#         with connection.cursor() as cursor:
-#             cursor.execute(query, [tuple(self.CATEGORY_IDS)])
-#             cols = [col[0] for col in cursor.description]
-#             readings = [dict(zip(cols, row)) for row in cursor.fetchall()]
+#                 COALESCE(sr.today_energy_readings, 0) AS today_energy_readings,
+#                 COALESCE(sr.today_air_readings, 0) AS today_air_readings,
+#                 COALESCE(sr.today_water_readings, 0) AS today_water_readings,
+#                 COALESCE(sr.today_diesel_readings, 0) AS today_diesel_readings,
+#                 COALESCE(sr.today_gas_readings, 0) AS today_gas_readings,
+#                 COALESCE(sr.today_other_readings, 0) AS today_other_readings,
 
+#                 COALESCE(sr.month_energy_readings, 0) AS month_energy_readings,
+#                 COALESCE(sr.month_air_readings, 0) AS month_air_readings,
+#                 COALESCE(sr.month_water_readings, 0) AS month_water_readings,
+#                 COALESCE(sr.month_diesel_readings, 0) AS month_diesel_readings,
+#                 COALESCE(sr.month_gas_readings, 0) AS month_gas_readings,
+#                 COALESCE(sr.month_other_readings, 0) AS month_other_readings,
 
-#         status_query = """
-#             SELECT
-#                 mm.machine_name,
-#                 COUNT(*) AS running_device_count
-#             FROM public.device_mst dm
-#             JOIN public.model_master mm ON dm.asset_id = mm.id
-#             JOIN public.asset_status ast ON dm.current_status_id = ast.id
-#             WHERE mm.asset_category_id IN %s AND LOWER(ast.name) = 'running'
-#             GROUP BY mm.machine_name;
-#         """
-#         with connection.cursor() as cursor:
-#             cursor.execute(status_query, [tuple(self.CATEGORY_IDS)])
-#             running_status = {r[0]: r[1] for r in cursor.fetchall()}
+#                 COALESCE(sr.last_month_energy_readings, 0) AS last_month_energy_readings,
+#                 COALESCE(sr.last_month_air_readings, 0) AS last_month_air_readings,
+#                 COALESCE(sr.last_month_water_readings, 0) AS last_month_water_readings,
+#                 COALESCE(sr.last_month_diesel_readings, 0) AS last_month_diesel_readings,
+#                 COALESCE(sr.last_month_gas_readings, 0) AS last_month_gas_readings,
+#                 COALESCE(sr.last_month_other_readings, 0) AS last_month_other_readings,
 
-#         plants_data = {}
+#                 COALESCE(sr.last_reading_time, NULL) AS last_reading_time,
+#                 COALESCE(rd.running_devices, 0) AS running_devices
 
-#         for row in readings:
-#             plant_id = row["plant_id"]
-#             plant_name = row["plant_name"]
-#             machine_id = row["machine_id"]
-#             machine_name = row["machine_name"]
-#             device_id = row["device_id"]
-#             device_name = row["device_name"]
+#             FROM plant_mst pm
+#             LEFT JOIN system_readings sr ON pm.plant_id = sr.plant_id
+#             LEFT JOIN running_devices rd ON pm.plant_id = rd.plant_id
+#             WHERE pm.is_active = TRUE
+#             ORDER BY pm.plant_id;
+#             """
 
-#             if plant_id not in plants_data:
-#                 plants_data[plant_id] = {
-#                     "plant_id": plant_id,
-#                     "plant_name": plant_name,
-#                     "machines": {},
-#                 }
+#             # Parameters order (6 for today, 6 for month, 12 for last month)
+#             params = (
+#                 [today_start] * 6 +
+#                 [month_start] * 6 +
+#                 [last_month_start, last_month_end] * 6
+#             )
 
-#             plant = plants_data[plant_id]
+#             with connection.cursor() as cursor:
+#                 cursor.execute(sql_query, params)
+#                 columns = [col[0] for col in cursor.description]
+#                 results = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
-#             if machine_id not in plant["machines"]:
-#                 plant["machines"][machine_id] = {
-#                     "machine_id": machine_id,
-#                     "machine_name": machine_name,
-#                     "running_device_count": running_status.get(machine_name, 0),
-#                     "devices": {},
-#                     "machine_totals": {"today": 0, "this_month": 0, "last_month": 0},
-#                 }
+#             return Response({
+#                 "status": "success",
+#                 "timestamp": now.isoformat(),
+#                 "plants": results
+#             }, status=status.HTTP_200_OK)
 
-#             machine = plant["machines"][machine_id]
-
-#             if device_id not in machine["devices"]:
-#                 machine["devices"][device_id] = {
-#                     "device_id": device_id,
-#                     "device_name": device_name,
-#                     "parameters": [],
-#                     "device_totals": {"today": 0, "this_month": 0, "last_month": 0},
-#                 }
-
-#             device = machine["devices"][device_id]
-
-#             device["parameters"].append({
-#                 "parameter_id": row["parameter_id"],
-#                 "parameter_name": row["parameter_name"],
-#                 "unit": row["parameter_unit"],
-#                 "today": row["today_value"],
-#                 "this_month": row["this_month_value"],
-#                 "last_month": row["last_month_value"],
-#             })
-
-#             device["device_totals"]["today"] += row["today_value"]
-#             device["device_totals"]["this_month"] += row["this_month_value"]
-#             device["device_totals"]["last_month"] += row["last_month_value"]
-
-#             machine["machine_totals"]["today"] += row["today_value"]
-#             machine["machine_totals"]["this_month"] += row["this_month_value"]
-#             machine["machine_totals"]["last_month"] += row["last_month_value"]
-
-#         response_data = {
-#             "plants": [
-#                 {
-#                     "plant_id": pid,
-#                     "plant_name": pdata["plant_name"],
-#                     "machines": [
-#                         {
-#                             "machine_id": m["machine_id"],
-#                             "machine_name": m["machine_name"],
-#                             "running_device_count": m["running_device_count"],
-#                             "machine_totals": m["machine_totals"],
-#                             "devices": [
-#                                 {
-#                                     "device_id": d["device_id"],
-#                                     "device_name": d["device_name"],
-#                                     "device_totals": d["device_totals"],
-#                                     "parameters": d["parameters"],
-#                                 }
-#                                 for d in m["devices"].values()
-#                             ],
-#                         }
-#                         for m in pdata["machines"].values()
-#                     ],
-#                 }
-#                 for pid, pdata in plants_data.items()
-#             ]
-#         }
-
-#         return Response(response_data)
-
-
-
-
+#         except Exception as e:
+#             import traceback
+#             print("Error:", traceback.format_exc())
+#             return Response({
+#                 "status": "error",
+#                 "message": str(e),
+#                 "timestamp": timezone.now().isoformat()
+#             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 # class PlantMachineStatusFilterAPIView(APIView):
-#     CATEGORY_IDS = [2, 4]
 #     def post(self, request):
 #         try:
 #             plant_data = request.data.get("Plant", [])
 #             plant_ids = [p.get("id") for p in plant_data if p.get("id")]
 
-#             data = get_plant_status_summary(plant_ids=plant_ids, category_ids=self.CATEGORY_IDS)
+#             data = get_plant_status_summary(plant_ids)
 
 #             return Response({
 #                 "status": "success",
@@ -359,6 +198,167 @@ class PlantMachineStatusFilterAPIView(APIView):
 #                 "status": "error",
 #                 "message": str(e)
 #             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+class PlantReadingSummaryAPIView(APIView):
+    CATEGORY_IDS = [2, 4]
+
+    def get(self, request, *args, **kwargs):
+        query = """
+            SELECT
+                mm.id AS machine_id,
+                mm.machine_name,
+                mm.model_plant AS plant_id,
+                pm.plant_name,
+                dm.id AS device_id,
+                dm.name AS device_name,
+                ap.id AS parameter_id,
+                ap.name AS parameter_name,
+                ap.unit AS parameter_unit,
+                SUM(CASE WHEN ar.timestamp::date = CURRENT_DATE THEN ar.value ELSE 0 END) AS today_value,
+                SUM(CASE WHEN date_trunc('month', ar.timestamp) = date_trunc('month', CURRENT_DATE) THEN ar.value ELSE 0 END) AS this_month_value,
+                SUM(CASE WHEN date_trunc('month', ar.timestamp) = date_trunc('month', CURRENT_DATE - INTERVAL '1 month') THEN ar.value ELSE 0 END) AS last_month_value
+            FROM public.asset_reading ar
+            JOIN public.device_parameter_mst dpm ON ar.device_parameter_id = dpm.id
+            JOIN public.device_mst dm ON dpm.device_id = dm.id
+            JOIN public.asset_parameter ap ON dpm.parameter_id = ap.id
+            JOIN public.model_master mm ON dm.asset_id = mm.id
+            JOIN public.plant_mst pm ON mm.model_plant = pm.plant_id
+            WHERE mm.asset_category_id IN %s
+            GROUP BY mm.id, mm.machine_name, mm.model_plant, pm.plant_name, pm.plant_id, dm.id, dm.name, ap.id, ap.name, ap.unit
+            ORDER BY pm.plant_name, mm.machine_name, dm.name;
+        """
+
+        with connection.cursor() as cursor:
+            cursor.execute(query, [tuple(self.CATEGORY_IDS)])
+            cols = [col[0] for col in cursor.description]
+            readings = [dict(zip(cols, row)) for row in cursor.fetchall()]
+
+
+        status_query = """
+            SELECT
+                mm.machine_name,
+                COUNT(*) AS running_device_count
+            FROM public.device_mst dm
+            JOIN public.model_master mm ON dm.asset_id = mm.id
+            JOIN public.asset_status ast ON dm.current_status_id = ast.id
+            WHERE mm.asset_category_id IN %s AND LOWER(ast.name) = 'running'
+            GROUP BY mm.machine_name;
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(status_query, [tuple(self.CATEGORY_IDS)])
+            running_status = {r[0]: r[1] for r in cursor.fetchall()}
+
+        plants_data = {}
+
+        for row in readings:
+            plant_id = row["plant_id"]
+            plant_name = row["plant_name"]
+            machine_id = row["machine_id"]
+            machine_name = row["machine_name"]
+            device_id = row["device_id"]
+            device_name = row["device_name"]
+
+            if plant_id not in plants_data:
+                plants_data[plant_id] = {
+                    "plant_id": plant_id,
+                    "plant_name": plant_name,
+                    "machines": {},
+                }
+
+            plant = plants_data[plant_id]
+
+            if machine_id not in plant["machines"]:
+                plant["machines"][machine_id] = {
+                    "machine_id": machine_id,
+                    "machine_name": machine_name,
+                    "running_device_count": running_status.get(machine_name, 0),
+                    "devices": {},
+                    "machine_totals": {"today": 0, "this_month": 0, "last_month": 0},
+                }
+
+            machine = plant["machines"][machine_id]
+
+            if device_id not in machine["devices"]:
+                machine["devices"][device_id] = {
+                    "device_id": device_id,
+                    "device_name": device_name,
+                    "parameters": [],
+                    "device_totals": {"today": 0, "this_month": 0, "last_month": 0},
+                }
+
+            device = machine["devices"][device_id]
+
+            device["parameters"].append({
+                "parameter_id": row["parameter_id"],
+                "parameter_name": row["parameter_name"],
+                "unit": row["parameter_unit"],
+                "today": row["today_value"],
+                "this_month": row["this_month_value"],
+                "last_month": row["last_month_value"],
+            })
+
+            device["device_totals"]["today"] += row["today_value"]
+            device["device_totals"]["this_month"] += row["this_month_value"]
+            device["device_totals"]["last_month"] += row["last_month_value"]
+
+            machine["machine_totals"]["today"] += row["today_value"]
+            machine["machine_totals"]["this_month"] += row["this_month_value"]
+            machine["machine_totals"]["last_month"] += row["last_month_value"]
+
+        response_data = {
+            "plants": [
+                {
+                    "plant_id": pid,
+                    "plant_name": pdata["plant_name"],
+                    "machines": [
+                        {
+                            "machine_id": m["machine_id"],
+                            "machine_name": m["machine_name"],
+                            "running_device_count": m["running_device_count"],
+                            "machine_totals": m["machine_totals"],
+                            "devices": [
+                                {
+                                    "device_id": d["device_id"],
+                                    "device_name": d["device_name"],
+                                    "device_totals": d["device_totals"],
+                                    "parameters": d["parameters"],
+                                }
+                                for d in m["devices"].values()
+                            ],
+                        }
+                        for m in pdata["machines"].values()
+                    ],
+                }
+                for pid, pdata in plants_data.items()
+            ]
+        }
+
+        return Response(response_data)
+
+
+
+
+
+
+class PlantMachineStatusFilterAPIView(APIView):
+    CATEGORY_IDS = [2, 4]
+    def post(self, request):
+        try:
+            plant_data = request.data.get("Plant", [])
+            plant_ids = [p.get("id") for p in plant_data if p.get("id")]
+
+            data = get_plant_status_summary(plant_ids=plant_ids, category_ids=self.CATEGORY_IDS)
+
+            return Response({
+                "status": "success",
+                **data
+            }, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            return Response({
+                "status": "error",
+                "message": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         
         
 

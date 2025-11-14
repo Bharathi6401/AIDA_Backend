@@ -187,7 +187,7 @@ class MaintenanceDashboard(APIView):
                     SELECT COUNT(*)
                     FROM task_board tb
                     JOIN model_master mm ON tb.asset_master_id = mm.id
-                    WHERE tb.status = 0
+                    AND tb.status IN (0, 1, 2)
                     AND mm.model_plant = %s;
                 """,
                     [plant_id],
@@ -224,7 +224,9 @@ class MaintenanceDashboard(APIView):
                     FROM task_board tb
                     JOIN model_master mm ON tb.asset_master_id = mm.id
                     WHERE mm.model_plant = %s
-                    AND tb.completed_at IS NOT NULL;
+                    AND tb.completed_at IS NOT NULL
+                    AND tb.started_at IS NOT NULL
+                    AND tb.completed_at > tb.assigned_at;
                 """, [plant_id])
                 mttr_seconds = cursor.fetchone()[0]
                 mttr_value = seconds_to_hours(float(mttr_seconds)) if mttr_seconds else 0
@@ -245,6 +247,18 @@ class MaintenanceDashboard(APIView):
                     [plant_id],
                 )
                 regular_maintenance_machines = cursor.fetchone()[0]
+
+                cursor.execute("""
+                    SELECT COUNT(*) AS rm_missed_this_month
+                    FROM task_board tb
+                    JOIN model_master mm ON tb.asset_master_id = mm.id
+                    WHERE mm.model_plant = %s
+                    AND tb.status = 0
+                    AND tb.assigned_at::date < CURRENT_DATE
+                    AND DATE_TRUNC('month', tb.assigned_at) = DATE_TRUNC('month', CURRENT_DATE);
+                """, [plant_id])
+                rm_missed_this_month = cursor.fetchone()[0]
+
 
             today = timezone.now().date()
             current_month_start = today.replace(day=1)
@@ -420,6 +434,7 @@ class MaintenanceDashboard(APIView):
                 "mttr_actual": mttr_value,
                 "total_breakdown_machines": breakdown_machines,
                 "total_regular_maintenance_machines": regular_maintenance_machines,
+                "rm_missed_this_month":rm_missed_this_month,
                 "weekly_maintenance_report": weekly_data,
                 "top_3_machines_least_breakdown_time": top_3_machines,
                 "mttr_value": mttr_result,

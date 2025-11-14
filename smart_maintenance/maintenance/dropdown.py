@@ -46,7 +46,7 @@ class plantDropDown(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT plant_id, plant_name FROM plant_mst WHERE is_active = true ORDER BY plant_name ASC"
+                "SELECT plant_id, plant_name FROM plant_mst WHERE is_active = true ORDER BY plant_id ASC"
             )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
@@ -215,7 +215,10 @@ class CommonMasterView(APIView):
     def get(self, request):
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT master_id, display_name FROM public.common_mst ORDER BY master_id ASC"
+                """SELECT cm.master_id, cm.display_name,cm.module_id,mm.module_name AS module_name
+                FROM public.common_mst cm
+                INNER JOIN module_master mm ON cm.module_id=mm.id
+                ORDER BY master_id ASC"""
             )
             columns = [col[0] for col in cursor.description]
             rows = cursor.fetchall()
@@ -359,8 +362,7 @@ class Shiftbyplant(APIView):
                            sm.is_active,
                            sm.plant,
                            pm.plant_name,
-                           pm.start_time AS shift_start,
-                           pm.end_time AS shift_end
+                           pm.day_start_time AS plant_day_start_time
                            FROM shift_mst sm
                            INNER JOIN plant_mst pm ON sm.plant= pm.plant_id
                            WHERE sm.plant=%s""",[plant])
@@ -522,3 +524,23 @@ class UserByPlant(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
+
+
+class Currency(APIView):
+    def get(self,request):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT id, currency FROM currency_mst WHERE is_active=true ORDER BY id ASC")
+            columns=[col[0] for col in cursor.description]
+            rows=cursor.fetchall()
+        data=[dict(zip(columns,row))for row in rows]
+        return JsonResponse(data,safe=False)
+    
+
+class Module(APIView):
+    def get(self,request):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT id,module_name,is_active FROM module_master WHERE is_active=true ORDER BY id ASC")
+            columns=[col[0]for col in cursor.description]
+            rows=cursor.fetchall()
+        data=[dict(zip(columns,row))for row in rows]
+        return JsonResponse(data,safe=False)

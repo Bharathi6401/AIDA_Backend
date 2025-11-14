@@ -73,7 +73,7 @@ class DepartmentView(APIView):
                         )
                         log_msg = f"{username} updated department from '{old_dept_name}' to '{department_name}'"
                         user_activity_log(user_id, log_msg)
-                        response_data = {"status": "success", "message": "Department updated"}
+                        response_data = {"status": "success", "message": "Department updated successfully"}
                         return ApiResponse.success("True", "type_2", response_data)
                         # return JsonResponse({"status": "success", "message": "Department updated"}, status=200)
                     else:
@@ -124,13 +124,13 @@ class DepartmentView(APIView):
                     user_activity_log(user_id, log_msg)
                     response_data = {
                         "status": "success",
-                        "message": "Department inserted successfully",
+                        "message": "Department created successfully",
                     }
                     return ApiResponse.created('True','type_2',response_data)
                     # return JsonResponse(
                     #     {
                     #         "status": "success",
-                    #         "message": "Department inserted successfully",
+                    #         "message": "Department created successfully",
                     #     },
                     #     status=201,
                     # )
@@ -221,7 +221,7 @@ class DesignationView(APIView):
                         log_msg = f"{username} updated designation from '{old_designation}' to '{designation_name}'"
                         user_activity_log(user_id, log_msg)
                         response_data={
-                            "status": "success", "message": "Designation updated"
+                            "status": "success", "message": "Designation updated successfully"
                         }
                         return ApiResponse.success('True','type_2', response_data)
                         # return JsonResponse(
@@ -277,13 +277,13 @@ class DesignationView(APIView):
 
                     response_data={
                          "status": "success",
-                         "message": "Department inserted successfully",
+                         "message": "Department created successfully",
                     }
                     return ApiResponse.created('True','type_2', response_data)
                     # return JsonResponse(
                     #     {
                     #         "status": "success",
-                    #         "message": "Department inserted successfully",
+                    #         "message": "Department created successfully",
                     #     },
                     #     status=201,
                     # )
@@ -366,7 +366,7 @@ class EmploymentView(APIView):
                             f"{username} updated {old_employment} to {employment_type}"
                         )
                         user_activity_log(user_id, log_msg)
-                        response_data =  {"status": "success", "message": "Employment updated"}
+                        response_data =  {"status": "success", "message": "Employment updated successfully"}
                         return ApiResponse.success('true','type_2',response_data)
                     else:
                         return ApiResponse.response_data('Employment ID not found', status.HTTP_400_BAD_REQUEST)
@@ -412,7 +412,7 @@ class EmploymentView(APIView):
                     user_activity_log(user_id, log_msg)
                     response_data = {
                             "status": "success",
-                            "message": "Employment inserted successfully",
+                            "message": "Employment created successfully",
                     }
                     return ApiResponse.created('True','type_2',response_data)
                     
@@ -478,7 +478,7 @@ class GenderView(APIView):
                         """,
                             [gender, is_active, updated_at, gender_id],
                         )
-                        response_data = {"status": "success", "message": "Gender updated"}
+                        response_data = {"status": "success", "message": "Gender updated successfully"}
                         return ApiResponse.success('true','type_2',response_data)
                     else:
                         return ApiResponse.response_data('Gender ID not found', status.HTTP_404_NOT_FOUND)
@@ -514,7 +514,7 @@ class GenderView(APIView):
                     new_id = cursor.fetchone()[0]
                     response_data = {
                             "status": "success",
-                            "message": "Gender inserted successfully",
+                            "message": "Gender created successfully",
                     }
                     return ApiResponse.success('true','type_2',response_data)
 
@@ -560,9 +560,9 @@ class LineView(APIView):
                         """
                         SELECT line_id 
                         FROM line_mst 
-                        WHERE LOWER(line_name) = LOWER(%s) 
+                        WHERE LOWER(line_name) =LOWER(%s)
                           AND line_id != %s
-                    """,
+                        """,
                         [line_name, line_id],
                     )
                     duplicate = cursor.fetchone()
@@ -604,17 +604,20 @@ class LineView(APIView):
                         )
                         log_msg = f"{username} updated line from '{old_line}' to '{line_name}'"
                         user_activity_log(user_id, log_msg)
-                        response_data = {"status": "success", "message": "Line updated"}
+                        response_data = {"status": "success", "message": "Line updated successfully"}
                         return ApiResponse.success('true','type_2',response_data)
                     else:
                         return ApiResponse.response_data('Line ID not found', status.HTTP_404_NOT_FOUND)
                 else:
                     created_at = timezone.now()
                     cursor.execute(
-                        """
-                      SELECT line_id FROM line_mst WHERE LOWER(line_name)=LOWER(%s)""",
-                        [line_name],
-                    )
+                     """
+                            SELECT line_id 
+                            FROM line_mst 
+                            WHERE LOWER(line_name) = LOWER(%s)
+                            """,
+                                            [line_name],
+                                        )
                     duplicate = cursor.fetchone()
 
                     if duplicate:
@@ -648,7 +651,7 @@ class LineView(APIView):
                     user_activity_log(user_id, log_msg)
                     response_data = {
                             "status": "success",
-                            "message": "Line inserted successfully",
+                            "message": "Line created successfully",
                     }
                     return ApiResponse.success('True','type_2',response_data)
 
@@ -724,7 +727,7 @@ class MaintenanceTypeView(APIView):
                         )
                         log_msg = f"{username} updated service type from '{old_main_type}' to '{service_name}'"
                         user_activity_log(user_id, log_msg)
-                        response_data = {"status": "success", "message": "Service updated"}
+                        response_data = {"status": "success", "message": "Service updated successfully"}
                         return ApiResponse.success('true','type_2',response_data)
                     else:
                         return ApiResponse.response_data('Service ID not found', status.HTTP_404_NOT_FOUND)
@@ -763,7 +766,7 @@ class MaintenanceTypeView(APIView):
                     user_activity_log(user_id, log_msg)
                     response_data = {
                             "status": "success",
-                            "message": "Service inserted successfully",
+                            "message": "Service created successfully",
                     }
                     return ApiResponse.success('True','type_2',response_data)
 
@@ -844,7 +847,7 @@ class ModuleMasterView(APIView):
                         log_msg = f"{username} updated module from '{old_module}' to '{module_name}'"
                         user_activity_log(user_id, log_msg)
                         response_data = {
-                            "status": "success", "message": "Module updated"
+                            "status": "success", "message": "Module updated successfully"
                         }
                         return ApiResponse.success('True','type_1',response_data)
                     else:
@@ -886,7 +889,7 @@ class ModuleMasterView(APIView):
 
                     response_data = {
                             "status": "success",
-                            "message": "Module inserted successfully",
+                            "message": "Module created successfully",
                         }
                     return ApiResponse.created('true','type_2',data)
                     
@@ -980,7 +983,7 @@ class ShiftMasterView(APIView):
                         log_msg = f"{username} updated shift from '{old_shift}' to '{shift_name}'"
                         user_activity_log(user_id, log_msg)
                         response_data = {
-                            "status": "success", "message": "Shift updated"
+                            "status": "success", "message": "Shift updated successfully"
                         }
                         return ApiResponse.success('true','type_2',response_data) 
 
@@ -1018,7 +1021,7 @@ class ShiftMasterView(APIView):
                     log_msg = f"{username} created new shift'{shift_name}'"
                     user_activity_log(user_id, log_msg)
                     response_data = {
-                        "status": "success", "message": "Shift inserted"
+                        "status": "success", "message": "Shift created successfully"
                     }
                     return ApiResponse.success('true','type_2',response_data)
 
@@ -1049,8 +1052,9 @@ class PlantMasterView(APIView):
         gst_number = data.get("gst_number")
         business_registration_number = data.get("business_registration_number")
         plant_manager = data.get("plant_manager")
-        start_time = data.get("start_time")
-        end_time = data.get("end_time")
+        day_start_time = data.get("day_start_time")
+        # start_time = data.get("start_time")
+        # end_time = data.get("end_time")
 
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
@@ -1058,29 +1062,29 @@ class PlantMasterView(APIView):
         if not plant_name or created_by is None:
             return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
 
-        if start_time and end_time:
-            try:
-                fmt = "%H:%M:%S" if len(start_time.split(":")) == 3 else "%H:%M"
-                start_dt = datetime.strptime(start_time, fmt).time()
-                end_dt = datetime.strptime(end_time, fmt).time()
-            except ValueError:
-                return ApiResponse.response_data('Start time and End time must be within 24 hours (00:00:00 - 23:59:59)', status.HTTP_400_BAD_REQUEST)
+        # if start_time and end_time:
+        #     try:
+        #         fmt = "%H:%M:%S" if len(start_time.split(":")) == 3 else "%H:%M"
+        #         start_dt = datetime.strptime(start_time, fmt).time()
+        #         end_dt = datetime.strptime(end_time, fmt).time()
+        #     except ValueError:
+        #         return ApiResponse.response_data('Start time and End time must be within 24 hours (00:00:00 - 23:59:59)', status.HTTP_400_BAD_REQUEST)
                 
-            if not (
-                datetime.strptime("00:00:00", "%H:%M:%S").time()
-                <= start_dt
-                <= datetime.strptime("23:59:59", "%H:%M:%S").time()
-            ):
+        #     if not (
+        #         datetime.strptime("00:00:00", "%H:%M:%S").time()
+        #         <= start_dt
+        #         <= datetime.strptime("23:59:59", "%H:%M:%S").time()
+        #     ):
                 
-                return ApiResponse.response_data('Start time must be within 24 hours', status.HTTP_400_BAD_REQUEST)
+        #         return ApiResponse.response_data('Start time must be within 24 hours', status.HTTP_400_BAD_REQUEST)
 
-            if not (
-                datetime.strptime("00:00:00", "%H:%M:%S").time()
-                <= end_dt
-                <= datetime.strptime("23:59:59", "%H:%M:%S").time()
-            ):
+        #     if not (
+        #         datetime.strptime("00:00:00", "%H:%M:%S").time()
+        #         <= end_dt
+        #         <= datetime.strptime("23:59:59", "%H:%M:%S").time()
+        #     ):
         
-                return ApiResponse.response_data('End time must be within 24 hours', status.HTTP_400_BAD_REQUEST)
+        #         return ApiResponse.response_data('End time must be within 24 hours', status.HTTP_400_BAD_REQUEST)
 
         updated_at = timezone.now()
 
@@ -1110,7 +1114,7 @@ class PlantMasterView(APIView):
                             """
                             UPDATE plant_mst
                             SET plant_name = %s, is_active = %s, updated_at = %s, plant_location=%s, plant_type=%s, address=%s, pincode=%s, gst_number=%s, business_registration_number=%s,
-                                plant_manager=%s, start_time=%s, end_time=%s
+                                plant_manager=%s, day_start_time=%s
                             WHERE plant_id = %s
                         """,
                             [
@@ -1124,14 +1128,14 @@ class PlantMasterView(APIView):
                                 gst_number,
                                 business_registration_number,
                                 plant_manager,
-                                start_time,
-                                end_time,
+                                day_start_time,
+                                # end_time,
                                 plant_id,
                             ],
                         )
                         log_msg = f"{username} updated plant from '{old_plant}' to '{plant_name}'"
                         user_activity_log(user_id, log_msg)
-                        response_data = {"status": "success", "message": "Plant updated"}
+                        response_data = {"status": "success", "message": "Plant updated successfully"}
                         return ApiResponse.success('true','type_2',response_data)
                         
                     else:
@@ -1152,8 +1156,8 @@ class PlantMasterView(APIView):
                         
                     cursor.execute(
                         """
-                        INSERT INTO plant_mst (plant_name, is_active, created_by, created_at, updated_at, plant_location, plant_type, address, pincode, gst_number, business_registration_number, plant_manager, start_time, end_time)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        INSERT INTO plant_mst (plant_name, is_active, created_by, created_at, updated_at, plant_location, plant_type, address, pincode, gst_number, business_registration_number, plant_manager,day_start_time)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         RETURNING plant_id
                     """,
                         [
@@ -1169,14 +1173,13 @@ class PlantMasterView(APIView):
                             gst_number,
                             business_registration_number,
                             plant_manager,
-                            start_time,
-                            end_time,
+                            day_start_time,
                         ],
                     )
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new plant'{plant_name}'"
                     user_activity_log(user_id, log_msg)
-                    response_data = {"status": "success", "message": "Plant inserted"}
+                    response_data = {"status": "success", "message": "Plant created successfully"}
                     return ApiResponse.success('true','type_2',response_data)
 
         except Exception as e:
@@ -1244,7 +1247,7 @@ class BaseUrlMasterView(APIView):
                         )
                         log_msg = f"{username} updated baseURL from '{old_baseurl}' to '{base_url}'"
                         user_activity_log(user_id, log_msg)
-                        response_data = {"status": "success", "message": "Base URL updated"}
+                        response_data = {"status": "success", "message": "Base URL updated successfully"}
                         return ApiResponse.success('true','type_2',response_data)
                     else:
                         return ApiResponse.response_data('ID not found', status.HTTP_404_NOT_FOUND)
@@ -1284,7 +1287,7 @@ class BaseUrlMasterView(APIView):
 
                     response_data = {
                         "status": "success",
-                        "message": "Base URL inserted successfully",
+                        "message": "Base URL created successfully",
                     }
                     return ApiResponse.success('true','type_2',response_data)
 
@@ -1356,7 +1359,7 @@ class FaultView(APIView):
                         user_activity_log(user_id, log_msg)
 
                         response_data = {
-                            "status": "success", "message": "Fault updated"
+                            "status": "success", "message": "Fault updated successfully"
                         }
                         return ApiResponse.success('true','type_2',response_data)
                     else:
@@ -1391,7 +1394,7 @@ class FaultView(APIView):
 
                     response_data = {
                         "status": "success",
-                        "message": "Fault inserted successfully",
+                        "message": "Fault created successfully",
                         "fault_id": new_id,
                     }
                     return ApiResponse.success('true','type_2',response_data)
@@ -1451,7 +1454,7 @@ class PlanttypeView(APIView):
                         log_msg = f"{username} updated plant type from'{old_type}'to '{plant_type}'"
                         user_activity_log(user_id, log_msg)
 
-                        response_data = {"status": "success", "message": "Plant type updated"}
+                        response_data = {"status": "success", "message": "Plant type updated successfully"}
                         return ApiResponse.success('true','type_2',response_data)
                     else:
                         return ApiResponse.response_data('Plant type ID not found', status.HTTP_404_NOT_FOUND)
@@ -1482,7 +1485,7 @@ class PlanttypeView(APIView):
 
                     response_data = {
                             "status": "success",
-                            "message": "Plant type inserted successfully",
+                            "message": "Plant type created successfully",
                         }
                     return ApiResponse.created('true','type_2',response_data)
 
@@ -1561,7 +1564,7 @@ class AreaView(APIView):
                             log_msg += f" with supervisor {area_supervisor}"
                         user_activity_log(user_id, log_msg)
 
-                        response_data = {"status": "success", "message": "Area updated"}
+                        response_data = {"status": "success", "message": "Area updated successfully"}
                         return ApiResponse.success('true','type_2',response_data)
                     else:
                         return ApiResponse.response_data('Area ID not found', status.HTTP_404_NOT_FOUND)
@@ -1688,7 +1691,7 @@ class AssetCategoryView(APIView):
                         )
                         log_msg = f"{username} updated designation from '{old_assetCatg}' to '{asset_name}'"
                         user_activity_log(user_id, log_msg)
-                        response_data = {"status": "success", "message": "Asset Category updated"}
+                        response_data = {"status": "success", "message": "Asset Category updated successfully"}
                         return ApiResponse.success('true','type_2',response_data)
                     else:
                         return ApiResponse.response_data('Asset ID not found', status.HTTP_404_NOT_FOUND)
@@ -1724,7 +1727,7 @@ class AssetCategoryView(APIView):
 
                     response_data = {
                         "status": "success",
-                        "message": "Asset Category inserted successfully",
+                        "message": "Asset Category created successfully",
                         "asset_id": new_id,
                     }
                     return ApiResponse.created('true','type_2',response_data)
@@ -1787,7 +1790,7 @@ class StationView(APIView):
                     cursor.execute(
                         """
                         SELECT id FROM station_mst
-                        WHERE (LOWER(station_name) = LOWER(%s) AND plant=%s)
+                        WHERE (LOWER(station_name) = LOWER(%s) AND assembly_id=%s)
                         AND id != %s
                         """,
                         [station_name, station_id,plant],
@@ -1838,7 +1841,7 @@ class StationView(APIView):
                     cursor.execute(
                         """
                         SELECT id FROM station_mst
-                        WHERE LOWER(station_name) = LOWER(%s) AND plant=%s
+                        WHERE LOWER(station_name) = LOWER(%s) AND assembly_id=%s
                         """,
                         [station_name,plant],
                     )
@@ -1867,7 +1870,7 @@ class StationView(APIView):
                     user_activity_log(user_id, log_msg)
                     response_data = {
                         "status": "success",
-                        "message": "Station inserted successfully",
+                        "message": "Station created successfully",
                     }
                     return ApiResponse.created("True", "type_2", response_data)
 
@@ -1981,7 +1984,7 @@ class AssemblyView(APIView):
 
                     return ApiResponse.created("True", "type_2", {
                         "status": "success",
-                        "message": "Assembly inserted successfully",
+                        "message": "Assembly created successfully",
                         "id": new_id
                     })
 
@@ -2128,6 +2131,9 @@ class EnergySource(APIView):
         name = data.get("name")
         unit = data.get("unit")
         cost_per_unit = data.get("cost_per_unit")
+        currency=data.get("currency")
+        is_active=data.get("is_active",True)
+        is_renewable=data.get("is_renewable")
 
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
@@ -2181,7 +2187,10 @@ class EnergySource(APIView):
                             SET name = %s,
                                 unit = %s,
                                 cost_per_unit = %s,
-                                updated_at = %s
+                                updated_at = %s,
+                                currency=%s,
+                                is_active=%s,
+                                is_renewable=%s
                             WHERE id = %s
                             """,
                             [
@@ -2189,6 +2198,9 @@ class EnergySource(APIView):
                                 unit,
                                 cost_per_unit,
                                 updated_at,
+                                currency,
+                                is_active,
+                                is_renewable,
                                 id,
                             ],
                         )
@@ -2221,8 +2233,8 @@ class EnergySource(APIView):
 
                     cursor.execute(
                         """
-                        INSERT INTO energy_sources (name, unit, cost_per_unit,updated_at)
-                        VALUES (%s, %s, %s, %s)
+                        INSERT INTO energy_sources (name, unit, cost_per_unit,updated_at,currency,is_active,is_renewable)
+                        VALUES (%s, %s, %s, %s,%s,%s,%s)
                         RETURNING id
                         """,
                         [
@@ -2230,6 +2242,9 @@ class EnergySource(APIView):
                             unit,
                             cost_per_unit,
                             updated_at,
+                            currency,
+                            is_active,
+                            is_renewable,
                         ],
                     )
                     new_id = cursor.fetchone()[0]
