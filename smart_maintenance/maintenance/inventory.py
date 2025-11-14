@@ -47,11 +47,11 @@ class InventoryAction(APIView):
                             mm.area_id,
                             am.area_name           
                         FROM inventory_mst im
-                        INNER JOIN department_mst d ON im.department = d.department_id
-                        INNER JOIN model_master mm ON im.machine_id = mm.id
-                        INNER JOIN line_mst lm ON mm.model_line= lm.line_id
-                        INNER JOIN plant_mst pm ON mm.model_plant =pm.plant_id
-                        INNER JOIN area_mst am ON mm.area_id =am.area_id
+                        LEFT JOIN department_mst d ON im.department = d.department_id
+                        LEFT JOIN model_master mm ON im.machine_id = mm.id
+                        LEFT JOIN line_mst lm ON mm.model_line= lm.line_id
+                        LEFT JOIN plant_mst pm ON mm.model_plant =pm.plant_id
+                        LEFT JOIN area_mst am ON mm.area_id =am.area_id
                     """)
                 else:  
                     cursor.execute("""
