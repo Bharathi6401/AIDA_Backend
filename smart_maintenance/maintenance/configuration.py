@@ -345,3 +345,24 @@ class EnergysourceView(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
+
+class MTTR_MTBF(APIView):
+    def get (self,request):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""SELECT 
+                            mm.id,
+                            mm.mttr,
+                            mm.mtbf,
+                            mm.is_active,
+                            mm.plant,
+                            pm.plant_name
+                            FROM mttr_mtbf_limits mm
+                    INNER JOIN plant_mst pm ON mm.plant=pm.plant_id ORDER BY id ASC
+                """)
+                columns=[col[0]for col in cursor.description]
+                rows=cursor.fetchall()
+            data=[dict(zip(columns,row)) for row in rows]
+            return ApiResponse.success('true','mttr_mtbf_list',data)
+        except Exception as e:
+            return ApiResponse.exception_error('false',str(e))

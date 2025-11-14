@@ -2262,3 +2262,131 @@ class EnergySource(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
+
+class MTTRMTBFView(APIView):
+    def post(self, request):
+        data = request.data
+
+        record_id = data.get("id")
+        mttr = data.get("mttr")
+        mtbf = data.get("mtbf")
+        is_active = data.get("is_active", True)
+        plant = data.get("plant")
+
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
+
+        if not mttr or not mtbf or not plant:
+            return ApiResponse.response_data(
+                "Missing required fields (MTTR, MTBF, PLANT are required)",
+                status.HTTP_400_BAD_REQUEST
+            )
+
+        now = timezone.now()
+
+        try:
+            with connection.cursor() as cursor:
+
+                if record_id:
+                    cursor.execute(
+                            """
+                            SELECT id 
+                            FROM mttr_mtbf_limits
+                            WHERE plant=%s
+                            AND id != %s
+                            """,
+                            [plant, record_id],
+                        )
+                    duplicate = cursor.fetchone()
+                    if duplicate:
+                        return ApiResponse.response_data(
+                            f"Plant '{plant}' already has MTTR-MTBF limits",
+                            status.HTTP_409_CONFLICT
+                            )
+
+                    cursor.execute(
+                        "SELECT mttr, mtbf, plant FROM mttr_mtbf_limits WHERE id=%s",
+                        [record_id],
+                    )
+                    existing = cursor.fetchone()
+
+                    if not existing:
+                        return ApiResponse.response_data(
+                            "Record ID not found",
+                            status.HTTP_404_NOT_FOUND
+                        )
+
+                    old_mttr, old_mtbf, old_plant = existing
+
+                    cursor.execute(
+                        """
+                        UPDATE mttr_mtbf_limits
+                        SET mttr=%s,
+                            mtbf=%s,
+                            plant=%s,
+                            is_active=%s,
+                            updated_at=%s
+                        WHERE id=%s
+                        """,
+                        [mttr, mtbf, plant, is_active, now, record_id],
+                    )
+
+                    log_msg = (
+                        f"{username} updated MTTR/MTBF record ID {record_id} "
+                        f"from (mttr={old_mttr}, mtbf={old_mtbf}, plant={old_plant}) "
+                        f"to (mttr={mttr}, mtbf={mtbf}, plant={plant})"
+                    )
+                    user_activity_log(user_id, log_msg)
+
+                    return ApiResponse.success(
+                        "True",
+                        "type_2",
+                        {"message": "MTTR-MTBF updated successfully"},
+                    )
+
+                else:
+                    created_at = timezone.now()
+
+                    cursor.execute(
+                        """
+                        SELECT id FROM mttr_mtbf_limits
+                        WHERE plant=%s
+                        """,
+                        [plant],
+                    )
+                    duplicate = cursor.fetchone()
+
+                    if duplicate:
+                        return ApiResponse.response_data(
+                            f"MTTR-MTBF limits for plant '{plant}' already exist",
+                            status.HTTP_409_CONFLICT
+                        )
+
+                    cursor.execute(
+                        """
+                        INSERT INTO mttr_mtbf_limits
+                        (mttr, mtbf, plant, is_active, created_at, updated_at)
+                        VALUES (%s, %s, %s, %s, %s, %s)
+                        RETURNING id
+                        """,
+                        [mttr, mtbf, plant, is_active, created_at, now],
+                    )
+                    new_id = cursor.fetchone()[0]
+
+                    log_msg = (
+                        f"{username} created MTTR/MTBF limits for plant {plant} "
+                        f"(mttr={mttr}, mtbf={mtbf})"
+                    )
+                    user_activity_log(user_id, log_msg)
+
+                    return ApiResponse.created(
+                        "True",
+                        "type_2",
+                        {"message": "MTTR-MTBF created successfully", "id": new_id},
+                    )
+
+        except DatabaseError as e:
+            return ApiResponse.exception_error("False", str(e))
+
+        except Exception as e:
+            return ApiResponse.exception_error("False", str(e))
