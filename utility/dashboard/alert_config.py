@@ -600,3 +600,123 @@ class GetTestMachineAlertConfigParameters(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
+        
+
+# class AlertStatusByConfigAPIView(APIView):
+   
+#     def get(self, request, *args, **kwargs):
+#         try:
+#             with connection.cursor() as cursor:
+#                 # Step 1: Get all alert configs
+#                 cursor.execute("""
+#                     SELECT 
+#                         device_id,
+#                         parameter_id,
+#                         idle_limit::FLOAT8,
+#                         overload_limit::FLOAT8
+#                     FROM alert_config_parameter_limits
+#                     ORDER BY device_id, parameter_id
+#                 """)
+#                 configs = cursor.fetchall()
+
+#                 results = []
+#                 # Step 2: For each config, get latest reading
+#                 for device_id, param_id, idle_lim, overload_lim in configs:
+#                     cursor.execute("""
+#                         SELECT raw_value::FLOAT8
+#                         FROM asset_reading
+#                         WHERE parameter_id = %s
+#                           AND raw_value IS NOT NULL
+#                         ORDER BY id DESC
+#                         LIMIT 1
+#                     """, [param_id])
+
+#                     row = cursor.fetchone()
+#                     raw_value = row[0] if row else None
+
+#                     if raw_value is None:
+#                         status_label = "NO_DATA"
+#                     elif idle_lim is not None and raw_value < idle_lim:
+#                         status_label = "IDLE"
+#                     elif overload_lim is not None and raw_value > overload_lim:
+#                         status_label = "OVERLOAD"
+#                     else:
+#                         status_label = "NORMAL"
+
+#                     results.append({
+#                         "device_id": device_id,
+#                         "parameter_id": param_id,
+#                         "idle_limit": idle_lim,
+#                         "overload_limit": overload_lim,
+#                         "raw_value": raw_value,
+#                         "status": status_label
+#                     })
+
+#             return Response({
+#                 "success": True,
+#                 "count": len(results),
+#                 "data": results
+#             }, status=status.HTTP_200_OK)
+
+#         except Exception as e:
+#             return ApiResponse.exception_error('false', str(e))
+
+
+class AlertStatusAPIView(APIView):
+    def get(self, request, *args, **kwargs):
+        try:
+            limit = min(int(request.query_params.get('limit', 100)), 500)
+
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT 
+                        ar.device_parameter_id,
+                        dpm.device_id,
+                        dpm.parameter_id,
+                        ar.raw_value::FLOAT8,
+                        acpl.idle_limit::FLOAT8,
+                        acpl.overload_limit::FLOAT8
+                    FROM asset_reading ar
+                    INNER JOIN device_parameter_mst dpm 
+                        ON ar.device_parameter_id = dpm.id
+                    INNER JOIN alert_config_parameter_limits acpl 
+                        ON dpm.device_id = acpl.device_id 
+                        AND dpm.parameter_id = acpl.parameter_id
+                    WHERE ar.raw_value IS NOT NULL
+                    ORDER BY ar.id ASC
+                    LIMIT %s
+                """, [limit])
+
+                rows = cursor.fetchall()
+            
+            results = []
+            for row in rows:
+                dparam_id, dev_id, param_id, raw_val, idle, overload = row
+
+                if raw_val is None:
+                    status_label = "NO_DATA"
+                elif idle is not None and raw_val < idle:
+                    status_label = "IDLE"
+                elif overload is not None and raw_val > overload:
+                    status_label = "OVERLOAD"
+                else:
+                    status_label = "NORMAL"
+
+                results.append({
+                    "device_parameter_id": dparam_id,
+                    "device_id": dev_id,
+                    "parameter_id": param_id,
+                    "raw_value": raw_val,
+                    "idle_limit": idle,
+                    "overload_limit": overload,
+                    "status": status_label
+                })
+
+            return Response({
+                "success": True,
+                "count": len(results),
+                "data": results
+            }, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            return ApiResponse.exception_error('false', str(e))

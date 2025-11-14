@@ -22,7 +22,8 @@ class EnergyCostView(APIView):
         
         try:
             body = json.loads(request.body.decode("utf-8"))
-            period_type = body.get("period_type", "week").lower()
+            period_type = body.get("period_type", "month").lower()  # Default to month
+            plant_ids = body.get("plant_ids", [])  # Get plant_ids from request body
 
             today = datetime.now().date()
 
@@ -51,13 +52,20 @@ class EnergyCostView(APIView):
                 group_by_cost = "DATE_TRUNC('month', dr.timestamp)"
                 group_by_usage = "DATE_TRUNC('month', ar.timestamp)"
             else:
-                return JsonResponse({"error": "Invalid period_type. Use day/week/month/year."}, status=400)
+                # Default to month if invalid period_type
+                period_type = "month"
+                start_date = today.replace(day=1)
+                next_month = (start_date.replace(day=28) + timedelta(days=4)).replace(day=1)
+                end_date = next_month - timedelta(days=1)
+                group_by_cost = "DATE_TRUNC('week', dr.timestamp)"
+                group_by_usage = "DATE_TRUNC('week', ar.timestamp)"
 
             # ===========================================================
-            # 🔐 USER PLANT FILTERING LOGIC
+            # 🔐 USER PLANT FILTERING LOGIC + BODY PLANT FILTERS
             # ===========================================================
-            def get_user_plant_filter(user_id):
-                """Get plant filter conditions based on user type and permissions"""
+            def get_user_plant_filter(user_id, requested_plant_ids=None):
+                """Get plant filter conditions based on user type, permissions, and requested plant IDs"""
+                
                 # Check user type
                 user_type_query = """
                     SELECT usertype FROM users_mst WHERE id = %s
@@ -67,13 +75,19 @@ class EnergyCostView(APIView):
                     result = cursor.fetchone()
                 
                 if not result:
-                    return "", []  # No user found, return empty filter
+                    return "AND 1=0", []  # No user found, return no data
                 
                 usertype = result[0]
                 
-                # Superadmin (usertype = 1) - no filter
+                # Superadmin (usertype = 1) - no filter unless plant_ids provided in body
                 if usertype == 1:
-                    return "", []
+                    if requested_plant_ids and len(requested_plant_ids) > 0:
+                        # Superadmin with specific plant filter
+                        placeholders = ','.join(['%s'] * len(requested_plant_ids))
+                        return f"AND mm.model_plant IN ({placeholders})", requested_plant_ids
+                    else:
+                        # Superadmin without plant filter - show all plants
+                        return "", []
                 
                 # Regular user - get plant IDs from users_plant table
                 plant_query = """
@@ -81,18 +95,27 @@ class EnergyCostView(APIView):
                 """
                 with connection.cursor() as cursor:
                     cursor.execute(plant_query, [user_id])
-                    plant_ids = [row[0] for row in cursor.fetchall()]
+                    user_accessible_plants = [row[0] for row in cursor.fetchall()]
                 
-                if not plant_ids:
+                if not user_accessible_plants:
                     return "AND 1=0", []  # No plants assigned, return no data
                 
-                # Create placeholders for SQL IN clause
-                placeholders = ','.join(['%s'] * len(plant_ids))
-                return f"AND mm.model_plant IN ({placeholders})", plant_ids
+                # If specific plant_ids are requested in body, validate against user's accessible plants
+                if requested_plant_ids and len(requested_plant_ids) > 0:
+                    valid_plant_ids = [pid for pid in requested_plant_ids if pid in user_accessible_plants]
+                    if not valid_plant_ids:
+                        return "AND 1=0", []  # No valid plants requested
+                    
+                    placeholders = ','.join(['%s'] * len(valid_plant_ids))
+                    return f"AND mm.model_plant IN ({placeholders})", valid_plant_ids
+                else:
+                    # No specific plant filter in body, use all user's plants by default
+                    placeholders = ','.join(['%s'] * len(user_accessible_plants))
+                    return f"AND mm.model_plant IN ({placeholders})", user_accessible_plants
             
-            # Get plant filter conditions
-            plant_filter_condition, plant_filter_params = get_user_plant_filter(user_ID)
-            
+            # Get plant filter conditions combining user permissions and body filters
+            plant_filter_condition, plant_filter_params = get_user_plant_filter(user_ID, plant_ids)
+
             # ===========================================================
             # 🟥 0️⃣ TOP SUMMARY CARD SECTION
             # ===========================================================
@@ -415,6 +438,8 @@ class EnergyCostView(APIView):
                 "start_date": str(start_date),
                 "end_date": str(end_date),
                 "user_plant_filter_applied": plant_filter_condition != "",
+                "requested_plant_ids": plant_ids,  # Include requested plant IDs in response
+                "applied_plant_ids": plant_filter_params,  # Include actual applied plant IDs
                 "summary_cards": summary_data,
                 "cost_production_data": formatted_cost_data,
                 "plant_summary": {
@@ -438,7 +463,6 @@ class EnergyCostView(APIView):
 
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
-
 
 
 import json

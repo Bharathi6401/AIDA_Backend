@@ -26,6 +26,7 @@ from .energy_usage import *
 from .electricity_cost import *
 from .alerts import *
 from .alert_config import *
+from .dropdown import *
 
 # Create router and register viewsets
 # router = DefaultRouter()
@@ -135,9 +136,12 @@ urlpatterns = [
     path("alert_config",AlertConfigView.as_view(), name="alert_config"),
     path("machine_alert_config",GetAlertConfig.as_view(), name="machine_alert_config"),
     path("post-machine_alert_config",MachineBasedAlertConfigParameter.as_view(), name="post-machine_alert_config"),
+    path("user-by-plant", UserByPlant.as_view(), name="userbyplant"),
     path("get-machine_alert_config-parameter",GetMachineAlertConfigParameters.as_view(), name="get-machine_alert_config-parameter"),
     path("get-machine_alert_config-parameter-test",GetTestMachineAlertConfigParameters.as_view(), name="get-machine_alert_config-parameter-test"),
 
+    # path('alert-status-config', AlertStatusByConfigAPIView.as_view(), name='alert-status-config'),
+    path('alert-status-config', AlertStatusAPIView.as_view(), name='alert-status-config'),
 
 ]
 
