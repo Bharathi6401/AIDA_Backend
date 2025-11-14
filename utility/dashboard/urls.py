@@ -140,6 +140,8 @@ urlpatterns = [
     path("get-machine_alert_config-parameter",GetMachineAlertConfigParameters.as_view(), name="get-machine_alert_config-parameter"),
     path("get-machine_alert_config-parameter-test",GetTestMachineAlertConfigParameters.as_view(), name="get-machine_alert_config-parameter-test"),
 
+    # path('alert-status-config', AlertStatusByConfigAPIView.as_view(), name='alert-status-config'),
+    path('alert-status-config', AlertStatusAPIView.as_view(), name='alert-status-config'),
 
 ]
 
