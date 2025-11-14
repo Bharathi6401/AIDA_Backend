@@ -145,6 +145,324 @@ class FilterUserView(APIView):
             return ApiResponse.exception_error('false', str(e))
 
 
+# class MaintenanceDashboard(APIView):
+#     def post(self, request):
+#         try:
+#             # get plant_id from request body
+#             plant_id = request.data.get("plant_id")
+
+#             if not plant_id:
+#                 return ApiResponse.validation_error('False','plant_id is required.')
+                
+#             # total users (no plant filter)
+#             with connection.cursor() as cursor:
+#                 cursor.execute("SELECT COUNT(*) FROM users_mst WHERE isactive = TRUE;")
+#                 total_users = cursor.fetchone()[0]
+
+#                 # total machines
+#                 cursor.execute(
+#                     "SELECT COUNT(*) FROM model_master WHERE model_plant = %s;",
+#                     [plant_id],
+#                 )
+#                 total_machines = cursor.fetchone()[0]
+
+#                 # breakdown machines
+#                 cursor.execute(
+#                     """
+#                     SELECT COUNT(*)
+#                     FROM task_board tb
+#                     JOIN model_master mm ON tb.asset_master_id = mm.id
+#                     WHERE tb.maintanence_type = 1
+#                     AND tb.is_active = TRUE
+#                     AND mm.model_plant = %s
+#                     AND tb.status != 3
+#                 """,
+#                     [plant_id],
+#                 )
+#                 breakdown_machines = cursor.fetchone()[0]
+
+#                 # pending
+#                 cursor.execute(
+#                     """
+#                     SELECT COUNT(*)
+#                     FROM task_board tb
+#                     JOIN model_master mm ON tb.asset_master_id = mm.id
+#                     AND tb.status IN (0, 1, 2)
+#                     AND mm.model_plant = %s;
+#                 """,
+#                     [plant_id],
+#                 )
+#                 pending_count = cursor.fetchone()[0]
+
+#                 def seconds_to_hours(seconds):
+#                     return round(seconds / 3600, 2) 
+                
+#                 cursor.execute("""
+#                     SELECT mttr, mtbf 
+#                     FROM mttr_mtbf_limits 
+#                     ORDER BY created_at DESC 
+#                     LIMIT 1
+#                 """)
+#                 targets = cursor.fetchone()
+                
+#                 if targets:
+#                     mttr_target = targets[0]  
+#                     mtbf_target = targets[1]  
+#                 else:
+#                     mttr_target = 0
+#                     mtbf_target = 0
+
+#                 # MTBF
+#                 cursor.execute("""
+#                     WITH failures AS (
+#                         SELECT 
+#                             tb.asset_master_id,
+#                             tb.assigned_at,
+#                             LEAD(tb.assigned_at) OVER (PARTITION BY tb.asset_master_id ORDER BY tb.assigned_at) AS next_assigned
+#                         FROM task_board tb
+#                         JOIN model_master mm ON tb.asset_master_id = mm.id
+#                         WHERE mm.model_plant = %s
+#                     )
+#                     SELECT AVG(EXTRACT(EPOCH FROM (next_assigned - assigned_at))) AS mtbf_hours
+#                     FROM failures
+#                     WHERE next_assigned IS NOT NULL;
+#                 """, [plant_id])
+#                 mtbf_seconds = cursor.fetchone()[0]
+
+#                 mtbf_value = seconds_to_hours(float(mtbf_seconds)) if mtbf_seconds else 0
+#                 # mtbf_value = str(timedelta(seconds=float(mtbf_seconds))) if mtbf_seconds else "00:00:00"
+
+
+#                 # MTTR
+#                 cursor.execute("""
+#                     SELECT AVG(EXTRACT(EPOCH FROM (tb.completed_at - tb.assigned_at))) AS mttr_hours
+#                     FROM task_board tb
+#                     JOIN model_master mm ON tb.asset_master_id = mm.id
+#                     WHERE mm.model_plant = %s
+#                     AND tb.completed_at IS NOT NULL
+#                     AND tb.started_at IS NOT NULL
+#                     AND tb.completed_at > tb.assigned_at;
+#                 """, [plant_id])
+#                 mttr_seconds = cursor.fetchone()[0]
+#                 mttr_value = seconds_to_hours(float(mttr_seconds)) if mttr_seconds else 0
+#                 # mttr_value = str(timedelta(seconds=float(mttr_seconds))) if mttr_seconds else "00:00:00"
+
+
+#                 # regular maintenance
+#                 cursor.execute(
+#                     """
+#                     SELECT COUNT(*)
+#                     FROM task_board tb
+#                     JOIN model_master mm ON tb.asset_master_id = mm.id
+#                     WHERE tb.maintanence_type = 2
+#                     AND tb.is_active = TRUE
+#                     AND mm.model_plant = %s
+#                     AND tb.status !=3
+#                 """,
+#                     [plant_id],
+#                 )
+#                 regular_maintenance_machines = cursor.fetchone()[0]
+
+#                 cursor.execute("""
+#                     SELECT COUNT(*) AS rm_missed_this_month
+#                     FROM task_board tb
+#                     JOIN model_master mm ON tb.asset_master_id = mm.id
+#                     WHERE mm.model_plant = %s
+#                     AND tb.status = 0
+#                     AND tb.assigned_at::date < CURRENT_DATE
+#                     AND DATE_TRUNC('month', tb.assigned_at) = DATE_TRUNC('month', CURRENT_DATE);
+#                 """, [plant_id])
+#                 rm_missed_this_month = cursor.fetchone()[0]
+
+
+#             today = timezone.now().date()
+#             current_month_start = today.replace(day=1)
+#             last_day = calendar.monthrange(today.year, today.month)[1]
+#             current_month_end = today.replace(day=last_day)
+
+#             # weekly data
+#             weekly_data = []
+#             week_start = current_month_start
+#             week_number = 1
+
+#             while week_start <= current_month_end:
+#                 week_end = week_start + timedelta(days=6)
+#                 if week_end > current_month_end:
+#                     week_end = current_month_end
+
+#                 with connection.cursor() as cursor:
+#                     # weekly breakdown
+#                     cursor.execute(
+#                         """
+#                         SELECT COUNT(*)
+#                         FROM task_board tb
+#                         JOIN model_master mm ON tb.asset_master_id = mm.id
+#                         WHERE tb.maintanence_type = 1
+#                         AND tb.is_active = TRUE
+#                         AND tb.date BETWEEN %s AND %s
+#                         AND mm.model_plant = %s;
+#                     """,
+#                         [week_start, week_end, plant_id],
+#                     )
+#                     weekly_breakdowns = cursor.fetchone()[0]
+
+#                     # weekly preventive maintenance
+#                     cursor.execute(
+#                         """
+#                         SELECT COUNT(*)
+#                         FROM task_board tb
+#                         JOIN model_master mm ON tb.asset_master_id = mm.id
+#                         WHERE tb.maintanence_type = 2
+#                         AND tb.is_active = TRUE
+#                         AND tb.date BETWEEN %s AND %s
+#                         AND mm.model_plant = %s;
+#                     """,
+#                         [week_start, week_end, plant_id],
+#                     )
+#                     weekly_regular_maintenance = cursor.fetchone()[0]
+
+#                 weekly_data.append(
+#                     {
+#                         "week_number": week_number,
+#                         "week_start": week_start,
+#                         "week_end": week_end,
+#                         "breakdown_machines": weekly_breakdowns,
+#                         "regular_maintenance_machines": weekly_regular_maintenance,
+#                     }
+#                 )
+
+#                 week_number += 1
+#                 week_start = week_end + timedelta(days=1)
+
+#             # top 3 machines
+#             with connection.cursor() as cursor:
+#                 cursor.execute(
+#                     """
+#                     SELECT 
+#                         mm.id AS machine_id,
+#                         mm.model_id,
+#                         mm.machine_name,
+#                         SUM(tb.completed_at - tb.started_at) AS total_breakdown_time
+#                     FROM task_board tb
+#                     JOIN model_master mm ON tb.asset_master_id = mm.id
+#                     WHERE tb.completed_at IS NOT NULL
+#                     AND mm.model_plant = %s
+#                     GROUP BY mm.id, mm.model_id, mm.machine_name
+#                     ORDER BY total_breakdown_time DESC
+#                     LIMIT 3;
+#                 """,
+#                     [plant_id],
+#                 )
+#                 rows = cursor.fetchall()
+#                 top_3_machines = [
+#                     {
+#                         "asset_master_id": r[0],
+#                         "asset_master__model_id": r[1],
+#                         "asset_master__machine_name": r[2],
+#                         "total_breakdown": format_duration(r[3]),
+#                     }
+#                     for r in rows
+#                 ]
+
+#             year = today.year
+#             breakdown_mttr_map = get_mttr_map("breakdown", year)
+#             regular_mttr_map = get_mttr_map("preventive  maintenance", year)
+#             mttr_result = [
+#                 {
+#                     "month": datetime.date(year, m, 1).strftime("%B %Y"),
+#                     "breakdown_mttr": breakdown_mttr_map.get(m, "00:00:00"),
+#                     "regular_maintenance_mttr": regular_mttr_map.get(m, "00:00:00"),
+#                 }
+#                 for m in range(1, 13)
+#             ]
+
+#             mtbf_map = get_mtbf_map(year)
+#             mtbf_result = [
+#                 {
+#                     "month": datetime.date(year, m, 1).strftime("%B %Y"),
+#                     "breakdown_mtbf": mtbf_map.get(m, "00:00:00"),
+#                 }
+#                 for m in range(1, 13)
+#             ]
+
+#             # top faults
+#             query = """
+#                 SELECT
+#                     fm.fault_id,
+#                     fm.fault_name,
+#                     COUNT(tb.task_id) AS fault_count
+#                 FROM task_board tb
+#                 JOIN fault_mst fm ON tb.description = fm.fault_name
+#                 JOIN model_master mm ON tb.asset_master_id = mm.id
+#                 WHERE tb.description IS NOT NULL
+#                 AND fm.is_active = TRUE
+#                 AND mm.model_plant = %s
+#                 GROUP BY fm.fault_id, fm.fault_name
+#                 ORDER BY fault_count DESC
+#                 LIMIT 10;
+#             """
+#             with connection.cursor() as cursor:
+#                 cursor.execute(query, [plant_id])
+#                 top_faults = [
+#                     {"fault_id": r[0], "fault_name": r[1], "fault_count": r[2]}
+#                     for r in cursor.fetchall()
+#                 ]
+
+#             # aging tickets
+#             last_7_days_start = today - timedelta(days=6)
+#             two_to_three_weeks_start = today - timedelta(days=21)
+#             two_to_three_weeks_end = today - timedelta(days=7)
+#             with connection.cursor() as cursor:
+#                 cursor.execute(
+#                     """
+#                     SELECT tb.assigned_at
+#                     FROM task_board tb
+#                     JOIN model_master mm ON tb.asset_master_id = mm.id
+#                     WHERE tb.status = 0
+#                     AND mm.model_plant = %s;
+#                 """,
+#                     [plant_id],
+#                 )
+#                 ticket_dates = [r[0].date() for r in cursor.fetchall()]
+
+#             aging_ticket_counts = {
+#                 "less_than_a_week": 0,
+#                 "two_to_three_weeks": 0,
+#                 "more_than_three_weeks": 0,
+#                 "total_pending": len(ticket_dates),
+#             }
+#             for d in ticket_dates:
+#                 if d >= last_7_days_start:
+#                     aging_ticket_counts["less_than_a_week"] += 1
+#                 elif two_to_three_weeks_start <= d < two_to_three_weeks_end:
+#                     aging_ticket_counts["two_to_three_weeks"] += 1
+#                 elif d < two_to_three_weeks_start:
+#                     aging_ticket_counts["more_than_three_weeks"] += 1
+
+#             data = {
+#                 "total_employees": total_users,
+#                 "total_machines": total_machines,
+#                 "pending_count": pending_count,
+#                 "mtbf_target": 100,
+#                 "mtbf_actual": mtbf_value,
+#                 "mttr_target": 100,
+#                 "mttr_actual": mttr_value,
+#                 "total_breakdown_machines": breakdown_machines,
+#                 "total_regular_maintenance_machines": regular_maintenance_machines,
+#                 "rm_missed_this_month":rm_missed_this_month,
+#                 "weekly_maintenance_report": weekly_data,
+#                 "top_3_machines_least_breakdown_time": top_3_machines,
+#                 "mttr_value": mttr_result,
+#                 "mtbf_value": mtbf_result,
+#                 "top_faults": top_faults,
+#                 "aging_ticket_counts": aging_ticket_counts,
+#             }
+
+#             return ApiResponse.success('True','type_2',data)
+
+#         except Exception as e:
+#             logger.error(f"Error in MaintenanceDashboard API: {str(e)}", exc_info=True)
+#             return ApiResponse.exception_error('false', str(e))
 class MaintenanceDashboard(APIView):
     def post(self, request):
         try:
@@ -197,6 +515,23 @@ class MaintenanceDashboard(APIView):
                 def seconds_to_hours(seconds):
                     return round(seconds / 3600, 2)  # 2 decimal places
 
+                
+                cursor.execute("""
+                    SELECT mttr, mtbf 
+                    FROM mttr_mtbf_limits 
+                    WHERE plant= %s
+                    ORDER BY created_at DESC 
+                    LIMIT 1 
+                """,[plant_id])
+                targets = cursor.fetchone()
+                
+                if targets:
+                    mttr_target = targets[0] 
+                    mtbf_target = targets[1] 
+                else:
+                    mttr_target = 0
+                    mtbf_target = 0
+
                 # MTBF
                 cursor.execute("""
                     WITH failures AS (
@@ -215,8 +550,6 @@ class MaintenanceDashboard(APIView):
                 mtbf_seconds = cursor.fetchone()[0]
 
                 mtbf_value = seconds_to_hours(float(mtbf_seconds)) if mtbf_seconds else 0
-                # mtbf_value = str(timedelta(seconds=float(mtbf_seconds))) if mtbf_seconds else "00:00:00"
-
 
                 # MTTR
                 cursor.execute("""
@@ -230,8 +563,6 @@ class MaintenanceDashboard(APIView):
                 """, [plant_id])
                 mttr_seconds = cursor.fetchone()[0]
                 mttr_value = seconds_to_hours(float(mttr_seconds)) if mttr_seconds else 0
-                # mttr_value = str(timedelta(seconds=float(mttr_seconds))) if mttr_seconds else "00:00:00"
-
 
                 # regular maintenance
                 cursor.execute(
@@ -428,13 +759,13 @@ class MaintenanceDashboard(APIView):
                 "total_employees": total_users,
                 "total_machines": total_machines,
                 "pending_count": pending_count,
-                "mtbf_target": 100,
+                "mtbf_target": mtbf_target,  # Updated: from backend
                 "mtbf_actual": mtbf_value,
-                "mttr_target": 100,
+                "mttr_target": mttr_target,  # Updated: from backend
                 "mttr_actual": mttr_value,
                 "total_breakdown_machines": breakdown_machines,
                 "total_regular_maintenance_machines": regular_maintenance_machines,
-                "rm_missed_this_month":rm_missed_this_month,
+                "rm_missed_this_month": rm_missed_this_month,
                 "weekly_maintenance_report": weekly_data,
                 "top_3_machines_least_breakdown_time": top_3_machines,
                 "mttr_value": mttr_result,
@@ -448,7 +779,6 @@ class MaintenanceDashboard(APIView):
         except Exception as e:
             logger.error(f"Error in MaintenanceDashboard API: {str(e)}", exc_info=True)
             return ApiResponse.exception_error('false', str(e))
-
 
 def create_dummy_breakdown_tasks(request):
     try:
