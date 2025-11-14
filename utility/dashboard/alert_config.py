@@ -738,14 +738,14 @@ class AlertConfigForDevicesAPIView(APIView):
             if not results:
                 return Response({
                     "success": True,
-                    "message": "No device parameter is high reading found",
+                    "message": "Alert not found",
                     "device_parameter_alert_count":0,
                     "data": []
                 }, status=status.HTTP_200_OK)
             else:
                 return Response({
                     "success": True,
-                    "message": "High reading(s) found",
+                    "message": "High reading found",
                     "device_parameter_alert_count": len(results),
                     "data": results
                 }, status=status.HTTP_200_OK)
