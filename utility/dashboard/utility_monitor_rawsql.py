@@ -1,6 +1,6 @@
 from django.db import connection
 from datetime import datetime, date
-
+from datetime import date, timedelta
 from django.db import connection
 from django.utils import timezone
 
@@ -169,6 +169,8 @@ from django.utils import timezone
 #         "plants": results
 #     }
 
+
+
 def get_plant_status_summary(plant_ids=None, category_ids=None):
     now = timezone.now()
 
@@ -178,15 +180,11 @@ def get_plant_status_summary(plant_ids=None, category_ids=None):
             pm.plant_name,
             mm.id AS machine_id,
             mm.machine_name,
-            mm.asset_category_id,
-            dm.id AS device_id,
-            dm.name AS device_name,
             ap.id AS parameter_id,
             ap.name AS parameter_name,
             ap.unit AS parameter_unit,
-            SUM(CASE WHEN ar.timestamp::date = CURRENT_DATE THEN ar.value ELSE 0 END) AS today_value,
-            SUM(CASE WHEN date_trunc('month', ar.timestamp) = date_trunc('month', CURRENT_DATE) THEN ar.value ELSE 0 END) AS this_month_value,
-            SUM(CASE WHEN date_trunc('month', ar.timestamp) = date_trunc('month', CURRENT_DATE - INTERVAL '1 month') THEN ar.value ELSE 0 END) AS last_month_value
+            ar.value,
+            ar.timestamp
         FROM public.asset_reading ar
         JOIN public.device_parameter_mst dpm ON ar.device_parameter_id = dpm.id
         JOIN public.device_mst dm ON dpm.device_id = dm.id
@@ -195,9 +193,7 @@ def get_plant_status_summary(plant_ids=None, category_ids=None):
         JOIN public.plant_mst pm ON mm.model_plant = pm.plant_id
         WHERE
             (%s IS NULL OR pm.plant_id = ANY(%s))
-            AND mm.asset_category_id IN %s
-        GROUP BY pm.plant_id, pm.plant_name, mm.id, mm.machine_name, mm.asset_category_id, dm.id, dm.name, ap.id, ap.name, ap.unit
-        ORDER BY pm.plant_name, mm.machine_name, dm.name;
+            AND mm.asset_category_id IN %s;
     """
 
     with connection.cursor() as cursor:
@@ -205,64 +201,97 @@ def get_plant_status_summary(plant_ids=None, category_ids=None):
         cols = [col[0] for col in cursor.description]
         readings = [dict(zip(cols, row)) for row in cursor.fetchall()]
 
-    # Group by plant → machine → device → parameter
+    # --------------------------
+    # Running devices per machine
+    # --------------------------
+    status_query = """
+        SELECT
+            mm.machine_name,
+            COUNT(*) AS running_device_count
+        FROM public.device_mst dm
+        JOIN public.model_master mm ON dm.asset_id = mm.id
+        JOIN public.asset_status ast ON dm.current_status_id = ast.id
+        WHERE
+            (%s IS NULL OR mm.model_plant = ANY(%s))
+            AND mm.asset_category_id IN %s
+            AND LOWER(ast.name) = 'running'
+        GROUP BY mm.machine_name;
+    """
+
+    with connection.cursor() as cursor:
+        cursor.execute(status_query, [plant_ids, plant_ids, tuple(category_ids or [2, 4])])
+        running_status = {r[0]: r[1] for r in cursor.fetchall()}
+
+    # --------------------------
+    # Build structure
+    # plant → machine → parameter
+    # --------------------------
     plants_data = {}
+
+    today = date.today()
+    first_day_this_month = today.replace(day=1)
+    last_month = (first_day_this_month - timedelta(days=1))
+    first_day_last_month = last_month.replace(day=1)
 
     for row in readings:
         plant_id = row["plant_id"]
         machine_id = row["machine_id"]
-        device_id = row["device_id"]
+        parameter_id = row["parameter_id"]
 
+        ts = row["timestamp"]
+        value = row["value"]
+
+        # Create plant
         if plant_id not in plants_data:
             plants_data[plant_id] = {
                 "plant_id": plant_id,
                 "plant_name": row["plant_name"],
-                "machines": {},
+                "machines": {}
             }
 
         plant = plants_data[plant_id]
 
+        # Create machine
         if machine_id not in plant["machines"]:
             plant["machines"][machine_id] = {
                 "machine_id": machine_id,
                 "machine_name": row["machine_name"],
-                "running_device_count": 0,  # Will update later if needed
+                "running_device_count": running_status.get(row["machine_name"], 0),
                 "machine_totals": {"today": 0, "this_month": 0, "last_month": 0},
-                "devices": {},
+                "parameters": {}
             }
 
         machine = plant["machines"][machine_id]
 
-        if device_id not in machine["devices"]:
-            machine["devices"][device_id] = {
-                "device_id": device_id,
-                "device_name": row["device_name"],
-                "device_totals": {"today": 0, "this_month": 0, "last_month": 0},
-                "parameters": [],
+        # Create parameter entry
+        if parameter_id not in machine["parameters"]:
+            machine["parameters"][parameter_id] = {
+                "parameter_id": parameter_id,
+                "parameter_name": row["parameter_name"],
+                "unit": row["parameter_unit"],
+                "today": 0,
+                "this_month": 0,
+                "last_month": 0,
             }
 
-        device = machine["devices"][device_id]
+        param = machine["parameters"][parameter_id]
 
-        param = {
-            "parameter_id": row["parameter_id"],
-            "parameter_name": row["parameter_name"],
-            "unit": row["parameter_unit"],
-            "today": row["today_value"],
-            "this_month": row["this_month_value"],
-            "last_month": row["last_month_value"],
-        }
-        device["parameters"].append(param)
+        # Aggregate values
+        if ts.date() == today:
+            param["today"] += value
+            machine["machine_totals"]["today"] += value
 
-        # Totals aggregation
-        device["device_totals"]["today"] += row["today_value"]
-        device["device_totals"]["this_month"] += row["this_month_value"]
-        device["device_totals"]["last_month"] += row["last_month_value"]
+        if ts.date() >= first_day_this_month:
+            param["this_month"] += value
+            machine["machine_totals"]["this_month"] += value
 
-        machine["machine_totals"]["today"] += row["today_value"]
-        machine["machine_totals"]["this_month"] += row["this_month_value"]
-        machine["machine_totals"]["last_month"] += row["last_month_value"]
+        if first_day_last_month <= ts.date() <= last_month:
+            param["last_month"] += value
+            machine["machine_totals"]["last_month"] += value
 
-    # Build structured response
+    # --------------------------
+    # Build final sorted response
+    # --------------------------
     response_data = {
         "plants": [
             {
@@ -270,21 +299,23 @@ def get_plant_status_summary(plant_ids=None, category_ids=None):
                 "plant_name": pdata["plant_name"],
                 "machines": [
                     {
-                        "machine_id": mid,
-                        "machine_name": mdata["machine_name"],
-                        "running_device_count": mdata["running_device_count"],
-                        "machine_totals": mdata["machine_totals"],
-                        "devices": list(mdata["devices"].values()),
+                        "machine_id": m["machine_id"],
+                        "machine_name": m["machine_name"],
+                        "running_device_count": m["running_device_count"],
+                        "machine_totals": m["machine_totals"],
+                        "parameters": sorted(
+                            list(m["parameters"].values()),
+                            key=lambda p: p["parameter_id"]
+                        ),
                     }
-                    for mid, mdata in pdata["machines"].items()
+                    for m in sorted(pdata["machines"].values(), key=lambda x: x["machine_id"])
                 ],
             }
-            for pid, pdata in plants_data.items()
+            for pid, pdata in sorted(plants_data.items(), key=lambda x: x[0])
         ]
     }
 
     return response_data
-
 
 # Get all companies
 def get_all_companies():

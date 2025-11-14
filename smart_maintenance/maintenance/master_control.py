@@ -2289,20 +2289,25 @@ class MTTRMTBFView(APIView):
 
                 if record_id:
                     cursor.execute(
-                            """
-                            SELECT id 
-                            FROM mttr_mtbf_limits
-                            WHERE plant=%s
-                            AND id != %s
-                            """,
-                            [plant, record_id],
-                        )
+                        """
+                        SELECT m.id, p.plant_name
+                        FROM mttr_mtbf_limits m
+                        JOIN plant_mst p ON p.plant_id = m.plant
+                        WHERE m.plant=%s
+                        AND m.id != %s
+                        """,
+                        [plant, record_id],
+                    )
                     duplicate = cursor.fetchone()
+
                     if duplicate:
+                        _, plant_name = duplicate
                         return ApiResponse.response_data(
-                            f"Plant '{plant}' already has MTTR-MTBF limits",
+                            f"'{plant_name}' already has MTTR-MTBF limits",
                             status.HTTP_409_CONFLICT
-                            )
+                        )
+
+
 
                     cursor.execute(
                         "SELECT mttr, mtbf, plant FROM mttr_mtbf_limits WHERE id=%s",
@@ -2349,18 +2354,21 @@ class MTTRMTBFView(APIView):
 
                     cursor.execute(
                         """
-                        SELECT id FROM mttr_mtbf_limits
-                        WHERE plant=%s
+                        SELECT m.id, p.plant_name 
+                        FROM mttr_mtbf_limits m
+                        JOIN plant_mst p ON p.plant_id = m.plant
+                        WHERE m.plant=%s
                         """,
                         [plant],
                     )
                     duplicate = cursor.fetchone()
 
                     if duplicate:
+                        _, plant_name = duplicate
                         return ApiResponse.response_data(
-                            f"MTTR-MTBF limits for plant '{plant}' already exist",
+                            f"MTTR-MTBF limits for'{plant_name}' already exist",
                             status.HTTP_409_CONFLICT
-                        )
+    )
 
                     cursor.execute(
                         """
