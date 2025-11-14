@@ -6,6 +6,8 @@ from collections import defaultdict
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.db import transaction, connection
+from datetime import datetime, time
+import pytz
 
 class AlertConfigView(APIView):
     def post(self, request):
@@ -662,61 +664,91 @@ class GetTestMachineAlertConfigParameters(APIView):
 #             return ApiResponse.exception_error('false', str(e))
 
 
-class AlertStatusAPIView(APIView):
+
+
+
+class AlertConfigForDevicesAPIView(APIView):
     def get(self, request, *args, **kwargs):
         try:
-            limit = min(int(request.query_params.get('limit', 100)), 500)
+            now_utc = timezone.now()
+            today_utc_date = now_utc.date()
+
+            start_utc = timezone.make_aware(
+                timezone.datetime.combine(today_utc_date, time.min),
+                timezone=timezone.utc
+            )
+            end_utc = timezone.make_aware(
+                timezone.datetime.combine(today_utc_date, time.max),
+                timezone=timezone.utc
+            )
 
             with connection.cursor() as cursor:
                 cursor.execute("""
                     SELECT 
+                        ar.id,
                         ar.device_parameter_id,
                         dpm.device_id,
                         dpm.parameter_id,
                         ar.raw_value::FLOAT8,
                         acpl.idle_limit::FLOAT8,
-                        acpl.overload_limit::FLOAT8
+                        acpl.overload_limit::FLOAT8,
+                        dm.name AS device_name, 
+                        ap.name AS parameter_name 
                     FROM asset_reading ar
                     INNER JOIN device_parameter_mst dpm 
                         ON ar.device_parameter_id = dpm.id
                     INNER JOIN alert_config_parameter_limits acpl 
                         ON dpm.device_id = acpl.device_id 
                         AND dpm.parameter_id = acpl.parameter_id
+                    INNER JOIN device_mst dm  
+                        ON dpm.device_id = dm.id
+                    INNER JOIN asset_parameter ap 
+                        ON dpm.parameter_id = ap.id            
                     WHERE ar.raw_value IS NOT NULL
+                    AND ar.timestamp >= %s
+                    AND ar.timestamp <= %s
+                    AND acpl.overload_limit IS NOT NULL
+                    AND ar.raw_value > acpl.overload_limit
                     ORDER BY ar.id ASC
-                    LIMIT %s
-                """, [limit])
+                """, [start_utc, end_utc])
 
                 rows = cursor.fetchall()
             
             results = []
             for row in rows:
-                dparam_id, dev_id, param_id, raw_val, idle, overload = row
-
-                if raw_val is None:
-                    status_label = "NO_DATA"
-                elif idle is not None and raw_val < idle:
-                    status_label = "IDLE"
-                elif overload is not None and raw_val > overload:
-                    status_label = "OVERLOAD"
-                else:
-                    status_label = "NORMAL"
+                (
+                    id, dparam_id, dev_id, param_id,
+                    raw_val, idle, overload,
+                    device_name, parameter_name
+                ) = row
 
                 results.append({
+                    "asset_reading_id": id,
                     "device_parameter_id": dparam_id,
                     "device_id": dev_id,
+                    "device_name": device_name,
                     "parameter_id": param_id,
+                    "parameter_name": parameter_name, 
                     "raw_value": raw_val,
                     "idle_limit": idle,
                     "overload_limit": overload,
-                    "status": status_label
+                    "status": "OVERLOAD"
                 })
 
-            return Response({
-                "success": True,
-                "count": len(results),
-                "data": results
-            }, status=status.HTTP_200_OK)
+            if not results:
+                return Response({
+                    "success": True,
+                    "message": "No device parameter is high reading found",
+                    "device_parameter_alert_count":0,
+                    "data": []
+                }, status=status.HTTP_200_OK)
+            else:
+                return Response({
+                    "success": True,
+                    "message": "High reading(s) found",
+                    "device_parameter_alert_count": len(results),
+                    "data": results
+                }, status=status.HTTP_200_OK)
 
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
