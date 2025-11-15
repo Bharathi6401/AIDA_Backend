@@ -174,9 +174,12 @@ def get_all_image_references():
                 lm.line_name,
                 lm.line_id,
                 pm.plant_id,
+                
                 COALESCE(
                     jsonb_agg(
                         DISTINCT jsonb_build_object(
+                            'fault_id',ir.fault_id,
+                            'fault_name',fa.fault_name,
                             'id', ir.id,
                             'description', ir.description,
                             'created_at', ir.created_at,
@@ -203,6 +206,7 @@ def get_all_image_references():
             INNER JOIN public.line_mst lm ON lm.line_id = mm.model_line
             INNER JOIN department_mst dm ON mm.department=dm.department_id
             LEFT JOIN public.image_reference ir ON ir.machine_id = mm.id
+            LEFT JOIN fault_mst fa ON ir.fault_id=fa.fault_id
             GROUP BY 
                 mm.id, mm.model_id, mm.machine_name,
                 pm.plant_name, lm.line_name, lm.line_id, pm.plant_id, dm.department_name
@@ -251,7 +255,8 @@ def get_machineWise_img_ref(machine_id):
             SELECT 
                 ir.id,
                 ir.description,
-                ir.key,
+                ir.fault_id,
+                fa.fault_name,
                 ir.is_completed,
                 jsonb_agg(
                     jsonb_build_object(
@@ -266,8 +271,9 @@ def get_machineWise_img_ref(machine_id):
             FROM public.image_reference ir
             LEFT JOIN public.img_filemanager fm 
                 ON fm.reference_id = ir.id
+            LEFT JOIN fault_mst fa ON ir.fault_id=fa.fault_id
             WHERE ir.machine_id = %s AND fm.isactive = TRUE
-            GROUP BY ir.id, ir.description, ir.key,ir.is_completed
+            GROUP BY ir.id, ir.description, ir.fault_id,fa.fault_name, ir.is_completed
             ORDER BY ir.id
             """,
             [machine_id],

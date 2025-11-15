@@ -5,7 +5,7 @@ from django.utils import timezone
 from maintenance.utils.master_control_util import *
 from datetime import datetime
 from smart_maintenance.response import *
-
+from datetime import datetime, time
 
 class DepartmentView(APIView):
     def post(self, request):
@@ -900,8 +900,10 @@ class ModuleMasterView(APIView):
             return ApiResponse.exception_error('false',str(e))
 
 
+# ADD and Update Screen For Shift ::
 class ShiftMasterView(APIView):
     def post(self, request):
+
         data = request.data
         shift_id = data.get("id")
         shift_name = data.get("shift_name")
@@ -914,39 +916,62 @@ class ShiftMasterView(APIView):
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
 
+        from datetime import datetime, time
+
         if not all([shift_name, start_time, end_time, created_by]):
             return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
             
+        def normalize_to_hhmmss(t_str):
+            if not isinstance(t_str, str):
+                raise ValueError("Time must be a string")
+            parts = t_str.strip().split(":")
+            if len(parts) == 2:
+                h, m = parts
+                s = "00"
+            elif len(parts) == 3:
+                h, m, s = parts
+            else:
+                raise ValueError("Invalid time format")
+            return f"{int(h):02d}:{int(m):02d}:{int(s):02d}"
+                    
         try:
-            fmt = "%H:%M:%S" if len(start_time.split(":")) == 3 else "%H:%M"
-            start_dt = datetime.strptime(start_time, fmt).time()
-            end_dt = datetime.strptime(end_time, fmt).time()
+            start_norm = normalize_to_hhmmss(start_time)
+            end_norm = normalize_to_hhmmss(end_time)
+
+        except (ValueError, AttributeError, TypeError):
+            return ApiResponse.response_data(
+                'Invalid time format, expected HH:MM or HH:MM:SS',
+                status.HTTP_400_BAD_REQUEST
+            )
+        
+        if start_norm == end_norm:
+            return ApiResponse.response_data(
+                'End time must be different from Start time',
+                status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            start_dt = datetime.strptime(start_norm, "%H:%M:%S").time()
+            end_dt = datetime.strptime(end_norm, "%H:%M:%S").time()
         except ValueError:
-            return ApiResponse.response_data('Invalid time format, expected HH:MM or HH:MM:SS', status.HTTP_400_BAD_REQUEST)
-            
-
-        if not (
-            datetime.strptime("00:00:00", "%H:%M:%S").time()
-            <= start_dt
-            <= datetime.strptime("23:59:59", "%H:%M:%S").time()
-        ):
-            
+            return ApiResponse.response_data(
+                'Invalid time values (hour or minute out of range)',
+                status.HTTP_400_BAD_REQUEST
+            )
+        
+        if not (time(0, 0, 0) <= start_dt <= time(23, 59, 59)):
             return ApiResponse.response_data('Start time must be within 24 hours', status.HTTP_400_BAD_REQUEST)
-            
-
-        if not (
-            datetime.strptime("00:00:00", "%H:%M:%S").time()
-            <= end_dt
-            <= datetime.strptime("23:59:59", "%H:%M:%S").time()
-        ):
-            
+        if not (time(0, 0, 0) <= end_dt <= time(23, 59, 59)):
             return ApiResponse.response_data('End time must be within 24 hours', status.HTTP_400_BAD_REQUEST)
-
+        
         updated_at = timezone.now()
-
         try:
             with connection.cursor() as cursor:
+
                 if shift_id:
+                    # ======================
+                    #       UPDATE LOGIC
+                    # ======================
 
                     cursor.execute(
                         "SELECT shift_name FROM shift_mst WHERE id = %s", [shift_id]
@@ -955,15 +980,65 @@ class ShiftMasterView(APIView):
                     if result:
                         old_shift = result[0]
 
+                        # Get the first shift against the plant
+                        cursor.execute("""
+                            SELECT s.id, s.shift_name, s.plant, p.day_start_time
+                            FROM shift_mst s
+                            INNER JOIN plant_mst p ON s.plant = p.plant_id
+                            WHERE s.plant = %s
+                            ORDER BY s.id ASC
+                            LIMIT 1
+                        """, (plant,))
+
+                        first_record = cursor.fetchone()
+                        if first_record:
+                            first_shift_id = first_record[0]
+                            plant_with_day_start_time = first_record[3] 
+                        else:
+                            first_shift_id = None
+                            plant_with_day_start_time = None
+
+                        # Compare two shift_ids is equal or not
+                        if first_shift_id is not None and int(first_shift_id) == int(shift_id):
+                            if start_dt != plant_with_day_start_time:
+                                expected = plant_with_day_start_time.strftime("%H:%M:%S")
+                                return ApiResponse.response_data(
+                                    f'First shift for this plant must start at {expected} -update',
+                                    status.HTTP_400_BAD_REQUEST
+                                )
+
                         cursor.execute(
                             "SELECT COUNT(*) FROM shift_mst WHERE shift_name = %s AND plant = %s AND id != %s",
                             [shift_name, plant, shift_id],
                         )
                         duplicate_count = cursor.fetchone()[0]
-
                         if duplicate_count > 0:
                             return ApiResponse.response_data('Shift name already exists in this plant', status.HTTP_400_BAD_REQUEST)
+                        
 
+                        # 1. Start time must be unique 
+                        cursor.execute("""
+                            SELECT 1 FROM shift_mst 
+                            WHERE plant = %s AND start_time = %s AND id != %s
+                        """, [plant, start_time, shift_id])
+                        if cursor.fetchone():
+                            return ApiResponse.response_data(
+                                'Another shift with this start time already exists in this plant-update',
+                                status.HTTP_400_BAD_REQUEST
+                            )
+                        
+                        # 2. End time must be unique
+                        cursor.execute("""
+                            SELECT 1 FROM shift_mst 
+                            WHERE plant = %s AND start_time = %s
+                        """, [plant, end_time])
+                        if cursor.fetchone():
+                            return ApiResponse.response_data(
+                                'End time conflicts with another shift\'s start time in this plant',
+                                status.HTTP_400_BAD_REQUEST
+                            )
+                        
+                        updated_at = timezone.now()
                         cursor.execute(
                             """
                             UPDATE shift_mst
@@ -989,41 +1064,85 @@ class ShiftMasterView(APIView):
 
                     else:
                         return ApiResponse.response_data('Shift ID not found', status.HTTP_404_NOT_FOUND)
+                
                 else:
-                    cursor.execute(
-                        "SELECT COUNT(*) FROM shift_mst WHERE plant = %s", [plant]
-                    )
-                    count = cursor.fetchone()[0]
+                    # ======================
+                    #       CREATE LOGIC
+                    # ======================
+                    cursor.execute("""
+                        SELECT p.day_start_time, COUNT(s.id) AS shift_count
+                        FROM plant_mst p
+                        LEFT JOIN shift_mst s ON s.plant = p.plant_id
+                        WHERE p.plant_id = %s
+                        GROUP BY p.day_start_time
+                    """, [plant])
+                    row = cursor.fetchone()
 
-                    # if count >= 3:
-                    #     return ApiResponse.response_data('A plant cannot have more than 3 shifts', status.HTTP_400_BAD_REQUEST)
+                    if not row:
+                        return ApiResponse.response_data('Plant ID not found', status.HTTP_404_NOT_FOUND)
+
+                    plant_day_start_time, shift_count = row
+                    
+                    # --- First Shift Rules ---
+                    if shift_count == 0:
+                        if start_dt != plant_day_start_time:
+                            expected = plant_day_start_time.strftime("%H:%M:%S")
+                            return ApiResponse.response_data(
+                                f'First shift for this plant must start at {expected}',
+                                status.HTTP_400_BAD_REQUEST
+                            )
+                        
+                    # --- Subsequent Shift Rules ---
+                    else:
+                        # 1. Start time must be unique
+                        cursor.execute("""
+                            SELECT id FROM shift_mst 
+                            WHERE plant = %s AND start_time = %s
+                        """, [plant, start_time])
+
+                        duplicate_start = cursor.fetchone()
+                        if duplicate_start:
+                            return ApiResponse.response_data(
+                                'A shift with this start time already exists for this plant',
+                                status.HTTP_400_BAD_REQUEST
+                            )
+                        
+                        # if end_time matches ANY OTHER shift's START time
+                        cursor.execute("""
+                            SELECT 1 FROM shift_mst 
+                            WHERE plant = %s AND start_time = %s
+                        """, [plant, end_time])
+                        if cursor.fetchone():
+                            return ApiResponse.response_data(
+                                'End time conflicts with another shift\'s start time in this plant',
+                                status.HTTP_400_BAD_REQUEST
+                            )
+
                     created_at = timezone.now()
-
-                    cursor.execute(
-                        """
-                        INSERT INTO shift_mst (shift_name, start_time, end_time,is_active, created_by, created_at, updated_at, plant)
-                        VALUES (%s, %s, %s, %s, %s, %s,%s, %s)
+                    
+                    cursor.execute("""
+                        INSERT INTO shift_mst (shift_name, start_time, end_time, is_active, created_by, created_at, updated_at, plant)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                         RETURNING id
-                    """,
-                        [
-                            shift_name,
-                            start_time,
-                            end_time,
-                            is_active,
-                            created_by,
-                            created_at,
-                            updated_at,
-                            plant,
-                        ],
-                    )
+                    """, [
+                        shift_name,
+                        start_time,
+                        end_time,
+                        is_active,
+                        created_by,
+                        created_at,
+                        updated_at,
+                        plant,
+                    ])
 
                     new_id = cursor.fetchone()[0]
-                    log_msg = f"{username} created new shift'{shift_name}'"
+                    log_msg = f"{username} created new shift '{shift_name}'"
+
                     user_activity_log(user_id, log_msg)
                     response_data = {
                         "status": "success", "message": "Shift created successfully"
                     }
-                    return ApiResponse.success('true','type_2',response_data)
+                    return ApiResponse.success('true', 'type_2', response_data)
 
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
