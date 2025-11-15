@@ -18,23 +18,14 @@ import pytz
 from datetime import datetime
 
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
-
-# SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = 'django-insecure-g%)*30t9=s6))u7^js##*6bus5v2sf#oo_rqb4n-*qu@vaz#v4'
 
-# SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 ALLOWED_HOSTS = ["*"]
-
-
-# Application definition
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -78,10 +69,6 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'utility.wsgi.application'
 
-
-# Database
-# https://docs.djangoproject.com/en/5.2/ref/settings/#databases
-
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
@@ -96,9 +83,6 @@ DATABASES = {
 DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("DATA_UPLOAD_MAX_MEMORY_SIZE", 104857600))
 FILE_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("FILE_UPLOAD_MAX_MEMORY_SIZE", 104857600))
 VIDEO_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("VIDEO_UPLOAD_MAX_MEMORY_SIZE", 104857600))
-
-# Password validation
-# https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -115,10 +99,6 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-
-# Internationalization
-# https://docs.djangoproject.com/en/5.2/topics/i18n/
-
 LANGUAGE_CODE = 'en-us'
 
 TIME_ZONE = 'UTC'
@@ -127,67 +107,9 @@ USE_I18N = True
 
 USE_TZ = True
 
-
-# Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/5.2/howto/static-files/
-
 STATIC_URL = 'static/'
 
-# Default primary key field type
-# https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
-
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
-
-
-
-# logging configurations
-
-# class ISTFormatter(logging.Formatter):
-#     """Custom formatter that converts timestamps to IST"""
-#     converter = lambda *args: datetime.now(pytz.timezone('Asia/Kolkata')).timetuple()
-    
-#     def formatTime(self, record, datefmt=None):
-#         ct = self.converter(record.created)
-#         if datefmt:
-#             return time.strftime(datefmt, ct)
-#         return time.strftime("%Y-%m-%d %H:%M:%S", ct)
-    
-# PROJECT_NAME = 'utility' 
-# ROOT_LOG_DIR = f'/app_logs/{PROJECT_NAME}' 
-
-# os.makedirs(ROOT_LOG_DIR, exist_ok=True) 
-# LOG_FILENAME = os.path.join(ROOT_LOG_DIR, f"{PROJECT_NAME}.log")
-
-
-# LOGGING = {
-#     'version': 1,
-#     'disable_existing_loggers': False,
-#     'handlers': {
-#         'daily_file': {
-#             'level': 'DEBUG',
-#             'class': 'logging.handlers.TimedRotatingFileHandler',
-#             'filename': os.path.join(ROOT_LOG_DIR, f'{PROJECT_NAME}.log'),
-#             'when': 'midnight',
-#             'interval': 1,
-#             'backupCount': 10000,  
-#             'formatter': 'ist_verbose',
-#             'encoding': 'utf-8',
-#             'utc': False, 
-#         },
-#     },
-#     'formatters': {
-#         'ist_verbose': {
-#             '()': ISTFormatter,
-#             'format': '[{asctime}] {levelname} {name} - {message}',
-#             'style': '{',
-#             'datefmt': '%Y-%m-%d %H:%M:%S %Z', 
-#         },
-#     },
-#     'root': {
-#         'handlers': ['daily_file'],
-#         'level': 'DEBUG',
-#     },
-# }
 
 
 

@@ -17,6 +17,7 @@ SECRET_KEY = os.getenv("SECRET_KEY", "SKYRICH-USER-PLATFORM")
 
 DEBUG = os.getenv("DEBUG", "True") == "True"
 
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 ALLOWED_HOSTS = ["*"]
 
 
