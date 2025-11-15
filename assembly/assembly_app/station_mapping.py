@@ -165,9 +165,9 @@ class StationMappingAPIView(APIView):
                 "assembly_id": assembly_id,
                 "assembly_name": assembly_name,
                 "is_station": False,
-                "no_of_stations": 0,  # Added for consistency
-                "no_of_station_vehicles": len(vehicle_list),  # Added for consistency
-                "stations": [],  # Added for consistency
+                # "no_of_stations": 0,  # Added for consistency
+                # "no_of_station_vehicles": len(vehicle_list),  # Added for consistency
+                # "stations": [],  # Added for consistency
                 "vehicles": vehicle_list  
             })
 
@@ -246,6 +246,94 @@ class StationMappingUpdateAPIView(APIView):
                                 """, [station_mapping_id, quantity, component_id, now, now])
 
             return JsonResponse({"message": "Station mapping updated successfully"}, status=200)
+
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=500)
+
+
+class AssemblyMappingUpdateAPIView(APIView):
+    def post(self, request):
+        data = request.data
+        assembly_id = data.get("assembly_id")
+        vehicles = data.get("vehicles", [])
+        now = datetime.now()
+
+        if not assembly_id or not vehicles:
+            return JsonResponse({"error": "Missing assembly_id or vehicles"}, status=400)
+
+        try:
+            with transaction.atomic():
+                with connection.cursor() as cursor:
+                    # First, check if assembly exists and is_station = false
+                    cursor.execute("""
+                        SELECT id, is_station FROM assembly_mst 
+                        WHERE id = %s AND is_active = TRUE
+                    """, [assembly_id])
+                    assembly = cursor.fetchone()
+                    
+                    if not assembly:
+                        return JsonResponse({"error": "Assembly not found"}, status=404)
+                    
+                    if assembly[1]:  # is_station = true
+                        return JsonResponse({"error": "This API is only for assemblies without stations"}, status=400)
+
+                    for vehicle in vehicles:
+                        vehicle_id = vehicle["vehicle_id"]
+                        minutes = vehicle.get("minutes", 0)
+                        components = vehicle.get("components", [])
+
+                        # ✅ Check if assembly_time_mapping already exists
+                        cursor.execute("""
+                            SELECT id FROM public.assembly_time_mapping
+                            WHERE assembly_id = %s AND vehicle_id = %s
+                        """, [assembly_id, vehicle_id])
+                        result = cursor.fetchone()
+
+                        if result:
+                            assembly_mapping_id = result[0]
+                            # Update existing mapping time
+                            cursor.execute("""
+                                UPDATE public.assembly_time_mapping
+                                SET time = %s, updated_at = %s
+                                WHERE id = %s
+                            """, [minutes, now, assembly_mapping_id])
+                        else:
+                            # Insert new mapping
+                            cursor.execute("""
+                                INSERT INTO public.assembly_time_mapping 
+                                (assembly_id, vehicle_id, time, created_at, updated_at)
+                                VALUES (%s, %s, %s, %s, %s)
+                                RETURNING id
+                            """, [assembly_id, vehicle_id, minutes, now, now])
+                            assembly_mapping_id = cursor.fetchone()[0]
+
+                        # ✅ Handle Components for assembly_mapping_component
+                        for comp in components:
+                            component_id = comp["component_id"]
+                            quantity = comp["quantity"]
+
+                            cursor.execute("""
+                                SELECT id FROM public.assembly_mapping_component
+                                WHERE assembly_mapping_id = %s AND component = %s
+                            """, [assembly_mapping_id, component_id])
+                            existing = cursor.fetchone()
+
+                            if existing:
+                                # Update count
+                                cursor.execute("""
+                                    UPDATE public.assembly_mapping_component
+                                    SET count = %s, updated_at = %s
+                                    WHERE id = %s
+                                """, [quantity, now, existing[0]])
+                            else:
+                                # Insert new component
+                                cursor.execute("""
+                                    INSERT INTO public.assembly_mapping_component
+                                    (assembly_mapping_id, count, component, created_at, updated_at)
+                                    VALUES (%s, %s, %s, %s, %s)
+                                """, [assembly_mapping_id, quantity, component_id, now, now])
+
+            return JsonResponse({"message": "Assembly mapping updated successfully"}, status=200)
 
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
