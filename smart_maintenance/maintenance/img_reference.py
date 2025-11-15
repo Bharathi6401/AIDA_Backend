@@ -232,12 +232,13 @@ class ImageUploadView(APIView):
 
     def post(self, request):
         try:
-            key = request.data.get("key")
+            # key = request.data.get("key")
             description = request.data.get("description", "")
             isactive = "true"
             files = request.FILES.getlist("files")
             machine_id = request.data.get("machine_id")
-            dept_id = request.data.get("dept_id")
+            fault_id = request.data.get("fault_id")
+            # dept_id = request.data.get("dept_id")
             existing_reference_id = request.data.get("id")
 
             print("files count:", len(files))
@@ -291,7 +292,8 @@ class ImageUploadView(APIView):
                         {
                             "filename": uploaded_file.name,
                             "machine_id": machine_id,
-                            "dept_id": dept_id,
+                            # "dept_id": dept_id,
+                            "fault_id":fault_id,
                             "type": file_type,
                             "path": file_info["file_path"],
                             "file_size": file_info["file_size"],
@@ -304,7 +306,7 @@ class ImageUploadView(APIView):
 
                     username = request.META.get("HTTP_X_USERNAME", "unknown")
                     user_id = request.META.get("HTTP_X_USER_ID")
-                    log_msg = f"{username} uploaded '{uploaded_file.name}' to machine ID-{machine_id}, department ID-{dept_id} with key-'{key}'"
+                    log_msg = f"{username} uploaded '{uploaded_file.name}' to machine ID-{machine_id}'"
                     log_user_actitvity(user_id, log_msg)
 
                 # Call update function with the collected file_infos
@@ -313,7 +315,7 @@ class ImageUploadView(APIView):
             else:
                 logger.info("Creating new image_reference")
                 reference_id = insert_image_reference(
-                    description, isactive, key, machine_id, dept_id
+                    description, isactive, machine_id,fault_id
                 )
 
                 for uploaded_file in files:
@@ -350,7 +352,8 @@ class ImageUploadView(APIView):
                         {
                             "filename": uploaded_file.name,
                             "machine_id": machine_id,
-                            "dept_id": dept_id,
+                            # "dept_id": dept_id,
+                            "fault_id":fault_id,
                             "type": file_type,
                             "path": file_info["file_path"],
                             "file_size": file_info["file_size"],
@@ -363,7 +366,7 @@ class ImageUploadView(APIView):
 
                     username = request.META.get("HTTP_X_USERNAME", "unknown")
                     user_id = request.META.get("HTTP_X_USER_ID")
-                    log_msg = f"{username} uploaded '{uploaded_file.name}' to machine ID-{machine_id}, department ID-{dept_id} with key-'{key}'"
+                    log_msg = f"{username} uploaded '{uploaded_file.name}' to machine ID-{machine_id}'"
                     log_user_actitvity(user_id, log_msg)
 
             if not uploaded:
@@ -375,6 +378,9 @@ class ImageUploadView(APIView):
         except Exception as e:
             logger.exception("Upload failed")
             return ApiResponse.exception_error('false',str(e))
+
+
+
 
 
 class GetFiles(APIView):
