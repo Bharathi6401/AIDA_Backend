@@ -179,7 +179,6 @@ def get_all_image_references():
                         DISTINCT jsonb_build_object(
                             'id', ir.id,
                             'description', ir.description,
-                            'key', ir.key,
                             'created_at', ir.created_at,
                             'files', (
                                 SELECT jsonb_agg(
