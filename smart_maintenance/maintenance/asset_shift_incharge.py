@@ -130,12 +130,19 @@ class AssetShiftInchargeFilter(APIView):
             filters = request.data
 
             def extract_ids(value):
+                # if isinstance(value, list):
+                #     return [
+                #         str(v["id"]) for v in value if isinstance(v, dict) and "id" in v
+                #     ]
+                # elif isinstance(value, dict) and "id" in value:
+                #     return [str(value["id"])]
                 if isinstance(value, list):
                     return [
-                        str(v["id"]) for v in value if isinstance(v, dict) and "id" in v
+                        int(v["id"]) for v in value
+                        if isinstance(v, dict) and "id" in v and v["id"] is not None
                     ]
-                elif isinstance(value, dict) and "id" in value:
-                    return [str(value["id"])]
+                elif isinstance(value, dict) and "id" in value and value["id"] is not None:
+                    return [int(value["id"])]
                 return []
 
             plant = extract_ids(filters.get("Plant"))
@@ -146,7 +153,7 @@ class AssetShiftInchargeFilter(APIView):
             department = extract_ids(filters.get("Department"))
 
             query = """
-                SELECT 
+                SELECT DISTINCT ON (mm.id) 
                     asi.id as shift_incharge_id,
                     asi.shift_id,
                     asi.user_master_id,
@@ -164,14 +171,23 @@ class AssetShiftInchargeFilter(APIView):
                     li.line_name,
                     mm.area_id,
                     am.area_name
-                FROM asset_shift_incharge asi
-                JOIN model_master mm ON asi.asset_master_id = mm.id
+
+                FROM model_master mm
+                LEFT JOIN asset_shift_incharge asi ON asi.asset_master_id = mm.id
                 LEFT JOIN plant_mst up ON mm.model_plant = up.plant_id
                 LEFT JOIN line_mst li ON mm.model_line = li.line_id
                 LEFT JOIN area_mst am ON mm.area_id = am.area_id
                 LEFT JOIN department_mst dm ON mm.department = dm.department_id
                 WHERE 1=1
             """
+
+            # FROM asset_shift_incharge asi
+            # JOIN model_master mm ON asi.asset_master_id = mm.id
+            # LEFT JOIN plant_mst up ON mm.model_plant = up.plant_id
+            # LEFT JOIN line_mst li ON mm.model_line = li.line_id
+            # LEFT JOIN area_mst am ON mm.area_id = am.area_id
+            # LEFT JOIN department_mst dm ON mm.department = dm.department_id
+            # WHERE 1=1
 
             params = []
 
@@ -199,7 +215,8 @@ class AssetShiftInchargeFilter(APIView):
                 query += f" AND mm.department IN ({','.join(['%s'] * len(department))})"
                 params.extend(department)
 
-            query += " ORDER BY mm.updated_at DESC"
+            # query += " ORDER BY mm.updated_at DESC"
+            query += " ORDER BY mm.id, asi.id DESC NULLS LAST"
 
             with connection.cursor() as cursor:
                 cursor.execute(query, params)
