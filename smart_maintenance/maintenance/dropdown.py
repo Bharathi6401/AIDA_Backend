@@ -7,6 +7,49 @@ from smart_maintenance.response import *
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
 
+from django.http import JsonResponse
+from django.db import connection
+from rest_framework.views import APIView
+import json
+
+
+class UsersByPlantAPIView(APIView):
+
+    def post(self, request, *args, **kwargs):
+        try:
+            body = json.loads(request.body.decode("utf-8"))
+            plant_id = body.get("plant_id")
+
+            if not plant_id:
+                return JsonResponse({"error": "plant_id is required"}, status=400)
+
+            # RAW SQL
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT 
+                        u.id AS user_id,
+                        u.username 
+                    FROM users_plants up
+                    JOIN users_mst u ON u.id = up.user_id
+                    WHERE up.plant_id = %s
+                """, [plant_id])
+
+                rows = cursor.fetchall()
+
+            users = [
+                {"user_id": r[0], "user_name": r[1]}
+                for r in rows
+            ]
+
+            return JsonResponse({
+                "plant_id": plant_id,
+                "users": users
+            })
+
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=500)
+
+
 
 class userTypeDropDown(APIView):
     def get(self, request):
