@@ -6,100 +6,174 @@ from datetime import datetime
 
 class StationMappingAPIView(APIView):
     def get(self, request):
-        # Step 1: Get all active assemblies
+
+        # 1. Assemblies
         with connection.cursor() as cursor:
             cursor.execute("""
-                SELECT id, assembly_name
+                SELECT id, assembly_name, is_station
                 FROM assembly_mst
-                WHERE is_active = true
+                WHERE is_active = TRUE
                 ORDER BY id
             """)
             assemblies = cursor.fetchall()
 
-        data = []
+        # Split assemblies by type
+        assemblies_with_station = [a for a in assemblies if a[2] is True]
+        assemblies_without_station = [a for a in assemblies if a[2] is False]
 
-        for assembly in assemblies:
-            assembly_id, assembly_name = assembly
+        result = []
 
-            # Step 2: Get stations under this assembly
+        # ============================================================
+        # 2️⃣ CASE 1: Assemblies WITH stations (existing logic)
+        # ============================================================
+        if assemblies_with_station:
+            assembly_ids = [a[0] for a in assemblies_with_station]
+
+            # 2. Stations
             with connection.cursor() as cursor:
                 cursor.execute("""
-                    SELECT id, station_name
+                    SELECT id, station_name, assembly_id
                     FROM station_mst
-                    WHERE assembly_id = %s AND is_active = true
+                    WHERE is_active = TRUE AND assembly_id IN %s
                     ORDER BY id
-                """, [assembly_id])
+                """, [tuple(assembly_ids)])
                 stations = cursor.fetchall()
 
-            station_list = []
+            station_ids = [s[0] for s in stations]
 
-            for station in stations:
-                station_id, station_name = station
+            # 3. Vehicle mappings for stations - FROM station_mapping
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT sm.id, sm.station_id, sm.vehicle_id, sm.time, v.name
+                    FROM station_mapping sm
+                    JOIN vehicle_mst v ON v.id = sm.vehicle_id
+                    WHERE sm.station_id IN %s
+                    ORDER BY sm.id
+                """, [tuple(station_ids)])
+                mappings = cursor.fetchall()
 
-                # Step 3: Get vehicles in this station (and their mapping)
+            mapping_ids = [m[0] for m in mappings]
+
+            # 4. Components for station vehicles
+            if mapping_ids:  # Check if mapping_ids is not empty
                 with connection.cursor() as cursor:
                     cursor.execute("""
-                        SELECT sm.id, sm.vehicle_id, sm.time, v.name AS vehicle_name
-                        FROM station_mapping sm
-                        JOIN vehicle_mst v ON v.id = sm.vehicle_id
-                        WHERE sm.station_id = %s
-                        ORDER BY sm.id
-                    """, [station_id])
-                    station_mappings = cursor.fetchall()
+                        SELECT smc.station_mapping_id, c.id, c.name, smc.count
+                        FROM station_mapping_component smc
+                        JOIN component_mst c ON c.id = smc.component
+                        WHERE smc.station_mapping_id IN %s
+                    """, [tuple(mapping_ids)])
+                    components = cursor.fetchall()
+            else:
+                components = []
 
-                vehicle_list = []
-
-                for mapping in station_mappings:
-                    mapping_id, vehicle_id, time, vehicle_name = mapping
-
-                    # Step 4: Get components for each vehicle mapping
-                    with connection.cursor() as cursor:
-                        cursor.execute("""
-                            SELECT c.id, c.name, smc.count
-                            FROM station_mapping_component smc
-                            JOIN component_mst c ON c.id = smc.component
-                            WHERE smc.station_mapping_id = %s
-                        """, [mapping_id])
-                        components = cursor.fetchall()
-
-                    component_list = [
-                        {
-                            "component_id": c_id,
-                            "component_name": c_name,
-                            "quantity": count
-                        }
-                        for c_id, c_name, count in components
-                    ]
-
-                    # Add vehicle details
-                    vehicle_list.append({
-                        "vehicle_id": vehicle_id,
-                        "vehicle_name": vehicle_name,
-                        "minutes": time,
-                        "components": component_list
-                    })
-
-                # Add station
-                station_list.append({
-                    "station_id": station_id,
-                    "station_name": station_name,
-                    "no_of_vehicles": len(vehicle_list),
-                    "vehicles": vehicle_list
+            # Convert components
+            comp_map = {}
+            for mapping_id, cid, cname, count in components:
+                comp_map.setdefault(mapping_id, []).append({
+                    "component_id": cid,
+                    "component_name": cname,
+                    "quantity": count
                 })
 
-            # Calculate totals
-            total_vehicles = sum(s["no_of_vehicles"] for s in station_list)
+            # Group vehicles by station
+            station_map = {}
+            for map_id, station_id, vehicle_id, time, vehicle_name in mappings:
+                station_map.setdefault(station_id, []).append({
+                    "vehicle_id": vehicle_id,
+                    "vehicle_name": vehicle_name,
+                    "minutes": time,
+                    "components": comp_map.get(map_id, [])
+                })
 
-            # Add assembly
-            data.append({
+            # Group stations by assembly
+            assembly_station_map = {}
+            for station_id, station_name, assembly_id in stations:
+                vehicles = station_map.get(station_id, [])
+                assembly_station_map.setdefault(assembly_id, []).append({
+                    "station_id": station_id,
+                    "station_name": station_name,
+                    "no_of_vehicles": len(vehicles),
+                    "vehicles": vehicles
+                })
+
+            # Add to final result
+            for assembly_id, assembly_name, is_station in assemblies_with_station:
+                stations_list = assembly_station_map.get(assembly_id, [])
+                total_vehicles = sum(s["no_of_vehicles"] for s in stations_list)
+
+                result.append({
+                    "assembly_id": assembly_id,
+                    "assembly_name": assembly_name,
+                    "is_station": True,
+                    "no_of_stations": len(stations_list),
+                    "no_of_station_vehicles": total_vehicles,
+                    "stations": stations_list
+                })
+
+        # ============================================================
+        # 3️⃣ CASE 2: Assemblies WITHOUT stations (UPDATED LOGIC)
+        # ============================================================
+        for assembly_id, assembly_name, is_station in assemblies_without_station:
+
+            # A. Fetch vehicles FROM assembly_time_mapping (not vehicle_mst)
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT atm.id, atm.vehicle_id, atm.time, v.name
+                    FROM assembly_time_mapping atm
+                    JOIN vehicle_mst v ON v.id = atm.vehicle_id
+                    WHERE atm.assembly_id = %s
+                """, [assembly_id])
+                assembly_mappings = cursor.fetchall()
+
+            mapping_ids = [m[0] for m in assembly_mappings]
+
+            # B. Get components from assembly_mapping_component table
+            if mapping_ids:  # Check if mapping_ids is not empty
+                with connection.cursor() as cursor:
+                    cursor.execute("""
+                        SELECT amc.assembly_mapping_id, c.id, c.name, amc.count
+                        FROM assembly_mapping_component amc
+                        JOIN component_mst c ON c.id = amc.component
+                        WHERE amc.assembly_mapping_id IN %s
+                    """, [tuple(mapping_ids)])
+                    components = cursor.fetchall()
+            else:
+                components = []
+
+            # Convert components
+            comp_map = {}
+            for mapping_id, cid, cname, count in components:
+                comp_map.setdefault(mapping_id, []).append({
+                    "component_id": cid,
+                    "component_name": cname,
+                    "quantity": count
+                })
+
+            # Build vehicle list
+            vehicle_list = []
+            for mapping_id, vehicle_id, time_val, vehicle_name in assembly_mappings:
+                vehicle_list.append({
+                    "vehicle_id": vehicle_id,
+                    "vehicle_name": vehicle_name,
+                    "minutes": time_val,
+                    "components": comp_map.get(mapping_id, [])
+                })
+
+            # Add result - KEEP CONSISTENT STRUCTURE
+            result.append({
                 "assembly_id": assembly_id,
                 "assembly_name": assembly_name,
-                "no_of_stations": len(station_list),
-                "no_of_station_vehicles": total_vehicles,
-                "stations": station_list
+                "is_station": False,
+                "no_of_stations": 0,  # Added for consistency
+                "no_of_station_vehicles": len(vehicle_list),  # Added for consistency
+                "stations": [],  # Added for consistency
+                "vehicles": vehicle_list  
             })
 
-        return JsonResponse(data, safe=False)
+        return JsonResponse(result, safe=False)
+
+
     
     
     
