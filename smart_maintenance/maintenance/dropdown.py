@@ -368,8 +368,27 @@ class Shiftbyplant(APIView):
                            WHERE sm.plant=%s""",[plant])
             columns=[col[0] for col in cursor.description]
             rows=cursor.fetchall()
-            data=[dict(zip(columns,row)) for row in rows]
-            return JsonResponse(data, safe=False)
+
+            if rows:
+                data = [dict(zip(columns, row)) for row in rows]
+                return JsonResponse(data, safe=False)
+            else:
+                cursor.execute("""
+                    SELECT 
+                        day_start_time AS plant_day_start_time
+                    FROM plant_mst
+                    WHERE plant_id = %s
+                """, [plant])
+
+                plant_columns = [col[0] for col in cursor.description]
+                plant_row = cursor.fetchone()
+
+                if plant_row:
+                    plant_data = dict(zip(plant_columns, plant_row))
+                    return JsonResponse([plant_data], safe=False)
+                else:
+                    return JsonResponse({'error': 'Plant not found'}, status=404)
+            
         
 class AreabyPlant(APIView):
     def post(self,request):
