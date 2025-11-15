@@ -37,7 +37,7 @@ CPU_CORES = mp.cpu_count()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 # Configuration via environment variables
-MEDIA_ROOT = os.getenv("MEDIA_ROOT", r"C:\Users\SkyRich\AIDA_Documents\uploads")
+MEDIA_ROOT = os.getenv("MEDIA_ROOT", r"/home/uploads")
 
 app = FastAPI(title="PDF Extraction Service", version="1.0.0")
 
@@ -1038,7 +1038,7 @@ if __name__ == "__main__":
 # logging.basicConfig(level=logging.INFO)
 # logger = logging.getLogger(__name__)
 # # Configuration via environment variables
-# MEDIA_ROOT = os.getenv("MEDIA_ROOT", r"C:\Users\SkyRich\AIDA_Documents\uploads")
+# MEDIA_ROOT = os.getenv("MEDIA_ROOT", r"/home/uploads")
 
 # app = FastAPI(title="PDF Extraction Service", version="1.0.0")
 
