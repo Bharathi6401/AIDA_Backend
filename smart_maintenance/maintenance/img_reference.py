@@ -237,6 +237,9 @@ class ImageUploadView(APIView):
             isactive = "true"
             files = request.FILES.getlist("files")
             machine_id = request.data.get("machine_id")
+            plant_id = request.data.get("plant_id")
+            area_id = request.data.get("area_id")
+            line_id = request.data.get("line_id")
             fault_id = request.data.get("fault_id")
             # dept_id = request.data.get("dept_id")
             existing_reference_id = request.data.get("id")
@@ -291,6 +294,9 @@ class ImageUploadView(APIView):
                     uploaded.append(
                         {
                             "filename": uploaded_file.name,
+                            "plant_id": plant_id,
+                            "area_id": area_id,
+                            "line_id": line_id,
                             "machine_id": machine_id,
                             # "dept_id": dept_id,
                             "fault_id":fault_id,
@@ -315,7 +321,7 @@ class ImageUploadView(APIView):
             else:
                 logger.info("Creating new image_reference")
                 reference_id = insert_image_reference(
-                    description, isactive, machine_id,fault_id
+                    description, isactive, machine_id,fault_id,plant_id,area_id,line_id
                 )
 
                 for uploaded_file in files:
@@ -351,6 +357,9 @@ class ImageUploadView(APIView):
                     uploaded.append(
                         {
                             "filename": uploaded_file.name,
+                            "plant_id": plant_id,
+                            "area_id": area_id,
+                            "line_id": line_id,
                             "machine_id": machine_id,
                             # "dept_id": dept_id,
                             "fault_id":fault_id,
