@@ -174,12 +174,12 @@ def get_all_image_references():
                 lm.line_name,
                 lm.line_id,
                 pm.plant_id,
-                ir.fault_id,
-                fa.fault_name,
-
+                
                 COALESCE(
                     jsonb_agg(
                         DISTINCT jsonb_build_object(
+                            'fault_id',ir.fault_id,
+                            'fault_name',fa.fault_name,
                             'id', ir.id,
                             'description', ir.description,
                             'created_at', ir.created_at,
@@ -206,10 +206,10 @@ def get_all_image_references():
             INNER JOIN public.line_mst lm ON lm.line_id = mm.model_line
             INNER JOIN department_mst dm ON mm.department=dm.department_id
             LEFT JOIN public.image_reference ir ON ir.machine_id = mm.id
-            INNER JOIN fault_mst fa ON ir.fault_id=fa.fault_id
+            LEFT JOIN fault_mst fa ON ir.fault_id=fa.fault_id
             GROUP BY 
                 mm.id, mm.model_id, mm.machine_name,
-                pm.plant_name, lm.line_name, lm.line_id, pm.plant_id, dm.department_name,ir.fault_id,fa.fault_name
+                pm.plant_name, lm.line_name, lm.line_id, pm.plant_id, dm.department_name
             ORDER BY MAX(ir.created_at) DESC NULLS LAST, mm.id DESC
             """
         )
