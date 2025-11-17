@@ -1156,45 +1156,57 @@ class NewPowerQualityDashboardAPIView(APIView):
                     kvah_history = readings
 
                 power_factor = []
+
                 if device_ids:
-                    format_device_ids = ','.join(['%s'] * len(device_ids))
+                    format_device_ids = ",".join(["%s"] * len(device_ids))
 
                     query = f"""
-                    SELECT dpm.device_id, ar.id, ar.value, ar.raw_value, ar.timestamp, ap.code, ap.name
-                    FROM asset_reading ar
-                    JOIN device_parameter_mst dpm ON dpm.parameter_id = ar.parameter_id
-                    JOIN asset_parameter ap ON ar.parameter_id = ap.id
-                    WHERE dpm.device_id IN ({format_device_ids})
-                    AND (LOWER(ap.code) = 'pf' OR LOWER(ap.name) = 'power factor')
-                    AND ar.timestamp BETWEEN %s AND %s
-                """
-                params = [*device_ids, start_date, end_date]
+                        SELECT DISTINCT ON (ar.id)
+                            dpm.device_id,
+                            ar.id,
+                            ar.value,
+                            ar.raw_value,
+                            ar.timestamp,
+                            ap.code,
+                            ap.name,
+                            dpm.phase_id, ph.name
+                        FROM asset_reading ar
+                        JOIN device_parameter_mst dpm ON dpm.id = ar.device_parameter_id
+                        JOIN asset_parameter ap ON ap.id = ar.parameter_id
+                        JOIN phase_mst ph ON dpm.phase_id = ph.id
+                        WHERE dpm.device_id IN ({format_device_ids})
+                        AND (LOWER(ap.code) = 'pf' OR LOWER(ap.name) = 'power factor')
+                        AND ar.timestamp BETWEEN %s AND %s
+                    """
 
-                if phase_id:
-                    if isinstance(phase_id, list):   # ✅ multiple phases
-                        phase_placeholders = ",".join(["%s"] * len(phase_id))
-                        query += f" AND dpm.phase_id IN ({phase_placeholders})"
-                        params.extend(phase_id)
-                    else:   # ✅ single phase
-                        query += " AND dpm.phase_id = %s"
-                        params.append(phase_id)
+                    # params: device_ids + date range
+                    params = [*device_ids, start_date, end_date]
 
-                query += " ORDER BY ar.timestamp DESC"
+                    # add optional phase filter
+                    if phase_id:
+                        if isinstance(phase_id, list):  # list of phases
+                            phase_placeholders = ",".join(["%s"] * len(phase_id))
+                            query += f" AND dpm.phase_id IN ({phase_placeholders})"
+                            params.extend(phase_id)
+                        else:  # single phase
+                            query += " AND dpm.phase_id = %s"
+                            params.append(phase_id)
 
-                cursor.execute(query, params)
-                rows = cursor.fetchall()
-                columns = [col[0] for col in cursor.description]
+                    # correct ORDER BY for DISTINCT ON
+                    query += " ORDER BY ar.id, ar.timestamp DESC"
 
-                power_factor = [
-                        {
-                            **dict(zip(columns, r)),
-                            "timestamp": (
-                                r[4].astimezone(ist).strftime("%Y-%m-%d %H:%M:%S")
-                                if r[4] else None
-                            )
-                        }
-                        for r in rows
-                    ]
+                    cursor.execute(query, params)
+                    rows = cursor.fetchall()
+                    columns = [col[0] for col in cursor.description]
+
+                    # build final response with proper timestamp conversion
+                    for r in rows:
+                        rec = dict(zip(columns, r))
+                        ts = rec.get("timestamp")
+                        if hasattr(ts, "astimezone"):
+                            rec["timestamp"] = ts.astimezone(ist).strftime("%Y-%m-%d %H:%M:%S")
+                        power_factor.append(rec)
+
 
 
             data = {

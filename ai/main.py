@@ -1,4 +1,4 @@
-# main.py
+# main.py - OPTIMIZED FOR FULL GPU USAGE
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -7,27 +7,19 @@ import time
 import json
 import os
 from pathlib import Path
-import numpy as np
-import faiss
-from sentence_transformers import SentenceTransformer, CrossEncoder
-from typing import List, Dict, Optional
 import threading
 from datetime import datetime
 import hashlib
-import pickle
 import re
-import traceback
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import subprocess
 from llama_cpp import Llama
-from tqdm import tqdm
 import fitz  # PyMuPDF
 import psycopg2
 from psycopg2.extras import execute_values
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-
-import os
+from typing import List, Dict, Optional
 import multiprocessing as mp
 
 # Get optimal CPU count
@@ -36,6 +28,7 @@ CPU_CORES = mp.cpu_count()
 # Set up logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
 # Configuration via environment variables
 MEDIA_ROOT = os.getenv("MEDIA_ROOT", r"/home/uploads")
 
@@ -74,7 +67,68 @@ EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER)
 
-# Define PROMPT_TEMPLATE with stricter validation
+# ============= GPU MONITORING FUNCTION =============
+def get_gpu_usage():
+    """Check NVIDIA GPU usage in real-time"""
+    try:
+        result = subprocess.run(
+            ['nvidia-smi', '--query-gpu=index,name,memory.used,memory.total,utilization.gpu,temperature.gpu',
+             '--format=csv,noheader,nounits'],
+            capture_output=True,
+            text=True,
+            timeout=5
+        )
+        if result.returncode == 0:
+            lines = result.stdout.strip().split('\n')
+            for line in lines:
+                idx, name, mem_used, mem_total, gpu_util, temp = line.split(', ')
+                logger.info(f"🎮 GPU {idx}: {name} | VRAM: {mem_used}/{mem_total}MB ({int(mem_used)/int(mem_total)*100:.1f}%) | Util: {gpu_util}% | Temp: {temp}°C")
+                return {
+                    "gpu_index": idx,
+                    "gpu_name": name,
+                    "vram_used_mb": int(mem_used),
+                    "vram_total_mb": int(mem_total),
+                    "gpu_utilization": int(gpu_util),
+                    "temperature": int(temp)
+                }
+        else:
+            logger.warning("⚠️ nvidia-smi not available")
+            return None
+    except Exception as e:
+        logger.error(f"⚠️ GPU monitoring error: {e}")
+        return None
+
+# ============= OPTIMIZED CONFIG FOR FULL GPU USAGE =============
+CONFIG = {
+    # ============= MODEL PATHS =============
+    "model_path": os.getenv("LLM_MODEL_PATH", "/models/Phi-3-mini-4k-instruct-q4.gguf"),
+    "output_json": os.getenv("OUTPUT_JSON", "extracted_procedures_final.json"),
+    
+    # ============= LLAMA.CPP PARAMETERS (VALID ONLY) =============
+    "n_ctx": int(os.getenv("LLM_CONTEXT", "4096")),           # Max context
+    "n_gpu_layers": -1,                                        # -1 = ALL layers on GPU
+    "n_batch": int(os.getenv("LLM_BATCH_SIZE", "2048")),      # DOUBLED for speed
+    "n_threads": int(os.getenv("LLM_THREADS", "8")),          # CPU threads
+    "n_threads_batch": int(os.getenv("LLM_THREADS_BATCH", "8")),  # Batch threads
+    "f16_kv": True,                                            # Float16 cache
+    "use_mlock": True,                                         # Lock in RAM
+    "use_mmap": True,                                          # Memory-map file
+    "verbose": False,                                          # Disable for speed
+    "seed": 42,                                                # Reproducibility
+    
+    # ============= APPLICATION SETTINGS =============
+    "max_workers": int(os.getenv("MAX_WORKERS", "4")),        # Reduced - GPU is bottleneck
+    "chunk_size": int(os.getenv("CHUNK_SIZE", "4000")),
+    "chunk_overlap": int(os.getenv("CHUNK_OVERLAP", "150")),
+    "chunk_batch_size": int(os.getenv("CHUNK_BATCH", "1")),   # Process 1 at a time
+    "max_retries": int(os.getenv("MAX_RETRIES", "2")),
+    "timeout_seconds": int(os.getenv("TIMEOUT", "300")),
+    "debug_mode": os.getenv("DEBUG_MODE", "false").lower() == "true",
+    "start_page": None,
+    "end_page": None,
+}
+
+# Define PROMPT_TEMPLATE
 PROMPT_TEMPLATE = """Extract maintenance procedure details from this text and output valid JSON with time interval calculations:
 
 PROCEDURE CONTEXT:
@@ -131,30 +185,7 @@ OUTPUT MUST:
 5. Ensure 'title' is a non-empty string describing the procedure (if no title is found, generate a title based on the procedure code and first sentence of the text)
 6. Ensure 'description' is a non-empty string summarizing the procedure
 7. Ensure 'steps' is a non-empty list of strings
-8. Never invent steps or information not present in the text
-
-EXAMPLE OUTPUT:
-{{
-    "procedures": [
-        {{
-            "code": "A-17",
-            "title": "Replace the Fuel Filters - Ford Models",
-            "description": "Replacing the gasoline fuel filter...",
-            "steps": [
-                "Locate the fuel system components mounted undernee the engine pivot plate (viewed from bottom of engine pivot plate).",
-                "At the pre-filter, disconnect and plug the fuel hose that goes to the fuel tank.",
-                "Disconnect the fuel hose from the fuel pre-filter to the fuel pump, then remove the pre-filter.",
-                "Install the new fuel pre-filter (Genie part number 52179) and connect the fuel hoses to the filter.",
-                "Clean up any fuel that may have spilled during the installation procedure."
-            ],
-            "notes": "Perform this procedure with the engine off...",
-            "time_interval": 250,
-            "day_interval": 90,
-            "month_interval": 3,
-            "schedule_category": "Quarterly"
-        }}
-    ]
-}}"""
+8. Never invent steps or information not present in the text"""
 
 class ProcedureExtractor:
     def __init__(self, config: Dict):
@@ -193,17 +224,49 @@ class ProcedureExtractor:
             f.write(content + "\n")
     
     def _initialize_llm(self):
-        """Initialize the local LLM with optimized settings"""
+        """Initialize the local LLM with optimized settings and GPU monitoring"""
         try:
-            return Llama(
-                model_path=self.config["model_path"],
-                n_ctx=4096,
-                n_gpu_layers=self.config["n_gpu_layers"],
-                n_threads=self.config["n_threads"],
-                verbose=False,
-                seed=42
-            )
+            logger.info("=" * 60)
+            logger.info("🚀 INITIALIZING PHI-3 MODEL WITH FULL GPU")
+            logger.info("=" * 60)
+            logger.info("📊 GPU Status BEFORE Loading Model:")
+            get_gpu_usage()
+            
+            # Extract ONLY valid Llama() parameters
+            llama_params = {
+                "model_path": self.config["model_path"],
+                "n_ctx": self.config["n_ctx"],
+                "n_gpu_layers": self.config["n_gpu_layers"],
+                "n_batch": self.config["n_batch"],
+                "n_threads": self.config["n_threads"],
+                "n_threads_batch": self.config["n_threads_batch"],
+                "f16_kv": self.config["f16_kv"],
+                "use_mlock": self.config["use_mlock"],
+                "use_mmap": self.config["use_mmap"],
+                "verbose": self.config["verbose"],
+                "seed": self.config["seed"],
+            }
+            
+            logger.info("⏳ Loading model to GPU...")
+            llm = Llama(**llama_params)
+            
+            logger.info("✅ Model loaded successfully!")
+            logger.info("📊 GPU Status AFTER Loading Model:")
+            gpu_info = get_gpu_usage()
+            
+            # Validate GPU usage
+            if gpu_info and gpu_info["vram_used_mb"] < 2000:
+                logger.warning("⚠️ WARNING: Low VRAM usage detected! Model may not be on GPU!")
+                logger.warning(f"⚠️ Expected VRAM: 4-6 GB, Got: {gpu_info['vram_used_mb']/1024:.1f} GB")
+                logger.warning("⚠️ Reinstall llama-cpp-python with CUDA support:")
+                logger.warning("⚠️ CMAKE_ARGS=\"-DGGML_CUDA=on\" pip install llama-cpp-python --force-reinstall --no-cache-dir")
+            else:
+                logger.info(f"✅ GPU is being used! VRAM: {gpu_info['vram_used_mb']/1024:.1f} GB")
+            
+            return llm
+            
         except Exception as e:
+            logger.error(f"❌ LLM initialization failed: {str(e)}")
             self._log_debug("llm_init_error.txt", f"LLM initialization failed: {str(e)}")
             raise
     
@@ -268,7 +331,7 @@ class ProcedureExtractor:
 
     def _extract_json_from_output(self, output: str) -> Optional[str]:
         """Extract JSON portion from markdown or code block"""
-        code_block_match = re.search(r'(?:json)?\n(.*?)\n', output, re.DOTALL)
+        code_block_match = re.search(r'```(?:json)?\n(.*?)\n```', output, re.DOTALL)
         if code_block_match:
             return code_block_match.group(1)
         brace_match = re.search(r'\{.*\}', output, re.DOTALL)
@@ -280,15 +343,19 @@ class ProcedureExtractor:
         """Attempt to fix common JSON formatting issues"""
         json_str = re.sub(r',\s*([}\]])', r'\1', json_str)
         json_str = json_str.replace("'", '"')
-        json_str = re.sub(r'([{,]\s*)([a-zA-Z_][a-zA-Z0-9_])\s:', r'\1"\2":', json_str)
+        json_str = re.sub(r'([{,]\s*)([a-zA-Z_][a-zA-Z0-9_]*)\s*:', r'\1"\2":', json_str)
         return json_str
     
     def extract_with_llm(self, prompt: str, procedure_code: str, procedure_text: str) -> Optional[Dict]:
-        """Process text chunk with enhanced validation"""
+        """Process text chunk with enhanced validation and GPU monitoring"""
         chunk_hash = hashlib.md5(prompt.encode()).hexdigest()
         
         if chunk_hash in self.cache:
+            logger.info(f"✅ Cache hit for procedure {procedure_code}")
             return self.cache[chunk_hash]
+        
+        logger.info(f"🔄 Processing procedure {procedure_code}...")
+        start_time = time.time()
         
         for attempt in range(self.config["max_retries"]):
             try:
@@ -315,10 +382,20 @@ class ProcedureExtractor:
                 
                 self.cache[chunk_hash] = parsed
                 self._save_cache()
+                
+                elapsed = time.time() - start_time
+                logger.info(f"✅ Processed {procedure_code} in {elapsed:.2f}s")
+                
+                # Monitor GPU after inference
+                gpu_info = get_gpu_usage()
+                if gpu_info:
+                    logger.info(f"📊 GPU Utilization: {gpu_info['gpu_utilization']}% | VRAM: {gpu_info['vram_used_mb']}MB")
+                
                 return parsed
                 
             except Exception as e:
                 self._log_debug(f"error_attempt{attempt}.txt", f"Error: {str(e)}\nOutput: {result[:500] if 'result' in locals() else 'N/A'}")
+                logger.warning(f"⚠️ Attempt {attempt + 1}/{self.config['max_retries']} failed: {str(e)}")
                 if attempt == self.config["max_retries"] - 1:
                     self._log_debug("final_failed_output.txt", result if 'result' in locals() else "No output generated")
                 time.sleep(1)
@@ -476,109 +553,6 @@ class ProcedureExtractor:
             self._log_debug("save_results_error.txt", f"Error: {str(e)}")
             raise
 
-
-
-
-CONFIG = {
-    # ============= MODEL CONFIGURATION =============
-    "model_path": os.getenv("LLM_MODEL_PATH", "/models/Phi-3-mini-4k-instruct-q4.gguf"),
-    "output_json": os.getenv("OUTPUT_JSON", "extracted_procedures_final.json"),
-    
-    # ============= GPU OPTIMIZATION (24GB GPU) =============
-    "n_gpu_layers": int(os.getenv("LLM_GPU_LAYERS", "99")),  # ALL layers on GPU
-    "n_batch": int(os.getenv("LLM_BATCH_SIZE", "1024")),     # Large batch for 24GB GPU
-    "n_ctx": int(os.getenv("LLM_CONTEXT", "4096")),          # Max context for Phi-3
-    "n_ubatch": int(os.getenv("LLM_UBATCH", "512")),         # Physical batch size
-    "f16_kv": True,                                           # Float16 KV cache (faster)
-    "use_mlock": True,                                        # Lock model in RAM
-    "use_mmap": True,                                         # Memory-map model file
-    "low_vram": False,                                        # 24GB = no VRAM limits
-    
-    # ============= CPU MULTI-THREADING =============
-    "n_threads": int(os.getenv("LLM_THREADS", str(CPU_CORES))),  # Use ALL CPU cores
-    "n_threads_batch": int(os.getenv("LLM_THREADS_BATCH", str(CPU_CORES))),  # Batch processing threads
-    
-    # ============= MULTI-PROCESSING =============
-    "max_workers": int(os.getenv("MAX_WORKERS", "8")),       # Parallel PDF chunk processing
-    "use_multiprocessing": True,                              # Enable multi-processing
-    "process_pool_size": int(os.getenv("POOL_SIZE", "6")),   # Process pool for PDF extraction
-    
-    # ============= CHUNKING STRATEGY =============
-    "chunk_size": int(os.getenv("CHUNK_SIZE", "4000")),      # Large chunks (you have resources)
-    "chunk_overlap": int(os.getenv("CHUNK_OVERLAP", "150")), # Minimal overlap for speed
-    "chunk_batch_size": int(os.getenv("CHUNK_BATCH", "10")), # Process 10 chunks at once
-    
-    # ============= PDF EXTRACTION =============
-    "pdf_extraction_strategy": os.getenv("PDF_STRATEGY", "fast"),  # fast/hi_res/ocr_only
-    "extract_images": os.getenv("EXTRACT_IMAGES", "false").lower() == "true",
-    "infer_table_structure": True,                            # Detect tables
-    "ocr_languages": ["eng"],                                 # OCR languages
-    
-    # ============= PERFORMANCE TUNING =============
-    "max_procedures": None,                                   # Extract all procedures
-    "max_retries": int(os.getenv("MAX_RETRIES", "2")),       # Fast fail
-    "timeout_seconds": int(os.getenv("TIMEOUT", "300")),     # 5 min per chunk
-    "debug_mode": os.getenv("DEBUG_MODE", "false").lower() == "true",  # Disable for speed
-    
-    # ============= MEMORY MANAGEMENT =============
-    "rope_freq_base": 10000.0,
-    "rope_freq_scale": 1.0,
-    "vocab_only": False,
-    "logits_all": False,                                      # Don't compute all logits
-    "embedding": False,                                       # Not using embeddings
-    
-    # ============= DYNAMIC PAGE RANGE =============
-    "start_page": None,  # Auto-detect first page
-    "end_page": None,    # Auto-detect last page
-}
-
-
-
-
-
-
-# # Updated Configuration for ProcedureExtractor - Dynamic page range
-# CONFIG = {
-#     # Prefer POSIX-style default path inside container; folder is 'model' in this repo
-#     "model_path": os.getenv("LLM_MODEL_PATH", "model/Phi-3-mini-4k-instruct-q4.gguf"),
-#     "output_json": os.getenv("OUTPUT_JSON", "extracted_procedures_final.json"),
-#     # "chunk_size": int(os.getenv("CHUNK_SIZE", "1500")),
-#     "n_gpu_layers": int(os.getenv("LLM_GPU_LAYERS", "99")),
-#     "n_batch": int(os.getenv("LLM_BATCH_SIZE", "1024")),     # Large batch for 24GB GPU
-#     "n_ctx": int(os.getenv("LLM_CONTEXT", "4096")),          # Max context for Phi-3
-#     "n_ubatch": int(os.getenv("LLM_UBATCH", "512")),         # Physical batch size
-
-#     "f16_kv": True,                                           # Float16 KV cache (faster)
-#     "use_mlock": True,                                        # Lock model in RAM
-#     "use_mmap": True,                                         # Memory-map model file
-#     "low_vram": False,                                        # 24GB = no VRAM limits
-    
-       
-#     # ============= CPU MULTI-THREADING =============
-#     "n_threads": int(os.getenv("LLM_THREADS", str(CPU_CORES))),  # Use ALL CPU cores
-#     "n_threads_batch": int(os.getenv("LLM_THREADS_BATCH", str(CPU_CORES))),  # Batch processing threads
-
-#      # ============= MULTI-PROCESSING =============
-#     "max_workers": int(os.getenv("MAX_WORKERS", "8")),       # Parallel PDF chunk processing
-#     "use_multiprocessing": True,                              # Enable multi-processing
-#     "process_pool_size": int(os.getenv("POOL_SIZE", "6")),   # Process pool for PDF extraction
-    
-#     # ============= CHUNKING STRATEGY =============
-#     "chunk_size": int(os.getenv("CHUNK_SIZE", "4000")),      # Large chunks (you have resources)
-#     "chunk_overlap": int(os.getenv("CHUNK_OVERLAP", "150")), # Minimal overlap for speed
-#     "chunk_batch_size": int(os.getenv("CHUNK_BATCH", "10")), # Process 10 chunks at once
-    
-
-
-#     "max_procedures": None,
-
-#     "debug_mode": os.getenv("DEBUG_MODE", "true").lower() == "true",
-#     "max_retries": int(os.getenv("MAX_RETRIES", "3")),
-#     # Remove hardcoded page numbers - will be determined dynamically
-#     "start_page": None,  # Will be set to 1 (first page)
-#     "end_page": None,    # Will be set to total pages of PDF
-# }
-
 def insert_procedures_to_db(json_path: str):
     with open(json_path, "r", encoding="utf-8") as f:
         data = json.load(f)
@@ -683,7 +657,7 @@ def send_extraction_email(contact_email: str, asset_id: int):
 
     except Exception as e:
         logger.error(f"Failed to send email to {contact_email} for asset_id {asset_id}: {e}")
-    
+
 def update_file_manager_status(asset_id: int, status: int = 1, contact_email: Optional[str] = None):
     """Update extraction status in file_manager table and optionally email notification."""
     try:
@@ -847,7 +821,8 @@ async def get_file_manager_data():
                 ON fm.asset_id = mm.id
             INNER JOIN users_mst u
                 ON mm.created_by = u.id
-            WHERE fm.extraction_status = 0;
+            WHERE fm.extraction_status = 0
+            AND fm.isactive = true;
         """)
         rows = cur.fetchall()
         cur.close()
@@ -1002,10 +977,21 @@ if __name__ == "__main__":
 
 
 
-# static page range extraction
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 # # main.py
-
 
 # from fastapi import FastAPI, HTTPException
 # from fastapi.middleware.cors import CORSMiddleware
@@ -1034,6 +1020,12 @@ if __name__ == "__main__":
 # from email.mime.text import MIMEText
 # from email.mime.multipart import MIMEMultipart
 
+# import os
+# import multiprocessing as mp
+
+# # Get optimal CPU count
+# CPU_CORES = mp.cpu_count()
+
 # # Set up logging
 # logging.basicConfig(level=logging.INFO)
 # logger = logging.getLogger(__name__)
@@ -1051,8 +1043,6 @@ if __name__ == "__main__":
 #     allow_headers=["*"],
 # )
 
-
-
 # DB_CONFIG = {
 #     "dbname": os.getenv("DB_NAME", "postgres"),
 #     "user": os.getenv("DB_USER", "postgres"),
@@ -1060,9 +1050,6 @@ if __name__ == "__main__":
 #     "host": os.getenv("DB_HOST", "postgres"),
 #     "port": os.getenv("DB_PORT", "5432"),
 # }
-
-
-
 
 # # --- Background extraction state ---
 # _extraction_lock = threading.Lock()
@@ -1171,8 +1158,8 @@ if __name__ == "__main__":
 #         self.cache_file = f"{self.config['output_json']}.cache"
 #         self.cache = self._load_cache()
         
-#         def log_debug(self, message: str):
-#             logger.debug(message)
+#     def log_debug(self, message: str):
+#         logger.debug(message)
     
 #     def _load_cache(self) -> Dict:
 #         """Load processed chunks from cache"""
@@ -1308,7 +1295,7 @@ if __name__ == "__main__":
 #                 result = output['choices'][0]['message']['content']
                 
 #                 if self.config["debug_mode"]:
-#                     logger.debug(f"llm_output_attempt{attempt}.txt", result)
+#                     self._log_debug(f"llm_output_attempt{attempt}.txt", result)
                 
 #                 parsed = self._clean_llm_output(result, procedure_code, procedure_text)
                 
@@ -1324,7 +1311,7 @@ if __name__ == "__main__":
 #                 return parsed
                 
 #             except Exception as e:
-#                 logger.debug(f"error_attempt{attempt}.txt", f"Error: {str(e)}\nOutput: {result[:500] if 'result' in locals() else 'N/A'}")
+#                 self._log_debug(f"error_attempt{attempt}.txt", f"Error: {str(e)}\nOutput: {result[:500] if 'result' in locals() else 'N/A'}")
 #                 if attempt == self.config["max_retries"] - 1:
 #                     self._log_debug("final_failed_output.txt", result if 'result' in locals() else "No output generated")
 #                 time.sleep(1)
@@ -1402,25 +1389,24 @@ if __name__ == "__main__":
         
 #         return self._post_process_procedures(procedures)
 
-
 #     def extract_from_pdf(self, pdf_path: str) -> List[Dict]:
-#         """Main pipeline: Extract text from PDF and process procedures by page"""
+#         """Main pipeline: Extract text from PDF and process procedures by page - DYNAMIC PAGE RANGE"""
 #         logger.info(f"Extracting text from: {pdf_path}")
-#         logger.info(f"Page range: {self.config['start_page']}-{self.config['end_page']}")
 
 #         try:
 #             doc = fitz.open(pdf_path)
 #             total_pages = len(doc)
             
-#             start_page = max(0, self.config['start_page'] - 1)
-#             end_page = min(total_pages - 1, self.config['end_page'] - 1)
+#             # DYNAMIC PAGE RANGE - Process entire PDF
+#             start_page = 0  # First page (0-indexed)
+#             end_page = total_pages - 1  # Last page (0-indexed)
             
-#             if start_page >= total_pages:
-#                 raise ValueError(f"Start page {self.config['start_page']} is beyond document length")
-#             if start_page > end_page:
-#                 raise ValueError("Invalid page range: start_page > end_page")
+#             # Update config with dynamic values
+#             self.config['start_page'] = start_page + 1  # Store as 1-indexed for logging
+#             self.config['end_page'] = end_page + 1      # Store as 1-indexed for logging
             
-#             logger.info(f"Processing pages {start_page+1}-{end_page+1} (of {total_pages} pages)")
+#             logger.info(f"PDF has {total_pages} pages")
+#             logger.info(f"Processing ALL pages: {start_page+1}-{end_page+1}")
             
 #             all_procedures = []
             
@@ -1433,12 +1419,12 @@ if __name__ == "__main__":
 #                     continue
                 
 #                 if self.config["debug_mode"]:
-#                     logger.debug(f"page{page_num+1}_raw.txt", text)
+#                     self._log_debug(f"page{page_num+1}_raw.txt", text)
                 
 #                 procedures = self._split_by_procedures(text, page_num + 1)
                 
 #                 if not procedures:
-#                     logger.warning(f"Page {page_num+1}: No procedure codes found")
+#                     logger.info(f"Page {page_num+1}: No procedure codes found")
 #                     continue
                 
 #                 logger.info(f"Page {page_num+1}: Found {len(procedures)} procedure codes")
@@ -1457,6 +1443,7 @@ if __name__ == "__main__":
 #                     else:
 #                         logger.warning(f"Failed to extract procedure {proc['code']} from page {proc['page']}")
             
+#             logger.info(f"TOTAL EXTRACTED: {len(all_procedures)} procedures from {total_pages} pages")
 #             return all_procedures
             
 #         except Exception as e:
@@ -1482,21 +1469,95 @@ if __name__ == "__main__":
 #             self._log_debug("save_results_error.txt", f"Error: {str(e)}")
 #             raise
 
-# # Configuration for ProcedureExtractor
+
+
+
 # CONFIG = {
-#     # Prefer POSIX-style default path inside container; folder is 'model' in this repo
-#     "model_path": os.getenv("LLM_MODEL_PATH", "model/Phi-3-mini-4k-instruct-q4.gguf"),
+#     # ============= MODEL PATHS =============
+#     "model_path": os.getenv("LLM_MODEL_PATH", "/models/Phi-3-mini-4k-instruct-q4.gguf"),
 #     "output_json": os.getenv("OUTPUT_JSON", "extracted_procedures_final.json"),
-#     "chunk_size": int(os.getenv("CHUNK_SIZE", "1500")),
-#     "n_threads": int(os.getenv("LLM_THREADS", "8")),
-#     "n_gpu_layers": int(os.getenv("LLM_GPU_LAYERS", "0")),
-#     "max_procedures": None,
-#     "chunk_overlap": int(os.getenv("CHUNK_OVERLAP", "200")),
-#     "debug_mode": os.getenv("DEBUG_MODE", "true").lower() == "true",
-#     "max_retries": int(os.getenv("MAX_RETRIES", "3")),
-#     "start_page": int(os.getenv("START_PAGE", "36")),
-#     "end_page": int(os.getenv("END_PAGE", "80")),
+    
+#     # ============= LLAMA.CPP PARAMETERS (VALID ONLY) =============
+#     "n_ctx": 4096,                    # Max context
+#     "n_gpu_layers": -1,               # ✅ -1 = ALL layers on GPU
+#     "n_batch": 2048,                  # ✅ DOUBLED for speed
+#     "n_threads": 8,                   # CPU threads
+#     "n_threads_batch": 8,             # ✅ Batch threads (valid parameter)
+#     "f16_kv": True,                   # Float16 cache
+#     "use_mlock": True,                # Lock in RAM
+#     "use_mmap": True,                 # Memory-map file
+#     "verbose": False,                 # ✅ Disable for speed
+#     "seed": 42,                       # Reproducibility
+    
+#     # ============= APPLICATION SETTINGS =============
+#     "max_workers": 4,                 # Reduced - GPU is bottleneck
+#     "chunk_size": 4000,
+#     "chunk_overlap": 150,
+#     "chunk_batch_size": 1,            # Process 1 at a time
+#     "max_retries": 2,
+#     "timeout_seconds": 300,
+#     "debug_mode": False,              # ✅ Disable for speed
+#     "start_page": None,
+#     "end_page": None,
 # }
+
+
+
+
+# # CONFIG = {
+# #     # ============= MODEL CONFIGURATION =============
+# #     "model_path": os.getenv("LLM_MODEL_PATH", "/models/Phi-3-mini-4k-instruct-q4.gguf"),
+# #     "output_json": os.getenv("OUTPUT_JSON", "extracted_procedures_final.json"),
+    
+# #     # ============= GPU OPTIMIZATION (24GB GPU) =============
+# #     "n_gpu_layers": int(os.getenv("LLM_GPU_LAYERS", "99")),  # ALL layers on GPU
+# #     "n_batch": int(os.getenv("LLM_BATCH_SIZE", "1024")),     # Large batch for 24GB GPU
+# #     "n_ctx": int(os.getenv("LLM_CONTEXT", "4096")),          # Max context for Phi-3
+# #     "n_ubatch": int(os.getenv("LLM_UBATCH", "512")),         # Physical batch size
+# #     "f16_kv": True,                                           # Float16 KV cache (faster)
+# #     "use_mlock": True,                                        # Lock model in RAM
+# #     "use_mmap": True,                                         # Memory-map model file
+# #     "low_vram": False,                                        # 24GB = no VRAM limits
+    
+# #     # ============= CPU MULTI-THREADING =============
+# #     "n_threads": int(os.getenv("LLM_THREADS", str(CPU_CORES))),  # Use ALL CPU cores
+# #     "n_threads_batch": int(os.getenv("LLM_THREADS_BATCH", str(CPU_CORES))),  # Batch processing threads
+    
+# #     # ============= MULTI-PROCESSING =============
+# #     "max_workers": int(os.getenv("MAX_WORKERS", "8")),       # Parallel PDF chunk processing
+# #     "use_multiprocessing": True,                              # Enable multi-processing
+# #     "process_pool_size": int(os.getenv("POOL_SIZE", "6")),   # Process pool for PDF extraction
+    
+# #     # ============= CHUNKING STRATEGY =============
+# #     "chunk_size": int(os.getenv("CHUNK_SIZE", "4000")),      # Large chunks (you have resources)
+# #     "chunk_overlap": int(os.getenv("CHUNK_OVERLAP", "150")), # Minimal overlap for speed
+# #     "chunk_batch_size": int(os.getenv("CHUNK_BATCH", "10")), # Process 10 chunks at once
+    
+# #     # ============= PDF EXTRACTION =============
+# #     "pdf_extraction_strategy": os.getenv("PDF_STRATEGY", "fast"),  # fast/hi_res/ocr_only
+# #     "extract_images": os.getenv("EXTRACT_IMAGES", "false").lower() == "true",
+# #     "infer_table_structure": True,                            # Detect tables
+# #     "ocr_languages": ["eng"],                                 # OCR languages
+    
+# #     # ============= PERFORMANCE TUNING =============
+# #     "max_procedures": None,                                   # Extract all procedures
+# #     "max_retries": int(os.getenv("MAX_RETRIES", "2")),       # Fast fail
+# #     "timeout_seconds": int(os.getenv("TIMEOUT", "300")),     # 5 min per chunk
+# #     "debug_mode": os.getenv("DEBUG_MODE", "false").lower() == "true",  # Disable for speed
+    
+# #     # ============= MEMORY MANAGEMENT =============
+# #     "rope_freq_base": 10000.0,
+# #     "rope_freq_scale": 1.0,
+# #     "vocab_only": False,
+# #     "logits_all": False,                                      # Don't compute all logits
+# #     "embedding": False,                                       # Not using embeddings
+    
+# #     # ============= DYNAMIC PAGE RANGE =============
+# #     "start_page": None,  # Auto-detect first page
+# #     "end_page": None,    # Auto-detect last page
+# # }
+
+
 
 # def insert_procedures_to_db(json_path: str):
 #     with open(json_path, "r", encoding="utf-8") as f:
@@ -1624,11 +1685,9 @@ if __name__ == "__main__":
 #     except Exception as e:
 #         logger.error(f"Failed to update extraction status for asset_id {asset_id}: {e} or mail err")
 
-
 # def process_pdf_with_asset(asset_id: int, file_path: str, contact_email: Optional[str] = None):
 #     """Process a PDF file using asset_id and file_path, converting to JSON with asset_id as machine_id."""
-#     print("11111111111111111111111111111111111111111111111111111111")
-#     print("222222222222222222222222222222222222222222222222222")
+#     print("Starting PDF processing with dynamic page range...")
 #     try:
 #         # Validate file path
 #         full_path = os.path.normpath(
@@ -1637,6 +1696,7 @@ if __name__ == "__main__":
 #         )
 #         logger.info(f"Checking file path: {full_path}")
 #         print(f"Checking file path: {full_path}")
+        
 #         if not full_path.lower().endswith('.pdf'):
 #             logger.error(f"Invalid file format for {full_path}: Only PDF files are allowed")
 #             return {
@@ -1654,26 +1714,25 @@ if __name__ == "__main__":
 #                 "data": []
 #             }
 
-#         # Step 1: Read PDF content (for fallback or logging)
-#         pdf_content = ""
+#         # Get PDF info for logging
 #         try:
 #             with fitz.open(full_path) as doc:
-#                 for page in doc:
-#                     pdf_content += page.get_text("text").strip() + "\n"
-#             logger.info(f"Successfully read PDF: {full_path}")
-#             print(f"PDF content preview: {pdf_content[:500]}...")
+#                 total_pages = len(doc)
+#             logger.info(f"PDF '{full_path}' has {total_pages} pages - will process ALL pages")
+#             print(f"PDF has {total_pages} pages - processing entire document")
 #         except Exception as e:
-#             logger.error(f"Error reading PDF {full_path}: {str(e)}")
+#             logger.error(f"Error reading PDF metadata {full_path}: {str(e)}")
 #             return {
 #                 "status": "error",
-#                 "message": f"Error reading PDF: {str(e)}",
+#                 "message": f"Error reading PDF metadata: {str(e)}",
 #                 "data": []
 #             }
 
-#         # Step 2: Extract procedures
+#         # Step 2: Extract procedures with dynamic page range
 #         config = CONFIG.copy() if CONFIG else {}
 #         config["pdf_path"] = full_path
 #         config["output_json"] = f"output/extracted_procedures_{asset_id}.json"
+#         # start_page and end_page will be set dynamically in extract_from_pdf
 
 #         try:
 #             extractor = ProcedureExtractor(config)
@@ -1687,10 +1746,10 @@ if __name__ == "__main__":
 #             }
 
 #         if not procedures:
-#             logger.error("No procedures extracted from the PDF")
+#             logger.warning(f"No procedures extracted from the PDF: {full_path}")
 #             return {
-#                 "status": "error",
-#                 "message": "No procedures extracted from the PDF",
+#                 "status": "warning",
+#                 "message": f"No procedures extracted from the PDF. PDF may not contain maintenance procedures in expected format.",
 #                 "data": []
 #             }
 
@@ -1703,16 +1762,16 @@ if __name__ == "__main__":
 #         try:
 #             os.makedirs(os.path.dirname(output_json), exist_ok=True)
 #             with open(output_json, 'w') as f:
-#                 json.dump({"procedures": procedures}, f)
-#             logger.info(f"Saved procedures to {output_json}")
+#                 json.dump({"procedures": procedures}, f, indent=2)
+#             logger.info(f"Saved {len(procedures)} procedures to {output_json}")
             
 #             try:
 #                 insert_procedures_to_db(output_json)
-#                 logger.info(f"Inserted procedures from {output_json} into database")
+#                 logger.info(f"Inserted {len(procedures)} procedures from {output_json} into database")
 #                 update_file_manager_status(asset_id, 1, contact_email)
-#                 logger.info(f"Updated extraction status to 1")
+#                 logger.info(f"Updated extraction status to 1 for asset_id {asset_id}")
 #             except Exception as db_err:
-#                 logger.error(f"Failed to insert procedures or filemanager into DB: {db_err}")
+#                 logger.error(f"Failed to insert procedures or update file manager in DB: {db_err}")
                 
 #         except Exception as e:
 #             logger.error(f"Error saving procedures to JSON: {str(e)}")
@@ -1724,8 +1783,13 @@ if __name__ == "__main__":
 
 #         return {
 #             "status": "success",
-#             "message": f"Successfully processed PDF with asset_id {asset_id} and saved {len(procedures)} procedures",
-#             "procedures": procedures
+#             "message": f"Successfully processed ENTIRE PDF (all {total_pages} pages) with asset_id {asset_id} and extracted {len(procedures)} procedures",
+#             "procedures": procedures,
+#             "pdf_info": {
+#                 "total_pages": total_pages,
+#                 "pages_processed": f"1-{total_pages}",
+#                 "procedures_found": len(procedures)
+#             }
 #         }
 
 #     except Exception as e:
@@ -1763,7 +1827,8 @@ if __name__ == "__main__":
 #                 ON fm.asset_id = mm.id
 #             INNER JOIN users_mst u
 #                 ON mm.created_by = u.id
-#             WHERE fm.extraction_status = 0;
+#             WHERE fm.extraction_status = 0
+#             AND fm.is_active = true;
 #         """)
 #         rows = cur.fetchall()
 #         cur.close()
@@ -1787,6 +1852,8 @@ if __name__ == "__main__":
 #                 if os.path.exists(full_path):
 #                     logger.info(f"Reading PDF: {full_path}")
 #                     with fitz.open(full_path) as doc:
+#                         total_pages = len(doc)
+#                         logger.info(f"PDF has {total_pages} pages - will process ALL pages")
 #                         for page in doc:
 #                             pdf_content += page.get_text("text").strip() + "\n"
 #                     logger.info(f"PDF read success: {file_path}")
@@ -1809,14 +1876,13 @@ if __name__ == "__main__":
 
 #         return {
 #             "status": "success",
-#             "message": f"Retrieved {len(result)} rows from file_manager table with extraction_status = 0",
+#             "message": f"Retrieved {len(result)} rows from file_manager table with extraction_status = 0. All PDFs processed with DYNAMIC page ranges.",
 #             "data": result
 #         }
 
 #     except Exception as e:
 #         logger.error(f"Error fetching data from file_manager table: {str(e)}")
 #         raise HTTPException(status_code=500, detail=str(e))
-
 
 
 # def _run_extraction_job():
@@ -1861,7 +1927,7 @@ if __name__ == "__main__":
 
 #         _extraction_last_result = {
 #             "status": "success",
-#             "message": f"Processed {len(rows_result)} rows",
+#             "message": f"Processed {len(rows_result)} rows with DYNAMIC page ranges",
 #             "data": rows_result,
 #         }
 #         _extraction_last_error = None
@@ -1900,10 +1966,8 @@ if __name__ == "__main__":
 # if __name__ == "__main__":
 #     import uvicorn
 #     # Get host and port from environment variables
-
 #     host = os.getenv("AI_HOST", "0.0.0.0")
 #     port = int(os.getenv("AI_PORT", 8000))
 #     uvicorn.run(app, host=host, port=port)
-
 
 
