@@ -268,8 +268,8 @@ def get_machineWise_img_ref(machine_id):
                         'file_size', fm.file_size
                     )
                 ) AS files
-            FROM public.image_reference ir
-            LEFT JOIN public.img_filemanager fm 
+            FROM image_reference ir
+            LEFT JOIN img_filemanager fm 
                 ON fm.reference_id = ir.id
             LEFT JOIN fault_mst fa ON ir.fault_id=fa.fault_id
             WHERE ir.machine_id = %s AND fm.isactive = TRUE

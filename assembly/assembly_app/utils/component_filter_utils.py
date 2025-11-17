@@ -8,12 +8,15 @@ def component_filter_data(status,vehicle_type,vehicle,assembly_type):
                 vm.name AS vehicle_name,
                 vm.vehicle_type,
                 vt.name AS vehicle_type_name,
+                vc.assembly_type,
+                at.name AS assembly_type_name,
                 cm.torque,
                 cm.part_number,
                 cm.is_active
             FROM vehicle_components vc
             INNER JOIN component_mst cm ON vc.component_id=cm.id
             INNER JOIN vehicle_mst vm ON vc.vehicle_id=vm.id
+            INNER JOIN assembly_type at ON vc.assembly_type=at.id
             INNER JOIN vehicle_type vt ON vm.vehicle_type=vt.id
             WHERE 1=1"""
     params=[]
