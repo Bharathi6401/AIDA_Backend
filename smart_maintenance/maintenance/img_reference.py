@@ -402,10 +402,11 @@ class GetFiles(APIView):
         machine_id = request.data.get("id")
         if machine_id is None:
             return ApiResponse.validation_error('False', "Missing 'id' in request")
+        print("jjjjjjjjjjjjjjjjjjjjjjjjjjjjj",machine_id)
 
         data = get_machineWise_img_ref(machine_id)
         # return JsonResponse(data, safe=False)
-        return ApiResponse.success('true','type_2',data)
+        return ApiResponse.success('true','type_1',data)
 
 class UpdateKeyStatus(APIView):
     def post(self, request):

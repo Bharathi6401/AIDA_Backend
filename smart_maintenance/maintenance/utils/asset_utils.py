@@ -363,13 +363,24 @@ def get_max_version_for_asset(asset_id):
 
 def insert_file_record(asset_id, file_info, version):
     department_name = get_department_name(asset_id)
-    print(department_name,'department_name-------')
+    print(department_name, 'department_name-------')
     extraction_status = 0 if department_name == "maintenance" else 1
 
+    # Update old version's extraction_status to 1 if it was 0
     with connection.cursor() as cursor:
+        # First, update the previous version's extraction_status
         cursor.execute("""
-            INSERT INTO file_manager (asset_id, file_name, file_type, file_path, file_size, version,extraction_status)
-            VALUES (%s, %s, %s, %s, %s, %s,%s)
+            UPDATE file_manager 
+            SET extraction_status = 1 
+            WHERE asset_id = %s 
+            AND version < %s 
+            AND extraction_status = 0
+        """, [asset_id, version])
+        
+        # Then insert the new file record
+        cursor.execute("""
+            INSERT INTO file_manager (asset_id, file_name, file_type, file_path, file_size, version, extraction_status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
         """, [
             asset_id,
             file_info["filename"],
@@ -379,6 +390,4 @@ def insert_file_record(asset_id, file_info, version):
             version,
             extraction_status,
         ])
-
-
 
