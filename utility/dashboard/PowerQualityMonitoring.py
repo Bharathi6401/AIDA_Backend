@@ -1160,10 +1160,11 @@ class NewPowerQualityDashboardAPIView(APIView):
                     format_device_ids = ','.join(['%s'] * len(device_ids))
 
                     query = f"""
-                    SELECT dpm.device_id, ar.id, ar.value, ar.raw_value, ar.timestamp, ap.code, ap.name
+                    SELECT dpm.device_id, ar.id, ar.value, ar.raw_value, ar.timestamp, ap.code, ap.name,dpm.phase_id, ph.name
                     FROM asset_reading ar
                     JOIN device_parameter_mst dpm ON dpm.parameter_id = ar.parameter_id
                     JOIN asset_parameter ap ON ar.parameter_id = ap.id
+                     LEFT JOIN phase_mst ph ON dpm.phase_id = ph.id
                     WHERE dpm.device_id IN ({format_device_ids})
                     AND (LOWER(ap.code) = 'pf' OR LOWER(ap.name) = 'power factor')
                     AND ar.timestamp BETWEEN %s AND %s
