@@ -847,7 +847,8 @@ async def get_file_manager_data():
                 ON fm.asset_id = mm.id
             INNER JOIN users_mst u
                 ON mm.created_by = u.id
-            WHERE fm.extraction_status = 0;
+            WHERE fm.extraction_status = 0
+            AND fm.is_active = true;
         """)
         rows = cur.fetchall()
         cur.close()
