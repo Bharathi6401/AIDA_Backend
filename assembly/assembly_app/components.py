@@ -383,7 +383,7 @@ class ComponentFilter(APIView):
             status=data.get("Status",[])
             vehicle_type=data.get("Vehicletype",[])
             vehicle=data.get("Vehicle",[])
-            assembly_type=data.get("Assemblytype",[])
+            assembly_type=data.get("Assembly",[])
 
             status_ids = [s if isinstance(s, bool) else s.get("id") for s in status] if status else [] 
             vehicle_type_ids = [v["id"] for v in vehicle_type] if vehicle_type else []

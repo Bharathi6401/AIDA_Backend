@@ -109,7 +109,7 @@ def get_user_tasks_by_assignee(user_id,usertype, date_filter_sql, date_params):
         params = []
 
         # If not admin → restrict to assigned_to
-        if usertype not in (1, 4):
+        if usertype !=4:
             where_conditions.append("tb.assigned_to = %s")
             params.append(user_id)
 
