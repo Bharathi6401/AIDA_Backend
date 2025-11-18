@@ -7,42 +7,106 @@ from rest_framework.views import APIView
 from utility.response import ApiResponse  
 from rest_framework.response import Response
 from rest_framework import status
+from typing import Optional
 
 # Get system_id from base url ::
-def get_system_id_from_path(path: str) -> int:
+def get_system_id_from_path(path: str) -> Optional[int]:
     if not path:
         return None
-    base_url_name = None
+    
     clean_path = '/' + str(path).strip('/').lower()
     try:
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT base_url FROM base_url_master WHERE base_url = %s",
+                "SELECT id, base_url FROM base_url_master WHERE base_url = %s",
                 [clean_path]
             )
             result = cursor.fetchone()
-            if result:
-                base_url_name = result[0]
-            else:
+            if not result:
                 return None
-    except Exception as e:
-        pass
+            base_url_id = result[0] 
+            base_url_path = result[1]
 
-    match base_url_name:
-        case "/energy_alert_configuration":
+    except Exception as e:
+        return None
+
+    match (base_url_id, base_url_path):
+        case (22, "/energy_alert_configuration"):
             return 1
-        case "/gas_alert_configuration":
+        case (26, "/gas_alert_configuration"):
             return 2
-        case "/water_alert_configuration":
+        case (31, "/water_alert_configuration"):
             return 3
-        case "/air_alert_configuration":
+        case (43, "/air_alert_configuration"):
             return 4
-        case "/chiller_alert_configuration":
+        case (44, "/chiller_alert_configuration"):
             return 5
         case _:
             return None
         
-# POST & PUT API Function ::
+# Get Machine Data ::Todo Hold
+class GetMachineData(APIView):
+    def get(self, request):
+        try:
+            with connection.cursor() as cursor:
+                query = """
+                SELECT 
+                    m.machine_name,
+                    dm.name AS device_name,
+                    ap.name AS parameter_name,
+                    ap.unit,
+                    ar.timestamp,
+                    ar.value,
+                    ar.raw_value
+                FROM model_master m
+                INNER JOIN device_mst dm 
+                    ON dm.asset_id = m.id
+                INNER JOIN device_parameter_mst dpm 
+                    ON dpm.device_id = dm.id
+                INNER JOIN asset_parameter ap 
+                    ON ap.id = dpm.parameter_id
+                INNER JOIN asset_reading ar 
+                    ON ar.device_parameter_id = dpm.id
+                INNER JOIN (
+                    SELECT 
+                        device_parameter_id,
+                        MAX(timestamp) AS latest_ts
+                    FROM asset_reading
+                    GROUP BY device_parameter_id
+                ) latest ON latest.device_parameter_id = ar.device_parameter_id
+                        AND latest.latest_ts = ar.timestamp
+                ORDER BY m.machine_name, dm.name, ap.name;
+                """
+
+                cursor.execute(query)
+                rows = cursor.fetchall()
+
+            results = []
+            for row in rows:
+                results.append({
+                    "machine_name": row[0],
+                    "device_name": row[1],
+                    "parameter_name": row[2],
+                    "unit": row[3],
+                    "timestamp": row[4],
+                    "value": float(row[5]) if row[5] is not None else None,
+                    "raw_value": row[6]
+                })
+            return Response({
+                "status": True,
+                "message": "Latest machine parameter alerts fetched successfully",
+                "count": len(results),
+                "data": results
+            })
+
+        except Exception as e:
+            return Response({
+                "status": False,
+                "error": str(e),
+                "message": "Error while fetching alerts"
+            }, status=500)
+        
+# POST & PUT API Function ::Todo Hold
 class ShiftBasedAlertApi(APIView):
     def post(self, request):
 
@@ -132,7 +196,6 @@ class ShiftBasedAlertApi(APIView):
                     }
                     return ApiResponse.created('True','type_2',response_data)
                     
-                
                 else:
                     cursor.execute(
                         """
@@ -175,7 +238,7 @@ class ShiftBasedAlertApi(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
 
-# Get Shift Alerts Function ::
+# Get Shift Alerts Function ::Todo Hold
 class GetShiftBasedAlertList(APIView):
     def post(self, request):
 
@@ -239,7 +302,7 @@ class GetShiftBasedAlertList(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
 
-# Get Shift Incharge Function ::
+# Get Shift Incharge Function ::Todo Hold
 class GetShiftIncharges(APIView):
    
     def post(self, request):
@@ -280,184 +343,6 @@ class GetShiftIncharges(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
 
-# Alert Functions for Dashboard
-class AlertsAPIView(APIView):
-    def get(self, request):
 
-        try:
-            system_default_query = """
-                SELECT 
-                    sm.name,
-                    ac.overload_limit
-                FROM alert_config ac
-                JOIN system_mst sm ON ac.system_id = sm.id
-                WHERE ac.overload_limit IS NOT NULL;
-            """
-            with connection.cursor() as cursor:
-                cursor.execute(system_default_query)
-                rows = cursor.fetchall()
-
-            result = {}
-            for name, overload_limit in rows:
-                result[name] = float(overload_limit) if overload_limit is not None else 0.0
-
-            query = """
-            WITH categorized_params AS (
-                SELECT 
-                    id,
-                    CASE
-                        WHEN unit IN ('KW', 'kWh', 'KVAh', 'VAH', 'KVAR', 'MWh') 
-                            OR name ILIKE '%energy%' 
-                            OR name ILIKE '%power%' 
-                        THEN 'energy'
-                        
-                        WHEN unit IN ('psi', 'cfm', 'bar', '°C', '%', 'Pa', 'inH2O') 
-                            OR name ILIKE '%air%' 
-                            OR name ILIKE '%pressure%' 
-                            OR name ILIKE '%temp%' 
-                            OR name ILIKE '%humidity%' 
-                        THEN 'air'
-                        
-                        WHEN unit IN ('m³', 'cfm', 'L', 'Nm³', 'scf') 
-                            OR name ILIKE '%gas%' 
-                            OR name ILIKE '%natural gas%' 
-                            OR name ILIKE '%flow%' 
-                        THEN 'gas'
-                        
-                        WHEN unit IN ('m³', 'L', 'gpm', 'lpm', 'LL', 'CLL', 'DP') 
-                            OR name ILIKE '%water%' 
-                            OR name ILIKE '%flow rate%' 
-                            OR name ILIKE '%dew point%' 
-                        THEN 'water'
-                        
-                        WHEN unit IN ('kWh', 'cfm', 'psi', '°C', 'ton', 'gpm', 'bar') 
-                            OR name ILIKE '%chiller%' 
-                            OR name ILIKE '%cooling%' 
-                            OR name ILIKE '%load%' 
-                        THEN 'chiller'
-                        
-                        ELSE 'other'
-                    END AS category
-                FROM asset_parameter
-                WHERE (unit IS NOT NULL OR name IS NOT NULL)
-            )
-            SELECT 
-                cp.category,
-                COALESCE(SUM(ar.raw_value), 0) AS total_raw_value
-            FROM categorized_params cp
-            LEFT JOIN asset_reading ar ON ar.parameter_id = cp.id
-            WHERE ar.raw_value IS NOT NULL
-            GROUP BY cp.category
-            ORDER BY cp.category;
-            """
-
-            with connection.cursor() as cursor:
-                cursor.execute(query)
-                rows = cursor.fetchall()
-
-            result_dict = {row[0]: float(row[1]) for row in rows}
-            system_result = {
-                'Energy': result_dict.get('energy', 0.0),
-                'Air': result_dict.get('air', 0.0),
-                'Water': result_dict.get('water', 0.0),
-                'Gas': result_dict.get('gas', 0.0),
-                'Chiller': result_dict.get('chiller', 0.0),
-                'other': result_dict.get('other', 0.0),
-            }
-
-            final_output = {}
-            all_keys = set(result.keys()) | set(system_result.keys())
-
-            for key in all_keys:
-                default_value = result.get(key, 0.0)
-                current_value = system_result.get(key, 0.0)
-
-                average = (default_value + current_value) / 2 if (default_value > 0 and current_value > 0) else 0
-
-                if default_value == 0:
-                    alert_msg = f"{key} value is not available"
-                elif current_value == 0:
-                    alert_msg = f"{key} value is not recorded"
-                elif current_value > default_value:
-                    alert_msg = f"{key} value is higher than expected, please reduce usage"
-                elif current_value < default_value:
-                    alert_msg = f"{key} value is lower than expected"
-                else:
-                    alert_msg = ""
-
-                final_output[key] = {
-                    "overload_limit": default_value,
-                    "current_value": current_value,
-                    "average": average,
-                    "alert_msg": alert_msg
-                }
-
-            return ApiResponse.success('Alert Configuration fetch success','type_2',final_output)
-
-        except Exception as e:
-            return ApiResponse.exception_error("false", str(e))
-        
-
-class GetMachineData(APIView):
-    def get(self, request):
-        try:
-            with connection.cursor() as cursor:
-                query = """
-                SELECT 
-                    m.machine_name,
-                    dm.name AS device_name,
-                    ap.name AS parameter_name,
-                    ap.unit,
-                    ar.timestamp,
-                    ar.value,
-                    ar.raw_value
-                FROM model_master m
-                INNER JOIN device_mst dm 
-                    ON dm.asset_id = m.id
-                INNER JOIN device_parameter_mst dpm 
-                    ON dpm.device_id = dm.id
-                INNER JOIN asset_parameter ap 
-                    ON ap.id = dpm.parameter_id
-                INNER JOIN asset_reading ar 
-                    ON ar.device_parameter_id = dpm.id
-                INNER JOIN (
-                    SELECT 
-                        device_parameter_id,
-                        MAX(timestamp) AS latest_ts
-                    FROM asset_reading
-                    GROUP BY device_parameter_id
-                ) latest ON latest.device_parameter_id = ar.device_parameter_id
-                        AND latest.latest_ts = ar.timestamp
-                ORDER BY m.machine_name, dm.name, ap.name;
-                """
-
-                cursor.execute(query)
-                rows = cursor.fetchall()
-
-            results = []
-            for row in rows:
-                results.append({
-                    "machine_name": row[0],
-                    "device_name": row[1],
-                    "parameter_name": row[2],
-                    "unit": row[3],
-                    "timestamp": row[4],
-                    "value": float(row[5]) if row[5] is not None else None,
-                    "raw_value": row[6]
-                })
-
-            return Response({
-                "status": True,
-                "message": "Latest machine parameter alerts fetched successfully",
-                "count": len(results),
-                "data": results
-            })
-
-        except Exception as e:
-            return Response({
-                "status": False,
-                "error": str(e),
-                "message": "Error while fetching alerts"
-            }, status=500)
 
 

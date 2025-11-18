@@ -122,27 +122,23 @@ urlpatterns = [
     # path("electricity-cost-product", EnergyCostByProductView.as_view(), name="electricity_cost-plant"),
 
     
-
-
-    
+    # Todo API are Hold ::
+    path("get-alerts-machine", GetMachineData.as_view(), name="get-alerts-machine"),
     path("shift-based-alert-crud", ShiftBasedAlertApi.as_view(), name="shift-based-alert-crud"),
     path("get-shift-alert", GetShiftBasedAlertList.as_view(), name="get-shift-alert"),
     path("get-shift-incharge", GetShiftIncharges.as_view(), name="get-shift-incharge"),
-    path("get-all-alerts", AlertsAPIView.as_view(), name="get-all-alerts"),
-    path("get-alerts-machine", GetMachineData.as_view(), name="get-alerts-machine"),
+    path("alert_config",AlertConfigView.as_view(), name="alert_config"),
   
 
-    path("get-all-machine-with-devices", GetAllMachineWithDevicesDataAPI.as_view(), name="get-all-machine-with-devices"),
-    path("alert_config",AlertConfigView.as_view(), name="alert_config"),
     path("machine_alert_config",GetAlertConfig.as_view(), name="machine_alert_config"),
-    path("post-machine_alert_config",MachineBasedAlertConfigParameter.as_view(), name="post-machine_alert_config"),
-    path("user-by-plant", UserByPlant.as_view(), name="userbyplant"),
+    path("get-all-machine-with-devices", GetAllMachineWithDevicesDataAPI.as_view(), name="get-all-machine-with-devices"),
     path("get-machine_alert_config-parameter",GetMachineAlertConfigParameters.as_view(), name="get-machine_alert_config-parameter"),
-    path("get-machine_alert_config-parameter-test",GetTestMachineAlertConfigParameters.as_view(), name="get-machine_alert_config-parameter-test"),
-
-    # path('alert-status-config', AlertStatusByConfigAPIView.as_view(), name='alert-status-config'),
+    path("post-machine_alert_config",MachineBasedAlertConfigParameter.as_view(), name="post-machine_alert_config"),
     path('alert-status-config', AlertConfigForDevicesAPIView.as_view(), name='alert-status-config'),
-
+    path("get-machine_alert_config-parameter-test",GetTestMachineAlertConfigParameters.as_view(), name="get-machine_alert_config-parameter-test"),
+    
+    path("user-by-plant", UserByPlant.as_view(), name="userbyplant"),
+    
 ]
 
 
