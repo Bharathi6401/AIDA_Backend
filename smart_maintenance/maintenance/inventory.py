@@ -1,7 +1,7 @@
 from rest_framework.views import APIView
 from django.http import JsonResponse
 from maintenance.utils.inventory_utils import *
-from django.db import connection,DatabaseError
+from django.db import connection, DatabaseError
 from django.utils import timezone
 import logging
 import jwt
@@ -17,16 +17,14 @@ class InventoryAction(APIView):
         try:
             usertype = request.META.get("HTTP_X_USERTYPE")
             if not usertype:
-                # return JsonResponse({"status": "error", "message": "Missing X-USERTYPE header"}, status=401)
                 return ApiResponse.response_data('Missing X-USERTYPE or X-USER-ID header', status.HTTP_401_UNAUTHORIZED)
             try:
-                    usertype = int(usertype)  
+                usertype = int(usertype)  
             except ValueError:
-                    # return JsonResponse({"status": "error", "message": "Invalid X-USERTYPE header"},status=400)
-                    return ApiResponse.response_data('Missing X-USERTYPE or X-USER-ID header', status.HTTP_400_BAD_REQUEST)
+                return ApiResponse.response_data('Missing X-USERTYPE or X-USER-ID header', status.HTTP_400_BAD_REQUEST)
             
             with connection.cursor() as cursor:
-                if usertype==1: 
+                if usertype == 1: 
                     cursor.execute("""
                         SELECT 
                             im.id, 
@@ -49,9 +47,9 @@ class InventoryAction(APIView):
                         FROM inventory_mst im
                         LEFT JOIN department_mst d ON im.department = d.department_id
                         LEFT JOIN model_master mm ON im.machine_id = mm.id
-                        LEFT JOIN line_mst lm ON mm.model_line= lm.line_id
-                        LEFT JOIN plant_mst pm ON mm.model_plant =pm.plant_id
-                        LEFT JOIN area_mst am ON mm.area_id =am.area_id
+                        LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
+                        LEFT JOIN plant_mst pm ON mm.model_plant = pm.plant_id
+                        LEFT JOIN area_mst am ON mm.area_id = am.area_id
                     """)
                 else:  
                     cursor.execute("""
@@ -66,7 +64,6 @@ class InventoryAction(APIView):
                     if not line_ids:
                         return JsonResponse([], safe=False)
 
-                    
                     if len(line_ids) == 1:
                         cursor.execute("""
                             SELECT 
@@ -90,9 +87,9 @@ class InventoryAction(APIView):
                             FROM inventory_mst im
                             LEFT JOIN department_mst d ON im.department = d.department_id
                             LEFT JOIN model_master mm ON im.machine_id = mm.id
-                            LEFT JOIN line_mst lm ON mm.model_line= lm.line_id
-                            LEFT JOIN plant_mst pm ON mm.model_plant =pm.plant_id
-                            LEFT JOIN area_mst am ON mm.area_id =am.area_id
+                            LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
+                            LEFT JOIN plant_mst pm ON mm.model_plant = pm.plant_id
+                            LEFT JOIN area_mst am ON mm.area_id = am.area_id
                             WHERE mm.model_line = %s
                         """, [line_ids[0]])
                     else:
@@ -116,12 +113,12 @@ class InventoryAction(APIView):
                                 pm.plant_name AS plant_name,
                                 mm.area_id,
                                 am.area_name    
-                                FROM inventory_mst im
+                            FROM inventory_mst im
                             LEFT JOIN department_mst d ON im.department = d.department_id
                             LEFT JOIN model_master mm ON im.machine_id = mm.id
-                            LEFT JOIN line_mst lm ON mm.model_line= lm.line_id
-                            LEFT JOIN plant_mst pm ON mm.model_plant =pm.plant_id
-                            LEFT JOIN area_mst am ON mm.area_id =am.area_id
+                            LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
+                            LEFT JOIN plant_mst pm ON mm.model_plant = pm.plant_id
+                            LEFT JOIN area_mst am ON mm.area_id = am.area_id
                             WHERE mm.model_line IN ({placeholders})
                         """
                         cursor.execute(query, line_ids)
@@ -129,45 +126,47 @@ class InventoryAction(APIView):
                 columns = [col[0] for col in cursor.description]
                 rows = cursor.fetchall()
                 data = [dict(zip(columns, row)) for row in rows]
-                # return JsonResponse(data, safe=False)
-                return ApiResponse.success('true','type_2',data)
+                return ApiResponse.success('true', 'type_2', data)
 
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error('false', str(e))
 
+    def post(self, request):
+        data = request.data
+        id = data.get("id")
+        machine_id = data.get("machine_id")
+        part_id = data.get("part_id")
+        part_name = data.get("part_name")
+        is_active = data.get("is_active")
+        department = data.get("department")
+        Quantity = data.get("quantity")
+        maximum_qty = data.get("maximum_qty")
+        minimum_qty = data.get("minimum_qty")
 
-    def post(self,request):
-        data=request.data
-        id=data.get("id")
-        machine_id=data.get("machine_id")
-        part_id=data.get("part_id")
-        part_name=data.get("part_name")
-        is_active=data.get("is_active")
-        department=data.get("department")
-        Quantity=data.get("quantity")
-        maximum_qty=data.get("maximum_qty")
-        minimum_qty=data.get("minimum_qty")
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
 
-
-        username=request.META.get("HTTP_X_USERNAME","unknown")
-        user_id=request.META.get("HTTP_X_USER_ID")
-
-        if not part_name :
-            # return JsonResponse({"status":"error","message":"Missing required fields"})
+        if not part_name:
             return ApiResponse.response_data('Missing required fields', status.HTTP_404_NOT_FOUND)
         
-        created_at=timezone.now()
-        updated_at=timezone.now()
+        created_at = timezone.now()
+        updated_at = timezone.now()
 
         try:
             with connection.cursor() as cursor:
                 if id:
-                    cursor.execute("SELECT quantity FROM inventory_mst WHERE id=%s",[id])
-                    result=cursor.fetchone()
+                    # Get ALL current values before update for comprehensive tracking
+                    cursor.execute("""
+                        SELECT part_name, part_id, quantity, is_active, machine_id, department, maximum_qty, minimum_qty 
+                        FROM inventory_mst WHERE id=%s
+                    """, [id])
+                    result = cursor.fetchone()
                     if result:
+                        old_part_name, old_part_id, old_quantity, old_status, old_machine_id, old_department, old_max_qty, old_min_qty = result
                         
+                        # Execute the update
                         cursor.execute("""
-                               UPDATE inventory_mst
+                            UPDATE inventory_mst
                             SET machine_id=%s,
                                 part_id=%s,
                                 part_name=%s,
@@ -179,17 +178,61 @@ class InventoryAction(APIView):
                                 maximum_qty=%s,
                                 minimum_qty=%s
                             WHERE id=%s
-                        """,[machine_id, part_id, part_name, is_active, created_at, updated_at, department, Quantity, maximum_qty, minimum_qty, id])
+                        """, [machine_id, part_id, part_name, is_active, created_at, updated_at, department, Quantity, maximum_qty, minimum_qty, id])
 
-                        log_msg = f"{username} updated Inventory '{part_name}'"
-                        user_log_activity(user_id,log_msg)
+                        # 🎯 COMPREHENSIVE CHANGE LOGGING
+                        changes = []
+                        
+                        # Log part ID changes
+                        if old_part_id != part_id:
+                            changes.append(f"part ID from '{old_part_id}' to '{part_id}'")
+                        
+                        # Log part name changes
+                        if old_part_name != part_name:
+                            changes.append(f"part name from '{old_part_name}' to '{part_name}'")
+                        
+                        # Log quantity changes  
+                        if old_quantity != Quantity:
+                            changes.append(f"quantity from {old_quantity} to {Quantity}")
+                        
+                        # Log status changes
+                        if old_status != is_active:
+                            status_change = "activated" if is_active else "deactivated"
+                            changes.append(f"status {status_change}")
+                        
+                        # Log machine changes
+                        if old_machine_id != machine_id:
+                            changes.append(f"machine from {old_machine_id} to {machine_id}")
+                        
+                        # Log department changes
+                        if old_department != department:
+                            changes.append(f"department from {old_department} to {department}")
+                        
+                        # Log maximum quantity changes
+                        if old_max_qty != maximum_qty:
+                            changes.append(f"maximum quantity from {old_max_qty} to {maximum_qty}")
+                        
+                        # Log minimum quantity changes
+                        if old_min_qty != minimum_qty:
+                            changes.append(f"minimum quantity from {old_min_qty} to {minimum_qty}")
+
+                        # Create detailed log message
+                        if changes:
+                            log_msg = f"{username} updated inventory '{old_part_name}': " + "; ".join(changes)
+                        else:
+                            log_msg = f"{username} updated inventory '{old_part_name}' (no changes detected)"
+                            
+                        user_log_activity(user_id, log_msg)
+                        
                         response_data = {
-                            "status":"success","message":"Inventory Updated successfully"
+                            "status": "success",
+                            "message": "Inventory Updated successfully"
                         }
-                        return ApiResponse.success('True','type_2',response_data)
+                        return ApiResponse.success('True', 'type_2', response_data)
                     else:
                         return ApiResponse.response_data('ID not found', status.HTTP_404_NOT_FOUND)
                 else:
+                    # CREATE NEW INVENTORY ITEM
                     cursor.execute("""
                         SELECT part_id, part_name
                         FROM inventory_mst
@@ -198,30 +241,31 @@ class InventoryAction(APIView):
                     duplicate = cursor.fetchone()
 
                     if duplicate:
-                        message = f"'{part_id,part_name}' already exist"
+                        message = f"'{part_id, part_name}' already exists"
                         return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-
-                        # return  JsonResponse({
-                        #     "status": "error",
-                        #     "message":f"'{part_id,part_name}' already exist"
-                        # },status=409)
                     
-                    created_at=timezone.now()
+                    created_at = timezone.now()
                     cursor.execute("""
-                           INSERT INTO inventory_mst
-                            (machine_id, part_id, part_name, is_active, created_at, updated_at, department, quantity, maximum_qty, minimum_qty)
-                            VALUES(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                            RETURNING id
-                    """,[machine_id, part_id, part_name, is_active, created_at, updated_at, department, Quantity, maximum_qty, minimum_qty])
-                    new_id=cursor.fetchone()[0]
-                    log_msg=f"{username} created new Inventory'{part_name}'"
-                    user_log_activity(user_id,log_msg)
-                    response_data = {"status": "success","message": "Inventory created successfully"}
-                    return ApiResponse.success('True','type_1',response_data)
+                        INSERT INTO inventory_mst
+                        (machine_id, part_id, part_name, is_active, created_at, updated_at, department, quantity, maximum_qty, minimum_qty)
+                        VALUES(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        RETURNING id
+                    """, [machine_id, part_id, part_name, is_active, created_at, updated_at, department, Quantity, maximum_qty, minimum_qty])
+                    new_id = cursor.fetchone()[0]
+                    
+                    log_msg = f"{username} created new inventory item '{part_name}' with quantity {Quantity}"
+                    user_log_activity(user_id, log_msg)
+                    
+                    response_data = {
+                        "status": "success",
+                        "message": "Inventory created successfully"
+                    }
+                    return ApiResponse.success('True', 'type_1', response_data)
+                    
         except DatabaseError as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error('false', str(e))
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error('false', str(e))
 
 
 

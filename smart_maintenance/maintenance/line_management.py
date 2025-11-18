@@ -4,6 +4,7 @@ from django.http import JsonResponse
 import json
 import logging
 from smart_maintenance.response import *
+from django.utils.timezone import now
 
 
 logger = logging.getLogger(__name__)
@@ -119,29 +120,85 @@ class Linemanageview(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
 
-
+def user_log_activity(user_id, activity):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """INSERT INTO user_activity_log(user_id, activity, updated_at) VALUES (%s, %s, %s)""", 
+            [user_id, activity, now()]
+        )
 
 class AssignlineView(APIView):
     def post(self, request):
         try:
-            user_id=request.data.get("user_id")
-            line_ids=request.data.get("line_ids",[])
+            user_id = request.data.get("user_id")
+            line_ids = request.data.get("line_ids", [])
+            current_user_id = request.META.get("HTTP_X_USER_ID")
+            current_username = request.META.get("HTTP_X_USERNAME", "unknown")
+            logger.info(current_username,"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
 
             if isinstance(line_ids, int):
                 line_ids = [line_ids]
 
             if not user_id or not isinstance(line_ids, list):
-                    return JsonResponse(
-                        {"status": "error", "message": "user_id and line_ids are required"}, status=400)
-                 
-            with connection.cursor() as cursor:
-                cursor.execute("DELETE FROM users_lines WHERE user_id= %s",[user_id])
-                for line_id in line_ids:
-                    cursor.execute(" INSERT INTO users_lines (user_id,line_id) VALUES (%s, %s)",[user_id,line_id])
+                return ApiResponse.validation_error('False', 'user_id and line_ids are required')
 
-            return JsonResponse({"status": "success", "message": "Lines updated successfully"})
+            with connection.cursor() as cursor:
+                # Get the target user's username
+                cursor.execute("SELECT username FROM users_mst WHERE id = %s", [user_id])
+                target_user_result = cursor.fetchone()
+                if not target_user_result:
+                    return ApiResponse.not_found_error('False', 'Target user not found')
+                target_username = target_user_result[0]
+
+                # Get line names for meaningful logging
+                line_names = {}
+                if line_ids:
+                    placeholders = ','.join(['%s'] * len(line_ids))
+                    cursor.execute(f"SELECT line_id, line_name FROM line_mst WHERE line_id IN ({placeholders})", line_ids)
+                    line_names = {row[0]: row[1] for row in cursor.fetchall()}
+
+                # Get current lines with names
+                cursor.execute("""
+                    SELECT ul.line_id, lm.line_name 
+                    FROM users_lines ul 
+                    LEFT JOIN line_mst lm ON ul.line_id = lm.line_id 
+                    WHERE ul.user_id = %s
+                """, [user_id])
+                old_lines = {row[0]: row[1] for row in cursor.fetchall()}
+                old_line_ids = list(old_lines.keys())
+
+                cursor.execute("DELETE FROM users_lines WHERE user_id = %s", [user_id])
+                
+                # Calculate changes
+                removed_lines = set(old_line_ids) - set(line_ids)
+                added_lines = set(line_ids) - set(old_line_ids)
+                
+                # Log line removals with names
+                if removed_lines:
+                    removed_line_names = [old_lines.get(lid, f"Line-{lid}") for lid in removed_lines]
+                    log_msg = f"{current_username} removed lines: {', '.join(removed_line_names)} from {target_username}"
+                    user_log_activity(current_user_id, log_msg)
+                
+                # Log if all lines were cleared
+                if not line_ids and old_line_ids:
+                    log_msg = f"{current_username} cleared all lines from {target_username}"
+                    user_log_activity(current_user_id, log_msg)
+                
+                # Add new line assignments
+                for line_id in line_ids:
+                    cursor.execute("INSERT INTO users_lines (user_id, line_id) VALUES (%s, %s)", [user_id, line_id])
+                
+                # Log new assignments with names
+                if added_lines:
+                    added_line_names = [line_names.get(lid, f"Line-{lid}") for lid in added_lines]
+                    log_msg = f"{current_username} assigned lines: {', '.join(added_line_names)} to {target_username}"
+                    user_log_activity(current_user_id, log_msg)
+            
+            response_data = {"status": "success", "message": "Lines updated successfully"}
+            return ApiResponse.success('True', 'type_2', response_data)
+            
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error('false', str(e))
 
 
 
