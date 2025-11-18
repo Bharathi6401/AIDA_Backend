@@ -44,6 +44,7 @@ class FilePathView(APIView):
 
             if not os.path.exists(full_path):
                 raise Http404("File not found")
+        
 
             file = open(full_path, "rb")
             response = FileResponse(
@@ -102,6 +103,19 @@ class ModelMasterUploadView(APIView):
             data = request.data
             id = data.get("id")
             print(id,'-------j-----------')
+            
+            logger_user_id = request.META.get("HTTP_X_USER_ID")
+            logger_user = request.META.get("HTTP_X_USERNAME", "System")
+            
+            user_display_name = logger_user
+            if logger_user_id:
+                user_info = get_user_info_with_type(logger_user_id)
+                if user_info:
+                    user_display_name = f"{user_info['username']}({user_info['user_type_name']})"
+            
+            print(logger_user,  "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz")
+            print(logger_user_id,  "iooooooiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii")
+
 
             parsed_data = {
                 "model_id": str(data.get("model_id")),
@@ -136,9 +150,6 @@ class ModelMasterUploadView(APIView):
 
             logger.info(request.user.id)
 
-            logger_user_id = request.META.get("HTTP_X_USER_ID")
-            logger_user = request.META.get("HTTP_X_USERNAME", "System")
-
             if id:
                 if not pdf_file:
                     return ApiResponse.validation_error('False', 'PDF file is required for update.' )
@@ -146,15 +157,33 @@ class ModelMasterUploadView(APIView):
                 update_model_master(
                     parsed_data,
                     id,
-                    logger_user=logger_user,
+                    logger_user=user_display_name,
                     logger_user_id=logger_user_id,
                 )
                 deactivate_old_files(id)
                 asset_db_id = id
+                
+                # Log document update specifically
+                if pdf_file and logger_user_id:
+                    with connection.cursor() as cursor:
+                        activity = f'{user_display_name} updated document for machine {parsed_data["machine_name"]}: {pdf_file.name}'
+                        cursor.execute("""
+                            INSERT INTO user_activity_log (user_id, activity, updated_at)
+                            VALUES (%s, %s, NOW())
+                        """, [logger_user_id, activity])
             else:
                 asset_db_id = insert_model_master(
                     parsed_data, logger_user=logger_user, logger_user_id=logger_user_id
                 )
+                
+                # Log new document upload specifically
+                if pdf_file and logger_user_id:
+                    with connection.cursor() as cursor:
+                        activity = f'{user_display_name} uploaded new document for machine {parsed_data["machine_name"]}: {pdf_file.name}'
+                        cursor.execute("""
+                            INSERT INTO user_activity_log (user_id, activity, updated_at)
+                            VALUES (%s, %s, NOW())
+                        """, [logger_user_id, activity])
 
             if pdf_file:
                 file_info = self.save_file(
@@ -274,27 +303,6 @@ class MachineDetailView(APIView):
         machine_data = {
             machine_desc[i][0]: machine_row[i] for i in range(len(machine_desc))
         }
-
-        # ---- Get File Data from file_manager ----
-        # with connection.cursor() as cursor:
-        #     cursor.execute(
-        #         """
-        #         SELECT file_name, file_type, version, isactive, id, asset_id
-        #         FROM file_manager 
-        #         WHERE asset_id = %s
-        #         ORDER BY version DESC LIMIT 1
-        #         """,
-        #         [machine_id],
-        #     )
-        #     file_row = cursor.fetchone()
-        #     file_desc = cursor.description if file_row else []
-
-        # file_data = (
-        #     {file_desc[i][0]: file_row[i] for i in range(len(file_desc))}
-        #     if file_row
-        #     else {}
-        # )
-
         # ---- Get Line Name ----
         with connection.cursor() as cursor:
             cursor.execute(
