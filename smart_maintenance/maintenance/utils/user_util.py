@@ -252,6 +252,7 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
                 )
 
             if files:
+               
                 for file_key, file in files.items():
                     file_metadata = save_file(file, user_id, file_key)
                     if file_metadata:
@@ -283,17 +284,7 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
         else:
 
             employee_id = generate_employee_id(cursor)
-            # if employee_id:
-            #     cursor.execute("""
-            #         SELECT employee_id FROM users_mst WHERE id=%s
-            #     """,[data["employment_type"]])
-            #     duplicate = cursor.fetchone()
 
-            #     if duplicate:
-            #         return  JsonResponse({
-            #                 "status": "error",
-            #                 "message":f"'Employee Id already exist"
-            #             },status=409)
             if user_id:
                 cursor.execute(
                     """
@@ -396,8 +387,13 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
                 logger.error(f"Failed to send email to user: {e}")
 
             if files:
+                print("FILES RECEIVED:", files)
                 for file_key, file in files.items():
+                    print("FILE KEY:", file_key)
+                    print("FILE NAME:", file.name)
                     file_metadata = save_file(file, new_user_id, file_key)
+                    print("FILE METADATA RETURNED:", file_metadata)
+
                     if file_metadata:
                         cursor.execute(
                             """

@@ -157,6 +157,8 @@ class EnergyDashboardAPIView(APIView):
                             shift_params = [shift_ids]
 
                     print(shift_ids,'shift_ids---333')
+                    print(shift_clause,'shift_clause---a')
+
             # --- Default Data (if no filters)
             if not body or (
                 not body.get("period_type")
@@ -299,7 +301,9 @@ class EnergyDashboardAPIView(APIView):
             daily_consumption, daily_energy_table = [], []
 
             if period_type == "day":
+                
                 if body.get("start_date") and body.get("end_date"):
+                    print('111')
                     sql_daily_range = f"""
                         SELECT DATE(ar.timestamp) AS date, SUM(ar.value) AS total
                         FROM asset_reading ar
@@ -316,6 +320,7 @@ class EnergyDashboardAPIView(APIView):
                         rows, "day", key_format=lambda d: d.strftime("%Y-%m-%d")
                     )
                 else:
+                    print('222')
                     sql_hourly = """
                         SELECT EXTRACT(HOUR FROM ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS hour,
                             SUM(ar.value) AS total
