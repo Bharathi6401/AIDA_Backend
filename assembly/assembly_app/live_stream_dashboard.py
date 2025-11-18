@@ -261,7 +261,7 @@ import pytz
 
 
 class LiveStreamAPIView(APIView):
-    def post(self, request):
+    def get(self, request):
         try:
             # ------------------------------------------------------
             # 1️⃣  Aggregate counts
@@ -269,13 +269,7 @@ class LiveStreamAPIView(APIView):
             with connection.cursor() as cursor:
 
                 print('1111------')
-                # cursor.execute("""
-                #     SELECT COUNT(*) FROM assembly_process 
-                #     WHERE status = 2 AND DATE(end_time) = CURRENT_DATE
-                # """)
-                # total_count = cursor.fetchone()[0]
-
-
+               
                 cursor.execute("""
                     WITH total_stations AS (
                         -- total stations configured per vehicle
@@ -316,15 +310,19 @@ class LiveStreamAPIView(APIView):
 
                 print(total_count,'total_count-------')
 
-                cursor.execute("SELECT CURRENT_DATE FROM assembly_process")
-                time = cursor.fetchone()
-                print("time", time)
+                # cursor.execute("SELECT CURRENT_DATE FROM assembly_process")
+                # time = cursor.fetchone()
+                # print("time", time)
 
-                cursor.execute("SELECT COUNT(*) FROM station_mst")
-                total_station = cursor.fetchone()[0]
+                cursor.execute("""
+                    SELECT 
+                        COUNT(*) AS total_station,
+                        COUNT(*) FILTER (WHERE is_active = TRUE) AS active_station
+                    FROM station_mst
+                """)
+                row = cursor.fetchone()
+                total_station, active_station = row
 
-                cursor.execute("SELECT COUNT(*) FROM station_mst WHERE is_active = true")
-                active_station = cursor.fetchone()[0]
 
                 cursor.execute("""
                     SELECT COUNT(*) FROM assembly_process 
@@ -440,7 +438,7 @@ class LiveStreamAPIView(APIView):
             #     data_completed_percentage = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
 
-            with connection.cursor() as cursor:
+            # with connection.cursor() as cursor:
                 cursor.execute("""
                     WITH latest_process AS (
                         SELECT ap.*
@@ -503,17 +501,10 @@ class LiveStreamAPIView(APIView):
                 data_completed_percentage = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
 
-            # ------------------------------------------------------
-            # 4️⃣  Hourly completed vehicles (finished all stations)
-            # ------------------------------------------------------
-
-
-
-
           # ------------------------------------------------------
             # 4️⃣  Hourly completed vehicles (finished all stations)
             # ------------------------------------------------------
-            with connection.cursor() as cursor:
+            # with connection.cursor() as cursor:
                 cursor.execute("""
                     WITH total_stations AS (
                         SELECT vehicle_id, COUNT(DISTINCT station_id) AS total_stations
@@ -562,30 +553,30 @@ class LiveStreamAPIView(APIView):
                 hourly_data = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
             # ✅ Format time slots as "09:00-10:00" in IST
-            ist = pytz.timezone("Asia/Kolkata")
-            hourly_completed_vehicles = []
+                ist = pytz.timezone("Asia/Kolkata")
+                hourly_completed_vehicles = []
 
-            for item in hourly_data:
-                hour_start_local = item["hour_start_ist"].replace(tzinfo=None)
-                hour_end_local = hour_start_local + timedelta(hours=1)
-                last_completed_time_utc = item["last_completed_time"].replace(tzinfo=timezone.utc)
-                last_completed_time_local = last_completed_time_utc.astimezone(ist)
+                for item in hourly_data:
+                    hour_start_local = item["hour_start_ist"].replace(tzinfo=None)
+                    hour_end_local = hour_start_local + timedelta(hours=1)
+                    last_completed_time_utc = item["last_completed_time"].replace(tzinfo=timezone.utc)
+                    last_completed_time_local = last_completed_time_utc.astimezone(ist)
 
-                # Format the slot
-                formatted_slot = f"{hour_start_local.strftime('%H:%M')}-{hour_end_local.strftime('%H:%M')}"
+                    # Format the slot
+                    formatted_slot = f"{hour_start_local.strftime('%H:%M')}-{hour_end_local.strftime('%H:%M')}"
 
-                hourly_completed_vehicles.append({
-                    "time_slot": formatted_slot,
-                    "completed_vehicle_count": int(item["completed_vehicle_count"]),
-                    "last_completed_time": last_completed_time_local.isoformat()
-                })
+                    hourly_completed_vehicles.append({
+                        "time_slot": formatted_slot,
+                        "completed_vehicle_count": int(item["completed_vehicle_count"]),
+                        "last_completed_time": last_completed_time_local.isoformat()
+                    })
 
 
 
                 
             # 5️⃣  Stations with active losses/delays
             # ------------------------------------------------------
-            with connection.cursor() as cursor:
+            # with connection.cursor() as cursor:
                 cursor.execute("""
                     SELECT 
                         sm.station_name,
@@ -607,7 +598,7 @@ class LiveStreamAPIView(APIView):
             # ------------------------------------------------------
             # 6️⃣  Current active station performance
             # ------------------------------------------------------
-            with connection.cursor() as cursor:
+            # with connection.cursor() as cursor:
                 cursor.execute("""
                     WITH latest_active AS (
                         SELECT
