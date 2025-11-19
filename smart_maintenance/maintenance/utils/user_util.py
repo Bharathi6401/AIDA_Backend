@@ -163,6 +163,21 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
     area_ids = data.get("area", [])
     department_ids = data.get("department", [])
     creator_id = current_user.get("id")
+    creator_name = current_user.get("username", "System")
+    
+    # Get creator's user type for logging
+    creator_user_type = "User"
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT usertype FROM users_mst WHERE id = %s", [creator_id])
+        creator_type_result = cursor.fetchone()
+        if creator_type_result:
+            if creator_type_result[0] == 1:
+                creator_user_type = "Super Admin"
+            elif creator_type_result[0] == 2:
+                creator_user_type = "Technician"
+            elif creator_type_result[0] == 3:
+                creator_user_type = "Operator"
+            # Add more user types as needed
 
     try:
         plant_ids = (
@@ -198,6 +213,10 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
                 return {"error": "Employee ID cannot be changed once assigned."}, 400
 
         if user_id:
+            # Get old user data and employee ID for logging
+            cursor.execute("SELECT username, email, isactive, employee_id FROM users_mst WHERE id = %s", [user_id])
+            old_data = cursor.fetchone()
+            
             cursor.execute(
                 """
                 UPDATE users_mst SET
@@ -251,8 +270,60 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
                     [user_id, dept_id],
                 )
 
+            # Log user update with improved messages
+            if old_data:
+                old_username, old_email, old_status, old_employee_id = old_data
+                changes = []
+                
+                if old_username != data["username"]:
+                    changes.append(f"username from '{old_username}' to '{data['username']}'")
+                if old_email != data["email"]:
+                    changes.append(f"email from '{old_email}' to '{data['email']}'")
+                if old_status != data["isactive"]:
+                    status = "active" if data["isactive"] else "inactive"
+                    changes.append(f"status {status}")
+                
+                # Get plant names for logging
+                if plant_ids:
+                    cursor.execute(
+                        "SELECT plant_name FROM plant_mst WHERE plant_id IN %s",
+                        [tuple(plant_ids)]
+                    )
+                    plant_names = [row[0] for row in cursor.fetchall()]
+                    if plant_names:
+                        changes.append(f"assigned to plants: {', '.join(plant_names)}")
+                
+                # Get area names for logging
+                if area_ids:
+                    cursor.execute(
+                        "SELECT area_name FROM area_mst WHERE area_id IN %s",
+                        [tuple(area_ids)]
+                    )
+                    area_names = [row[0] for row in cursor.fetchall()]
+                    if area_names:
+                        changes.append(f"assigned to areas: {', '.join(area_names)}")
+                
+                # Get department names for logging
+                if department_ids:
+                    cursor.execute(
+                        "SELECT department_name FROM department_mst WHERE department_id IN %s",
+                        [tuple(department_ids)]
+                    )
+                    dept_names = [row[0] for row in cursor.fetchall()]
+                    if dept_names:
+                        changes.append(f"assigned to departments: {', '.join(dept_names)}")
+                
+                if changes:
+                    log_msg = f"{creator_name}({creator_user_type}) updated user '{old_username}' (EMP: {old_employee_id}): " + "; ".join(changes)
+                else:
+                    log_msg = f"{creator_name}({creator_user_type}) updated user '{old_username}' (EMP: {old_employee_id}) (no field changes)"
+                    
+                cursor.execute(
+                    """INSERT INTO user_activity_log (user_id, activity, updated_at) VALUES (%s, %s, %s)""",
+                    [creator_id, log_msg, datetime.now()]
+                )
+
             if files:
-               
                 for file_key, file in files.items():
                     file_metadata = save_file(file, user_id, file_key)
                     if file_metadata:
@@ -279,10 +350,17 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
                                 datetime.now(),
                             ],
                         )
+                        # Log document upload with improved messages
+                        doc_type = "medical certificate" if file_key == "medical_certificate" else "document"
+                        log_msg = f"{creator_name}({creator_user_type}) uploaded {doc_type} for user '{data['username']}' (EMP: {old_employee_id})"
+                        cursor.execute(
+                            """INSERT INTO user_activity_log (user_id, activity, updated_at) VALUES (%s, %s, %s)""",
+                            [creator_id, log_msg, datetime.now()]
+                        )
             return {"message": "User updated successfully"}, 200
 
         else:
-
+            # User creation logic
             employee_id = generate_employee_id(cursor)
 
             if user_id:
@@ -332,6 +410,50 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
                 ],
             )
             new_user_id = cursor.fetchone()[0]
+
+            # Get names for logging assignments
+            plant_names = []
+            if plant_ids:
+                cursor.execute(
+                    "SELECT plant_name FROM plant_mst WHERE plant_id IN %s",
+                    [tuple(plant_ids)]
+                )
+                plant_names = [row[0] for row in cursor.fetchall()]
+
+            area_names = []
+            if area_ids:
+                cursor.execute(
+                    "SELECT area_name FROM area_mst WHERE area_id IN %s",
+                    [tuple(area_ids)]
+                )
+                area_names = [row[0] for row in cursor.fetchall()]
+
+            dept_names = []
+            if department_ids:
+                cursor.execute(
+                    "SELECT department_name FROM department_mst WHERE department_id IN %s",
+                    [tuple(department_ids)]
+                )
+                dept_names = [row[0] for row in cursor.fetchall()]
+
+            # Build creation log message with names
+            assignment_parts = []
+            if plant_names:
+                assignment_parts.append(f"plants: {', '.join(plant_names)}")
+            if area_names:
+                assignment_parts.append(f"areas: {', '.join(area_names)}")
+            if dept_names:
+                assignment_parts.append(f"departments: {', '.join(dept_names)}")
+            
+            assignment_text = f" with {'; '.join(assignment_parts)}" if assignment_parts else ""
+            
+            # Log user creation with improved message
+            status = "active" if data["isactive"] else "inactive"
+            log_msg = f"{creator_name}({creator_user_type}) created new {status} user '{data['username']}' (EMP: {employee_id}){assignment_text}"
+            cursor.execute(
+                """INSERT INTO user_activity_log (user_id, activity, updated_at) VALUES (%s, %s, %s)""",
+                [creator_id, log_msg, datetime.now()]
+            )
 
             for pid in plant_ids:
                 cursor.execute(
@@ -383,17 +505,18 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
                     recipient_list=[data["email"]],
                     fail_silently=False,
                 )
+                # Log email sent
+                log_msg = f"{creator_name}({creator_user_type}) sent welcome email to new user '{data['username']}' (EMP: {employee_id})"
+                cursor.execute(
+                    """INSERT INTO user_activity_log (user_id, activity, updated_at) VALUES (%s, %s, %s)""",
+                    [creator_id, log_msg, datetime.now()]
+                )
             except Exception as e:
                 logger.error(f"Failed to send email to user: {e}")
 
             if files:
-                print("FILES RECEIVED:", files)
                 for file_key, file in files.items():
-                    print("FILE KEY:", file_key)
-                    print("FILE NAME:", file.name)
                     file_metadata = save_file(file, new_user_id, file_key)
-                    print("FILE METADATA RETURNED:", file_metadata)
-
                     if file_metadata:
                         cursor.execute(
                             """
@@ -411,4 +534,14 @@ def upsert_user(data, user_id=None, current_user=None, files=None, save_file=Non
                                 datetime.now(),
                             ],
                         )
+                        # Log document upload with improved messages
+                        doc_type = "medical certificate" if file_key == "medical_certificate" else "document"
+                        log_msg = f"{creator_name}({creator_user_type}) uploaded {doc_type} for user '{data['username']}' (EMP: {employee_id})"
+                        cursor.execute(
+                            """INSERT INTO user_activity_log (user_id, activity, updated_at) VALUES (%s, %s, %s)""",
+                            [creator_id, log_msg, datetime.now()]
+                        )
             return {"message": "User inserted successfully"}, 201
+        
+        
+    a
