@@ -9,8 +9,10 @@ from django.core.files.base import ContentFile
 import logging
 from django.core.mail import send_mail
 from django.conf import settings
+
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
+
 
 # generate employee id
 def generate_employee_id(cursor):
@@ -27,6 +29,7 @@ def generate_employee_id(cursor):
 
     return f"E{num:04d}"
 
+
 # dict fetch utils
 def dictfetchone(cursor):
     row = cursor.fetchone()
@@ -35,18 +38,22 @@ def dictfetchone(cursor):
     columns = [col[0] for col in cursor.description]
     return dict(zip(columns, row))
 
+
 # dict fetch all utils
 def dictfetchall(cursor):
     columns = [col[0] for col in cursor.description]
     return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
+
 # password hashing and verification
 def hash_password(password: str) -> str:
     return make_password(password)
 
+
 # verify password
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return check_password(plain_password, hashed_password)
+
 
 # user related db operations
 def get_user_by_id(user_id):
@@ -54,11 +61,13 @@ def get_user_by_id(user_id):
         cursor.execute("SELECT id FROM users_mst WHERE id = %s", [user_id])
         return cursor.fetchone()
 
+
 # get password by user id
 def get_password_by_id(user_id):
     with connection.cursor() as cursor:
         cursor.execute("SELECT password FROM users_mst WHERE id = %s", [user_id])
         return cursor.fetchone()
+
 
 # user authentication
 def get_user_by_credentials(email_or_id, password):
@@ -90,6 +99,7 @@ def get_user_by_credentials(email_or_id, password):
                 return user_id, hashed_password, isactive, usertype, username
     return None
 
+
 # backup refresh token
 def get_backup_refreshToken(user_id, refresh):
     with connection.cursor() as cursor:
@@ -104,6 +114,7 @@ def get_backup_refreshToken(user_id, refresh):
         result = cursor.fetchone()
         return result is not None
 
+
 # find refresh token
 def find_by_token(refresh_token):
     with connection.cursor() as cursor:
@@ -115,6 +126,7 @@ def find_by_token(refresh_token):
         if result:
             return result
     return None
+
 
 # location related db operations
 def find_location_by_id(id):
@@ -128,6 +140,7 @@ def find_location_by_id(id):
             return result
     return None
 
+
 # get location list
 def get_location_list():
     with connection.cursor() as cursor:
@@ -138,6 +151,7 @@ def get_location_list():
         if result:
             return result
     return None
+
 
 # delete refresh token
 def delete_by_refreshToken(id):
@@ -150,6 +164,7 @@ def delete_by_refreshToken(id):
             [id],
         )
         return cursor.rowcount > 0
+
 
 # find user details along with URL and module access
 def find_URL_by_user(user_id):
@@ -239,6 +254,7 @@ def find_URL_by_user(user_id):
         else:
             return None
 
+
 # get modules with urls
 # def get_modules_with_urls(user_id, usertype):
 #     with connection.cursor() as cursor:
@@ -266,7 +282,7 @@ def find_URL_by_user(user_id):
 #                     )
 #                 ) AS children
 #                 FROM base_url_master b
-#                 LEFT JOIN user_url_access ua 
+#                 LEFT JOIN user_url_access ua
 #                 ON ua.url_id = b.id AND ua.user_id = %s
 #                 WHERE b.module_id = m.id
 #                 AND b.base_url != '/account-setting'
@@ -319,7 +335,7 @@ def get_modules_with_urls(user_id, usertype):
                 LEFT JOIN user_url_access ua 
                     ON ua.url_id = b.id AND ua.user_id = %s
                 WHERE b.module_id = m.id
-                  AND b.is_active = true
+                  AND b.is_active = true AND b.id NOT IN (10,45)
                   
 
                   AND (
@@ -339,11 +355,21 @@ def get_modules_with_urls(user_id, usertype):
                  OR (%s NOT IN (1,2,5))
               )
             """,
-            [user_id, usertype, usertype, usertype, usertype,
-             usertype, usertype, usertype, usertype],
+            [
+                user_id,
+                usertype,
+                usertype,
+                usertype,
+                usertype,
+                usertype,
+                usertype,
+                usertype,
+                usertype,
+            ],
         )
         row = cursor.fetchone()
     return row[0]
+
 
 # check if user exists by email or employee id
 def check_user_exists(cursor, email, employee_id):
@@ -357,9 +383,12 @@ def check_user_exists(cursor, email, employee_id):
 
     return cursor.fetchone()
 
+
 # insert new user
 def insert_new_user(cursor, data):
-    raw_password = data.get("password", "User@123")  # Get password from request or use default
+    raw_password = data.get(
+        "password", "User@123"
+    )  # Get password from request or use default
     hashedPassword = hash_password(raw_password)
     logger.info(hashedPassword)
     employee_id = generate_employee_id(cursor)
@@ -394,7 +423,6 @@ def insert_new_user(cursor, data):
     )
 
     user_id = cursor.fetchone()[0]
-
 
     try:
         send_mail(
@@ -454,7 +482,3 @@ def insert_new_user(cursor, data):
 #     )
 
 #     user_id = cursor.fetchone()[0]
-
-
-
-

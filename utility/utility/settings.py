@@ -24,7 +24,7 @@ SECRET_KEY = 'django-insecure-g%)*30t9=s6))u7^js##*6bus5v2sf#oo_rqb4n-*qu@vaz#v4
 
 DEBUG = True
 
-SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+# SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 ALLOWED_HOSTS = ["*"]
 
 INSTALLED_APPS = [
