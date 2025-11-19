@@ -246,8 +246,8 @@ urlpatterns = [
     path("mttr_mtbf",MTTR_MTBF.as_view(),name="mttr_mtbf"),
     path("mttr_mtbf/",MTTRMTBFView.as_view(),name="mttr_mtbf/"),
     path('usersbyplant', UsersByPlantAPIView.as_view(), name='user-by-plant'),
-
-
+    path('app-versions-desktop',AppVersionAPIView.as_view(), name='app-versions'),
+    path("apk-file-path", DownloadAppVersionAPIView.as_view(), name="apk")
 
 
 
