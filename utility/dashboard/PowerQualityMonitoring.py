@@ -412,13 +412,6 @@ class TotalPhaseListAPIView(APIView):
 
 # Power Quality Dashboard API
 class PowerQualityDashboardAPIView(APIView):
-    """
-    Power Quality Dashboard API with filters:
-    - GET → List devices
-    - POST → Dashboard data
-      * filter_type: today, weekly, monthly, yearly, hourly
-      * OR from_date & to_date (custom range)
-    """
 
     def post(self, request):
         

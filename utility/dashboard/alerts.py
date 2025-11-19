@@ -283,7 +283,6 @@ class GetShiftIncharges(APIView):
 # Alert Functions for Dashboard
 class AlertsAPIView(APIView):
     def get(self, request):
-
         try:
             system_default_query = """
                 SELECT 

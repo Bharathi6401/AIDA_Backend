@@ -11,10 +11,6 @@ from utility.response import *
 
 # Air Monitoring Screen ::
 class AirMonitoringAPIView(APIView):
-    """
-    API endpoint to return current readings and historical data
-    for Air Monitoring screen.
-    """
     def get(self, request):
         try:
             query = """
