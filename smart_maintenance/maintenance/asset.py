@@ -112,10 +112,6 @@ class ModelMasterUploadView(APIView):
                 user_info = get_user_info_with_type(logger_user_id)
                 if user_info:
                     user_display_name = f"{user_info['username']}({user_info['user_type_name']})"
-            
-            print(logger_user,  "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz")
-            print(logger_user_id,  "iooooooiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii")
-
 
             parsed_data = {
                 "model_id": str(data.get("model_id")),

@@ -38,7 +38,7 @@ class DeviceReadings(APIView):
                             device_parameter_id,
                             MAX(timestamp) AS latest_timestamp
                         FROM asset_reading
-                        WHERE DATE(timestamp) = CURRENT_DATE  -- only today's readings
+                        WHERE DATE(timestamp) = CURRENT_DATE 
                         GROUP BY device_parameter_id
                     ) latest ON r.device_parameter_id = latest.device_parameter_id 
                              AND r.timestamp = latest.latest_timestamp

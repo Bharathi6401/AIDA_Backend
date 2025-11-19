@@ -7,42 +7,106 @@ from rest_framework.views import APIView
 from utility.response import ApiResponse  
 from rest_framework.response import Response
 from rest_framework import status
+from typing import Optional
 
 # Get system_id from base url ::
-def get_system_id_from_path(path: str) -> int:
+def get_system_id_from_path(path: str) -> Optional[int]:
     if not path:
         return None
-    base_url_name = None
+    
     clean_path = '/' + str(path).strip('/').lower()
     try:
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT base_url FROM base_url_master WHERE base_url = %s",
+                "SELECT id, base_url FROM base_url_master WHERE base_url = %s",
                 [clean_path]
             )
             result = cursor.fetchone()
-            if result:
-                base_url_name = result[0]
-            else:
+            if not result:
                 return None
-    except Exception as e:
-        pass
+            base_url_id = result[0] 
+            base_url_path = result[1]
 
-    match base_url_name:
-        case "/energy_alert_configuration":
+    except Exception as e:
+        return None
+
+    match (base_url_id, base_url_path):
+        case (22, "/energy_alert_configuration"):
             return 1
-        case "/gas_alert_configuration":
+        case (26, "/gas_alert_configuration"):
             return 2
-        case "/water_alert_configuration":
+        case (31, "/water_alert_configuration"):
             return 3
-        case "/air_alert_configuration":
+        case (43, "/air_alert_configuration"):
             return 4
-        case "/chiller_alert_configuration":
+        case (44, "/chiller_alert_configuration"):
             return 5
         case _:
             return None
         
-# POST & PUT API Function ::
+# Get Machine Data ::Todo Hold
+class GetMachineData(APIView):
+    def get(self, request):
+        try:
+            with connection.cursor() as cursor:
+                query = """
+                SELECT 
+                    m.machine_name,
+                    dm.name AS device_name,
+                    ap.name AS parameter_name,
+                    ap.unit,
+                    ar.timestamp,
+                    ar.value,
+                    ar.raw_value
+                FROM model_master m
+                INNER JOIN device_mst dm 
+                    ON dm.asset_id = m.id
+                INNER JOIN device_parameter_mst dpm 
+                    ON dpm.device_id = dm.id
+                INNER JOIN asset_parameter ap 
+                    ON ap.id = dpm.parameter_id
+                INNER JOIN asset_reading ar 
+                    ON ar.device_parameter_id = dpm.id
+                INNER JOIN (
+                    SELECT 
+                        device_parameter_id,
+                        MAX(timestamp) AS latest_ts
+                    FROM asset_reading
+                    GROUP BY device_parameter_id
+                ) latest ON latest.device_parameter_id = ar.device_parameter_id
+                        AND latest.latest_ts = ar.timestamp
+                ORDER BY m.machine_name, dm.name, ap.name;
+                """
+
+                cursor.execute(query)
+                rows = cursor.fetchall()
+
+            results = []
+            for row in rows:
+                results.append({
+                    "machine_name": row[0],
+                    "device_name": row[1],
+                    "parameter_name": row[2],
+                    "unit": row[3],
+                    "timestamp": row[4],
+                    "value": float(row[5]) if row[5] is not None else None,
+                    "raw_value": row[6]
+                })
+            return Response({
+                "status": True,
+                "message": "Latest machine parameter alerts fetched successfully",
+                "count": len(results),
+                "data": results
+            })
+
+        except Exception as e:
+            return Response({
+                "status": False,
+                "error": str(e),
+                "message": "Error while fetching alerts"
+            }, status=500)
+        
+# POST & PUT API Function ::Todo Hold
 class ShiftBasedAlertApi(APIView):
     def post(self, request):
 
@@ -132,7 +196,6 @@ class ShiftBasedAlertApi(APIView):
                     }
                     return ApiResponse.created('True','type_2',response_data)
                     
-                
                 else:
                     cursor.execute(
                         """
@@ -175,7 +238,7 @@ class ShiftBasedAlertApi(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
 
-# Get Shift Alerts Function ::
+# Get Shift Alerts Function ::Todo Hold
 class GetShiftBasedAlertList(APIView):
     def post(self, request):
 
@@ -239,7 +302,7 @@ class GetShiftBasedAlertList(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
 
-# Get Shift Incharge Function ::
+# Get Shift Incharge Function ::Todo Hold
 class GetShiftIncharges(APIView):
    
     def post(self, request):
@@ -283,7 +346,6 @@ class GetShiftIncharges(APIView):
 # Alert Functions for Dashboard
 class AlertsAPIView(APIView):
     def get(self, request):
-
         try:
             system_default_query = """
                 SELECT 

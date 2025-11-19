@@ -105,9 +105,9 @@ CONFIG = {
     "output_json": os.getenv("OUTPUT_JSON", "extracted_procedures_final.json"),
     
     # ============= LLAMA.CPP PARAMETERS (VALID ONLY) =============
-    "n_ctx": int(os.getenv("LLM_CONTEXT", "4096")),           # Max context
+    "n_ctx": int(os.getenv("LLM_CONTEXT", "2048")),           # Max context
     "n_gpu_layers": -1,                                        # -1 = ALL layers on GPU
-    "n_batch": int(os.getenv("LLM_BATCH_SIZE", "2048")),      # DOUBLED for speed
+    "n_batch": int(os.getenv("LLM_BATCH_SIZE", "512")),      # DOUBLED for speed
     "n_threads": int(os.getenv("LLM_THREADS", "8")),          # CPU threads
     "n_threads_batch": int(os.getenv("LLM_THREADS_BATCH", "8")),  # Batch threads
     "f16_kv": True,                                            # Float16 cache
@@ -363,7 +363,7 @@ class ProcedureExtractor:
                     messages=[{"role": "user", "content": prompt}],
                     response_format={"type": "json_object"},
                     temperature=0.0,
-                    max_tokens=1000
+                    max_tokens=500
                 )
                 
                 result = output['choices'][0]['message']['content']

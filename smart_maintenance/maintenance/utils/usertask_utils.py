@@ -109,7 +109,7 @@ def get_user_tasks_by_assignee(user_id,usertype, date_filter_sql, date_params):
         params = []
 
         # If not admin → restrict to assigned_to
-        if usertype !=4:
+        if usertype !=1:
             where_conditions.append("tb.assigned_to = %s")
             params.append(user_id)
 
@@ -139,10 +139,10 @@ def get_user_tasks_by_assignee(user_id,usertype, date_filter_sql, date_params):
                 ut.user_type,
                 COALESCE(json_agg(tn.note) FILTER (WHERE tn.id IS NOT NULL), '[]') AS notes
             FROM task_board tb
-            INNER JOIN model_master mm ON tb.asset_master_id = mm.id
-            INNER JOIN users_mst um ON tb.assigned_to = um.id
-            INNER JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-            INNER JOIN user_type ut ON um.usertype = ut.id
+            LEFT JOIN model_master mm ON tb.asset_master_id = mm.id
+            LEFT JOIN users_mst um ON tb.assigned_to = um.id
+            LEFT JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+            LEFT JOIN user_type ut ON um.usertype = ut.id
             LEFT JOIN task_notes tn ON tb.task_id = tn.task_id
             {where_clause}
             GROUP BY 
