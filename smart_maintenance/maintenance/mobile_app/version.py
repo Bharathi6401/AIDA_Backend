@@ -113,10 +113,10 @@ class AppVersionAPIView(APIView):
                     apk_url = row_dict.get("apk_url")
                     if apk_url:
                         apk_url = apk_url.strip().lstrip("/")
-                        
-                        # Build full downloadable URL
-                        full_url = request.build_absolute_uri(settings.MEDIA_URL + apk_url)
-                        row_dict["download_url"] = full_url
+
+                        # Build full filesystem path using MEDIA_ROOT + apk_url
+                        full_path = os.path.join(settings.MEDIA_ROOT, apk_url)
+                        row_dict["full_path"] = full_path
 
                     results.append(row_dict)
 
@@ -152,40 +152,57 @@ class DownloadAppVersionAPIView(APIView):
     def post(self, request):
         try:
             version_id = request.data.get("id")
-
             if not version_id:
                 return JsonResponse({"success": False, "error": "Missing id"}, status=400)
 
             apk_url, module_active = get_apk_file_path(version_id)
-            print(os.path.join(settings.MEDIA_ROOT),apk_url)
-
-            # No record found
+            
             if apk_url is None:
                 return JsonResponse({"success": False, "error": "App version not found"}, status=404)
 
-            # Check module access
-            if not module_active:  # covers False + None
+            if not module_active:
                 return JsonResponse({"success": False, "message": "Purchase this module"}, status=403)
 
             # Clean path
             apk_url = apk_url.strip().lstrip("/")
-            print(apk_url,"qqqqqqqqqqqqqqqqqqqqqqq")
             full_path = os.path.join(settings.MEDIA_ROOT, apk_url)
-            print(full_path,"aaaaaaaaaaaaaaa")
-            # Validate file
+            
+            # Validate file exists
             if not os.path.exists(full_path):
-                return JsonResponse({"success": False, "error": "File not found in server"}, status=404)
+                return JsonResponse({"success": False, "error": "APK file not found"}, status=404)
 
-            # FileResponse
-            file = open(full_path, "rb")
-            response = FileResponse(file, content_type="application/vnd.android.package-archive")
+            # Get file info for debugging
+            file_size = os.path.getsize(full_path)
             filename = os.path.basename(full_path)
+            
+            print("=== DOWNLOAD DEBUG ===")
+            print(f"File path: {full_path}")
+            print(f"File exists: {os.path.exists(full_path)}")
+            print(f"File size: {file_size} bytes")
+            print(f"File name: {filename}")
+            
+            # Verify it's a valid APK by checking magic bytes
+            with open(full_path, 'rb') as f:
+                first_bytes = f.read(4)
+                # Check if it starts with PK (ZIP file signature)
+                is_valid_apk = first_bytes[:2] == b'PK' and first_bytes[2:] == b'\x03\x04'
+                print(f"First 4 bytes: {first_bytes}")
+                print(f"Is valid ZIP/APK: {is_valid_apk}")
 
-            response["Content-Disposition"] = f'attachment; filename="{filename}"'
-            response["X-Filename"] = filename
-            response["Access-Control-Expose-Headers"] = "Content-Disposition, X-Filename"
-
+            # Serve file using FileResponse
+            response = FileResponse(
+                open(full_path, 'rb'),
+                content_type='application/vnd.android.package-archive',
+                as_attachment=True,
+                filename=filename
+            )
+            
+            # Set appropriate headers
+            response['Content-Length'] = file_size
+            response['Content-Disposition'] = f'attachment; filename="{filename}"'
+            
             return response
 
         except Exception as e:
+            print(f"Error in download: {str(e)}")
             return JsonResponse({"success": False, "error": str(e)}, status=500)
