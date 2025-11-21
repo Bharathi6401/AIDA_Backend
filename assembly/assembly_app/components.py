@@ -319,10 +319,17 @@ class ComponentUpload(APIView):
 
                     logging.info(f"Row check: vehicle='{vehicle_model_id}' → {vehicle_id}, assembly='{assembly_type_name}' → {assembly_type_id}")
 
-                    if not (vehicle_id and assembly_type_id):
-                        logging.warning(f"Skipping row for part '{part_number}': vehicle_id={vehicle_id}, assembly_type_id={assembly_type_id}")
-                        continue
+                    if not vehicle_id:
+                        return ApiResponse.response_data(
+                            f"Error: Vehicle model '{vehicle_model_id}' does not exist in vehicle_mst.",
+                            status.HTTP_400_BAD_REQUEST
+                        )
 
+                    if not assembly_type_id:
+                        return ApiResponse.response_data(
+                            f"Error: Assembly type '{assembly_type_name}' does not exist in assembly_type table.",
+                            status.HTTP_400_BAD_REQUEST
+                        )
                     cursor.execute("SELECT id FROM component_mst WHERE part_number = %s", [part_number])
                     existing = cursor.fetchone()
 
