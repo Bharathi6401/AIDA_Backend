@@ -361,30 +361,28 @@ class MaintenanceProcedureView(APIView):
                     elif schedule < next_schedule:
                         action = True
 
+                def utc_to_local(utc_dt):
+                    if utc_dt is None:
+                        return None
+                    if timezone.is_naive(utc_dt):
+                        # If datetime is naive, assume it's UTC and make it aware
+                        utc_dt = timezone.make_aware(utc_dt, timezone.utc)
+                    # Convert UTC to local time
+                    return timezone.localtime(utc_dt)
+
                 procedures.append(
                     {
                         "procedure_id": procedure_id,
                         "description": description,
                         "schedule_category": schedule_category,
                         "last_schedule": (
-                            timezone.localtime(
-                                last_schedule, timezone.get_current_timezone()
-                            ).strftime("%Y-%m-%d %H:%M:%S")
+                            utc_to_local(last_schedule).strftime("%Y-%m-%d %H:%M:%S")
                             if last_schedule
                             else None
                         ),
                         "next_schedule": (
-                            timezone.localtime(
-                                next_schedule, timezone.get_current_timezone()
-                            ).strftime("%Y-%m-%d %H:%M:%S")
+                            utc_to_local(next_schedule).strftime("%Y-%m-%d %H:%M:%S")
                             if next_schedule
-                            else None
-                        ),
-                        "updated_at": (
-                            timezone.localtime(
-                                updated_at, timezone.get_current_timezone()
-                            ).strftime("%Y-%m-%d %H:%M:%S")
-                            if updated_at
                             else None
                         ),
                         "machine": {
@@ -394,15 +392,14 @@ class MaintenanceProcedureView(APIView):
                         },
                         "is_active": is_active,
                         "updated_at": (
-                            timezone.localtime(
-                                updated_at, timezone.get_current_timezone()
-                            ).strftime("%Y-%m-%d %H:%M:%S")
+                            utc_to_local(updated_at).strftime("%Y-%m-%d %H:%M:%S")
                             if updated_at
                             else None
                         ),
                         "action": action,
                     }
                 )
+            
             response_data = {
                 "procedures": procedures
             }
