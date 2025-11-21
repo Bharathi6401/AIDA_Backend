@@ -168,13 +168,20 @@ def get_monthly_consumption(prev_month_last_date: datetime, end_of_month: dateti
 
 
 
-def get_daily_consumption(start_date, shift_clause="", shift_params=None):
 
+def get_daily_consumption(start_date, end_date, shift_clause="", shift_params=None):
+    """
+    Return last reading per day between start_date and end_date (inclusive),
+    filtered by shift_ids (which are already plant-wise via shift_mst).
+    """
     print('shift_params-z', shift_params)
 
     try:
-        today = localdate()
-        end_of_today = make_aware(datetime.combine(today, time.max))
+        shift_params = shift_params or []
+
+        # Convert date → aware datetime range
+        start_dt = make_aware(datetime.combine(start_date, time.min))
+        end_dt   = make_aware(datetime.combine(end_date,   time.max))
 
         sql = """
             SELECT DISTINCT ON (DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata'))
@@ -185,16 +192,14 @@ def get_daily_consumption(start_date, shift_clause="", shift_params=None):
               AND ar.timestamp <= %s
         """
 
-        sql_params = [start_date, end_of_today]   # ALWAYS FIRST
+        sql_params = [start_dt, end_dt]   # ALWAYS first
 
-        # --------------------------------------------------------
-        # Add shift filter AFTER date params (avoids param shift)
-        # --------------------------------------------------------
+        # Shift filter
         if shift_params:
             placeholders = ",".join(["%s"] * len(shift_params))
             sql += f" AND ar.shift_id IN ({placeholders})"
-            sql_params += shift_params   # append shift params AFTER dates
-            print(sql_params,'sql_params---')
+            sql_params += shift_params
+            print(sql_params, 'sql_params---')
 
         sql += """
               AND ar.parameter_id IN (
@@ -208,12 +213,61 @@ def get_daily_consumption(start_date, shift_clause="", shift_params=None):
         with connection.cursor() as cursor:
             cursor.execute(sql, sql_params)
             rows = cursor.fetchall()
-            print(rows,'rows')
+            print(rows, 'rows')
 
         return [{"date": row[0], "total": row[1] or 0.0} for row in rows]
 
     except Exception as e:
         raise Exception(f"get_daily_consumption failed: {e}")
+
+
+
+# def get_daily_consumption(start_date, shift_clause="", shift_params=None):
+
+#     print('shift_params-z', shift_params)
+
+#     try:
+#         today = localdate()
+#         end_of_today = make_aware(datetime.combine(today, time.max))
+
+#         sql = """
+#             SELECT DISTINCT ON (DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata'))
+#                 DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS date,
+#                 ar.value AS last_value
+#             FROM asset_reading ar
+#             WHERE ar.timestamp >= %s
+#               AND ar.timestamp <= %s
+#         """
+
+#         sql_params = [start_date, end_of_today]   # ALWAYS FIRST
+
+#         # --------------------------------------------------------
+#         # Add shift filter AFTER date params (avoids param shift)
+#         # --------------------------------------------------------
+#         if shift_params:
+#             placeholders = ",".join(["%s"] * len(shift_params))
+#             sql += f" AND ar.shift_id IN ({placeholders})"
+#             sql_params += shift_params   # append shift params AFTER dates
+#             print(sql_params,'sql_params---')
+
+#         sql += """
+#               AND ar.parameter_id IN (
+#                   SELECT id FROM asset_parameter
+#                   WHERE unit = 'kWh' AND is_active = TRUE
+#               )
+#             ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata'),
+#                      ar.timestamp DESC;
+#         """
+
+#         with connection.cursor() as cursor:
+#             cursor.execute(sql, sql_params)
+#             rows = cursor.fetchall()
+#             print(rows,'rows')
+
+#         return [{"date": row[0], "total": row[1] or 0.0} for row in rows]
+
+#     except Exception as e:
+#         raise Exception(f"get_daily_consumption failed: {e}")
 
 
 

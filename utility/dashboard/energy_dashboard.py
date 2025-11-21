@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 import logging
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
+from collections import defaultdict
 
 
 
@@ -114,10 +115,7 @@ class EnergyDashboardAPIView(APIView):
             ):
                 # Same as previous GET method
                 today_consumption = get_today_consumption(shift_clause, shift_params)
-                start_of_month = make_aware(datetime(now_dt.year, now_dt.month, 1))
-                end_of_month = now_dt
-    
-                
+              
                 now = datetime.now()
                 first_day_current_month = datetime(now.year, now.month, 1)
                 prev_month_last_date = first_day_current_month - timedelta(seconds=1)
@@ -134,7 +132,10 @@ class EnergyDashboardAPIView(APIView):
                 shiftwise_latest = get_last_shift_data(today, now_time, shift_clause, shift_params)
                 
                 print(shift_params,'shift_paramsdailyconsump')
-                daily_consumption = get_daily_consumption(today.replace(day=1), shift_clause, shift_params)
+
+                month_start = today.replace(day=1)
+                daily_consumption = get_daily_consumption(month_start, today, shift_clause, shift_params)
+                # daily_consumption = get_daily_consumption(today.replace(day=1), shift_clause, shift_params)
                 daily_data = [
                     {"date": d["date"].isoformat(), "energy": round(d["total"], 2)}
                     for d in daily_consumption
@@ -189,22 +190,35 @@ class EnergyDashboardAPIView(APIView):
 
             # --- Filter by only start_date and end_date (no period_type)
             if body.get("start_date") and body.get("end_date") and not body.get("period_type"):
-                sql_date_filter = f"""
-                    SELECT DATE(ar.timestamp) AS date, SUM(ar.value) AS total
-                    FROM asset_reading ar
-                    LEFT JOIN shift_mst sm ON DATE(ar.timestamp) = DATE(sm.created_at)
-                    WHERE ar.timestamp BETWEEN %s AND %s {shift_clause}
-                    GROUP BY DATE(ar.timestamp)
-                    ORDER BY DATE(ar.timestamp)
-                """
-                rows, _ = fetch_all(sql_date_filter, [start_dt, end_dt] + shift_params)
-                
+
+                daily_rows = get_daily_consumption(start_date, end_date, shift_clause, shift_params)
                 daily_consumption = [
-                    {"date": r[0].strftime("%Y-%m-%d"), "energy": round(r[1], 2)} for r in rows
+                    {"date": r["date"].strftime("%Y-%m-%d"), "energy": round(r["total"], 2)}
+                    for r in daily_rows
                 ]
+
                 daily_energy_table = build_cumulative(
-                    rows, "custom", key_format=lambda d: d.strftime("%Y-%m-%d")
+                    [(r["date"], r["total"]) for r in daily_rows],
+                    "custom",
+                    key_format=lambda d: d.strftime("%Y-%m-%d"),
                 )
+
+                # sql_date_filter = f"""
+                #     SELECT DATE(ar.timestamp) AS date, SUM(ar.value) AS total
+                #     FROM asset_reading ar
+                #     LEFT JOIN shift_mst sm ON DATE(ar.timestamp) = DATE(sm.created_at)
+                #     WHERE ar.timestamp BETWEEN %s AND %s {shift_clause}
+                #     GROUP BY DATE(ar.timestamp)
+                #     ORDER BY DATE(ar.timestamp)
+                # """
+                # rows, _ = fetch_all(sql_date_filter, [start_dt, end_dt] + shift_params)
+                
+                # daily_consumption = [
+                #     {"date": r[0].strftime("%Y-%m-%d"), "energy": round(r[1], 2)} for r in rows
+                # ]
+                # daily_energy_table = build_cumulative(
+                #     rows, "custom", key_format=lambda d: d.strftime("%Y-%m-%d")
+                # )
 
                 # --- Shiftwise and Summary (same as other filters)
 
@@ -254,24 +268,36 @@ class EnergyDashboardAPIView(APIView):
             # --- Filtered Data (same as previous POST)
             daily_consumption, daily_energy_table = [], []
 
+            daily_rows_for_period = get_daily_consumption(start_date, end_date, shift_clause, shift_params)
+            daily_consumption = [
+                {"date": r["date"].strftime("%Y-%m-%d"), "energy": round(r["total"], 2)}
+                for r in daily_rows_for_period
+            ]
+
             if period_type == "day":
                 
                 if body.get("start_date") and body.get("end_date"):
                     print('111')
-                    sql_daily_range = f"""
-                        SELECT DATE(ar.timestamp) AS date, SUM(ar.value) AS total
-                        FROM asset_reading ar
-                        LEFT JOIN shift_mst sm ON DATE(ar.timestamp) = DATE(sm.created_at)
-                        WHERE ar.timestamp BETWEEN %s AND %s {shift_clause}
-                        GROUP BY DATE(ar.timestamp)
-                        ORDER BY DATE(ar.timestamp)
-                    """
-                    rows, _ = fetch_all(sql_daily_range, [start_dt, end_dt] + shift_params)
-                    daily_consumption = [
-                        {"date": r[0].strftime("%Y-%m-%d"), "energy": round(r[1], 2)} for r in rows
-                    ]
+                    # sql_daily_range = f"""
+                    #     SELECT DATE(ar.timestamp) AS date, SUM(ar.value) AS total
+                    #     FROM asset_reading ar
+                    #     LEFT JOIN shift_mst sm ON DATE(ar.timestamp) = DATE(sm.created_at)
+                    #     WHERE ar.timestamp BETWEEN %s AND %s {shift_clause}
+                    #     GROUP BY DATE(ar.timestamp)
+                    #     ORDER BY DATE(ar.timestamp)
+                    # """
+                    # rows, _ = fetch_all(sql_daily_range, [start_dt, end_dt] + shift_params)
+                    # daily_consumption = [
+                    #     {"date": r[0].strftime("%Y-%m-%d"), "energy": round(r[1], 2)} for r in rows
+                    # ]
+                    # daily_energy_table = build_cumulative(
+                    #     rows, "day", key_format=lambda d: d.strftime("%Y-%m-%d")
+                    # )
+
                     daily_energy_table = build_cumulative(
-                        rows, "day", key_format=lambda d: d.strftime("%Y-%m-%d")
+                        [(r["date"], r["total"]) for r in daily_rows_for_period],
+                        "day",
+                        key_format=lambda d: d.strftime("%Y-%m-%d"),
                     )
                 else:
                     print('222')
@@ -280,10 +306,30 @@ class EnergyDashboardAPIView(APIView):
                             SUM(ar.value) AS total
                         FROM asset_reading ar
                         WHERE ar.timestamp BETWEEN %s AND %s
+                        AND ar.parameter_id IN (
+                            SELECT id FROM asset_parameter
+                            WHERE unit = 'kWh' AND is_active = TRUE
+                        )
+                    """
+
+                    params = [start_dt, end_dt]
+
+                    if shift_params:
+                        placeholders = ",".join(["%s"] * len(shift_params))
+                        sql_hourly += f" AND ar.shift_id IN ({placeholders})"
+                        params += shift_params
+
+                    sql_hourly += """
                         GROUP BY EXTRACT(HOUR FROM ar.timestamp AT TIME ZONE 'Asia/Kolkata')
                         ORDER BY hour;
                     """
-                    rows, _ = fetch_all(sql_hourly, [start_dt, end_dt])
+
+                    print("sql_hourly =", sql_hourly)
+                    print("params_hourly =", params)
+
+                    rows, _ = fetch_all(sql_hourly, params)
+
+                    # rows, _ = fetch_all(sql_hourly, [start_dt, end_dt])
                     daily_consumption = [
                         {"hour": int(r[0]), "energy": round(r[1], 2)} for r in rows
                     ]
@@ -294,62 +340,110 @@ class EnergyDashboardAPIView(APIView):
             elif period_type == "week":
                 print(f"🕒 WEEK RANGE: {start_dt} → {end_dt}")
 
-                sql_weekly = f"""
-                    SELECT DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS date, SUM(ar.value) AS total
-                    FROM asset_reading ar
-                    LEFT JOIN shift_mst sm ON TRUE
-                    WHERE ar.timestamp BETWEEN %s AND %s {shift_clause}
-                    GROUP BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
-                    ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
-                """
-                rows, _ = fetch_all(sql_weekly, [start_dt, end_dt] + shift_params)
-                print(f"🧮 Rows fetched: {len(rows)}")
+                # sql_weekly = f"""
+                #     SELECT DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS date, SUM(ar.value) AS total
+                #     FROM asset_reading ar
+                #     LEFT JOIN shift_mst sm ON TRUE
+                #     WHERE ar.timestamp BETWEEN %s AND %s {shift_clause}
+                #     GROUP BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
+                #     ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
+                # """
+                # rows, _ = fetch_all(sql_weekly, [start_dt, end_dt] + shift_params)
+                # print(f"🧮 Rows fetched: {len(rows)}")
 
-                daily_consumption = [
-                    {"date": r[0].strftime("%Y-%m-%d"), "energy": round(r[1], 2)} for r in rows
-                ]
-                daily_energy_table = build_cumulative(rows, "week", key_format=lambda d: d.strftime("%Y-%m-%d"))
+                # daily_consumption = [
+                #     {"date": r[0].strftime("%Y-%m-%d"), "energy": round(r[1], 2)} for r in rows
+                # ]
+                # daily_energy_table = build_cumulative(rows, "week", key_format=lambda d: d.strftime("%Y-%m-%d"))
 
-
-            elif period_type == "month":
-                sql_monthly = f"""
-                    SELECT DATE(ar.timestamp) AS date, SUM(ar.value) AS total
-                    FROM asset_reading ar
-                    LEFT JOIN shift_mst sm ON TRUE
-                    WHERE ar.timestamp BETWEEN %s AND %s {shift_clause}
-                    GROUP BY DATE(ar.timestamp)
-                    ORDER BY DATE(ar.timestamp)
-                """
-                rows, _ = fetch_all(sql_monthly, [start_dt, end_dt] + shift_params)
-                daily_consumption = [
-                    {"date": r[0].strftime("%Y-%m-%d"), "energy": round(r[1], 2)} for r in rows
-                ]
-                daily_energy_table = build_cumulative(rows, "month", key_format=lambda d: d.strftime("%Y-%m-%d"))
-
-            elif period_type == "year":
-                sql_yearly = f"""
-                    SELECT 
-                        TO_CHAR(DATE_TRUNC('month', ar.timestamp), 'Mon') AS month_name,
-                        EXTRACT(MONTH FROM ar.timestamp) AS month_num,
-                        SUM(ar.value) AS total
-                    FROM asset_reading ar
-                    LEFT JOIN shift_mst sm ON TRUE
-                    WHERE ar.timestamp BETWEEN %s AND %s {shift_clause}
-                    GROUP BY month_name, month_num
-                    ORDER BY month_num
-                """
-                rows, _ = fetch_all(sql_yearly, [start_dt, end_dt] + shift_params)
-
-                # Convert to clean output (e.g., Jan, Feb, Mar, …)
-                daily_consumption = [
-                    {"month": r[0], "energy": round(r[2], 2)} for r in rows
-                ]
-
-                # You can also build cumulative by numeric month order
                 daily_energy_table = build_cumulative(
-                    [(datetime(2000, int(r[1]), 1), r[2]) for r in rows],  # use dummy year for key order
+                        [(r["date"], r["total"]) for r in daily_rows_for_period],
+                        "week",
+                        key_format=lambda d: d.strftime("%Y-%m-%d"),
+                    )
+            elif period_type == "month":
+                # sql_monthly = f"""
+                #     SELECT DATE(ar.timestamp) AS date, SUM(ar.value) AS total
+                #     FROM asset_reading ar
+                #     LEFT JOIN shift_mst sm ON TRUE
+                #     WHERE ar.timestamp BETWEEN %s AND %s {shift_clause}
+                #     GROUP BY DATE(ar.timestamp)
+                #     ORDER BY DATE(ar.timestamp)
+                # """
+                # rows, _ = fetch_all(sql_monthly, [start_dt, end_dt] + shift_params)
+                # daily_consumption = [
+                #     {"date": r[0].strftime("%Y-%m-%d"), "energy": round(r[1], 2)} for r in rows
+                # ]
+                # daily_energy_table = build_cumulative(rows, "month", key_format=lambda d: d.strftime("%Y-%m-%d"))
+
+                daily_energy_table = build_cumulative(
+                    [(r["date"], r["total"]) for r in daily_rows_for_period],
+                    "month",
+                    key_format=lambda d: d.strftime("%Y-%m-%d"),
+                )
+            elif period_type == "year":
+                # sql_yearly = f"""
+                #     SELECT 
+                #         TO_CHAR(DATE_TRUNC('month', ar.timestamp), 'Mon') AS month_name,
+                #         EXTRACT(MONTH FROM ar.timestamp) AS month_num,
+                #         SUM(ar.value) AS total
+                #     FROM asset_reading ar
+                #     LEFT JOIN shift_mst sm ON TRUE
+                #     WHERE ar.timestamp BETWEEN %s AND %s {shift_clause}
+                #     GROUP BY month_name, month_num
+                #     ORDER BY month_num
+                # """
+                # rows, _ = fetch_all(sql_yearly, [start_dt, end_dt] + shift_params)
+
+                # # Convert to clean output (e.g., Jan, Feb, Mar, …)
+                # daily_consumption = [
+                #     {"month": r[0], "energy": round(r[2], 2)} for r in rows
+                # ]
+
+                # # You can also build cumulative by numeric month order
+                # daily_energy_table = build_cumulative(
+                #     [(datetime(2000, int(r[1]), 1), r[2]) for r in rows],  # use dummy year for key order
+                #     "year",
+                #     key_format=lambda d: d.strftime("%b")  # “Jan”, “Feb”, “Mar”, …
+                # )
+
+                # daily_energy_table = build_cumulative(
+                #     [(datetime(2000, int(r[1]), 1), r[2]) for r in daily_rows_for_period],  # use dummy year for key order
+                #     "year",
+                #     key_format=lambda d: d.strftime("%b")  # “Jan”, “Feb”, “Mar”, …
+                # )
+
+
+
+                # daily_energy_table = build_cumulative(
+                #     [(r["date"], r["total"]) for r in daily_rows_for_period],
+                #     "year",
+                #     key_format=lambda d: d.strftime("%Y-%m-%d"),
+                # )
+
+
+
+                # 1) Aggregate daily totals into monthly totals
+                monthly_totals = defaultdict(float)
+                for r in daily_rows_for_period:
+                    d = r["date"]              # this is a date
+                    month_start = d.replace(day=1)
+                    monthly_totals[month_start] += r["total"] or 0.0
+
+                # 2) Sort by month
+                month_rows = sorted(monthly_totals.items())  # [(month_date, total), ...]
+
+                # 3) daily_consumption: month-wise response (if you want that for year)
+                daily_consumption = [
+                    {"month": d.strftime("%b"), "energy": round(total, 2)}
+                    for d, total in month_rows
+                ]
+
+                # 4) Yearly cumulative table, keyed by month name
+                daily_energy_table = build_cumulative(
+                    month_rows,                   # [(date, total), ...]
                     "year",
-                    key_format=lambda d: d.strftime("%b")  # “Jan”, “Feb”, “Mar”, …
+                    key_format=lambda d: d.strftime("%b"),  # "Jan", "Feb", ...
                 )
 
 
