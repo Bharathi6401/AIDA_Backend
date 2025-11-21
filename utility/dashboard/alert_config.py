@@ -415,7 +415,7 @@ class MachineBasedAlertConfigParameter(APIView):
         
 # Alert Configuration in Dashboard ::
 class AlertConfigForDevicesAPIView(APIView):
-    def get(self, request, *args, **kwargs):
+    def post(self, request, *args, **kwargs):
         try:
             now_utc = timezone.now()
             today_utc_date = now_utc.date()
@@ -428,6 +428,10 @@ class AlertConfigForDevicesAPIView(APIView):
                 timezone.datetime.combine(today_utc_date, time.max),
                 timezone=timezone.utc
             )
+
+            data = request.data
+            base_url_path = data.get("base_url_path")
+            SYSTEM_ID = get_system_id_from_path(base_url_path)
 
             with connection.cursor() as cursor:
                 cursor.execute("""
@@ -447,17 +451,20 @@ class AlertConfigForDevicesAPIView(APIView):
                     INNER JOIN alert_config_parameter_limits acpl 
                         ON dpm.device_id = acpl.device_id 
                         AND dpm.parameter_id = acpl.parameter_id
+                    INNER JOIN alert_config ac
+                        ON acpl.alert_config_id = ac.id
                     INNER JOIN device_mst dm  
                         ON dpm.device_id = dm.id
                     INNER JOIN asset_parameter ap 
-                        ON dpm.parameter_id = ap.id            
+                        ON dpm.parameter_id = ap.id           
                     WHERE ar.raw_value IS NOT NULL
                     AND ar.timestamp >= %s
                     AND ar.timestamp <= %s
                     AND acpl.overload_limit IS NOT NULL
                     AND ar.raw_value > acpl.overload_limit
+                    AND ac.system_id = %s 
                     ORDER BY ar.id ASC
-                """, [start_utc, end_utc])
+                """, [start_utc, end_utc,SYSTEM_ID])
 
                 rows = cursor.fetchall()
             
