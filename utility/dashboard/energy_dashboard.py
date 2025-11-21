@@ -88,10 +88,13 @@ logging.basicConfig(level=logging.DEBUG)
 class EnergyDashboardAPIView(APIView):
     def post(self, request):
         try:
-
             body = request.data or {}
+
+            print(request.data,'request.data')
             shift_ids = body.get("shift", [])
             plant_ids = body.get("plant", [])
+            print(shift_ids,'shift_ids-------')
+            print(plant_ids,'plant_ids-------')
             period_type = body.get("period_type", "day")
             start_date, end_date = get_period_range(
                 period_type, body.get("start_date"), body.get("end_date")
@@ -110,6 +113,9 @@ class EnergyDashboardAPIView(APIView):
             usertype = request.META.get("HTTP_X_USERTYPE")
             user_id = request.META.get("HTTP_X_USER_ID")
 
+            print(usertype,'usertype')
+            print(user_id,'user_id')
+
             if plant_ids:
                 with connection.cursor() as cursor:
                     cursor.execute(
@@ -119,10 +125,13 @@ class EnergyDashboardAPIView(APIView):
                     shift_results = cursor.fetchall()
                     auto_shift_ids = [row[0] for row in shift_results]
 
+                    print(auto_shift_ids, 'auto_shift_ids---')
+                    print(shift_results, 'shift_results---')
+
                     # ✅ Always include all shifts
                     shift_ids = auto_shift_ids  
 
-                    # print("All shifts for this plant:", shift_ids)
+                    print("All shifts for this plant:", shift_ids)
 
                     # # --- Shift filter
                     # shift_clause, shift_params = "", []
@@ -147,7 +156,8 @@ class EnergyDashboardAPIView(APIView):
                             shift_clause = "AND sm.id = %s"
                             shift_params = [shift_ids]
 
-                    
+                    print(shift_ids,'shift_ids---333')
+                    print(shift_clause,'shift_clause---a')
 
             # --- Default Data (if no filters)
             if not body or (
