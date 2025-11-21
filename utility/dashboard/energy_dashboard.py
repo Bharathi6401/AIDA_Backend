@@ -88,8 +88,8 @@ logging.basicConfig(level=logging.DEBUG)
 class EnergyDashboardAPIView(APIView):
     def post(self, request):
         try:
+            
             body = request.data or {}
-
             print(request.data,'request.data')
             shift_clause, shift_params = "", []   # <--- add this
 
@@ -114,9 +114,6 @@ class EnergyDashboardAPIView(APIView):
 
             usertype = request.META.get("HTTP_X_USERTYPE")
             user_id = request.META.get("HTTP_X_USER_ID")
-
-            print(usertype,'usertype')
-            print(user_id,'user_id')
 
             if plant_ids:
                 with connection.cursor() as cursor:
@@ -143,7 +140,7 @@ class EnergyDashboardAPIView(APIView):
                     # ✅ Always include all shifts
                     # shift_ids = auto_shift_ids  
 
-                    print("All shifts for this plant:", shift_ids)
+                    # print("All shifts for this plant:", shift_ids)
 
                     # # --- Shift filter
                     # shift_clause, shift_params = "", []

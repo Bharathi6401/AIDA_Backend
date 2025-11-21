@@ -236,18 +236,28 @@ class PlantReadingSummaryAPIView(APIView):
         # -------------------------
         # Running device count query
         # -------------------------
+        RUNNING_STATUS_ID = 1 # Running status ID
+        # status_query = """
+        #     SELECT
+        #         mm.machine_name,
+        #         COUNT(*) AS running_device_count
+        #     FROM public.device_mst dm
+        #     JOIN public.model_master mm ON dm.asset_id = mm.id
+        #     JOIN public.asset_status ast ON dm.current_status_id = ast.id
+        #     WHERE mm.asset_category_id IN %s AND ast.id = 'running'
+        #     GROUP BY mm.machine_name;
+        # """
         status_query = """
             SELECT
                 mm.machine_name,
                 COUNT(*) AS running_device_count
             FROM public.device_mst dm
             JOIN public.model_master mm ON dm.asset_id = mm.id
-            JOIN public.asset_status ast ON dm.current_status_id = ast.id
-            WHERE mm.asset_category_id IN %s AND LOWER(ast.name) = 'running'
+            WHERE mm.asset_category_id IN %s AND dm.current_status_id = %s
             GROUP BY mm.machine_name;
         """
         with connection.cursor() as cursor:
-            cursor.execute(status_query, [tuple(self.CATEGORY_IDS)])
+            cursor.execute(status_query, [tuple(self.CATEGORY_IDS),RUNNING_STATUS_ID])
             running_status = {r[0]: r[1] for r in cursor.fetchall()}
 
         # -------------------------
@@ -348,7 +358,6 @@ class PlantReadingSummaryAPIView(APIView):
 
             ]
         }
-
         return Response(response_data)
 
 

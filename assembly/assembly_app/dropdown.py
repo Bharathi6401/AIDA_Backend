@@ -599,3 +599,12 @@ class StationSetup(APIView):
 #         except Exception as e:
 #             return JsonResponse({'error': str(e)}, status=500)
 
+class AssemblyType(APIView):
+    def get(self,request):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT id,name,is_active FROM assembly_type WHERE is_active=true")
+            columns=[col[0] for col in cursor.description]
+            rows=cursor.fetchall()
+        data=[dict(zip(columns,row))for row in rows]
+        return JsonResponse(data,safe=False)
+
