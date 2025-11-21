@@ -156,9 +156,9 @@ def get_monthly_consumption(prev_month_last_date: datetime, end_of_month: dateti
 
         consumption = round(max(0.0, latest_val - prev_val), 2)
 
-        # print(f"Previous Month Value: {prev_val}")
-        # print(f"Current Month Value: {latest_val}")
-        # print(f"Monthly Consumption (kWh): {consumption}")
+        print(f"Previous Month Value: {prev_val}")
+        print(f"Current Month Value: {latest_val}")
+        print(f"Monthly Consumption (kWh): {consumption}")
 
         return consumption
 

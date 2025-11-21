@@ -875,8 +875,8 @@ class NewPowerQualityDashboardAPIView(APIView):
                 start_date = now.replace(hour=0, minute=0, second=0, microsecond=0)
                 end_date = now
 
-            # print(start_date,'333----------')  
-            # print(end_date,'-------2')  
+            print(start_date,'333----------')  
+            print(end_date,'-------2')  
 
             ist = pytz.timezone("Asia/Kolkata")
 
@@ -1047,7 +1047,7 @@ class NewPowerQualityDashboardAPIView(APIView):
 
 
                 if phase_id:
-                    # print("AAAAAAAAAAAAAAAAAAA", phase_id)
+                    print("AAAAAAAAAAAAAAAAAAA", phase_id)
                     if isinstance(phase_id, list):   # ✅ multiple phases
                         phase_placeholders = ",".join(["%s"] * len(phase_id))
                         query += f" AND dpm.phase_id IN ({phase_placeholders})"

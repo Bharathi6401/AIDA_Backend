@@ -115,6 +115,9 @@ class EnergyDashboardAPIView(APIView):
             usertype = request.META.get("HTTP_X_USERTYPE")
             user_id = request.META.get("HTTP_X_USER_ID")
 
+            print(usertype,'usertype')
+            print(user_id,'user_id')
+
             if plant_ids:
                 with connection.cursor() as cursor:
                     cursor.execute(
@@ -137,10 +140,13 @@ class EnergyDashboardAPIView(APIView):
                     print(plant_shift_ids, 'auto_shift_ids---')
                     print(shift_results, 'shift_results---')
 
+                    print(auto_shift_ids, 'auto_shift_ids---')
+                    print(shift_results, 'shift_results---')
+
                     # ✅ Always include all shifts
                     # shift_ids = auto_shift_ids  
 
-                    # print("All shifts for this plant:", shift_ids)
+                    print("All shifts for this plant:", shift_ids)
 
                     # # --- Shift filter
                     # shift_clause, shift_params = "", []
