@@ -89,13 +89,14 @@ def update_model_master(data, id, logger_user="System", logger_user_id=None):
 
         cursor.execute("""
             UPDATE model_master SET
-                oem = %s, oem_contact = %s,
+                machine_name = %s, oem = %s, oem_contact = %s,
                 amc_start_date = %s, amc_end_date = %s, renewal_date = %s,
                 oem_visit_date = %s, warranty_renewal_date = %s,
                 model_plant = %s, model_line = %s,
                 status = %s, department=%s, area_id=%s, asset_category_id = %s
             WHERE id = %s
         """, [
+            data["machine_name"],
             data["oem"],
             data["oem_contact"],
             data["amc_start_date"],
