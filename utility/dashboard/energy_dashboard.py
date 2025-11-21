@@ -91,8 +91,10 @@ class EnergyDashboardAPIView(APIView):
             body = request.data or {}
 
             print(request.data,'request.data')
+            shift_clause, shift_params = "", []   # <--- add this
+
             shift_ids = body.get("shift", [])
-            plant_ids = body.get("plant", [])
+            plant_ids = body.get("plant_ids", [])
             print(shift_ids,'shift_ids-------')
             print(plant_ids,'plant_ids-------')
             period_type = body.get("period_type", "day")
@@ -123,13 +125,23 @@ class EnergyDashboardAPIView(APIView):
                         [tuple(plant_ids)]
                     )
                     shift_results = cursor.fetchall()
-                    auto_shift_ids = [row[0] for row in shift_results]
+                    plant_shift_ids = [row[0] for row in shift_results]
 
-                    print(auto_shift_ids, 'auto_shift_ids---')
+                    if shift_ids:  # frontend gave specific shifts
+                        # make sure they belong to this plant
+                        shift_ids = [sid for sid in shift_ids if sid in plant_shift_ids]
+                    else:
+                        # no shift filter from frontend → use all shifts of this plant
+                        shift_ids = plant_shift_ids
+
+                    print("Final Shift IDs used:", shift_ids)
+
+                    print("Frontend Shift IDs:", shift_ids)
+                    print(plant_shift_ids, 'auto_shift_ids---')
                     print(shift_results, 'shift_results---')
 
                     # ✅ Always include all shifts
-                    shift_ids = auto_shift_ids  
+                    # shift_ids = auto_shift_ids  
 
                     print("All shifts for this plant:", shift_ids)
 
@@ -157,6 +169,7 @@ class EnergyDashboardAPIView(APIView):
                             shift_params = [shift_ids]
 
                     print(shift_ids,'shift_ids---333')
+                    print(shift_params,'shift_params---333')
                     print(shift_clause,'shift_clause---a')
 
             # --- Default Data (if no filters)
@@ -166,7 +179,7 @@ class EnergyDashboardAPIView(APIView):
                 and not body.get("end_date")
             ):
                 # Same as previous GET method
-                today_consumption = get_today_consumption(today)
+                today_consumption = get_today_consumption(shift_clause, shift_params)
                 start_of_month = make_aware(datetime(now_dt.year, now_dt.month, 1))
                 end_of_month = now_dt
     
@@ -176,7 +189,7 @@ class EnergyDashboardAPIView(APIView):
                 prev_month_last_date = first_day_current_month - timedelta(seconds=1)
                 end_of_month = now_dt
 
-                month_consumption = get_monthly_consumption(prev_month_last_date, end_of_month)
+                month_consumption = get_monthly_consumption(prev_month_last_date, end_of_month,shift_clause, shift_params)
 
                 
 
@@ -186,6 +199,7 @@ class EnergyDashboardAPIView(APIView):
                 now_time = timezone.localtime().time()
                 shiftwise_latest = get_last_shift_data(today, now_time, shift_clause, shift_params)
                 
+                print(shift_params,'shift_paramsdailyconsump')
                 daily_consumption = get_daily_consumption(today.replace(day=1), shift_clause, shift_params)
                 daily_data = [
                     {"date": d["date"].isoformat(), "energy": round(d["total"], 2)}
@@ -237,6 +251,8 @@ class EnergyDashboardAPIView(APIView):
                 }
                 return ApiResponse.success("true", "type_2", response_data)
 
+
+
             # --- Filter by only start_date and end_date (no period_type)
             if body.get("start_date") and body.get("end_date") and not body.get("period_type"):
                 sql_date_filter = f"""
@@ -260,7 +276,9 @@ class EnergyDashboardAPIView(APIView):
 
                 print(shift_params,'shift_params---nn')
                 shiftwise_energy_table = get_shiftwise(start_dt, end_dt, shift_clause, shift_params)
-                today_consumption = get_today_consumption(today)
+                # today_consumption = get_today_consumption(today)
+                today_consumption = get_today_consumption(shift_clause, shift_params)
+
                 
                 # month_consumption = get_monthly_consumption(
                 #     make_aware(datetime(now_dt.year, now_dt.month, 1))
@@ -271,7 +289,9 @@ class EnergyDashboardAPIView(APIView):
                 prev_month_last_date = first_day_current_month - timedelta(seconds=1)
                 end_of_month = now_dt
 
-                month_consumption = get_monthly_consumption(prev_month_last_date, end_of_month)
+                month_consumption = get_monthly_consumption(prev_month_last_date, end_of_month,shift_clause, shift_params)
+
+                # month_consumption = get_monthly_consumption(prev_month_last_date, end_of_month)
 
                 # shift_today_total, shift_month_total, shiftwise = get_shift_Total_summary(today)
                 shift_today_total, shift_month_total, shiftwise = get_shift_Total_summary(today, shift_clause, shift_params)
@@ -401,7 +421,8 @@ class EnergyDashboardAPIView(APIView):
 
             # --- Shiftwise and Summary
             shiftwise_energy_table = get_shiftwise(start_dt, end_dt, shift_clause, shift_params)
-            today_consumption = get_today_consumption(today)
+            # today_consumption = get_today_consumption(today)
+            today_consumption = get_today_consumption(shift_clause, shift_params)
             
             # month_consumption = get_monthly_consumption(
             #     make_aware(datetime(now_dt.year, now_dt.month, 1))
@@ -412,7 +433,9 @@ class EnergyDashboardAPIView(APIView):
             prev_month_last_date = first_day_current_month - timedelta(seconds=1)
             end_of_month = now_dt
 
-            month_consumption = get_monthly_consumption(prev_month_last_date, end_of_month)
+            # month_consumption = get_monthly_consumption(prev_month_last_date, end_of_month)
+
+            month_consumption = get_monthly_consumption(prev_month_last_date, end_of_month,shift_clause, shift_params)
 
             # shift_today_total, shift_month_total, shiftwise = get_shift_Total_summary(today)
             shift_today_total, shift_month_total, shiftwise = get_shift_Total_summary(today, shift_clause, shift_params)

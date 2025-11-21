@@ -8,55 +8,84 @@ logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
 import zoneinfo
 import pytz
+from django.conf import settings
+from zoneinfo import ZoneInfo
+INDIA_TZ = ZoneInfo("Asia/Kolkata")
 
 
+print(timezone.now(),'1--')          # UTC
+print(timezone.localtime(),'2---')    # Asia/Kolkata
+print("settings.TIME_ZONE:", settings.TIME_ZONE)
 
-# get last reading before a given datetime
-def get_last_reading_before(date: datetime) -> float:
+
+now_local = timezone.localtime()
+print(now_local, "now_local")
+
+
+# get last reading before a given datetime WITH optional shift filter
+def get_last_reading_before(date: datetime, shift_clause: str = "", shift_params=None) -> float:
+    print(shift_params,'shift_params--gg11')
+
     """
-    Fetch the last value reading before the given date.
+    Fetch the last value reading before the given date, optionally filtered by shift.
     """
     try:
+        if shift_params is None:
+            shift_params = []
+
         sql = f"""
-            SELECT value
-            FROM asset_reading
-            WHERE timestamp < %s
-            AND parameter_id IN (
+            SELECT ar.value
+            FROM asset_reading ar
+            LEFT JOIN shift_mst sm ON sm.id = ar.shift_id
+            WHERE ar.timestamp < %s
+            AND ar.parameter_id IN (
                 SELECT id FROM asset_parameter
                 WHERE unit = 'kWh' AND is_active = TRUE
             )
-            ORDER BY timestamp DESC, id DESC
+            {shift_clause}
+            ORDER BY ar.timestamp DESC, ar.id DESC
             LIMIT 1
         """
+        params = [date] + shift_params
         with connection.cursor() as cursor:
-            cursor.execute(sql, [date])
+            cursor.execute(sql, params)
             row = cursor.fetchone()
+            print(row, 'row--get_last_reading_before')
         return row[0] if row else 0.0
 
     except Exception as e:
         raise Exception(str(e))
 
 
-# get latest reading between two datetimes
-def get_latest_reading_between(start: datetime, end: datetime) -> float:
+# get latest reading between two datetimes WITH optional shift filter
+def get_latest_reading_between(start: datetime, end: datetime, shift_clause: str = "", shift_params=None) -> float:
+
+    print(shift_params,'shift_params--gg22')
     """
-    Fetch the latest value reading between start and end timestamps.
+    Fetch the latest value reading between start and end timestamps, optionally filtered by shift.
     """
     try:
+        if shift_params is None:
+            shift_params = []
+
         sql = f"""
-            SELECT value
-            FROM asset_reading
-            WHERE timestamp >= %s AND timestamp <= %s
-            AND parameter_id IN (
+            SELECT ar.value
+            FROM asset_reading ar
+            LEFT JOIN shift_mst sm ON sm.id = ar.shift_id
+            WHERE ar.timestamp >= %s AND ar.timestamp <= %s
+            AND ar.parameter_id IN (
                 SELECT id FROM asset_parameter
                 WHERE unit = 'kWh' AND is_active = TRUE
             )
-            ORDER BY timestamp DESC, id DESC
+            {shift_clause}
+            ORDER BY ar.timestamp DESC, ar.id DESC
             LIMIT 1
         """
+        params = [start, end] + shift_params
         with connection.cursor() as cursor:
-            cursor.execute(sql, [start, end])
+            cursor.execute(sql, params)
             row = cursor.fetchone()
+            print(row,'row---pp')
         return row[0] if row else 0.0
     
     except Exception as e:
@@ -64,7 +93,7 @@ def get_latest_reading_between(start: datetime, end: datetime) -> float:
 
 
 
-def get_monthly_consumption(prev_month_last_date: datetime, end_of_month: datetime) -> float:
+def get_monthly_consumption(prev_month_last_date: datetime, end_of_month: datetime,shift_clause: str = "",shift_params=None) -> float:
 
     """Calculate current month's energy consumption as:
        (current reading value - previous month's last reading value)
@@ -80,38 +109,46 @@ def get_monthly_consumption(prev_month_last_date: datetime, end_of_month: dateti
         print("==== Monthly Consumption Debug ====")
         print("Prev month last date:", prev_month_last_date)
         print("End of month:", end_of_month)
+        print("Shift clause:", shift_clause)
+        print("Shift params:", shift_params)
 
         # --- SQL to get latest (current) reading
-        sql_latest = """
-        SELECT value FROM asset_reading
-        WHERE timestamp <= %s
-        AND parameter_id IN (
-            SELECT id FROM asset_parameter
-            WHERE unit = 'kWh' AND is_active = TRUE
-        )
-        ORDER BY timestamp DESC, id DESC
-        LIMIT 1
+        sql_latest = f"""
+            SELECT ar.value
+            FROM asset_reading ar
+            LEFT JOIN shift_mst sm ON sm.id = ar.shift_id
+            WHERE ar.timestamp <= %s
+            AND ar.parameter_id IN (
+                SELECT id FROM asset_parameter
+                WHERE unit = 'kWh' AND is_active = TRUE
+            )
+            {shift_clause}
+            ORDER BY ar.timestamp DESC, ar.id DESC
+            LIMIT 1
         """
 
         # --- SQL to get previous month's last reading
-        sql_prev = """
-        SELECT value FROM asset_reading
-        WHERE timestamp <= %s
-        AND parameter_id IN (
-            SELECT id FROM asset_parameter
-            WHERE unit = 'kWh' AND is_active = TRUE
-        )
-        ORDER BY timestamp DESC, id DESC
-        LIMIT 1
+        sql_prev = f"""
+            SELECT ar.value
+            FROM asset_reading ar
+            LEFT JOIN shift_mst sm ON sm.id = ar.shift_id
+            WHERE ar.timestamp <= %s
+            AND ar.parameter_id IN (
+                SELECT id FROM asset_parameter
+                WHERE unit = 'kWh' AND is_active = TRUE
+            )
+            {shift_clause}
+            ORDER BY ar.timestamp DESC, ar.id DESC
+            LIMIT 1
         """
 
         with connection.cursor() as cursor:
             # Get current reading (latest up to now)
-            cursor.execute(sql_latest, [end_of_month])
+            cursor.execute(sql_latest, [end_of_month]+shift_params)
             latest_row = cursor.fetchone()
 
             # Get last reading from previous month
-            cursor.execute(sql_prev, [prev_month_last_date])
+            cursor.execute(sql_prev, [prev_month_last_date]+shift_params)
             prev_row = cursor.fetchone()
 
         latest_val = latest_row[0] if latest_row else 0.0
@@ -130,67 +167,144 @@ def get_monthly_consumption(prev_month_last_date: datetime, end_of_month: dateti
         return 0.0
 
 
+
 def get_daily_consumption(start_date, shift_clause="", shift_params=None):
-    """
-    Fetch daily totals up to *end of today* (no future/tomorrow data).
-    """
+
+    print('shift_params-z', shift_params)
+
     try:
-        today = localdate()  # e.g. 2025-11-07
-        end_of_today = make_aware(datetime.combine(today, time.max))  # 2025-11-07 23:59:59.999999+05:30
+        today = localdate()
+        end_of_today = make_aware(datetime.combine(today, time.max))
 
-        # --- Build shift filter ---
-        if shift_params:
-            shift_clause = f"AND sm.id IN ({','.join(['%s'] * len(shift_params))})"
-        else:
-            shift_clause = ""
-
-        sql = f"""
+        sql = """
             SELECT DISTINCT ON (DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata'))
                 DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS date,
                 ar.value AS last_value
             FROM asset_reading ar
             WHERE ar.timestamp >= %s
-            AND ar.timestamp <= %s
-            AND ar.parameter_id IN (
-                SELECT id FROM asset_parameter
-                WHERE unit = 'kWh' AND is_active = TRUE
-            )
-            ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata'), ar.timestamp DESC, ar.id DESC;
+              AND ar.timestamp <= %s
         """
 
+        sql_params = [start_date, end_of_today]   # ALWAYS FIRST
 
-        params = []
+        # --------------------------------------------------------
+        # Add shift filter AFTER date params (avoids param shift)
+        # --------------------------------------------------------
         if shift_params:
-            params.extend(shift_params)
-        params.extend([start_date, end_of_today])
+            placeholders = ",".join(["%s"] * len(shift_params))
+            sql += f" AND ar.shift_id IN ({placeholders})"
+            sql_params += shift_params   # append shift params AFTER dates
+            print(sql_params,'sql_params---')
+
+        sql += """
+              AND ar.parameter_id IN (
+                  SELECT id FROM asset_parameter
+                  WHERE unit = 'kWh' AND is_active = TRUE
+              )
+            ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata'),
+                     ar.timestamp DESC;
+        """
 
         with connection.cursor() as cursor:
-            cursor.execute(sql, [start_date, end_of_today])
+            cursor.execute(sql, sql_params)
             rows = cursor.fetchall()
+            print(rows,'rows')
 
         return [{"date": row[0], "total": row[1] or 0.0} for row in rows]
-
 
     except Exception as e:
         raise Exception(f"get_daily_consumption failed: {e}")
 
 
+
+
+# def get_daily_energy_table(start_date, shift_clause="", shift_params=None):
+#     print(start_date,'start_date----2')
+    
+#     """
+#     Fetch daily energy readings with:
+#     - daily total
+#     - cumulative total
+#     - month total for current month
+#     Supports shift-wise filtering.
+#     """
+#     try:
+
+#         shift_params = shift_params or []
+#         # Build shift filter dynamically (handles multiple shift IDs)
+#         if shift_params:
+#             shift_clause = f"AND sm.id IN ({','.join(['%s'] * len(shift_params))})"
+#         else:
+#             shift_clause = ""
+
+#         sql = f"""
+#             WITH daily AS (
+#                 SELECT 
+#                     DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS date,
+#                     SUM(ar.value) AS daily_total 
+#                 FROM asset_reading ar
+#                 WHERE ar.timestamp >= %s
+#                 AND ar.parameter_id IN (
+#                     SELECT id FROM asset_parameter
+#                     WHERE unit = 'kWh' AND is_active = TRUE
+#                 )
+#                 {shift_clause}
+#                 GROUP BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
+#                 ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
+#             ),
+#             cumulative AS (
+#                 SELECT 
+#                     date,
+#                     daily_total,
+#                     SUM(daily_total) OVER (ORDER BY date) AS cumulative_total,
+#                     SUM(
+#                         CASE 
+#                             WHEN EXTRACT(MONTH FROM date) = EXTRACT(MONTH FROM CURRENT_DATE)
+#                             THEN daily_total ELSE 0 
+#                         END
+#                     ) OVER (ORDER BY date) AS month_total
+#                 FROM daily
+#             )
+#             SELECT *
+#             FROM cumulative
+#             ORDER BY date;
+#         """
+
+#         # Build params in correct order
+#         params = [start_date] + (shift_params or [])
+
+#         with connection.cursor() as cursor:
+#             cursor.execute(sql, params)
+#             rows = cursor.fetchall()
+#             colnames = [desc[0] for desc in cursor.description]
+
+#         # Convert rows to list of dicts
+#         result = [dict(zip(colnames, row)) for row in rows]
+#         return result
+
+#     except Exception as e:
+#         raise Exception(f"get_daily_energy_table failed: {e}")
+
+
+
 def get_daily_energy_table(start_date, shift_clause="", shift_params=None):
-    print(start_date,'start_date----2')
+    print(start_date, 'start_date----2')
     
     """
     Fetch daily energy readings with:
     - daily total
     - cumulative total
     - month total for current month
-    Supports shift-wise filtering.
+    Supports shift-wise filtering (via shift_ids in shift_params).
     """
     try:
-        # Build shift filter dynamically (handles multiple shift IDs)
+        shift_params = shift_params or []
+
+        # Build shift filter dynamically on asset_reading itself
         if shift_params:
-            shift_clause = f"AND sm.id IN ({','.join(['%s'] * len(shift_params))})"
+            shift_filter = f"AND ar.shift_id IN ({','.join(['%s'] * len(shift_params))})"
         else:
-            shift_clause = ""
+            shift_filter = ""
 
         sql = f"""
             WITH daily AS (
@@ -198,13 +312,12 @@ def get_daily_energy_table(start_date, shift_clause="", shift_params=None):
                     DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS date,
                     SUM(ar.value) AS daily_total 
                 FROM asset_reading ar
-                LEFT JOIN shift_mst sm ON TRUE
                 WHERE ar.timestamp >= %s
                 AND ar.parameter_id IN (
                     SELECT id FROM asset_parameter
                     WHERE unit = 'kWh' AND is_active = TRUE
                 )
-                {shift_clause}
+                {shift_filter}
                 GROUP BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
                 ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
             ),
@@ -227,7 +340,7 @@ def get_daily_energy_table(start_date, shift_clause="", shift_params=None):
         """
 
         # Build params in correct order
-        params = [start_date] + (shift_params or [])
+        params = [start_date] + shift_params
 
         with connection.cursor() as cursor:
             cursor.execute(sql, params)
@@ -297,11 +410,12 @@ def get_shiftwise_energy_table(shift_clause="", shift_params=None):
                     JOIN asset_parameter ap ON ar.parameter_id = ap.id
                     WHERE ap.unit = 'kWh'
                       AND ap.is_active = TRUE
+                      AND ar.shift_id = %s
                       AND ar.timestamp >= %s
                       AND ar.timestamp < %s
                 """
                 with connection.cursor() as cursor:
-                    cursor.execute(sql_energy, [start_dt, end_dt])
+                    cursor.execute(sql_energy, [shift_id,start_dt, end_dt])
                     energy = cursor.fetchone()[0] or 0
 
                 shiftwise_data.append({
@@ -470,21 +584,55 @@ def get_shiftwise(start_dt, end_dt, shift_clause="", shift_params=None):
         raise Exception(str(e))
 
 
-
-
 # get today's consumption
-def get_today_consumption(today):
-    """Return today's consumption (00:00–23:59)."""
-    
+def get_today_consumption(shift_clause: str = "", shift_params=None):
+
+    print(shift_params,'shift_params--cc')
+    """
+    Return today's consumption from today 00:00 up to *current time*.
+    If shift_clause / shift_params are given, it is shift-wise.
+    If not, it is overall (all shifts).
+    """
     try:
-        start_of_day = make_aware(datetime.combine(today, time.min))
-        end_of_day = make_aware(datetime.combine(today, time.max))
-        before_today = get_last_reading_before(start_of_day)
-        latest_today = get_latest_reading_between(start_of_day, end_of_day)
+        if shift_params is None:
+            shift_params = []
+
+
+        now_local = timezone.localtime(timezone.now(), INDIA_TZ)
+        today_local = now_local.date()
+        start_of_day_local = datetime.combine(today_local, time.min).replace(tzinfo=INDIA_TZ)    
+
+        print(start_of_day_local, 'start_of_day_local')
+        print(now_local, 'now_local (end_of_range, exact current time)')
+        
+        # start_of_day = make_aware(datetime.combine(today, time.min))
+        # now_dt = timezone.localtime()
+        # now_dt = timezone.now()  # current time (aware)
+
+
+        # print(start_of_day, 'start_of_day')
+        # print(now_dt, 'now_dt (end_of_range)')
+
+        before_today = get_last_reading_before(start_of_day_local, shift_clause, shift_params)
+        latest_today = get_latest_reading_between(start_of_day_local, now_local, shift_clause, shift_params)
+
+
+        # last value before today 00:00 (yesterday's last)
+        # before_today = get_last_reading_before(start_of_day, shift_clause, shift_params)
+
+        # # latest value between today 00:00 and now
+        # latest_today = get_latest_reading_between(start_of_day, now_dt, shift_clause, shift_params)
+
+        print(before_today, 'before_today', latest_today, 'latest_today')
+
         return max(0, latest_today - before_today)
     
     except Exception as e:
         raise Exception(str(e))
+
+
+
+
 
 
 def get_shift_Total_summary(today, shift_clause="", shift_params=None):
@@ -588,6 +736,8 @@ def get_shift_Total_summary(today, shift_clause="", shift_params=None):
 
 
 def get_last_shift_data(today, now_time, shift_clause="", shift_params=None):
+
+    print(shift_params,'shift_params---gg')
     """
     Fetch the latest kWh reading recorded for each shift window.
     - For ongoing shifts → include readings up to now_time.
@@ -607,6 +757,7 @@ def get_last_shift_data(today, now_time, shift_clause="", shift_params=None):
             """, shift_params)
             shifts = cursor.fetchall()  # [(id, name, start_time, end_time), ...]
 
+            print(shifts,'shifts---44')
         india_tz = zoneinfo.ZoneInfo("Asia/Kolkata")
         now_dt = timezone.localtime().astimezone(india_tz)
         today_date = now_dt.date()
@@ -620,7 +771,8 @@ def get_last_shift_data(today, now_time, shift_clause="", shift_params=None):
 
             # Start datetime of shift in IST
             start_dt = datetime.combine(today_date, start_time).replace(tzinfo=india_tz)
-
+            
+            print(start_dt,'start_dt----')
             # Handle overnight shifts
             if end_time > start_time:
                 end_dt = datetime.combine(today_date, end_time).replace(tzinfo=india_tz)
@@ -629,13 +781,14 @@ def get_last_shift_data(today, now_time, shift_clause="", shift_params=None):
 
             # Shift hasn’t started yet (optional, keeps empty string for not-started shifts)
             if now_dt < start_dt:
-                shift_data[shift_name] = ""
+                shift_data[shift_name] = 0
                 continue
 
 
             # Limit query to current time for ongoing shifts
             query_end = min(end_dt, now_dt)
 
+            print(query_end,'query_end---')
             # 3️⃣ Fetch latest kWh reading within shift window
             sql_last = """
                 SELECT ar.value
@@ -643,26 +796,156 @@ def get_last_shift_data(today, now_time, shift_clause="", shift_params=None):
                 JOIN asset_parameter ap ON ar.parameter_id = ap.id
                 WHERE ap.unit = 'kWh'
                   AND ap.is_active = TRUE
+                  AND ar.shift_id = %s
                   AND ar.timestamp >= %s
                   AND ar.timestamp <= %s
                 ORDER BY ar.timestamp DESC
                 LIMIT 1
             """
 
+
             with connection.cursor() as cursor:
-                cursor.execute(sql_last, [start_dt, query_end])
+                cursor.execute(sql_last, [shift_id,start_dt, query_end])
+                print(cursor,'cursor')
                 row = cursor.fetchone()
+                print(row,'row')
 
                 print(f"Shift: {shift_name}, start: {start_dt}, end: {end_dt}, now: {now_dt}")
                 print(f"Querying DB between {start_dt} and {query_end}")
 
-
-            shift_data[shift_name] = float(row[0]) if row and row[0] is not None else ""
+            shift_data[shift_name] = float(row[0]) if row else 0
 
         return shift_data
 
     except Exception as e:
         raise Exception(f"get_last_shift_data failed: {e}")
+
+
+
+
+
+# def get_daily_consumption(start_date, shift_clause="", shift_params=None):
+
+#     print('shift_params-z',shift_params)
+#     """
+#     Fetch daily totals up to *end of today* (no future/tomorrow data).
+#     """
+#     try:
+#         today = localdate()  
+#         end_of_today = make_aware(datetime.combine(today, time.max))  
+
+#         # --- Build shift filter ---
+#         if shift_params:
+#             shift_clause = f"AND sm.id IN ({','.join(['%s'] * len(shift_params))})"
+#         else:
+#             shift_clause = ""
+
+#         sql = f"""
+#             SELECT DISTINCT ON (DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata'))
+#                 DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS date,
+#                 ar.value AS last_value
+#             FROM asset_reading ar
+#             WHERE ar.timestamp >= %s
+#             AND ar.timestamp <= %s
+#             AND ar.parameter_id IN (
+#                 SELECT id FROM asset_parameter
+#                 WHERE unit = 'kWh' AND is_active = TRUE
+#             )
+#             ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata'), ar.timestamp DESC, ar.id DESC;
+#         """
+
+
+#         params = []
+#         if shift_params:
+#             params.extend(shift_params)
+#         params.extend([start_date, end_of_today])
+
+#         with connection.cursor() as cursor:
+#             cursor.execute(sql, [start_date, end_of_today])
+#             rows = cursor.fetchall()
+
+#         return [{"date": row[0], "total": row[1] or 0.0} for row in rows]
+
+
+#     except Exception as e:
+#         raise Exception(f"get_daily_consumption failed: {e}")
+
+
+
+# # get today's consumption
+# def get_today_consumption(today,shift_clause, shift_params):
+#     """Return today's consumption (00:00–23:59)."""
+    
+#     try:
+#         start_of_day = make_aware(datetime.combine(today, time.min))
+#         print(start_of_day,'start_of_day')
+#         end_of_day = make_aware(datetime.combine(today, time.max))
+#         print(end_of_day,'end_of_day')
+#         before_today = get_last_reading_before(start_of_day,shift_clause,shift_params)
+#         latest_today = get_latest_reading_between(start_of_day, end_of_day,shift_clause,shift_params)
+#         print(before_today,'before_today',latest_today,'latest_today')
+#         return max(0, latest_today - before_today)
+    
+#     except Exception as e:
+#         raise Exception(str(e))
+
+
+# # get last reading before a given datetime
+# def get_last_reading_before(date: datetime) -> float:
+#     """
+#     Fetch the last value reading before the given date.
+#     """
+#     try:
+#         sql = f"""
+#             SELECT value
+#             FROM asset_reading
+#             WHERE timestamp < %s
+#             AND parameter_id IN (
+#                 SELECT id FROM asset_parameter
+#                 WHERE unit = 'kWh' AND is_active = TRUE
+#             )
+#             ORDER BY timestamp DESC, id DESC
+#             LIMIT 1
+#         """
+#         print(sql,'sql--1')
+#         with connection.cursor() as cursor:
+#             cursor.execute(sql, [date])
+#             print(cursor,'cursor---a')
+#             row = cursor.fetchone()
+#             print(row,'row--a')
+#         return row[0] if row else 0.0
+
+#     except Exception as e:
+#         raise Exception(str(e))
+
+
+# # get latest reading between two datetimes
+# def get_latest_reading_between(start: datetime, end: datetime) -> float:
+#     """
+#     Fetch the latest value reading between start and end timestamps.
+#     """
+#     try:
+#         sql = f"""
+#             SELECT value
+#             FROM asset_reading
+#             WHERE timestamp >= %s AND timestamp <= %s
+#             AND parameter_id IN (
+#                 SELECT id FROM asset_parameter
+#                 WHERE unit = 'kWh' AND is_active = TRUE
+#             )
+#             ORDER BY timestamp DESC, id DESC
+#             LIMIT 1
+#         """
+#         with connection.cursor() as cursor:
+#             cursor.execute(sql, [start, end])
+#             row = cursor.fetchone()
+#         return row[0] if row else 0.0
+    
+#     except Exception as e:
+#         raise Exception(str(e))
+
+
+
 
 
 # # Functions to fetch energy readings and calculate consumption
