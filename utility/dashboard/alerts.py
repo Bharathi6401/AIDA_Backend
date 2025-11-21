@@ -33,6 +33,8 @@ def get_system_id_from_path(path: str) -> Optional[int]:
     match (base_url_id, base_url_path):
         case (22, "/energy_alert_configuration"):
             return 1
+        case (23, "/electricity_consumption"):
+            return 1
         case (26, "/gas_alert_configuration"):
             return 2
         case (31, "/water_alert_configuration"):
