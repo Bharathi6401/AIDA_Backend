@@ -303,7 +303,7 @@ TOOLS_IMPL: Dict[str, Callable[..., Any]] = {
 
 class UsersAgent:
     def __init__(self, model_path: str | None = None):
-        model_path = model_path or os.getenv('AI_MODEL_PATH', '/models/Phi-3-mini-4k-instruct-q4.gguf')
+        model_path = model_path or os.getenv('AI_MODEL_PATH', '/models/Phi-3-mini-4k-instruct-f16.gguf')
         self.llm = Llama(model_path=model_path, n_ctx=2048, n_threads=int(os.getenv('N_THREADS', '4')))
 
     def _is_conversational_query(self, question: str) -> bool:
@@ -828,7 +828,7 @@ class UsersAgent:
 
 # class UsersAgent:
 #     def __init__(self, model_path: str | None = None):
-#         model_path = model_path or os.getenv('AI_MODEL_PATH', '/models/Phi-3-mini-4k-instruct-q4.gguf')
+#         model_path = model_path or os.getenv('AI_MODEL_PATH', '/models/Phi-3-mini-4k-instruct-f16.gguf')
 #         self.llm = Llama(model_path=model_path, n_ctx=2048, n_threads=int(os.getenv('N_THREADS', '4')))
 
 #     def _is_conversational_query(self, question: str) -> bool:
