@@ -8,7 +8,7 @@ from collections import defaultdict
 from statistics import mean
 from utility.response import *
 from rest_framework import status
-
+import random
 # Asset List API 
 class AssetListAPIView(APIView):
     """
@@ -836,7 +836,6 @@ class PowerQualityDashboardAPIView(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
 
-# New Power Quality Dashboard API with optimized queries
 
 
 class NewPowerQualityDashboardAPIView(APIView):
@@ -866,7 +865,6 @@ class NewPowerQualityDashboardAPIView(APIView):
                     dt = dt.astimezone(pytz.UTC)
                 return dt
 
-            # --- Date Range Logic ---
             now = datetime.now(pytz.UTC)
             if from_date and to_date:
                 start_date = parse_date_safe(from_date, is_end=False)
@@ -888,7 +886,6 @@ class NewPowerQualityDashboardAPIView(APIView):
                 machines = [dict(zip(model_columns, row)) for row in model_rows]
                 model_ids = [m["id"] for m in machines]
 
-                # 2️⃣ Fetch all devices whose asset_id matches model_master ids
                 devices, device_ids = [], []
                 if model_ids:
                     format_ids = ','.join(['%s'] * len(model_ids))
@@ -1148,6 +1145,28 @@ class NewPowerQualityDashboardAPIView(APIView):
 
                     kvah_history = readings
 
+                
+                # if not kvah_history:
+                #     print("No KVAH data found, providing sample data")
+                #     # Generate sample KVAH data for testing
+                #     sample_timestamps = [
+                #         (datetime.now(pytz.UTC) - timedelta(hours=i)).astimezone(ist).strftime("%Y-%m-%d %H:%M:%S")
+                #         for i in range(15, 0, -1)
+                #     ]
+                    
+                #     kvah_history = [
+                #         {
+                #             "device_id": device_ids[0] if device_ids else 1,
+                #             "reading_id": 1000 + i,
+                #             "value": round(1500 + random.uniform(-200, 200), 2),
+                #             "raw_value": 150000 + random.randint(-20000, 20000),
+                #             "timestamp": sample_timestamps[i],
+                #             "parameter_code": "kvah",
+                #             "parameter_name": "KVAH",
+                #             "unit": "kvah"
+                #         }
+                #         for i in range(min(10, len(sample_timestamps)))
+                #     ]
                 power_factor = []
 
                 if device_ids:
@@ -1171,11 +1190,8 @@ class NewPowerQualityDashboardAPIView(APIView):
                         AND (LOWER(ap.code) = 'pf' OR LOWER(ap.name) = 'power factor')
                         AND ar.timestamp BETWEEN %s AND %s
                     """
-
-                    # params: device_ids + date range
                     params = [*device_ids, start_date, end_date]
 
-                    # add optional phase filter
                     if phase_id:
                         if isinstance(phase_id, list):  # list of phases
                             phase_placeholders = ",".join(["%s"] * len(phase_id))
@@ -1185,14 +1201,11 @@ class NewPowerQualityDashboardAPIView(APIView):
                             query += " AND dpm.phase_id = %s"
                             params.append(phase_id)
 
-                    # correct ORDER BY for DISTINCT ON
                     query += " ORDER BY ar.id, ar.timestamp DESC"
 
                     cursor.execute(query, params)
                     rows = cursor.fetchall()
                     columns = [col[0] for col in cursor.description]
-
-                    # build final response with proper timestamp conversion
                     for r in rows:
                         rec = dict(zip(columns, r))
                         ts = rec.get("timestamp")
@@ -1203,9 +1216,6 @@ class NewPowerQualityDashboardAPIView(APIView):
 
 
             data = {
-                # "machines": machines,
-                # "devices": devices,
-                # "readings": readings,
                 "parameters": parameter_summary,
                 "averages": averages,
                 "total_current_sum": total_current,
