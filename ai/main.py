@@ -101,7 +101,7 @@ def get_gpu_usage():
 # ============= OPTIMIZED CONFIG FOR FULL GPU USAGE =============
 CONFIG = {
     # ============= MODEL PATHS =============
-    "model_path": os.getenv("LLM_MODEL_PATH", "/models/Phi-3-mini-4k-instruct-q4.gguf"),
+    "model_path": os.getenv("LLM_MODEL_PATH", "/models/Phi-3-mini-4k-instruct-f16.gguf"),
     "output_json": os.getenv("OUTPUT_JSON", "extracted_procedures_final.json"),
     
     # ============= LLAMA.CPP PARAMETERS (VALID ONLY) =============

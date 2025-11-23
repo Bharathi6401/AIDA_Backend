@@ -138,10 +138,14 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("FILE_UPLOAD_MAX_MEMORY_SIZE", 10485
 VIDEO_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("VIDEO_UPLOAD_MAX_MEMORY_SIZE", 104857600))
 
 CELERY_BEAT_SCHEDULE = {
-    # "delete-expired-refresh-tokens": {
-    #     "task": "user_service.tasks.delete_expired_refresh_tokens",
-    #     "schedule": 300.0,
-    # },
+    "delete-expired-refresh-tokens": {
+        "task": "user_service.tasks.delete_expired_refresh_tokens",
+        "schedule": 300.0,
+    },
+    "move_extracted_schedule_procedures": {
+        "task": "user_service.tasks.move_extract_maintenance_procedures",
+        "schedule": 100.0,
+    },
 }
 
 
