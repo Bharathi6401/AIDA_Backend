@@ -573,6 +573,7 @@ def insert_procedures_to_db(json_path: str):
         code = proc.get("code")
         description = proc.get("title") or proc.get("description", "")
         schedule_category = proc.get("schedule_category", "Unknown")
+        is_active = True
 
         def extract_first(value):
             if isinstance(value, list):
@@ -597,8 +598,8 @@ def insert_procedures_to_db(json_path: str):
         # Insert with machine_id
         cur.execute("""
             INSERT INTO maintenance_procedures
-            (description, schedule_category, time_interval, day_interval, month_interval, machine_id)
-            VALUES (%s, %s, %s, %s, %s, %s)
+            (description, schedule_category, time_interval, day_interval, month_interval, machine_id, is_active)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
             RETURNING procedure_id
         """, (
             description,
@@ -606,7 +607,8 @@ def insert_procedures_to_db(json_path: str):
             time_interval,
             day_interval,
             month_interval,
-            machine_id
+            machine_id,
+            is_active
         ))
 
         procedure_id = cur.fetchone()[0]
@@ -658,14 +660,14 @@ def send_extraction_email(contact_email: str, asset_id: int):
     except Exception as e:
         logger.error(f"Failed to send email to {contact_email} for asset_id {asset_id}: {e}")
 
-def update_file_manager_status(asset_id: int, status: int = 1, contact_email: Optional[str] = None):
+def update_file_manager_status(asset_id: int, status: int = 1, contact_email: Optional[str] = None,  is_active: bool = False):
     """Update extraction status in file_manager table and optionally email notification."""
     try:
         conn = psycopg2.connect(**DB_CONFIG)
         cursor = conn.cursor()
         cursor.execute(
-            "UPDATE file_manager SET extraction_status = %s WHERE asset_id = %s",
-            (status, asset_id)
+            "UPDATE file_manager SET extraction_status = %s, isactive = %s WHERE asset_id = %s",
+            (status, is_active, asset_id)
         )
         conn.commit()
         cursor.close()
@@ -762,7 +764,8 @@ def process_pdf_with_asset(asset_id: int, file_path: str, contact_email: Optiona
             try:
                 insert_procedures_to_db(output_json)
                 logger.info(f"Inserted {len(procedures)} procedures from {output_json} into database")
-                update_file_manager_status(asset_id, 1, contact_email)
+                # update_file_manager_status(asset_id, 1, contact_email)
+                update_file_manager_status(asset_id, 1, contact_email, False)
                 logger.info(f"Updated extraction status to 1 for asset_id {asset_id}")
             except Exception as db_err:
                 logger.error(f"Failed to insert procedures or update file manager in DB: {db_err}")
