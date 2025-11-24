@@ -16,9 +16,6 @@ def get_department_name(asset_id):
         print(result,'result---2')
         return result[0] if result else None
 
-
-
-
 def get_model_master_data():
     def json_serializer(obj):
         if isinstance(obj, (datetime, date)):
@@ -158,7 +155,7 @@ def insert_model_master(data, logger_user="System", logger_user_id=None):
             data["department"],
             data["area_id"],
             data["asset_category_id"],
-            logger_user_id,   # <<---- NEW
+            logger_user_id,
         ])
         inserted_id = cursor.fetchone()[0]
 
@@ -210,7 +207,6 @@ def insert_file_record(asset_id, file_info, version, logger_user_id=None, logger
             extraction_status,
         ])
         
-        # Log document version change
         if logger_user_id:
             activity = f'User {logger_user} created new version {version} of document: {file_info["filename"]} for asset {asset_id}'
             cursor.execute("""

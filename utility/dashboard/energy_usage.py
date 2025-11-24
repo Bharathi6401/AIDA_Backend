@@ -24,16 +24,16 @@ class DeviceReadings(APIView):
                     SUM(ar.value) AS total_reading_value,
                     MAX(ar.timestamp) AS latest_timestamp
                 FROM device_mst dm
-                INNER JOIN asset_status ast ON dm.current_status_id = ast.id
-                INNER JOIN device_parameter_mst dpm ON dm.id = dpm.device_id
-                JOIN model_master mm ON dm.asset_id = mm.id
-                INNER JOIN (
+                LEFT JOIN asset_status ast ON dm.current_status_id = ast.id
+                LEFT JOIN device_parameter_mst dpm ON dm.id = dpm.device_id
+                LEFT JOIN model_master mm ON dm.asset_id = mm.id
+                LEFT JOIN (
                     SELECT 
                         r.device_parameter_id,
                         r.value,
                         r.timestamp
                     FROM asset_reading r
-                    INNER JOIN (
+                    LEFT JOIN (
                         SELECT 
                             device_parameter_id,
                             MAX(timestamp) AS latest_timestamp
@@ -112,8 +112,8 @@ class DeviceReadings(APIView):
 #                     dpm.id AS parameter_id,
 #                     dpm.name AS parameter_name
 #                 FROM device_mst dm 
-#                 INNER JOIN asset_status ast ON dm.current_status_id = ast.id
-#                 INNER JOIN device_parameter_mst dpm ON dm.id = dpm.device_id
+#                 LEFT JOIN asset_status ast ON dm.current_status_id = ast.id
+#                 LEFT JOIN device_parameter_mst dpm ON dm.id = dpm.device_id
 #                 INNER JOIN asset_reading ar ON dpm.id = ar.device_parameter_id
 #                 WHERE ar.timestamp >= NOW() - INTERVAL %s MINUTE
 #                 ORDER BY dm.id, dpm.id, ar.timestamp DESC

@@ -127,75 +127,92 @@ class ModelMasterUploadView(APIView):
                 ),
                 "model_plant": self.parse_int_field(data.get("model_plant")),
                 "model_line": self.parse_int_field(data.get("model_line")),
-                # "location": data.get("location"),
                 "status": data.get("status", "true").lower() == "true",
                 "department": data.get("department"),
-                "area_id": self.parse_int_field(
-                    data.get("area_id")
-                ),  # Fixed: Handle empty string,
-                "asset_category_id": self.parse_int_field(
-                    data.get("asset_category_id")
-                ),
+                "area_id": self.parse_int_field(data.get("area_id")),
+                "asset_category_id": self.parse_int_field(data.get("asset_category_id")),
             }
 
             pdf_file = request.FILES.get("pdf_file")
+            department_id = self.parse_int_field(data.get("department"))
+
+            # Check if PDF is required based on department
+            is_pdf_required = department_id == 1
 
             if pdf_file and pdf_file.size > settings.MAX_MANUAL_SIZE:
-                return ApiResponse.validation_error('False', 'File is too large, contact admin.' )
-
+                return ApiResponse.validation_error('False', 'File is too large, contact admin.')
 
             logger.info(request.user.id)
 
+            # Validate PDF requirement based on department
+            if is_pdf_required and not pdf_file:
+                return ApiResponse.validation_error('False', 'PDF file is required for this department.')
+
             if id:
-                if not pdf_file:
-                    return ApiResponse.validation_error('False', 'PDF file is required for update.' )
-                  
                 update_model_master(
                     parsed_data,
                     id,
                     logger_user=user_display_name,
                     logger_user_id=logger_user_id,
                 )
-                deactivate_old_files(id)
-                asset_db_id = id
                 
-                # Log document update specifically
-                if pdf_file and logger_user_id:
-                    with connection.cursor() as cursor:
-                        activity = f'{user_display_name} updated document for machine {parsed_data["machine_name"]}: {pdf_file.name}'
-                        cursor.execute("""
-                            INSERT INTO user_activity_log (user_id, activity, updated_at)
-                            VALUES (%s, %s, NOW())
-                        """, [logger_user_id, activity])
+                # Only deactivate old files and process new file if department requires PDF
+                if is_pdf_required:
+                    deactivate_old_files(id)
+                    asset_db_id = id
+                    
+                    # Log document update specifically
+                    if pdf_file and logger_user_id:
+                        with connection.cursor() as cursor:
+                            activity = f'{user_display_name} updated document for machine {parsed_data["machine_name"]}: {pdf_file.name}'
+                            cursor.execute("""
+                                INSERT INTO user_activity_log (user_id, activity, updated_at)
+                                VALUES (%s, %s, NOW())
+                            """, [logger_user_id, activity])
+                    
+                    # Process the PDF file
+                    if pdf_file:
+                        file_info = self.save_file(
+                            pdf_file, asset_db_id, parsed_data["machine_name"]
+                        )
+                        version = get_max_version_for_asset(asset_db_id) + 1
+                        insert_file_record(asset_db_id, file_info, version)
+                else:
+                    # For non-PDF departments, still update but don't process files
+                    asset_db_id = id
+                    
             else:
                 asset_db_id = insert_model_master(
-                    parsed_data, logger_user=logger_user, logger_user_id=logger_user_id
+                    parsed_data, logger_user=user_display_name, logger_user_id=logger_user_id
                 )
                 
-                # Log new document upload specifically
-                if pdf_file and logger_user_id:
-                    with connection.cursor() as cursor:
-                        activity = f'{user_display_name} uploaded new document for machine {parsed_data["machine_name"]}: {pdf_file.name}'
-                        cursor.execute("""
-                            INSERT INTO user_activity_log (user_id, activity, updated_at)
-                            VALUES (%s, %s, NOW())
-                        """, [logger_user_id, activity])
+                # Only process PDF file if department requires it
+                if is_pdf_required:
+                    # Log new document upload specifically
+                    if pdf_file and logger_user_id:
+                        with connection.cursor() as cursor:
+                            activity = f'{user_display_name} uploaded new document for machine {parsed_data["machine_name"]}: {pdf_file.name}'
+                            cursor.execute("""
+                                INSERT INTO user_activity_log (user_id, activity, updated_at)
+                                VALUES (%s, %s, NOW())
+                            """, [logger_user_id, activity])
 
-            if pdf_file:
-                file_info = self.save_file(
-                    pdf_file, asset_db_id, parsed_data["machine_name"]
-                )
-                version = get_max_version_for_asset(asset_db_id) + 1
-                insert_file_record(asset_db_id, file_info, version)
+                    # Process the PDF file
+                    if pdf_file:
+                        file_info = self.save_file(
+                            pdf_file, asset_db_id, parsed_data["machine_name"]
+                        )
+                        version = get_max_version_for_asset(asset_db_id) + 1
+                        insert_file_record(asset_db_id, file_info, version)
 
-            response_data =  {
-                    "status": "success",
-                    "message": (
-                        "Model updated successfully."
-                        if id
-                        else "Model created successfully."
-                    ),
-                }
+            response_data = {
+                "status": "success",
+                "message": (
+                    "Model updated successfully."
+                    if id
+                    else "Model created successfully."
+                ),
+            }
             return ApiResponse.success('True','type_2',response_data)
 
         except Exception as e:

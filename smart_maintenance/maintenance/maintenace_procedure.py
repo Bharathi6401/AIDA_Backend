@@ -243,10 +243,15 @@ class UpdateScheduleView(APIView):
                 next_schedule = last_schedule + relativedelta(months=1)
             elif schedule_category == "Quarterly":
                 next_schedule = last_schedule + relativedelta(months=3)
+            elif schedule_category == "Semi-annual":
+                next_schedule = last_schedule + relativedelta(months=6)
             elif schedule_category == "Yearly":
                 next_schedule = last_schedule + relativedelta(years=1)
+            elif schedule_category == "Two Years":
+                next_schedule = last_schedule + relativedelta(years=2)
             else:
                 return ApiResponse.validation_error('False', f'Unsupported schedule category: {schedule_category}')
+
                 
             with connection.cursor() as cursor:
                 cursor.execute(
