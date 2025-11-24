@@ -13,9 +13,7 @@ logging.basicConfig(level=logging.DEBUG)
 class MachineUserShiftView(APIView):
     def get(self, request):
         try:
-            # -----------------------------------------
-            # Validate headers
-            # -----------------------------------------
+
             usertype = request.META.get("HTTP_X_USERTYPE")
             user_id = request.META.get("HTTP_X_USER_ID")
 
@@ -67,13 +65,10 @@ class MachineUserShiftView(APIView):
 
                 plant_id = machine["plant_id"]
 
-                # Fetch only this plant's shifts
                 shift_names = get_shift_names(plant_id)
 
-                # Get existing assigned shifts
                 existing_shifts = {c["shift"] for c in machine["child"]}
 
-                # Add missing shifts for that plant
                 for shift in shift_names:
                     if shift["shift_name"] not in existing_shifts:
                         machine["child"].append({
@@ -83,7 +78,6 @@ class MachineUserShiftView(APIView):
                             "username": None
                         })
 
-                # Sort shifts
                 machine["child"].sort(key=lambda x: x["shiftId"])
 
                 final_result.append(machine)
@@ -111,9 +105,7 @@ class MachineShiftInsertView(APIView):
                         return ApiResponse.validation_error(
                             "False", "Invalid machine_id: {machine_id}"
                         )
-                        # return JsonResponse(
-                        #     {"error": f"Invalid machine_id: {machine_id}"}, status=400
-                        # )
+
 
                     for child in child_entries:
                         shift_number = child.get("shift")
@@ -161,9 +153,7 @@ class AssetShiftInchargeFilter(APIView):
             status = extract_ids(filters.get("Status"))
             department = extract_ids(filters.get("Department"))
 
-            # ----------------------------------------------------
-            # BUILD QUERY
-            # ----------------------------------------------------
+
             query = """
                 SELECT DISTINCT ON (mm.id, asi.id)
                     mm.id AS id,
@@ -214,22 +204,16 @@ class AssetShiftInchargeFilter(APIView):
 
             query += " ORDER BY mm.id, asi.id DESC NULLS LAST"
 
-            # ----------------------------------------------------
-            # RUN QUERY
-            # ----------------------------------------------------
             with connection.cursor() as cursor:
                 cursor.execute(query, params)
                 rows = cursor.fetchall()
                 columns = [col[0] for col in cursor.description]
 
-            # Convert rows → dict
+            
             records = [dict(zip(columns, r)) for r in rows]
 
             machines = {}
 
-            # ----------------------------------------------------
-            # GROUP MACHINE-WISE ASSIGNMENTS
-            # ----------------------------------------------------
             for rec in records:
                 mid = rec["id"]
 
@@ -251,22 +235,18 @@ class AssetShiftInchargeFilter(APIView):
                         "username": rec["username"]
                     })
 
-            # ----------------------------------------------------
-            # ADD MISSING SHIFTS (PLANT-BASED)
-            # ----------------------------------------------------
+
             final_output = []
 
             for machine in machines.values():
 
                 plant_id = machine["plant_id"]
 
-                # Get only the shifts for this plant
                 shift_list = get_shift_names(plant_id)
 
-                # Already assigned shifts
                 assigned_shift_ids = {c["shiftId"] for c in machine["child"]}
 
-                # Add unassigned shifts
+      
                 for shift in shift_list:
                     if shift["id"] not in assigned_shift_ids:
                         machine["child"].append({
@@ -276,7 +256,7 @@ class AssetShiftInchargeFilter(APIView):
                             "username": None
                         })
 
-                # Sort shifts
+              
                 machine["child"].sort(key=lambda x: x["shiftId"])
 
                 final_output.append(machine)
