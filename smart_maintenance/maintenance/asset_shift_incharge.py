@@ -161,22 +161,29 @@ class AssetShiftInchargeFilter(APIView):
             status = extract_ids(filters.get("Status"))
             department = extract_ids(filters.get("Department"))
 
+            # ----------------------------------------------------
+            # BUILD QUERY
+            # ----------------------------------------------------
             query = """
                 SELECT DISTINCT ON (mm.id, asi.id)
-                    asi.id AS shift_incharge_id,
-                    asi.shift_id,
-                    asi.user_master_id,
-                    um.username,
-                    mm.id AS machine_id,
+                    mm.id AS id,
                     mm.model_id,
                     mm.machine_name,
-                    mm.model_plant,
-                    up.plant_name
+                    mm.model_plant AS plant_id,
+                    up.plant_name,
+
+                    asi.shift_id AS shiftid,
+                    sm.shift_name AS shift,
+
+                    um.id AS userid,
+                    um.username
+
                 FROM model_master mm
                 LEFT JOIN asset_shift_incharge asi ON asi.asset_master_id = mm.id
+                LEFT JOIN shift_mst sm ON asi.shift_id = sm.id AND sm.plant = mm.model_plant
+                LEFT JOIN plant_mst up ON mm.model_plant = up.plant_id      
                 LEFT JOIN users_mst um ON asi.user_master_id = um.id
-                LEFT JOIN plant_mst up ON mm.model_plant = up.plant_id
-                WHERE 1=1
+                WHERE 1 = 1
             """
 
             params = []
@@ -207,90 +214,72 @@ class AssetShiftInchargeFilter(APIView):
 
             query += " ORDER BY mm.id, asi.id DESC NULLS LAST"
 
+            # ----------------------------------------------------
+            # RUN QUERY
+            # ----------------------------------------------------
             with connection.cursor() as cursor:
                 cursor.execute(query, params)
+                rows = cursor.fetchall()
                 columns = [col[0] for col in cursor.description]
-                raw_rows = cursor.fetchall()
 
-            # Convert SQL rows → dict
-            raw_result = [dict(zip(columns, row)) for row in raw_rows]
+            # Convert rows → dict
+            records = [dict(zip(columns, r)) for r in rows]
 
-            # ------------------------------
-            # GROUP MACHINE-WISE
-            # ------------------------------
-            grouped = {}
+            machines = {}
 
-            for row in raw_result:
-                m_id = row["machine_id"]
+            # ----------------------------------------------------
+            # GROUP MACHINE-WISE ASSIGNMENTS
+            # ----------------------------------------------------
+            for rec in records:
+                mid = rec["id"]
 
-                if m_id not in grouped:
-                    grouped[m_id] = {
-                        "machine_id": row["machine_id"],
-                        "model_id": row["model_id"],
-                        "plant_id": row["model_plant"],
-                        "plant_name": row["plant_name"],
-                        "machine_name": row["machine_name"],
-                        "shift_incharge": []
+                if mid not in machines:
+                    machines[mid] = {
+                        "id": rec["id"],
+                        "model_id": rec["model_id"],
+                        "plant_id": rec["plant_id"],
+                        "plant_name": rec["plant_name"],
+                        "machine_name": rec["machine_name"],
+                        "child": []
                     }
 
-                # add shift incharge if exists
-                if row["shift_incharge_id"]:
-                    grouped[m_id]["shift_incharge"].append({
-                        "shift_id": row["shift_id"],
-                        "user_master_id": row["user_master_id"],
-                        "username": row["username"]
+                if rec["shift"]:
+                    machines[mid]["child"].append({
+                        "shiftId": rec["shiftid"],
+                        "shift": rec["shift"],
+                        "userId": rec["userid"],
+                        "username": rec["username"]
                     })
 
-            # ------------------------------
-            # FINAL FORMAT (ALWAYS 3 SHIFTS)
-            # ------------------------------
+            # ----------------------------------------------------
+            # ADD MISSING SHIFTS (PLANT-BASED)
+            # ----------------------------------------------------
             final_output = []
 
-            default_shifts = [
-                {"shiftId": 123, "shift": "Shift 1"},
-                {"shiftId": 124, "shift": "Shift 2"},
-                {"shiftId": 125, "shift": "Shift 3"},
-            ]
+            for machine in machines.values():
 
-            for machine_id, data in grouped.items():
-                # convert to final machine format
-                temp = {
-                    "id": data["machine_id"],
-                    "model_id": data["model_id"],
-                    "plant_id": data["plant_id"],
-                    "plant_name": data["plant_name"],
-                    "machine_name": data["machine_name"],
-                    "child": []
-                }
+                plant_id = machine["plant_id"]
 
-                # build assigned lookup
-                assigned = {}
-                for s in data["shift_incharge"]:
-                    assigned[s["shift_id"]] = {
-                        "userId": s["user_master_id"],
-                        "username": s["username"]
-                    }
+                # Get only the shifts for this plant
+                shift_list = get_shift_names(plant_id)
 
-                # always include 3 shifts
-                for sh in default_shifts:
-                    sid = sh["shiftId"]
+                # Already assigned shifts
+                assigned_shift_ids = {c["shiftId"] for c in machine["child"]}
 
-                    if sid in assigned:
-                        temp["child"].append({
-                            "shiftId": sid,
-                            "shift": sh["shift"],
-                            "userId": assigned[sid]["userId"],
-                            "username": assigned[sid]["username"]
-                        })
-                    else:
-                        temp["child"].append({
-                            "shiftId": sid,
-                            "shift": sh["shift"],
+                # Add unassigned shifts
+                for shift in shift_list:
+                    if shift["id"] not in assigned_shift_ids:
+                        machine["child"].append({
+                            "shiftId": shift["id"],
+                            "shift": shift["shift_name"],
                             "userId": None,
                             "username": None
                         })
 
-                final_output.append(temp)
+                # Sort shifts
+                machine["child"].sort(key=lambda x: x["shiftId"])
+
+                final_output.append(machine)
 
             return ApiResponse.success("true", "type_2", final_output)
 
