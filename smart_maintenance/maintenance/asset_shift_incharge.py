@@ -157,6 +157,7 @@ class AssetShiftInchargeFilter(APIView):
                     asi.id as shift_incharge_id,
                     asi.shift_id,
                     asi.user_master_id,
+                    um.username,
                     mm.id as machine_id,
                     mm.model_id,
                     mm.machine_name,
@@ -178,6 +179,7 @@ class AssetShiftInchargeFilter(APIView):
                 LEFT JOIN line_mst li ON mm.model_line = li.line_id
                 LEFT JOIN area_mst am ON mm.area_id = am.area_id
                 LEFT JOIN department_mst dm ON mm.department = dm.department_id
+                LEFT JOIN users_mst um ON asi.user_master_id=um.id
                 WHERE 1=1
             """
 
