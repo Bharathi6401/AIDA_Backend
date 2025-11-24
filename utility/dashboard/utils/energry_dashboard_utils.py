@@ -922,6 +922,7 @@ def get_today_consumption(shift_clause: str = "", shift_params=None):
         # latest_today = get_latest_reading_between(start_of_day, now_dt, shift_clause, shift_params)
 
         print(before_today, 'before_today', latest_today, 'latest_today')
+        print(latest_today - before_today,'latest_today - before_today')
 
         return max(0, latest_today - before_today)
     
