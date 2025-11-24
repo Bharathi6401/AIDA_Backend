@@ -13,24 +13,37 @@ logging.basicConfig(level=logging.DEBUG)
 class MachineUserShiftView(APIView):
     def get(self, request):
         try:
+            # -----------------------------------------
+            # Validate headers
+            # -----------------------------------------
             usertype = request.META.get("HTTP_X_USERTYPE")
             user_id = request.META.get("HTTP_X_USER_ID")
 
             if not usertype or not user_id:
-                return JsonResponse({"status": "error", "message": "Missing X-USERTYPE or X-USERID header"}, status=401)
+                return JsonResponse({
+                    "status": "error",
+                    "message": "Missing X-USERTYPE or X-USERID header"
+                }, status=401)
+
             try:
                 usertype = int(usertype)
                 user_id = int(user_id)
             except ValueError:
-                return JsonResponse({"status": "error", "message": "Invalid X-USERTYPE header"}, status=400)
-            
-            shift_names = get_shift_names()
+                return JsonResponse({
+                    "status": "error",
+                    "message": "Invalid X-USERTYPE or X-USERID header"
+                }, status=400)
 
+            # -----------------------------------------
+            # Fetch machine + shift + user data
+            # -----------------------------------------
             rows, columns = get_machine_user_shift_data_filtered(user_id, usertype)
 
-            print("COLUMNS---------------:", columns)  # or logger.info
-            print("SAMPLE ROW----------------------:", rows[:5])
             machines = {}
+
+            # -----------------------------------------
+            # Build machine structure from SQL rows
+            # -----------------------------------------
             for row in rows:
                 record = dict(zip(columns, row))
                 machine_id = record["id"]
@@ -40,41 +53,55 @@ class MachineUserShiftView(APIView):
                         "id": record["id"],
                         "model_id": record["model_id"],
                         "plant_id": record["plantid"],
-                        "plant_name": record.get("plantname"),
+                        "plant_name": record["plantname"],
                         "machine_name": record["machine_name"],
-                        "child": [],
+                        "child": []
                     }
 
                 if record["shift"]:
-                    machines[machine_id]["child"].append(
-                        {
-                            "shiftId": record["shiftid"],
-                            "shift": record["shift"],
-                            "userId": record["userid"],
-                            "username": record["username"],
-                        }
-                    )
+                    machines[machine_id]["child"].append({
+                        "shiftId": record["shiftid"],
+                        "shift": record["shift"],
+                        "userId": record["userid"],
+                        "username": record["username"]
+                    })
+
+            # -----------------------------------------
+            # Final building with plant-wise shifts
+            # -----------------------------------------
             final_result = []
+
             for machine in machines.values():
+
+                plant_id = machine["plant_id"]
+
+                # Fetch only this plant's shifts
+                shift_names = get_shift_names(plant_id)
+
+                # Get existing assigned shifts
                 existing_shifts = {c["shift"] for c in machine["child"]}
+
+                # Add missing shifts for that plant
                 for shift in shift_names:
                     if shift["shift_name"] not in existing_shifts:
-                        machine["child"].append(
-                            {
-                                "shiftId": shift["id"],
-                                "shift": shift["shift_name"],
-                                "userId": None,
-                                "username": None,
-                            }
-                        )
+                        machine["child"].append({
+                            "shiftId": shift["id"],
+                            "shift": shift["shift_name"],
+                            "userId": None,
+                            "username": None
+                        })
+
+                # Sort shifts
                 machine["child"].sort(key=lambda x: x["shiftId"])
+
                 final_result.append(machine)
 
-            return ApiResponse.success('true','type_2',final_result)
-            
+            return ApiResponse.success("true", "type_2", final_result)
+
         except Exception as e:
-            logger.error(f"Error in MachineUserShiftView: {str(e)}")
+            logger.error(f"MachineUserShiftView Error: {str(e)}")
             return ApiResponse.exception_error("False", str(e))
+
 
 
 class MachineShiftInsertView(APIView):

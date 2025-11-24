@@ -11,10 +11,15 @@ def dictfetchall(cursor):
     columns = [col[0] for col in cursor.description]
     return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
-def get_shift_names():
+def get_shift_names(plant_id):
     with connection.cursor() as cursor:
-        cursor.execute("SELECT id, shift_name FROM shift_mst ORDER BY id")
+        cursor.execute(
+            "SELECT id, shift_name FROM shift_mst WHERE plant = %s ORDER BY id",
+            [plant_id]
+        )
         return [{"id": row[0], "shift_name": row[1]} for row in cursor.fetchall()]
+
+
 
 def get_machine_user_shift_data_filtered(user_id, usertype):
     with connection.cursor() as cursor:
@@ -32,7 +37,7 @@ def get_machine_user_shift_data_filtered(user_id, usertype):
                     um.username
                 FROM model_master mm
                 LEFT JOIN asset_shift_incharge asa ON asa.asset_master_id = mm.id
-                LEFT JOIN shift_mst sm ON asa.shift_id = sm.id
+                LEFT JOIN shift_mst sm ON asa.shift_id = sm.id AND sm.plant = mm.model_plant
                 LEFT JOIN plant_mst pm on mm.model_plant = pm.plant_id                    
                 LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
             """)
@@ -62,7 +67,7 @@ def get_machine_user_shift_data_filtered(user_id, usertype):
                     um.username
                 FROM model_master mm
                 LEFT JOIN asset_shift_incharge asa ON asa.asset_master_id = mm.id
-                LEFT JOIN shift_mst sm ON asa.shift_id = sm.id
+                LEFT JOIN shift_mst sm ON asa.shift_id = sm.id AND sm.plant = mm.model_plant
                 LEFT JOIN plant_mst pm on sm.plant = pm.plant_id           
                 LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
                 WHERE mm.model_line IN ({placeholders})
