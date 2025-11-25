@@ -75,23 +75,11 @@ class EnergyDashboardAPIView(APIView):
 
                     print(shift_results, 'shift_results---')
 
-                    # ✅ Always include all shifts
-                    # shift_ids = auto_shift_ids  
+                 
 
                     print("All shifts for this plant:", shift_ids)
 
-                    # # --- Shift filter
-                    # shift_clause, shift_params = "", []
-                    # if shift_ids:
-                    #     placeholders = ",".join(["%s"] * len(shift_ids))
-                    #     shift_clause = f"AND sm.id IN ({placeholders})"
-                    #     shift_params.extend(shift_ids)
-
-                    # print(shift_ids, 'shift_ids---final')
-
-                    # print(shift_ids,'shift_ids----g')
-                    # --- Shift filter
-                    # --- Build shift filter once
+                  
                     shift_clause, shift_params = "", []
 
                     if shift_ids:
@@ -134,12 +122,14 @@ class EnergyDashboardAPIView(APIView):
                 print(shift_params,'shift_paramsdailyconsump')
 
                 month_start = today.replace(day=1)
-                daily_consumption = get_daily_consumption(month_start, today, shift_clause, shift_params)
-                # daily_consumption = get_daily_consumption(today.replace(day=1), shift_clause, shift_params)
+                daily_rows = get_daily_consumption(month_start, today, shift_clause, shift_params)
+                diff_rows = convert_to_daily_difference(daily_rows)
+
                 daily_data = [
-                    {"date": d["date"].isoformat(), "energy": round(d["total"], 2)}
-                    for d in daily_consumption
+                    {"date": r["date"].isoformat(), "energy": round(r["energy"], 2)}
+                    for r in diff_rows
                 ]
+
 
                 start_date_30 = now_dt - timedelta(days=30)
                 daily_table = get_daily_energy_table(start_date_30, shift_clause, shift_params)
@@ -184,44 +174,20 @@ class EnergyDashboardAPIView(APIView):
             if body.get("start_date") and body.get("end_date") and not body.get("period_type"):
 
                 daily_rows = get_daily_consumption(start_date, end_date, shift_clause, shift_params)
+                diff_rows = convert_to_daily_difference(daily_rows)
                 daily_consumption = [
-                    {"date": r["date"].strftime("%Y-%m-%d"), "energy": round(r["total"], 2)}
-                    for r in daily_rows
+                    {"date": r["date"].strftime("%Y-%m-%d"), "energy": round(r["energy"], 2)}
+                    for r in diff_rows
                 ]
 
 
 
                 daily_energy_table = build_meter_difference_table(
-                    daily_rows,
+                    diff_rows,
                     "custom",
                     key_format=lambda d: d.strftime("%Y-%m-%d"),
                 )
 
-
-                # daily_energy_table = build_cumulative(
-                #     [(r["date"], r["total"]) for r in daily_rows],
-                #     "custom",
-                #     key_format=lambda d: d.strftime("%Y-%m-%d"),
-                # )
-
-                # sql_date_filter = f"""
-                #     SELECT DATE(ar.timestamp) AS date, SUM(ar.value) AS total
-                #     FROM asset_reading ar
-                #     LEFT JOIN shift_mst sm ON DATE(ar.timestamp) = DATE(sm.created_at)
-                #     WHERE ar.timestamp BETWEEN %s AND %s {shift_clause}
-                #     GROUP BY DATE(ar.timestamp)
-                #     ORDER BY DATE(ar.timestamp)
-                # """
-                # rows, _ = fetch_all(sql_date_filter, [start_dt, end_dt] + shift_params)
-                
-                # daily_consumption = [
-                #     {"date": r[0].strftime("%Y-%m-%d"), "energy": round(r[1], 2)} for r in rows
-                # ]
-                # daily_energy_table = build_cumulative(
-                #     rows, "custom", key_format=lambda d: d.strftime("%Y-%m-%d")
-                # )
-
-                # --- Shiftwise and Summary (same as other filters)
 
                 print(shift_params,'shift_params---nn')
                 shiftwise_energy_table = get_shiftwise(start_dt, end_dt, shift_clause, shift_params)
@@ -229,9 +195,7 @@ class EnergyDashboardAPIView(APIView):
                 today_consumption = get_today_consumption(shift_clause, shift_params)
 
                 
-                # month_consumption = get_monthly_consumption(
-                #     make_aware(datetime(now_dt.year, now_dt.month, 1))
-                # )
+                
 
                 now = datetime.now()
                 first_day_current_month = datetime(now.year, now.month, 1)
@@ -239,8 +203,6 @@ class EnergyDashboardAPIView(APIView):
                 end_of_month = now_dt
 
                 month_consumption = get_monthly_consumption(prev_month_last_date, end_of_month,shift_clause, shift_params)
-
-                # month_consumption = get_monthly_consumption(prev_month_last_date, end_of_month)
 
                 # shift_today_total, shift_month_total, shiftwise = get_shift_Total_summary(today)
                 shift_today_total, shift_month_total, shiftwise = get_shift_Total_summary(today, shift_clause, shift_params)
@@ -270,39 +232,21 @@ class EnergyDashboardAPIView(APIView):
             daily_consumption, daily_energy_table = [], []
 
             daily_rows_for_period = get_daily_consumption(start_date, end_date, shift_clause, shift_params)
+            diff_rows = convert_to_daily_difference(daily_rows_for_period)
             daily_consumption = [
-                {"date": r["date"].strftime("%Y-%m-%d"), "energy": round(r["total"], 2)}
-                for r in daily_rows_for_period
+                {"date": r["date"].strftime("%Y-%m-%d"), "energy": round(r["energy"], 2)}
+                for r in diff_rows
             ]
 
             if period_type == "day":
                 
                 if body.get("start_date") and body.get("end_date"):
                     print('111')
-                    # sql_daily_range = f"""
-                    #     SELECT DATE(ar.timestamp) AS date, SUM(ar.value) AS total
-                    #     FROM asset_reading ar
-                    #     LEFT JOIN shift_mst sm ON DATE(ar.timestamp) = DATE(sm.created_at)
-                    #     WHERE ar.timestamp BETWEEN %s AND %s {shift_clause}
-                    #     GROUP BY DATE(ar.timestamp)
-                    #     ORDER BY DATE(ar.timestamp)
-                    # """
-                    # rows, _ = fetch_all(sql_daily_range, [start_dt, end_dt] + shift_params)
-                    # daily_consumption = [
-                    #     {"date": r[0].strftime("%Y-%m-%d"), "energy": round(r[1], 2)} for r in rows
-                    # ]
-                    # daily_energy_table = build_cumulative(
-                    #     rows, "day", key_format=lambda d: d.strftime("%Y-%m-%d")
-                    # )
-
-                    # daily_energy_table = build_cumulative(
-                    #     [(r["date"], r["total"]) for r in daily_rows_for_period],
-                    #     "day",
-                    #     key_format=lambda d: d.strftime("%Y-%m-%d"),
-                    # )
+                   
+                   
 
                     daily_energy_table = build_meter_difference_table(
-                        daily_rows_for_period,
+                        diff_rows,
                         "day",
                         key_format=lambda d: d.strftime("%Y-%m-%d"),
                     )
@@ -348,57 +292,21 @@ class EnergyDashboardAPIView(APIView):
             elif period_type == "week":
                 print(f"🕒 WEEK RANGE: {start_dt} → {end_dt}")
 
-                # sql_weekly = f"""
-                #     SELECT DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS date, SUM(ar.value) AS total
-                #     FROM asset_reading ar
-                #     LEFT JOIN shift_mst sm ON TRUE
-                #     WHERE ar.timestamp BETWEEN %s AND %s {shift_clause}
-                #     GROUP BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
-                #     ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
-                # """
-                # rows, _ = fetch_all(sql_weekly, [start_dt, end_dt] + shift_params)
-                # print(f"🧮 Rows fetched: {len(rows)}")
+              
 
-                # daily_consumption = [
-                #     {"date": r[0].strftime("%Y-%m-%d"), "energy": round(r[1], 2)} for r in rows
-                # ]
-                # daily_energy_table = build_cumulative(rows, "week", key_format=lambda d: d.strftime("%Y-%m-%d"))
-
-                # daily_energy_table = build_cumulative(
-                #         [(r["date"], r["total"]) for r in daily_rows_for_period],
-                #         "week",
-                #         key_format=lambda d: d.strftime("%Y-%m-%d"),
-                #     )
 
                 daily_energy_table = build_meter_difference_table(
-                    daily_rows_for_period,
+                    diff_rows,
                     "week",
                     key_format=lambda d: d.strftime("%Y-%m-%d"),
                 )
 
             elif period_type == "month":
-                # sql_monthly = f"""
-                #     SELECT DATE(ar.timestamp) AS date, SUM(ar.value) AS total
-                #     FROM asset_reading ar
-                #     LEFT JOIN shift_mst sm ON TRUE
-                #     WHERE ar.timestamp BETWEEN %s AND %s {shift_clause}
-                #     GROUP BY DATE(ar.timestamp)
-                #     ORDER BY DATE(ar.timestamp)
-                # """
-                # rows, _ = fetch_all(sql_monthly, [start_dt, end_dt] + shift_params)
-                # daily_consumption = [
-                #     {"date": r[0].strftime("%Y-%m-%d"), "energy": round(r[1], 2)} for r in rows
-                # ]
-                # daily_energy_table = build_cumulative(rows, "month", key_format=lambda d: d.strftime("%Y-%m-%d"))
-
-                # daily_energy_table = build_cumulative(
-                #     [(r["date"], r["total"]) for r in daily_rows_for_period],
-                #     "month",
-                #     key_format=lambda d: d.strftime("%Y-%m-%d"),
-                # )
+               
+               
 
                 daily_energy_table = build_meter_difference_table(
-                    daily_rows_for_period,
+                    diff_rows,
                     "month",
                     key_format=lambda d: d.strftime("%Y-%m-%d"),
                 )
@@ -406,8 +314,6 @@ class EnergyDashboardAPIView(APIView):
             elif period_type == "year":
                 
 
-                # Build month-wise consumption using meter logic:
-                #   (last value of this month - last value of previous month)
                 month_rows = []
 
                 # Start from the first month in the selected range
@@ -478,10 +384,7 @@ class EnergyDashboardAPIView(APIView):
                 shift_params,
             )
 
-            # month_consumption = get_monthly_consumption(prev_month_last_date, end_of_month)
-
-            # month_consumption = get_monthly_consumption(prev_month_last_date, end_of_month,shift_clause, shift_params)
-
+          
             # shift_today_total, shift_month_total, shiftwise = get_shift_Total_summary(today)
             shift_today_total, shift_month_total, shiftwise = get_shift_Total_summary(today, shift_clause, shift_params)
             now_time = timezone.localtime().time()
