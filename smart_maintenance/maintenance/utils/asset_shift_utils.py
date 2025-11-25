@@ -40,6 +40,8 @@ def get_machine_user_shift_data_filtered(user_id, usertype):
                 LEFT JOIN shift_mst sm ON asa.shift_id = sm.id AND sm.plant = mm.model_plant
                 LEFT JOIN plant_mst pm on mm.model_plant = pm.plant_id                    
                 LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
+                WHERE mm.department = 1
+                
             """)
         else:
             cursor.execute("""
@@ -71,6 +73,7 @@ def get_machine_user_shift_data_filtered(user_id, usertype):
                 LEFT JOIN plant_mst pm on sm.plant = pm.plant_id           
                 LEFT JOIN users_mst um ON asa.user_master_id = um.id AND um.usertype = 2
                 WHERE mm.model_line IN ({placeholders})
+                AND mm.department = 1
             """
             cursor.execute(query, line_ids)
 
