@@ -50,6 +50,7 @@ class InventoryAction(APIView):
                         LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
                         LEFT JOIN plant_mst pm ON mm.model_plant = pm.plant_id
                         LEFT JOIN area_mst am ON mm.area_id = am.area_id
+                        WHERE im.department=1
                     """)
                 else:  
                     cursor.execute("""
@@ -90,7 +91,7 @@ class InventoryAction(APIView):
                             LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
                             LEFT JOIN plant_mst pm ON mm.model_plant = pm.plant_id
                             LEFT JOIN area_mst am ON mm.area_id = am.area_id
-                            WHERE mm.model_line = %s
+                            WHERE mm.model_line = %s AND mm.department=1
                         """, [line_ids[0]])
                     else:
                         placeholders = ",".join(["%s"] * len(line_ids))
@@ -120,6 +121,7 @@ class InventoryAction(APIView):
                             LEFT JOIN plant_mst pm ON mm.model_plant = pm.plant_id
                             LEFT JOIN area_mst am ON mm.area_id = am.area_id
                             WHERE mm.model_line IN ({placeholders})
+                            AND im.department = 1
                         """
                         cursor.execute(query, line_ids)
 

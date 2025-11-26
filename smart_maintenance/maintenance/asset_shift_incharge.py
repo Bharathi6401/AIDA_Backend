@@ -13,7 +13,6 @@ logging.basicConfig(level=logging.DEBUG)
 class MachineUserShiftView(APIView):
     def get(self, request):
         try:
-
             usertype = request.META.get("HTTP_X_USERTYPE")
             user_id = request.META.get("HTTP_X_USER_ID")
 
@@ -151,7 +150,7 @@ class AssetShiftInchargeFilter(APIView):
             area = extract_ids(filters.get("Area"))
             machine = extract_ids(filters.get("Machine"))
             status = extract_ids(filters.get("Status"))
-            department = extract_ids(filters.get("Department"))
+            # department = extract_ids(filters.get("Department"))
 
 
             query = """
@@ -173,7 +172,7 @@ class AssetShiftInchargeFilter(APIView):
                 LEFT JOIN shift_mst sm ON asi.shift_id = sm.id AND sm.plant = mm.model_plant
                 LEFT JOIN plant_mst up ON mm.model_plant = up.plant_id      
                 LEFT JOIN users_mst um ON asi.user_master_id = um.id
-                WHERE 1 = 1
+                WHERE mm.department=1
             """
 
             params = []
@@ -198,9 +197,9 @@ class AssetShiftInchargeFilter(APIView):
                 query += f" AND mm.status IN ({','.join(['%s'] * len(status))})"
                 params.extend(status)
 
-            if department:
-                query += f" AND mm.department IN ({','.join(['%s'] * len(department))})"
-                params.extend(department)
+            # if department:
+            #     query += f" AND mm.department IN ({','.join(['%s'] * len(department))})"
+            #     params.extend(department)
 
             query += " ORDER BY mm.id, asi.id DESC NULLS LAST"
 

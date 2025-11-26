@@ -117,9 +117,10 @@ class UserContextMiddleware:
     def _add_user_headers(self, request):
         """Add standardized user headers"""
         user_info = request.user_info
-        headers = {
+        headers = { 
             "X-User-ID": user_info["user_id"],
             "X-Username": user_info["username"],
+            "X-USERTYPE": user_info["usertype"],
             "X-User-Roles": ",".join(user_info["roles"]),
             "X-Auth-Token": user_info["original_token"],
             "X-Request-From-Gateway": "true",

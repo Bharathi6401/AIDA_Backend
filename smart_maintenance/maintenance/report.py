@@ -51,6 +51,7 @@ def get_all_reports():
                 t.task_id,
                 t.asset_master_id AS machine_id,
                 am.machine_name,
+                am.department,
                 am.model_id AS model_number,
                 am.model_line AS line_id,
                 lm.line_name,
@@ -74,8 +75,9 @@ def get_all_reports():
             LEFT JOIN users_mst um ON um.id = t.assigned_to
             LEFT JOIN task_notes tn ON t.task_id=tn.task_id
             WHERE t.is_active = TRUE
+            AND am.department=1
             GROUP BY 
-    t.task_id,t.asset_master_id, am.machine_name, am.model_id, am.model_line, lm.line_name,
+    t.task_id,t.asset_master_id, am.machine_name, am.department,am.model_id, am.model_line, lm.line_name,
     t.date, t.maintanence_type, mt.service_name, t.status, um.username, 
     t.description, t.assigned_at, t.completed_at, t.approved_at, t.started_at
 ORDER BY t.date DESC;
@@ -98,6 +100,7 @@ def get_reports_for_lines(line_ids):
                     t.task_id,
                     t.asset_master_id AS machine_id,
                     am.machine_name,
+                    am.department,
                     am.model_id AS model_number,
                     am.model_line AS line_id,
                     lm.line_name,
@@ -120,6 +123,7 @@ def get_reports_for_lines(line_ids):
                 LEFT JOIN task_notes tn ON t.task_id=tn.task_id
                 WHERE t.is_active = TRUE
                   AND am.model_line = %s
+                AND am.department=1
                 GROUP BY 
                     t.task_id, t.asset_master_id, am.machine_name, am.model_id, am.model_line, lm.line_name,
                     t.date, t.maintanence_type, t.status, um.username, t.description, 
@@ -132,6 +136,7 @@ def get_reports_for_lines(line_ids):
                      t.task_id,
                     t.asset_master_id AS machine_id,
                     am.machine_name,
+                    am.department,
                     am.model_id AS model_number,
                     am.model_line AS line_id,
                     lm.line_name,
@@ -153,6 +158,7 @@ def get_reports_for_lines(line_ids):
                 LEFT JOIN users_mst um ON um.id = t.assigned_to
                 WHERE t.is_active = TRUE
                   AND am.model_line = ANY(%s)
+                AND am.department=1
                 GROUP BY 
                     t.task_id, t.asset_master_id, am.machine_name, am.model_id, am.model_line, lm.line_name,
                     t.date, t.maintanence_type, t.status, um.username, t.description, 
