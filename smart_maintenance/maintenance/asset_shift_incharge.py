@@ -17,20 +17,25 @@ class MachineUserShiftView(APIView):
             user_id = request.META.get("HTTP_X_USER_ID")
 
             if not usertype or not user_id:
-                return JsonResponse({"status": "error", "message": "Missing X-USERTYPE or X-USERID header"}, status=401)
+                return JsonResponse({
+                    "status": "error",
+                    "message": "Missing X-USERTYPE or X-USERID header"
+                }, status=401)
+
             try:
                 usertype = int(usertype)
                 user_id = int(user_id)
             except ValueError:
-                return JsonResponse({"status": "error", "message": "Invalid X-USERTYPE header"}, status=400)
-            
-            shift_names = get_shift_names()
+                return JsonResponse({
+                    "status": "error",
+                    "message": "Invalid X-USERTYPE or X-USERID header"
+                }, status=400)
+
 
             rows, columns = get_machine_user_shift_data_filtered(user_id, usertype)
 
-            print("COLUMNS---------------:", columns)  # or logger.info
-            print("SAMPLE ROW----------------------:", rows[:5])
             machines = {}
+
             for row in rows:
                 record = dict(zip(columns, row))
                 machine_id = record["id"]
@@ -40,40 +45,46 @@ class MachineUserShiftView(APIView):
                         "id": record["id"],
                         "model_id": record["model_id"],
                         "plant_id": record["plantid"],
-                        "plant_name": record.get("plantname"),
+                        "plant_name": record["plantname"],
                         "machine_name": record["machine_name"],
-                        "child": [],
+                        "child": []
                     }
 
                 if record["shift"]:
-                    machines[machine_id]["child"].append(
-                        {
-                            "shiftId": record["shiftid"],
-                            "shift": record["shift"],
-                            "userId": record["userid"],
-                            "username": record["username"],
-                        }
-                    )
+                    machines[machine_id]["child"].append({
+                        "shiftId": record["shiftid"],
+                        "shift": record["shift"],
+                        "userId": record["userid"],
+                        "username": record["username"]
+                    })
+
             final_result = []
+
             for machine in machines.values():
+
+                plant_id = machine["plant_id"]
+
+                shift_names = get_shift_names(plant_id)
+
                 existing_shifts = {c["shift"] for c in machine["child"]}
+
                 for shift in shift_names:
                     if shift["shift_name"] not in existing_shifts:
-                        machine["child"].append(
-                            {
-                                "shiftId": shift["id"],
-                                "shift": shift["shift_name"],
-                                "userId": None,
-                                "username": None,
-                            }
-                        )
+                        machine["child"].append({
+                            "shiftId": shift["id"],
+                            "shift": shift["shift_name"],
+                            "userId": None,
+                            "username": None
+                        })
+
                 machine["child"].sort(key=lambda x: x["shiftId"])
+
                 final_result.append(machine)
 
-            return ApiResponse.success('true','type_2',final_result)
-            
+            return ApiResponse.success("true", "type_2", final_result)
+
         except Exception as e:
-            logger.error(f"Error in MachineUserShiftView: {str(e)}")
+            logger.error(f"MachineUserShiftView Error: {str(e)}")
             return ApiResponse.exception_error("False", str(e))
 
 
@@ -93,9 +104,7 @@ class MachineShiftInsertView(APIView):
                         return ApiResponse.validation_error(
                             "False", "Invalid machine_id: {machine_id}"
                         )
-                        # return JsonResponse(
-                        #     {"error": f"Invalid machine_id: {machine_id}"}, status=400
-                        # )
+
 
                     for child in child_entries:
                         shift_number = child.get("shift")
@@ -130,18 +139,9 @@ class AssetShiftInchargeFilter(APIView):
             filters = request.data
 
             def extract_ids(value):
-                # if isinstance(value, list):
-                #     return [
-                #         str(v["id"]) for v in value if isinstance(v, dict) and "id" in v
-                #     ]
-                # elif isinstance(value, dict) and "id" in value:
-                #     return [str(value["id"])]
                 if isinstance(value, list):
-                    return [
-                        int(v["id"]) for v in value
-                        if isinstance(v, dict) and "id" in v and v["id"] is not None
-                    ]
-                elif isinstance(value, dict) and "id" in value and value["id"] is not None:
+                    return [int(v["id"]) for v in value if isinstance(v, dict) and v.get("id") is not None]
+                elif isinstance(value, dict) and value.get("id") is not None:
                     return [int(value["id"])]
                 return []
 
@@ -150,44 +150,30 @@ class AssetShiftInchargeFilter(APIView):
             area = extract_ids(filters.get("Area"))
             machine = extract_ids(filters.get("Machine"))
             status = extract_ids(filters.get("Status"))
-            department = extract_ids(filters.get("Department"))
+            # department = extract_ids(filters.get("Department"))
+
 
             query = """
-                SELECT DISTINCT ON (mm.id) 
-                    asi.id as shift_incharge_id,
-                    asi.shift_id,
-                    asi.user_master_id,
-                    mm.id as machine_id,
+                SELECT DISTINCT ON (mm.id, asi.id)
+                    mm.id AS id,
                     mm.model_id,
                     mm.machine_name,
-                    mm.department,
-                    dm.department_name,
-                    mm.status,
-                    mm.model_plant,
-                    mm.model_line,
-                    mm.oem,
-                    mm.oem_contact,
+                    mm.model_plant AS plant_id,
                     up.plant_name,
-                    li.line_name,
-                    mm.area_id,
-                    am.area_name
+
+                    asi.shift_id AS shiftid,
+                    sm.shift_name AS shift,
+
+                    um.id AS userid,
+                    um.username
 
                 FROM model_master mm
                 LEFT JOIN asset_shift_incharge asi ON asi.asset_master_id = mm.id
-                LEFT JOIN plant_mst up ON mm.model_plant = up.plant_id
-                LEFT JOIN line_mst li ON mm.model_line = li.line_id
-                LEFT JOIN area_mst am ON mm.area_id = am.area_id
-                LEFT JOIN department_mst dm ON mm.department = dm.department_id
-                WHERE 1=1
+                LEFT JOIN shift_mst sm ON asi.shift_id = sm.id AND sm.plant = mm.model_plant
+                LEFT JOIN plant_mst up ON mm.model_plant = up.plant_id      
+                LEFT JOIN users_mst um ON asi.user_master_id = um.id
+                WHERE mm.department=1
             """
-
-            # FROM asset_shift_incharge asi
-            # JOIN model_master mm ON asi.asset_master_id = mm.id
-            # LEFT JOIN plant_mst up ON mm.model_plant = up.plant_id
-            # LEFT JOIN line_mst li ON mm.model_line = li.line_id
-            # LEFT JOIN area_mst am ON mm.area_id = am.area_id
-            # LEFT JOIN department_mst dm ON mm.department = dm.department_id
-            # WHERE 1=1
 
             params = []
 
@@ -211,118 +197,70 @@ class AssetShiftInchargeFilter(APIView):
                 query += f" AND mm.status IN ({','.join(['%s'] * len(status))})"
                 params.extend(status)
 
-            if department:
-                query += f" AND mm.department IN ({','.join(['%s'] * len(department))})"
-                params.extend(department)
+            # if department:
+            #     query += f" AND mm.department IN ({','.join(['%s'] * len(department))})"
+            #     params.extend(department)
 
-            # query += " ORDER BY mm.updated_at DESC"
             query += " ORDER BY mm.id, asi.id DESC NULLS LAST"
 
             with connection.cursor() as cursor:
                 cursor.execute(query, params)
-                columns = [col[0] for col in cursor.description]
                 rows = cursor.fetchall()
+                columns = [col[0] for col in cursor.description]
 
-            result = [dict(zip(columns, row)) for row in rows]
-            return ApiResponse.success('true','type_2',result)
-          
+            
+            records = [dict(zip(columns, r)) for r in rows]
+
+            machines = {}
+
+            for rec in records:
+                mid = rec["id"]
+
+                if mid not in machines:
+                    machines[mid] = {
+                        "id": rec["id"],
+                        "model_id": rec["model_id"],
+                        "plant_id": rec["plant_id"],
+                        "plant_name": rec["plant_name"],
+                        "machine_name": rec["machine_name"],
+                        "child": []
+                    }
+
+                if rec["shift"]:
+                    machines[mid]["child"].append({
+                        "shiftId": rec["shiftid"],
+                        "shift": rec["shift"],
+                        "userId": rec["userid"],
+                        "username": rec["username"]
+                    })
+
+
+            final_output = []
+
+            for machine in machines.values():
+
+                plant_id = machine["plant_id"]
+
+                shift_list = get_shift_names(plant_id)
+
+                assigned_shift_ids = {c["shiftId"] for c in machine["child"]}
+
+      
+                for shift in shift_list:
+                    if shift["id"] not in assigned_shift_ids:
+                        machine["child"].append({
+                            "shiftId": shift["id"],
+                            "shift": shift["shift_name"],
+                            "userId": None,
+                            "username": None
+                        })
+
+              
+                machine["child"].sort(key=lambda x: x["shiftId"])
+
+                final_output.append(machine)
+
+            return ApiResponse.success("true", "type_2", final_output)
+
         except Exception as e:
-           return ApiResponse.exception_error('False', str(e))
-
-# class AssetShiftInchargeFilter(APIView):
-#     def post(self, request):
-#         try:
-#             filters = request.data
-
-#             def extract_ids(value):
-#                 if isinstance(value, list):
-#                     return [str(v.get("id")) for v in value if isinstance(v, dict) and v.get("id") is not None]
-#                 elif isinstance(value, dict) and value.get("id") is not None:
-#                     return [str(value["id"])]
-#                 return []
-
-#             plant = extract_ids(filters.get("Plant", []))
-#             line = extract_ids(filters.get("Line", []))
-#             area = extract_ids(filters.get("Area", []))
-#             machine = extract_ids(filters.get("Machine", []))
-#             status = extract_ids(filters.get("Status", []))
-#             department = extract_ids(filters.get("Department", []))
-
-#             query = """
-#                 SELECT
-#                     asi.id as shift_incharge_id,
-#                     asi.shift_id,
-#                     asi.user_master_id,
-#                     mm.id as machine_id,
-#                     mm.model_id,
-#                     mm.machine_na as machine_name,  -- Corrected column name
-#                     mm.department as department,       -- Corrected column name
-#                     dm.department_name,
-#                     mm.status,
-#                     -- Add other columns you need from model_master
-#                     up.plant_name,
-#                     li.line_name,
-#                     mm.area_id,
-#                     am.area_name
-#                 FROM asset_shift_incharge asi
-#                 JOIN model_master mm ON asi.asset_master_id = mm.id  -- This seems correct
-#                 LEFT JOIN plant_mst up ON mm.model_plant = up.plant_id
-#                 LEFT JOIN line_mst li ON mm.model_line = li.line_id
-#                 LEFT JOIN area_mst am ON mm.area_id = am.area_id
-#                 LEFT JOIN department_mst dm ON mm.departn = dm.department_id  -- Corrected
-#                 WHERE 1=1
-#             """
-
-#             params = []
-#             conditions = []
-
-#             if plant:
-#                 placeholders = ','.join(['%s'] * len(plant))
-#                 conditions.append(f"mm.model_plant IN ({placeholders})")
-#                 params.extend(plant)
-
-#             if line:
-#                 placeholders = ','.join(['%s'] * len(line))
-#                 conditions.append(f"mm.model_line IN ({placeholders})")
-#                 params.extend(line)
-
-#             if area:
-#                 placeholders = ','.join(['%s'] * len(area))
-#                 conditions.append(f"mm.area_id IN ({placeholders})")
-#                 params.extend(area)
-
-#             if machine:
-#                 placeholders = ','.join(['%s'] * len(machine))
-#                 conditions.append(f"mm.id IN ({placeholders})")
-#                 params.extend(machine)
-
-#             if status:
-#                 placeholders = ','.join(['%s'] * len(status))
-#                 conditions.append(f"mm.status IN ({placeholders})")
-#                 params.extend(status)
-
-#             if department:
-#                 placeholders = ','.join(['%s'] * len(department))
-#                 conditions.append(f"mm.departn IN ({placeholders})")
-#                 params.extend(department)
-
-#             if conditions:
-#                 query += " AND " + " AND ".join(conditions)
-
-#             query += " ORDER BY mm.updated_at DESC"
-
-#             # Debug: Print the query and parameters
-#             print("Final Query:", query)
-#             print("Parameters:", params)
-
-#             with connection.cursor() as cursor:
-#                 cursor.execute(query, params)
-#                 columns = [col[0] for col in cursor.description]
-#                 rows = cursor.fetchall()
-
-#             result = [dict(zip(columns, row)) for row in rows]
-#             return JsonResponse(result, safe=False, status=200)
-
-#         except Exception as e:
-#             print("Error:", str(e))  # Add logging
-#             return JsonResponse({"error": str(e)}, status=500)
+            return ApiResponse.exception_error("False", str(e))

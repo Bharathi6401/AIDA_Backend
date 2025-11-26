@@ -20,7 +20,7 @@ class InventoryFilter(APIView):
             line = extract_ids(filters.get("Line"))
             machine = extract_ids(filters.get("Machine"))
             status = extract_ids(filters.get("Status"))
-            department = extract_ids(filters.get("Department"))
+            # department = extract_ids(filters.get("Department"))
 
             query=("""
                      SELECT
@@ -54,9 +54,9 @@ class InventoryFilter(APIView):
                 query += f" AND im.is_active IN ({','.join(['%s'] * len(status))})"
                 params.extend(status)
 
-            if department:
-                query += f" AND im.department IN ({','.join(['%s'] * len(department))})"
-                params.extend(department)
+            # if department:
+            #     query += f" AND im.department IN ({','.join(['%s'] * len(department))})"
+            #     params.extend(department)
             
 
             query+=" ORDER BY im.updated_at DESC"

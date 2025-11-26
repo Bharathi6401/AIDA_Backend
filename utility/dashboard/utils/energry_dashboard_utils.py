@@ -158,10 +158,13 @@ def get_monthly_consumption(prev_month_last_date: datetime, end_of_month: dateti
         latest_val = latest_row[0] if latest_row else 0.0
         prev_val = prev_row[0] if prev_row else 0.0
 
-        consumption = round(max(0.0, latest_val - prev_val), 2)
+        consumption = round(latest_val - prev_val, 2)
+
+        # consumption = round(max(0.0, latest_val - prev_val), 2)
 
         print(f"Previous Month Value: {prev_val}")
         print(f"Current Month Value: {latest_val}")
+        print(f"Monthly {latest_val - prev_val}")
         print(f"Monthly Consumption (kWh): {consumption}")
 
         return consumption
@@ -226,178 +229,106 @@ def get_daily_consumption(start_date, end_date, shift_clause="", shift_params=No
 
 
 
-# def get_daily_consumption(start_date, shift_clause="", shift_params=None):
-
-#     print('shift_params-z', shift_params)
-
-#     try:
-#         today = localdate()
-#         end_of_today = make_aware(datetime.combine(today, time.max))
-
-#         sql = """
-#             SELECT DISTINCT ON (DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata'))
-#                 DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS date,
-#                 ar.value AS last_value
-#             FROM asset_reading ar
-#             WHERE ar.timestamp >= %s
-#               AND ar.timestamp <= %s
-#         """
-
-#         sql_params = [start_date, end_of_today]   # ALWAYS FIRST
-
-#         # --------------------------------------------------------
-#         # Add shift filter AFTER date params (avoids param shift)
-#         # --------------------------------------------------------
-#         if shift_params:
-#             placeholders = ",".join(["%s"] * len(shift_params))
-#             sql += f" AND ar.shift_id IN ({placeholders})"
-#             sql_params += shift_params   # append shift params AFTER dates
-#             print(sql_params,'sql_params---')
-
-#         sql += """
-#               AND ar.parameter_id IN (
-#                   SELECT id FROM asset_parameter
-#                   WHERE unit = 'kWh' AND is_active = TRUE
-#               )
-#             ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata'),
-#                      ar.timestamp DESC;
-#         """
-
-#         with connection.cursor() as cursor:
-#             cursor.execute(sql, sql_params)
-#             rows = cursor.fetchall()
-#             print(rows,'rows')
-
-#         return [{"date": row[0], "total": row[1] or 0.0} for row in rows]
-
-#     except Exception as e:
-#         raise Exception(f"get_daily_consumption failed: {e}")
 
 
+def convert_to_daily_difference(rows):
+    """
+    Convert cumulative readings into daily consumption.
+    Show the first day's meter value directly.
+    """
+    diff_rows = []
+    prev_value = None
 
+    for r in rows:
+        current_value = r["total"]
 
-# def get_daily_energy_table(start_date, shift_clause="", shift_params=None):
-#     print(start_date,'start_date----2')
-    
-#     """
-#     Fetch daily energy readings with:
-#     - daily total
-#     - cumulative total
-#     - month total for current month
-#     Supports shift-wise filtering.
-#     """
-#     try:
+        if prev_value is None:
+            # First day's energy = meter value itself
+            diff_rows.append({
+                "date": r["date"],
+                "energy": current_value
+            })
+        else:
+            diff_rows.append({
+                "date": r["date"],
+                "energy": current_value - prev_value
+            })
 
-#         shift_params = shift_params or []
-#         # Build shift filter dynamically (handles multiple shift IDs)
-#         if shift_params:
-#             shift_clause = f"AND sm.id IN ({','.join(['%s'] * len(shift_params))})"
-#         else:
-#             shift_clause = ""
+        prev_value = current_value
 
-#         sql = f"""
-#             WITH daily AS (
-#                 SELECT 
-#                     DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS date,
-#                     SUM(ar.value) AS daily_total 
-#                 FROM asset_reading ar
-#                 WHERE ar.timestamp >= %s
-#                 AND ar.parameter_id IN (
-#                     SELECT id FROM asset_parameter
-#                     WHERE unit = 'kWh' AND is_active = TRUE
-#                 )
-#                 {shift_clause}
-#                 GROUP BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
-#                 ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
-#             ),
-#             cumulative AS (
-#                 SELECT 
-#                     date,
-#                     daily_total,
-#                     SUM(daily_total) OVER (ORDER BY date) AS cumulative_total,
-#                     SUM(
-#                         CASE 
-#                             WHEN EXTRACT(MONTH FROM date) = EXTRACT(MONTH FROM CURRENT_DATE)
-#                             THEN daily_total ELSE 0 
-#                         END
-#                     ) OVER (ORDER BY date) AS month_total
-#                 FROM daily
-#             )
-#             SELECT *
-#             FROM cumulative
-#             ORDER BY date;
-#         """
-
-#         # Build params in correct order
-#         params = [start_date] + (shift_params or [])
-
-#         with connection.cursor() as cursor:
-#             cursor.execute(sql, params)
-#             rows = cursor.fetchall()
-#             colnames = [desc[0] for desc in cursor.description]
-
-#         # Convert rows to list of dicts
-#         result = [dict(zip(colnames, row)) for row in rows]
-#         return result
-
-#     except Exception as e:
-#         raise Exception(f"get_daily_energy_table failed: {e}")
+    return diff_rows
 
 
 
 def get_daily_energy_table(start_date, shift_clause="", shift_params=None):
-    print(start_date, 'start_date----2')
-    
     """
-    Fetch daily energy readings with:
-    - daily total
-    - cumulative total
-    - month total for current month
-    Supports shift-wise filtering (via shift_ids in shift_params).
+    Return meter-style daily table where daily_total = today_last - yesterday_last.
+    First day's value = meter last_value itself.
+    Also returns running cumulative_total and month_total (for current month).
     """
     try:
         shift_params = shift_params or []
 
-        # Build shift filter dynamically on asset_reading itself
+        # Build shift filter on asset_reading
         if shift_params:
             shift_filter = f"AND ar.shift_id IN ({','.join(['%s'] * len(shift_params))})"
         else:
             shift_filter = ""
 
         sql = f"""
-            WITH daily AS (
-                SELECT 
+            WITH daily_last AS (
+                -- last meter value per day (DISTINCT ON choosing latest timestamp of day)
+                SELECT DISTINCT ON (DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata'))
                     DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS date,
-                    SUM(ar.value) AS daily_total 
+                    ar.value AS last_value
                 FROM asset_reading ar
                 WHERE ar.timestamp >= %s
-                AND ar.parameter_id IN (
-                    SELECT id FROM asset_parameter
-                    WHERE unit = 'kWh' AND is_active = TRUE
-                )
-                {shift_filter}
-                GROUP BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
-                ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
+                  AND ar.parameter_id IN (
+                      SELECT id FROM asset_parameter
+                      WHERE unit = 'kWh' AND is_active = TRUE
+                  )
+                  {shift_filter}
+                ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata'),
+                         ar.timestamp DESC
             ),
-            cumulative AS (
-                SELECT 
+
+            diff AS (
+                -- compute per-day difference using LAG (no nesting here)
+                SELECT
                     date,
-                    daily_total,
-                    SUM(daily_total) OVER (ORDER BY date) AS cumulative_total,
+                    last_value,
+                    COALESCE(
+                        last_value - LAG(last_value) OVER (ORDER BY date),
+                        last_value
+                    ) AS daily_energy
+                FROM daily_last
+            ),
+
+            cumulative AS (
+                -- now compute running sums over daily_energy (separate window)
+                SELECT
+                    date,
+                    daily_energy,
+                    SUM(daily_energy) OVER (ORDER BY date) AS cumulative_total,
                     SUM(
-                        CASE 
+                        CASE
                             WHEN EXTRACT(MONTH FROM date) = EXTRACT(MONTH FROM CURRENT_DATE)
-                            THEN daily_total ELSE 0 
+                            THEN daily_energy ELSE 0
                         END
                     ) OVER (ORDER BY date) AS month_total
-                FROM daily
+                FROM diff
             )
-            SELECT *
+
+            SELECT
+                date,
+                COALESCE(daily_energy, 0) AS daily_total,
+                COALESCE(month_total, 0) AS month_total,
+                COALESCE(cumulative_total, 0) AS cumulative_total
             FROM cumulative
             ORDER BY date;
         """
 
-        # Build params in correct order
+        # params: start_date then shift ids
         params = [start_date] + shift_params
 
         with connection.cursor() as cursor:
@@ -405,98 +336,11 @@ def get_daily_energy_table(start_date, shift_clause="", shift_params=None):
             rows = cursor.fetchall()
             colnames = [desc[0] for desc in cursor.description]
 
-        # Convert rows to list of dicts
-        result = [dict(zip(colnames, row)) for row in rows]
-        return result
+        # return list of dicts with keys: date, daily_total, month_total, cumulative_total
+        return [dict(zip(colnames, row)) for row in rows]
 
     except Exception as e:
         raise Exception(f"get_daily_energy_table failed: {e}")
-
-
-
-# def get_shiftwise_energy_table(shift_clause="", shift_params=None):
-#     """
-#     Fetch shiftwise energy from asset_reading using shift_mst shift timings
-#     over the range of shift dates.
-#     Handles overnight shifts correctly.
-#     """
-#     try:
-#         shift_params = shift_params or []
-
-#         # 1️⃣ Fetch all relevant shifts along with created_at to get date range
-#         with connection.cursor() as cursor:
-#             cursor.execute(f"""
-#                 SELECT id, shift_name, start_time, end_time, DATE(created_at) AS shift_date
-#                 FROM shift_mst sm
-#                 WHERE 1=1 {shift_clause}
-#                 ORDER BY created_at, start_time
-#             """, shift_params)
-#             shifts = cursor.fetchall()  # [(id, name, start_time, end_time, shift_date), ...]
-
-#         if not shifts:
-#             return []
-
-#         india_tz = zoneinfo.ZoneInfo("Asia/Kolkata")
-#         shiftwise_data = []
-
-#         # Determine overall date range from shift created_at
-#         shift_dates = [row[4] for row in shifts]
-#         start_date = min(shift_dates)
-#         end_date = max(shift_dates)
-
-#         # 2️⃣ Loop through each date and shift
-#         current_date = start_date
-#         while current_date <= end_date:
-#             for shift_id, shift_name, start_time, end_time, shift_date in shifts:
-#                 # Skip shifts not for this date
-#                 if shift_date != current_date:
-#                     continue
-
-#                 # Start datetime
-#                 start_dt = datetime.combine(current_date, start_time).replace(tzinfo=india_tz)
-
-#                 # Handle overnight shift
-#                 if end_time > start_time:
-#                     end_dt = datetime.combine(current_date, end_time).replace(tzinfo=india_tz)
-#                 else:
-#                     end_dt = datetime.combine(current_date + timedelta(days=1), end_time).replace(tzinfo=india_tz)
-
-#                 # 3️⃣ Fetch total kWh in this shift window
-#                 sql_energy = """
-#                     SELECT COALESCE(SUM(ar.value),0)
-#                     FROM asset_reading ar
-#                     JOIN asset_parameter ap ON ar.parameter_id = ap.id
-#                     WHERE ap.unit = 'kWh'
-#                       AND ap.is_active = TRUE
-#                       AND ar.shift_id = %s
-#                       AND ar.timestamp >= %s
-#                       AND ar.timestamp < %s
-#                 """
-#                 with connection.cursor() as cursor:
-#                     cursor.execute(sql_energy, [shift_id,start_dt, end_dt])
-#                     energy = cursor.fetchone()[0] or 0
-
-#                 shiftwise_data.append({
-#                     "id": shift_id,
-#                     "date": current_date,
-#                     "shift_name": shift_name,
-#                     "start_time": start_time,
-#                     "end_time": end_time,
-#                     "energy": float(energy),
-#                 })
-
-#             current_date += timedelta(days=1)
-
-#         # 4️⃣ Calculate cumulative energy
-#         cumulative = 0
-#         for row in sorted(shiftwise_data, key=lambda x: (x["date"], x["start_time"], x["id"])):
-#             cumulative += row["energy"]
-#             row["cumulative"] = cumulative
-
-#         return shiftwise_data
-
-#     except Exception as e:
-#         raise Exception(f"get_shiftwise_energy_table failed: {e}")
 
 
 
@@ -568,189 +412,37 @@ def build_cumulative(rows, label, key_format=str):
     except Exception as e:
         raise Exception(str(e))
 
-from datetime import date, datetime
-from django.utils import timezone
 
-def build_meter_difference_table(daily_rows, label, key_format=str):
+
+
+
+def build_meter_difference_table(diff_rows, label, key_format=str):
     """
-    daily_rows: list of {"date": <date>, "total": <last_meter_value_of_that_day>}
-    Convert them to per-day consumption based on meter difference:
-        diff = today's_last - previous_day_last  (>= 0)
-    and build a cumulative table.
-
-    👉 Only include rows up to *today* (ignore tomorrow / future dates).
+    diff_rows already contain the real daily consumption.
+    Just build cumulative table.
     """
-    try:
-        # sort by date
-        rows_sorted = sorted(daily_rows, key=lambda r: r["date"])
+    output = []
+    cumulative = 0
+    month_total = 0
 
-        today_local = timezone.localdate()
+    print(diff_rows,'diff_rows----')
 
-        prev_last_val = None
-        cumulative = 0.0
-        table = []
+    for r in diff_rows:
+        date = r["date"]
+        energy = float(r["energy"] or 0)
 
-        for r in rows_sorted:
-            d = r["date"]
+        cumulative += energy
+        month_total += energy
 
-            # normalize to date object
-            if isinstance(d, datetime):
-                d_only = d.date()
-            else:
-                d_only = d  # already a date
+        output.append({
+            "date": key_format(date),
+            "energy_kwh": energy,          # already correct daily value
+            "month_total_kwh": month_total,
+            "cumulative_kwh": cumulative,
+        })
 
-            # skip future dates (tomorrow and after)
-            if d_only > today_local:
-                continue
+    return output
 
-            last_val = float(r["total"] or 0.0)
-
-            if prev_last_val is None:
-                diff = last_val
-            else:
-                diff = max(0.0, last_val - prev_last_val)
-
-            prev_last_val = last_val
-            cumulative += diff
-
-            key = key_format(d)
-            value = round(diff, 2)
-
-            table.append({
-                "date": key,
-                "energy_kwh": value,               # per-day consumption
-                f"{label}_total_kwh": value,       # same value for that label
-                "cumulative_kwh": round(cumulative, 2),
-            })
-
-        return table
-
-    except Exception as e:
-        raise Exception(f"build_meter_difference_table failed: {e}")
-
-
-
-# # get shiftwise energy for a date range
-# def get_shiftwise(start_dt, end_dt, shift_clause="", shift_params=None):
-    
-#     print('11ss----shift_clause',shift_clause)
-#     print(shift_params,'shift_params----ff')
-
-#     """Return shiftwise energy table for given date range."""
-
-#     try:
-#         shift_params = shift_params or []
-#         # fixed_shift_clause = shift_clause.replace("sm.", "").replace("sm", "")
-#         fixed_shift_clause = ""
-#         sql_params = []
-
-#         if shift_params:
-#             placeholders = ",".join(["%s"] * len(shift_params))
-#             fixed_shift_clause = f" AND id IN ({placeholders})"
-#             sql_params.extend(shift_params)
-
-#         # We only want dates (no time) for the generate_series
-#         start_date = start_dt.date()
-#         end_date = end_dt.date()
-
-
-#         sql_shift = f"""
-#             WITH shifts AS (
-#                 SELECT
-#                     id,
-#                     shift_name,
-#                     start_time,
-#                     end_time
-#                 FROM shift_mst
-#                 WHERE 1=1 {fixed_shift_clause}
-#             ),
-#             dates AS (
-#                 SELECT generate_series(%s::date, %s::date, '1 day') AS shift_date
-#             ),
-#             shift_readings AS (
-
-#                 SELECT
-#                     s.id AS shift_id,
-#                     d.shift_date,
-#                     s.shift_name,
-#                     s.start_time,
-#                     s.end_time,
-#                     ar.value,
-#                     ROW_NUMBER() OVER (
-#                         PARTITION BY s.id, d.shift_date
-#                         ORDER BY ar.timestamp DESC
-#                     ) AS rn
-#                 FROM shifts s
-#                 CROSS JOIN dates d
-#                 LEFT JOIN asset_reading ar
-#                     ON (
-#                         -- Day shift (start < end)
-#                         (s.end_time > s.start_time
-#                             AND ar.timestamp >= d.shift_date + s.start_time
-#                             AND ar.timestamp <  d.shift_date + s.end_time)
-#                         OR
-#                         -- Overnight shift (start > end)
-#                         (s.end_time <= s.start_time
-#                             AND ar.timestamp >= d.shift_date + s.start_time
-#                             AND ar.timestamp <  (d.shift_date + s.end_time + INTERVAL '1 day'))
-#                     )
-#                     AND ar.parameter_id IN (
-#                         SELECT id FROM asset_parameter WHERE unit = 'kWh' AND is_active = TRUE
-#             )        )
-#             SELECT
-#                 shift_id,
-#                 shift_date,
-#                 shift_name,
-#                 start_time,
-#                 end_time,
-#                 COALESCE(value, 0) AS last_value
-#             FROM shift_readings
-#             WHERE rn = 1
-#             ORDER BY shift_date, start_time, shift_id;
-#         """
-
-#         rows, colnames = fetch_all(sql_shift, shift_params +[start_dt, end_dt])
-
-#         results = []
-#         prev_last_val = None
-
-#         for row in rows:
-#             shift_id   = row[0]
-#             shift_date = row[1]
-#             shift_name = row[2]
-#             start_time = row[3]
-#             end_time   = row[4]
-#             last_val   = float(row[5] or 0.0)
-
-#             # energy_kwh = last meter reading
-#             energy_kwh = last_val
-
-#             # cumulative_kwh = difference vs previous last reading
-#             if prev_last_val is None:
-#                 cumulative_kwh = last_val
-#             else:
-#                 cumulative_kwh = max(0.0, last_val - prev_last_val)
-
-#             prev_last_val = last_val
-
-#             results.append({
-#                 "shift_id": shift_id,
-#                 "date": (
-#                     shift_date.strftime("%Y-%m-%d")
-#                     if isinstance(shift_date, (datetime, date))
-#                     else str(shift_date)
-#                 ),
-#                 "shift": shift_name,
-#                 "start_time": str(start_time),
-#                 "end_time": str(end_time),
-#                 "energy_kwh": round(energy_kwh, 2),
-#                 "cumulative_kwh": round(cumulative_kwh, 2),
-#             })
-
-#         return results
-
-#     except Exception as e:
-#         raise Exception(str(e))
 
 # get shiftwise energy for a date range
 def get_shiftwise(start_dt, end_dt, shift_clause="", shift_params=None):
@@ -924,7 +616,9 @@ def get_today_consumption(shift_clause: str = "", shift_params=None):
         print(before_today, 'before_today', latest_today, 'latest_today')
         print(latest_today - before_today,'latest_today - before_today')
 
-        return max(0, latest_today - before_today)
+        return round(latest_today - before_today, 2)
+
+        # return max(0, latest_today - before_today)
     
     except Exception as e:
         raise Exception(str(e))

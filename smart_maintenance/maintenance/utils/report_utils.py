@@ -10,6 +10,7 @@ def get_report_filter_data(status, reason, plants,areas, lines, users, machines,
             mm.id as machine_pk,
             mm.model_id as model_number,
             mm.machine_name, 
+            mm.department,
             tb.date as date_of_service,
             tb.description,
             tb.assigned_at,
@@ -43,6 +44,7 @@ def get_report_filter_data(status, reason, plants,areas, lines, users, machines,
         LEFT JOIN area_mst am ON mm.area_id = am.area_id
         LEFT JOIN task_notes tn ON tb.task_id = tn.task_id
         WHERE tb.is_active = TRUE
+        AND department=1
     """
         
     params = []
@@ -115,7 +117,7 @@ def get_report_filter_data(status, reason, plants,areas, lines, users, machines,
 
     query += """
         GROUP BY 
-            tb.status, tb.task_id, mm.id, mm.model_id, mm.machine_name, 
+            tb.status, tb.task_id, mm.id, mm.model_id, mm.machine_name, mm.department,
             tb.date, tb.description, tb.assigned_at, tb.completed_at, tb.approved_at, tb.started_at,
             mt.service_name, mm.model_plant, mm.area_id, am.area_name, mm.model_line, 
             pm.plant_name, lm.line_name, us.id, us.username

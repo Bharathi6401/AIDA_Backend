@@ -44,7 +44,7 @@ class MachineFilter(APIView):
             area=extract_ids(filters.get("Area"))
             machine = extract_ids(filters.get("Machine"))
             status = extract_ids(filters.get("Status"))
-            department = extract_ids(filters.get("Department"))
+            # department = extract_ids(filters.get("Department"))
 
             query = ("""
                 SELECT 
@@ -56,7 +56,7 @@ class MachineFilter(APIView):
                 LEFT JOIN line_mst li ON mm.model_line = li.line_id
                 LEFT JOIN area_mst am ON mm.area_id =am.area_id
                 LEFT JOIN department_mst dm ON mm.department = dm.department_id
-                WHERE 1=1
+                WHERE mm.department=1
             """)
             params = []
 
@@ -80,9 +80,9 @@ class MachineFilter(APIView):
                 query += f" AND mm.status IN ({','.join(['%s'] * len(status))})"
                 params.extend(status)
 
-            if department:
-                query += f" AND mm.department IN ({','.join(['%s'] * len(department))})"
-                params.extend(department)
+            # if department:
+            #     query += f" AND mm.department IN ({','.join(['%s'] * len(department))})"
+            #     params.extend(department)
 
             query += " ORDER BY mm.updated_at DESC"
 

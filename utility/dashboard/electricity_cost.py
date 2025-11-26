@@ -5,6 +5,10 @@ from django.http import JsonResponse
 from rest_framework.views import APIView
 from datetime import datetime, timedelta, date
 
+# Get department id for utility ::
+DEPARTMENT_ID = [1,2]
+
+
 # Get time range function
 def get_period_range(period_type: str):
     today = date.today()
@@ -142,6 +146,7 @@ class EnergyCostView(APIView):
                     JOIN model_master mm ON dm.asset_id = mm.id
                     JOIN asset_parameter ap ON dpm.parameter_id = ap.id
                     WHERE LOWER(ap.unit) = 'kwh'
+                    AND mm.department = ANY(%s)  
                     AND ar.timestamp::date BETWEEN %s AND %s
                     {plant_filter_condition}
                     GROUP BY dm.id
@@ -164,8 +169,8 @@ class EnergyCostView(APIView):
                 CROSS JOIN energy_sources es
                 WHERE es.id = 1;
             """
-            
-            summary_params = [start_date, end_date] + plant_filter_params + [start_date, end_date]
+            summary_query = summary_query.format(plant_filter_condition=plant_filter_condition)
+            summary_params = [DEPARTMENT_ID,start_date, end_date] + plant_filter_params + [start_date, end_date]
             
             with connection.cursor() as cursor:
                 cursor.execute(summary_query, summary_params)
@@ -207,6 +212,7 @@ class EnergyCostView(APIView):
                     JOIN model_master mm ON dm.asset_id = mm.id
                     JOIN asset_parameter ap ON dpm.parameter_id = ap.id
                     WHERE ap.unit = 'kWh'
+                    AND mm.department = ANY(%s) 
                     AND dr.timestamp::date BETWEEN %s AND %s
                     {plant_filter_condition}
                     GROUP BY mm.id, mm.machine_name, period_date
@@ -240,7 +246,7 @@ class EnergyCostView(APIView):
                 ORDER BY e.period_date;
             """
             
-            cost_params = [start_date, end_date] + plant_filter_params + [start_date, end_date]
+            cost_params = [DEPARTMENT_ID,start_date, end_date] + plant_filter_params + [start_date, end_date]
             
             with connection.cursor() as cursor:
                 cursor.execute(cost_query, cost_params)
@@ -263,11 +269,11 @@ class EnergyCostView(APIView):
                 agg.setdefault(key, {"total_cost": 0, "total_production": 0})
                 agg[key]["total_cost"] += float(row["total_cost"])
                 agg[key]["total_production"] += int(row["total_production"])
-
+                
             formatted_cost_data = [
                 {"period": k, "total_cost": round(v["total_cost"], 2), "total_production": v["total_production"]}
                 for k, v in agg.items()
-            ]
+            ]        
 
             plant_query = f"""
                 SELECT 
@@ -282,13 +288,14 @@ class EnergyCostView(APIView):
                 JOIN asset_parameter ap ON dpm.parameter_id = ap.id
                 CROSS JOIN energy_sources es
                 WHERE ap.unit = 'kWh'
+                AND mm.department = ANY(%s)
                 AND es.id = 1
                 AND ar.timestamp::date BETWEEN %s AND %s
                 GROUP BY pm.plant_id, pm.plant_name
                 ORDER BY total_cost DESC;
             """
             
-            plant_params = [start_date, end_date]
+            plant_params = [DEPARTMENT_ID,start_date, end_date]
             
             with connection.cursor() as cursor:
                 cursor.execute(plant_query, plant_params)
@@ -306,7 +313,6 @@ class EnergyCostView(APIView):
             energy_lst = []
 
             # Replace the entire renewable energy try-catch block with this:
-
             try:
                 # Use the same start_date and end_date as other queries
                 renewable_query = f"""
@@ -327,6 +333,7 @@ class EnergyCostView(APIView):
                         JOIN asset_category ac ON mm.asset_category_id = ac.id
                         JOIN asset_parameter ap ON dpm.parameter_id = ap.id
                         WHERE LOWER(ap.unit) = 'kwh'
+                        AND mm.department = ANY(%s)
                         AND ar.timestamp::date BETWEEN %s AND %s
                         {plant_filter_condition}
                         GROUP BY ac.id, ac.name
@@ -340,7 +347,7 @@ class EnergyCostView(APIView):
                     ORDER BY energy_type;
                 """
                 
-                renewable_params = [start_date, end_date] + plant_filter_params
+                renewable_params = [DEPARTMENT_ID,start_date, end_date] + plant_filter_params
                 
                 with connection.cursor() as cursor:
                     cursor.execute(renewable_query, renewable_params)
@@ -383,11 +390,87 @@ class EnergyCostView(APIView):
                 current_renew_pct = 37.5
 
             # Replace the product_query with this:
+            # product_query = f"""
+            #     WITH machine_energy AS (
+            #         SELECT
+            #             dm.id AS machine_id,
+            #             SUM(ar.value) AS total_energy_kwh
+            #         FROM asset_reading ar
+            #         JOIN device_parameter_mst dpm ON ar.device_parameter_id = dpm.id
+            #         JOIN device_mst dm ON dpm.device_id = dm.id
+            #         JOIN model_master mm ON dm.asset_id = mm.id
+            #         JOIN asset_parameter ap ON dpm.parameter_id = ap.id
+            #         WHERE LOWER(ap.unit) = 'kwh'
+            #         AND ar.timestamp BETWEEN %s AND %s
+            #         {plant_filter_condition}
+            #         GROUP BY dm.id
+            #     ),
+            #     machine_production AS (
+            #         SELECT
+            #             epc.machine_id,
+            #             epc.product_id,
+            #             MAX(epc.produ
+            # 
+            # ction_count) - MIN(epc.production_count) AS total_units
+            #         FROM ems_production_count epc
+            #         WHERE epc.timestamp BETWEEN %s AND %s
+            #         GROUP BY epc.machine_id, epc.product_id
+            #         HAVING MAX(epc.production_count) - MIN(epc.production_count) > 0  -- Only include machines with actual production
+            #     ),
+            #     product_costs AS (
+            #         SELECT
+            #             epm.id AS product_id,
+            #             epm.name AS product_name,
+            #             COALESCE(SUM(mp.total_units), 0) AS total_units,
+            #             COALESCE(SUM(me.total_energy_kwh), 0) AS total_energy_kwh,
+            #             COALESCE(SUM(me.total_energy_kwh) * es.cost_per_unit, 0) AS energy_cost,
+            #             CASE 
+            #                 WHEN COALESCE(SUM(mp.total_units), 0) > 0 
+            #                 THEN (COALESCE(SUM(me.total_energy_kwh), 0) * es.cost_per_unit) / SUM(mp.total_units)
+            #                 ELSE 0 
+            #             END AS cost_per_unit
+            #         FROM ems_products_mst epm
+            #         LEFT JOIN machine_production mp ON epm.id = mp.product_id
+            #         LEFT JOIN machine_energy me ON me.machine_id = mp.machine_id
+            #         CROSS JOIN energy_sources es
+            #         WHERE es.id = 1
+            #         GROUP BY epm.id, epm.name, es.cost_per_unit
+            #         HAVING COALESCE(SUM(mp.total_units), 0) > 0  -- Only show products with production
+            #     )
+            #     SELECT 
+            #         product_id,
+            #         product_name,
+            #         total_units,
+            #         total_energy_kwh,
+            #         energy_cost,
+            #         cost_per_unit
+            #     FROM product_costs
+            #     ORDER BY cost_per_unit ASC;
+            # """
 
-            product_query = f"""
+            # product_params = [start_date, end_date] + plant_filter_params + [start_date, end_date]
+
+            # with connection.cursor() as cursor:
+            #     cursor.execute(product_query, product_params)
+            #     rows = cursor.fetchall()
+
+            # product_data = []
+            # total_cost_per_unit = []
+
+            # for row in rows:
+            #     product_data.append({
+            #         "product_name": row[1],
+            #         "units_produced": float(row[2]),
+            #         "energy_cost": float(row[4]),
+            #         "cost_per_unit": float(row[5]),
+            #     })
+            #     if row[5] > 0:
+            #         total_cost_per_unit.append(row[5])
+            
+            energy_query = f"""
                 WITH machine_energy AS (
                     SELECT
-                        dm.id AS machine_id,
+                        mm.id AS machine_id,
                         SUM(ar.value) AS total_energy_kwh
                     FROM asset_reading ar
                     JOIN device_parameter_mst dpm ON ar.device_parameter_id = dpm.id
@@ -395,77 +478,79 @@ class EnergyCostView(APIView):
                     JOIN model_master mm ON dm.asset_id = mm.id
                     JOIN asset_parameter ap ON dpm.parameter_id = ap.id
                     WHERE LOWER(ap.unit) = 'kwh'
+                    AND mm.department = ANY(%s)
                     AND ar.timestamp BETWEEN %s AND %s
                     {plant_filter_condition}
-                    GROUP BY dm.id
+                    GROUP BY mm.id
                 ),
                 machine_production AS (
                     SELECT
                         epc.machine_id,
                         epc.product_id,
-                        MAX(epc.production_count) - MIN(epc.production_count) AS total_units
-                    FROM ems_production_count epc
-                    WHERE epc.timestamp BETWEEN %s AND %s
-                    GROUP BY epc.machine_id, epc.product_id
-                    HAVING MAX(epc.production_count) - MIN(epc.production_count) > 0  -- Only include machines with actual production
-                ),
-                product_costs AS (
-                    SELECT
-                        epm.id AS product_id,
                         epm.name AS product_name,
-                        COALESCE(SUM(mp.total_units), 0) AS total_units,
-                        COALESCE(SUM(me.total_energy_kwh), 0) AS total_energy_kwh,
-                        COALESCE(SUM(me.total_energy_kwh) * es.cost, 0) AS energy_cost,
-                        CASE 
-                            WHEN COALESCE(SUM(mp.total_units), 0) > 0 
-                            THEN (COALESCE(SUM(me.total_energy_kwh), 0) * es.cost) / SUM(mp.total_units)
-                            ELSE 0 
-                        END AS cost_per_unit
-                    FROM ems_products_mst epm
-                    LEFT JOIN machine_production mp ON epm.id = mp.product_id
-                    LEFT JOIN machine_energy me ON me.machine_id = mp.machine_id
-                    CROSS JOIN energy_sources es
-                    WHERE es.id = 1
-                    GROUP BY epm.id, epm.name, es.cost
-                    HAVING COALESCE(SUM(mp.total_units), 0) > 0  -- Only show products with production
+                        COALESCE(SUM(epc.production_count), 0) AS total_units
+                    FROM ems_production_count epc
+                    JOIN ems_products_mst epm ON epc.product_id = epm.id
+                    WHERE epc.timestamp BETWEEN %s AND %s
+                    GROUP BY epc.machine_id, epc.product_id, epm.name
                 )
-                SELECT * FROM product_costs
-                ORDER BY cost_per_unit ASC;
+                SELECT
+                    mp.machine_id,
+                    mp.product_id,
+                    mp.product_name,
+                    mp.total_units,
+                    es.cost_per_unit,
+                    COALESCE(me.total_energy_kwh, 0) AS total_energy_kwh,
+                    COALESCE(me.total_energy_kwh * es.cost_per_unit, 0) AS total_energy_cost
+                FROM machine_production mp
+                LEFT JOIN machine_energy me ON mp.machine_id = me.machine_id
+                CROSS JOIN (SELECT COALESCE(cost_per_unit, 0.0) AS cost_per_unit FROM energy_sources WHERE id = 1) es
+                ORDER BY mp.machine_id, mp.product_id;
             """
-
-            product_params = [start_date, end_date] + plant_filter_params + [start_date, end_date]
+            product_params = [DEPARTMENT_ID,start_date, end_date] + plant_filter_params + [start_date, end_date]
 
             with connection.cursor() as cursor:
-                cursor.execute(product_query, product_params)
-                rows = cursor.fetchall()
+                cursor.execute(energy_query, product_params)
+                energy_rows = cursor.fetchall() 
+                columns = [col[0] for col in cursor.description]
+                energy_rows = [dict(zip(columns, row)) for row in energy_rows]
 
             product_data = []
             total_cost_per_unit = []
-
-            for row in rows:
-                product_data.append({
-                    "product_name": row[1],
-                    "units_produced": float(row[2]),
-                    "energy_cost": float(row[4]),
-                    "cost_per_unit": float(row[5]),
-                })
-                if row[5] > 0:
-                    total_cost_per_unit.append(row[5])
+       
+            for row in energy_rows:
+                row_dict = {
+                    "machine_id": row["machine_id"],
+                    "product_id": row["product_id"],
+                    "product_name": row["product_name"],
+                    "units_produced": row["total_units"],
+                    "cost_per_unit": float(row["cost_per_unit"]),
+                    "total_energy_kwh": float(row["total_energy_kwh"]),
+                    "total_energy_cost": float(row["total_energy_cost"]),
+                }
+                product_data.append(row_dict)
+                total_cost_per_unit.append(row_dict["cost_per_unit"])
 
             # If no production data, create sample data for testing
             if not product_data:
                 product_data = [
                     {
+                        "machine_id": "331",
+                        "product_id": "1",
                         "product_name": "JCP",
                         "units_produced": 15000.0,
-                        "energy_cost": 45000.0,
-                        "cost_per_unit": 3.0,
+                        "cost_per_unit": 8.5,
+                        "total_energy_kwh": 34461.071,
+                        "total_energy_cost": 3.0,
                     },
                     {
-                        "product_name": "XYZ", 
-                        "units_produced": 12000.0,
-                        "energy_cost": 48000.0,
-                        "cost_per_unit": 4.0,
+                        "machine_id": "JCP",
+                        "product_id": "JCP",
+                        "product_name": "JCP",
+                        "units_produced": 15000.0,
+                        "cost_per_unit": 15000.0,
+                        "total_energy_kwh": 45000.0,
+                        "total_energy_cost": 3.0,
                     }
                 ]
                 total_cost_per_unit = [3.0, 4.0]
@@ -597,51 +682,6 @@ class EnergySummaryView(APIView):
             return JsonResponse({"error": str(e)}, status=500)
 
 
-
-
-
-
-
-                    #334 Donot Remove For Testing Purpose ::Todo
-                    # cursor.execute("""
-                    #     SELECT json_agg(
-                    #         json_build_object(
-                    #             'device_id', dm.id,
-                    #             'device_name', dm.name,
-                    #             'device_tag', dm.tag,
-                    #             'model_id', mm.id,
-                    #             'asset_category_id', ac.id,
-                    #             'asset_category_name', ac.name,
-                    #             'energy_type', CASE
-                    #                 WHEN ac.id = ANY(%s) THEN 'Renewable'
-                    #                 WHEN ac.id = ANY(%s) THEN 'Non-Renewable'
-                    #                 -- Since we assign all IDs, no ELSE needed — but add for safety
-                    #                 ELSE 'Other'
-                    #             END,
-                    #             'device_parameter_id', dpm.id
-                    #         )
-                    #         ORDER BY dm.id, dpm.id
-                    #     ) AS devices
-                    #     FROM device_mst dm
-                    #     JOIN model_master mm ON dm.asset_id = mm.id
-                    #     JOIN asset_category ac ON mm.asset_category_id = ac.id
-                    #     JOIN device_parameter_mst dpm ON dpm.device_id = dm.id
-                    #     WHERE (%s IS NULL OR dm.plant_id = ANY(%s))
-                    #     AND EXISTS (
-                    #         SELECT 1
-                    #         FROM asset_reading ar
-                    #         WHERE ar.device_parameter_id = dpm.id
-                    #             AND ar.timestamp >= %s
-                    #             AND ar.timestamp < %s
-                    #     );
-                    # """, (
-                    #     list(RENEWABLE_CATEGORY_IDS),     # %s for Renewable IDs
-                    #     list(NON_RENEWABLE_CATEGORY_IDS), # %s for Non-Renewable IDs
-                    #     plant_filter,                     # %s for plant filter
-                    #     plant_filter,                     # %s for plant filter
-                    #     start_dt,                         # %s for start_dt
-                    #     end_dt                            # %s for end_dt
-                    # ))
 
 # class ElectricityCostDashboardAPIView(APIView):
 #     """

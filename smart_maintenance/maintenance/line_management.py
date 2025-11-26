@@ -273,7 +273,7 @@ class Linefilter(APIView):
             username = extract_ids(filters.get("User"))
 
             # Corrected query using LEFT JOIN with subqueries
-            query = """
+            query = """0
                 SELECT 
                     u.id,
                     u.username,

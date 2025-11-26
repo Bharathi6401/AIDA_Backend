@@ -63,6 +63,7 @@ def get_all_tasks_for_user(user_id):
                 tb.task_id,
                 mm.id AS asset_master_id,
                 mm.model_id AS model_number,
+                mm.department,
                 u.username AS assigned_to,
                 u.id as assigned_to_id,
                 assigned_at,
@@ -80,6 +81,7 @@ def get_all_tasks_for_user(user_id):
             WHERE tb.is_active = true
               AND mm.model_plant = ANY(%s)
               AND mm.model_line = ANY(%s)
+             AND mm.department=1
             ORDER BY tb.assigned_at DESC
         """, [user_plant_ids, user_line_ids])
 
@@ -208,6 +210,7 @@ def get_all_tasks():
                 mt.service_id AS reason_id,
                 mt.service_name AS reason,
                 mm.machine_name,
+                mm.department,
                 date AS date_of_service,
                 tb.status,
                 mm.model_line AS line_id,
@@ -220,7 +223,7 @@ def get_all_tasks():
             LEFT JOIN model_master mm ON tb.asset_master_id = mm.id
             LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
             LEFT JOIN plant_mst pm ON mm.model_plant = pm.plant_id
-            WHERE tb.is_active = true
+            WHERE tb.is_active = true AND mm.department=1
 
         """)
         columns = [col[0] for col in cursor.description]
@@ -242,6 +245,7 @@ def get_all_tasks_for_line(line_ids):
                     tb.task_id,
                     mm.id AS asset_master_id,
                     mm.model_id AS model_number,
+                    mm.department,
                     u.username AS assigned_to,
                     u.id AS assigned_to_id,
                     assigned_at,
@@ -261,7 +265,7 @@ def get_all_tasks_for_line(line_ids):
                 LEFT JOIN model_master mm ON tb.asset_master_id = mm.id
                 LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
                 WHERE tb.is_active = true
-                  AND mm.model_line = %s
+                  AND mm.model_line = %s AND mm.department=1
                 ORDER BY tb.assigned_at DESC
             """, [line_ids[0]])
         else:
@@ -271,6 +275,7 @@ def get_all_tasks_for_line(line_ids):
                     tb.task_id,
                     mm.id AS asset_master_id,
                     mm.model_id AS model_number,
+                    mm.department,
                     u.username AS assigned_to,
                     u.id AS assigned_to_id,
                     assigned_at,
@@ -289,7 +294,7 @@ def get_all_tasks_for_line(line_ids):
                 LEFT JOIN model_master mm ON tb.asset_master_id = mm.id
                 LEFT JOIN line_mst lm ON mm.model_line = lm.line_id
                 WHERE tb.is_active = true
-                  AND mm.model_line IN %s
+                  AND mm.model_line IN %s AND mm.department=1
                 ORDER BY tb.assigned_at DESC
             """, [tuple(line_ids)])
 

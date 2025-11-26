@@ -45,6 +45,7 @@ def get_model_master_data():
                 ON mm.asset_category_id = ac.id
             LEFT JOIN plant_mst pm 
                 ON mm.model_plant = pm.plant_id
+            WHERE mm.department=1
             ORDER BY mm.updated_at DESC
         """)
         columns = [col[0] for col in cursor.description]
