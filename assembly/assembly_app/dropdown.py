@@ -211,10 +211,10 @@ class VehiclesByStation(APIView):
         result=[dict(zip(columns,row)) for row in rows]
         return JsonResponse(result,safe=False)
     
-class Assembly(APIView):
+class MainAssembly(APIView):
     def get(self,request):
         with connection.cursor() as cursor:
-            cursor.execute("""SELECT id AS assembly_id,assembly_name  FROM assembly_mst WHERE is_active=true ORDER BY id ASC """)
+            cursor.execute("""SELECT id AS main_assembly_id,main_assembly,plant FROM main_assembly_mst WHERE is_active=true ORDER BY id ASC """)
             columns=[col[0] for col in cursor.description]
             rows=cursor.fetchall()
 
