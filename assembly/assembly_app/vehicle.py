@@ -20,14 +20,14 @@ class GetVehiclesView(APIView):
                     d.department_name,
                     v.assembly_id,
                     ma.main_assembly,
-                    ma.plant,
+                    v.plant,
                     pm.plant_name,
                     v.is_active As status
                 FROM vehicle_mst v
                 LEFT JOIN  vehicle_type vt ON vt.id = v.vehicle_type
                 LEFT JOIN department_mst d ON d.department_id = v.department
                 LEFT JOIN main_assembly_mst ma ON ma.id = v.assembly_id
-                LEFT JOIN plant_mst pm ON ma.plant=pm.plant_id
+                LEFT JOIN plant_mst pm ON v.plant=pm.plant_id
             """
             )
             columns = [col[0] for col in cursor.description]
@@ -47,6 +47,7 @@ class Vehicle(APIView):
         department = data.get("department")
         main_assembly = data.get("main_assembly")
         is_active = data.get("is_active", True)
+        plant=data.get("plant")
 
         if not model_id:
             return ApiResponse.response_data('Missing required field: model_id', status.HTTP_400_BAD_REQUEST)
@@ -67,9 +68,9 @@ class Vehicle(APIView):
                     cursor.execute("""
                         UPDATE vehicle_mst
                         SET name = %s, is_active = %s, updated_at = NOW(),
-                            model_id = %s, vehicle_type = %s, department = %s, assembly_id = %s
+                            model_id = %s, vehicle_type = %s, department = %s, assembly_id = %s,plant=%s
                         WHERE id = %s
-                    """, [name, is_active, model_id, vehicle_type, department, main_assembly, vehicle_id])
+                    """, [name, is_active, model_id, vehicle_type, department, main_assembly, plant,vehicle_id])
 
                     response_data = {"status": "success", "message": "Vehicle updated successfully."}
                     return ApiResponse.success(True, "type_2", response_data)
@@ -89,10 +90,10 @@ class Vehicle(APIView):
 
 
                     cursor.execute("""
-                        INSERT INTO vehicle_mst (name, model_id, vehicle_type, department, assembly_id, is_active, created_at, updated_at)
-                        VALUES (%s, %s, %s, %s, %s, %s, NOW(), NOW())
+                        INSERT INTO vehicle_mst (name, model_id, vehicle_type, department, assembly_id, plant,is_active, created_at, updated_at)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s,NOW(), NOW())
                         RETURNING id
-                    """, [name, model_id, vehicle_type, department, main_assembly, is_active])
+                    """, [name, model_id, vehicle_type, department, main_assembly, plant,is_active])
                     new_vehicle_id = cursor.fetchone()[0]
 
                     
