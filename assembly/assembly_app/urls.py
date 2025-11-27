@@ -40,7 +40,11 @@ urlpatterns=[
         path('station_by_assembly', StationByAssemblyView.as_view(), name='station-by-assembly'),
         path('station_setup', StationSetup.as_view(), name='station_setup'),
         path('assembly_component_quantity_upsert', AssemblyMappingUpdateAPIView.as_view(), name='station_setup'),
-        path("assembly_type",AssemblyType.as_view(),name="assembly_type")
+        path("assembly_type",AssemblyType.as_view(),name="assembly_type"),
+        path("main-assembly",MainAssemblyHierarchyAPIView.as_view(),name="MainAssemblyHierarchyAPIView"),
+        path("sub-assembly",SubAssemblyListingAPI.as_view(),name="GetSubAssemblyView")
+        
+        
         
 
 

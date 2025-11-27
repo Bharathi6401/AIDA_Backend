@@ -338,6 +338,224 @@ class AssemblyMappingUpdateAPIView(APIView):
 
 
 
+class MainAssemblyHierarchyAPIView(APIView):
+
+    def get(self, request):
+
+        final_result = []
+
+        # 1️⃣ Get plant + main assembly list
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT p.plant_name, id, ma.main_assembly
+                FROM plant_mst p
+                JOIN main_assembly_mst ma ON ma.plant = p.plant_id
+            """)
+            assemblies = cursor.fetchall()
+
+        for plant_name, main_assembly_id, main_assembly_name in assemblies:
+
+            # 2️⃣ Count stations and vehicles for top table
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT COUNT(*)
+                    FROM station_mst
+                    WHERE assembly_id = %s
+                """, [main_assembly_id])
+                no_of_stations = cursor.fetchone()[0]
+
+                cursor.execute("""
+                    SELECT COUNT(DISTINCT masm.vehicle_id)
+                    FROM main_assembly_station_mapping masm
+                    JOIN station_mst s ON masm.station = s.id
+                    WHERE s.assembly_id = %s
+                """, [main_assembly_id])
+                no_of_vehicles = cursor.fetchone()[0]
+
+            assembly_dict = {
+                "plant_name": plant_name,
+                "main_assembly_name": main_assembly_name,
+                "no_of_stations": no_of_stations,
+                "no_of_vehicles": no_of_vehicles,
+                "stations": []
+            }
+
+            # 3️⃣ Get stations for that main assembly
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT id, station_name, is_sub_assembly
+                    FROM station_mst
+                    WHERE assembly_id = %s
+                """, [main_assembly_id])
+                stations = cursor.fetchall()
+
+            for station_id, station_name, has_sub_assembly in stations:
+
+                # 4️⃣ Count vehicles in that station
+                with connection.cursor() as cursor:
+                    cursor.execute("""
+                        SELECT COUNT(DISTINCT vehicle_id)
+                        FROM main_assembly_station_mapping
+                        WHERE station = %s
+                    """, [station_id])
+                    no_of_vehicles_station = cursor.fetchone()[0]
+
+                station_dict = {
+                    "station_name": station_name,
+                    "has_sub_assembly": bool(has_sub_assembly),
+                    "no_of_vehicles": no_of_vehicles_station,
+                    "vehicles": []
+                }
+
+                # 5️⃣ Get station-wise vehicle list
+                with connection.cursor() as cursor:
+                    cursor.execute("""
+                        SELECT v.name, masm.time, v.id
+                        FROM main_assembly_station_mapping masm
+                        JOIN vehicle_mst v ON v.id = masm.vehicle_id
+                        WHERE masm.station = %s
+                    """, [station_id])
+                    vehicles = cursor.fetchall()
+
+                for vehicle_name, minutes, vehicle_id in vehicles:
+
+                    vehicle_dict = {
+                        "vehicle_name": vehicle_name,
+                        "minutes": minutes,
+                        "components": []
+                    }
+
+                    # 6️⃣ Get components mapped for that station & vehicle
+                    with connection.cursor() as cursor:
+                        cursor.execute("""
+                        SELECT c.name, smc.count
+                        FROM station_mapping_component smc
+                        JOIN component_mst c ON c.id = smc.component
+                        JOIN main_assembly_station_mapping masm
+                            ON masm.id = smc.station_mapping_id      -- FIXED
+                        WHERE masm.station = %s AND masm.vehicle_id = %s
+                    """, [station_id, vehicle_id])
+                        components = cursor.fetchall()
+
+
+                    for component_name, count in components:
+                        vehicle_dict["components"].append({
+                            "component_name": component_name,
+                            "count": count
+                        })
+
+                    station_dict["vehicles"].append(vehicle_dict)
+
+                assembly_dict["stations"].append(station_dict)
+
+            final_result.append(assembly_dict)
+
+        return JsonResponse(final_result, safe=False)
+
+
+
+
+from django.http import JsonResponse
+from rest_framework.views import APIView
+from django.db import connection
+
+class SubAssemblyListingAPI(APIView):
+    def get(self, request):
+        try:
+            response_data = []
+
+            with connection.cursor() as cursor:
+                # Get all stations that have sub assemblies
+                cursor.execute("""
+                    SELECT DISTINCT s.id, s.station_name
+                    FROM station_mst s
+                    JOIN sub_assembly_mst sa ON sa.station = s.id
+                """)
+                stations = cursor.fetchall()
+
+                for station_id, station_name in stations:
+                    station_dict = {
+                        "station_id": station_id,
+                        "station_name": station_name,
+                        "sub_assemblies": []
+                    }
+
+                    # Get sub-assemblies under that station
+                    cursor.execute("""
+                        SELECT id, name
+                        FROM sub_assembly_mst
+                        WHERE station = %s
+                    """, [station_id])
+                    sub_assemblies = cursor.fetchall()
+
+                    for sa_id, sa_name in sub_assemblies:
+                        sa_dict = {
+                            "sub_assembly_id": sa_id,
+                            "sub_assembly_name": sa_name,
+                            "stations": []
+                        }
+
+                        # Get stations of that sub-assembly
+                        cursor.execute("""
+                            SELECT id, name
+                            FROM sub_assembly_station
+                            WHERE sub_assembly_id = %s
+                        """, [sa_id])
+                        sub_stations = cursor.fetchall()
+
+                        for sub_st_id, sub_st_name in sub_stations:
+                            sub_st_dict = {
+                                "sub_station_id": sub_st_id,
+                                "sub_station_name": sub_st_name,
+                                "vehicles": []
+                            }
+
+                            # Get vehicle mappings
+                            cursor.execute("""
+                                SELECT m.id, v.id, v.name, m.time
+                                FROM sub_assembly_station_mapping m
+                                JOIN vehicle_mst v ON v.id = m.vehicle_id
+                                WHERE m.station_id = %s
+                            """, [sub_st_id])
+                            vehicles = cursor.fetchall()
+
+                            for mapping_id, vehicle_id, vehicle_name, time in vehicles:
+                                vehicle_dict = {
+                                    "vehicle_id": vehicle_id,
+                                    "vehicle_name": vehicle_name,
+                                    "time": time,
+                                    "components": []
+                                }
+
+                                # ↓↓↓ Get components for that mapping ↓↓↓
+                                cursor.execute("""
+                                    SELECT c.name, smc.count
+                                    FROM sub_assembly_station_mapping_component smc
+                                    JOIN component_mst c ON c.id = smc.component
+                                    WHERE smc.sub_assembly_station_mapping = %s
+                                """, [mapping_id])
+                                components = cursor.fetchall()
+
+                                for component_name, count in components:
+                                    vehicle_dict["components"].append({
+                                        "component": component_name,
+                                        "count": count
+                                    })
+
+                                sub_st_dict["vehicles"].append(vehicle_dict)
+
+                            sa_dict["stations"].append(sub_st_dict)
+
+                        station_dict["sub_assemblies"].append(sa_dict)
+
+                    response_data.append(station_dict)
+
+            return JsonResponse({"status": True, "data": response_data}, status=200)
+
+        except Exception as e:
+            return JsonResponse({"status": False, "error": str(e)}, status=500)
+
+
 # from django.http import JsonResponse
 # from django.db import connection,transaction
 # from rest_framework.views import APIView
