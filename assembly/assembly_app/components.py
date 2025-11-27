@@ -21,14 +21,17 @@ class Component(APIView):
                                vt.name AS vehicle_type_name,
                                cm.torque,
                                cm.part_number,
-                               vc.assembly_type,
-                               at.name AS assembly_type_name,
-                               cm.is_active
+                               cm.is_active,
+                               vc.main_assembly,
+                               mat.main_assembly AS main_assembly_name,
+                               mat.plant,
+                               pm.plant_name
                             FROM vehicle_components vc
-                            INNER JOIN component_mst cm ON vc.component_id=cm.id
-                            INNER JOIN vehicle_mst vm ON vc.vehicle_id=vm.id
-                            INNER JOIN vehicle_type vt ON vm.vehicle_type=vt.id
-                            INNER JOIN assembly_type at ON vc.assembly_type=at.id
+                            LEFT JOIN component_mst cm ON vc.component_id=cm.id
+                            LEFT JOIN vehicle_mst vm ON vc.vehicle_id=vm.id
+                            LEFT JOIN vehicle_type vt ON vm.vehicle_type=vt.id
+                            LEFT JOIN main_assembly_mst mat ON vc.main_assembly=mat.id
+                            LEFT JOIN plant_mst pm ON mat.plant=pm.plant_id
                             ORDER BY vc.id ASC""")
                 columns = [col[0] for col in cursor.description]
                 rows = cursor.fetchall()
@@ -47,9 +50,10 @@ class Component(APIView):
             torque = data.get("torque")
             vehicle_id = data.get("vehicle_id")
             is_active = data.get("is_active", True)
-            assembly_type=data.get("assembly_type")
+            main_assembly=data.get("main_assembly")
+           
 
-            if not name or not vehicle_id or not assembly_type:
+            if not name or not vehicle_id or not main_assembly:
                 return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
 
             with connection.cursor() as cursor:
@@ -60,9 +64,9 @@ class Component(APIView):
                         JOIN component_mst cm ON vc.component_id = cm.id
                         WHERE vc.vehicle_id = %s 
                         AND cm.part_number = %s
-                        AND vc.assembly_type=%s
+                        AND vc.main_assembly=%s
                         AND cm.id != %s
-                    """, [vehicle_id, part_number, assembly_type,component_id])
+                    """, [vehicle_id, part_number, main_assembly,component_id])
                     duplicate = cursor.fetchone()
 
                     if duplicate:
@@ -80,10 +84,10 @@ class Component(APIView):
                     cursor.execute("""
                         UPDATE vehicle_components
                         SET vehicle_id=%s,
-                        assembly_type=%s,
+                        main_assembly=%s,
                         updated_at=NOW()
                         WHERE component_id=%s
-                    """, [vehicle_id, assembly_type,component_id])
+                    """, [vehicle_id, main_assembly,component_id])
 
                     response_data = {"status": "success", "message": "Component updated successfully."}
                     return ApiResponse.success("True", "type_2", response_data)
@@ -94,9 +98,9 @@ class Component(APIView):
                         FROM vehicle_components vc
                         JOIN component_mst cm ON vc.component_id = cm.id
                         WHERE vc.vehicle_id = %s 
-                        AND vc.assembly_type=%s
+                        AND vc.main_assembly=%s
                         AND cm.part_number = %s
-                    """, [vehicle_id,assembly_type, part_number])
+                    """, [vehicle_id,main_assembly, part_number])
                     duplicate = cursor.fetchone()
 
                     if duplicate:
@@ -111,9 +115,9 @@ class Component(APIView):
 
                     cursor.execute("""
                                           
-                        INSERT INTO vehicle_components (vehicle_id, component_id, assembly_type, created_at, updated_at)
+                        INSERT INTO vehicle_components (vehicle_id, component_id, main_assembly,created_at, updated_at)
                         VALUES (%s, %s, %s, NOW(), NOW())
-                    """, [vehicle_id, new_component_id, assembly_type])
+                    """, [vehicle_id, new_component_id, main_assembly])
 
                     response_data = {
                         "status": "success",
@@ -125,125 +129,6 @@ class Component(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
 
-
-
-
-
-
-# class ComponentUpload(APIView):
-#     def post(self, request):
-#         try:
-#             uploaded_file = request.FILES.get("file")
-
-#             if not uploaded_file:
-#                 return ApiResponse.response_data("Missing required file", status.HTTP_400_BAD_REQUEST)
-
-#             upload_dir = os.path.join(settings.MEDIA_ROOT, "uploads")
-#             os.makedirs(upload_dir, exist_ok=True)
-
-#             file_path = os.path.join(upload_dir, uploaded_file.name)
-#             with open(file_path, "wb+") as destination:
-#                 for chunk in uploaded_file.chunks():
-#                     destination.write(chunk)
-
-
-#             df = pd.read_excel(file_path)
-
-#             required_columns = ['part_number', 'name', 'description', 'torque', 'is_active', 'vehicle_model_id','assembly_type']
-#             if not all(col in df.columns for col in required_columns):
-#                 return ApiResponse.response_data(
-#                     f"Missing one or more required columns: {', '.join(required_columns)}",
-#                     status.HTTP_400_BAD_REQUEST
-#                 )
-
-#             inserted, updated, mapped = 0, 0, 0
-
-#             with connection.cursor() as cursor:
-
-#                 cursor.execute("""
-#                     SELECT setval(
-#                         pg_get_serial_sequence('component_mst', 'id'),
-#                         COALESCE((SELECT MAX(id) FROM component_mst), 1),
-#                         true
-#                     )
-#                 """)
-#                 cursor.execute("""
-#                     SELECT setval(
-#                         pg_get_serial_sequence('vehicle_components', 'id'),
-#                         COALESCE((SELECT MAX(id) FROM vehicle_components), 1),
-#                         true
-#                     )
-#                 """)
-
-#                 for _, row in df.iterrows():
-#                     part_number = str(row.get('part_number')).strip() if row.get('part_number') else None
-#                     name = row.get('name')
-#                     description = row.get('description')
-#                     torque = row.get('torque', 0)
-#                     is_active = bool(row.get('is_active', True))
-#                     vehicle_model_id = row.get('vehicle_model_id')
-#                     assembly_type=row.get("assembly_type")
-
-#                     if not part_number:
-#                         continue
-
-#                     vehicle_id = None
-#                     if vehicle_model_id:
-#                         cursor.execute("SELECT id FROM vehicle_mst WHERE model_id = %s", [vehicle_model_id])
-#                         vehicle = cursor.fetchone()
-#                         if vehicle:
-#                             vehicle_id = vehicle[0]
-
-#                     cursor.execute("SELECT id FROM component_mst WHERE part_number = %s", [part_number])
-#                     existing = cursor.fetchone()
-
-#                     if existing:
-#                         component_id = existing[0]
-#                         cursor.execute("""
-#                             UPDATE component_mst
-#                             SET name=%s, description=%s, torque=%s, is_active=%s, updated_at=NOW()
-#                             WHERE id=%s
-#                         """, [name, description, torque, is_active, component_id])
-#                         updated += 1
-#                     else:
-#                         cursor.execute("""
-#                             INSERT INTO component_mst (part_number, name, description, torque, is_active, created_at, updated_at)
-#                             VALUES (%s, %s, %s, %s, %s, NOW(), NOW())
-#                             RETURNING id
-#                         """, [part_number, name, description, torque, is_active])
-#                         component_id = cursor.fetchone()[0]
-#                         inserted += 1
-
-#                     if vehicle_id:
-#                         cursor.execute("""
-#                             SELECT id FROM vehicle_components
-#                             WHERE vehicle_id=%s AND component_id=%s
-#                         """, [vehicle_id, component_id])
-#                         exists = cursor.fetchone()
-
-#                         if not exists:
-#                             cursor.execute("""
-#                                 INSERT INTO vehicle_components (vehicle_id, component_id, assembly_type,created_at, updated_at)
-#                                 VALUES (%s, %s, NOW(), NOW())
-#                             """, [vehicle_id, component_id, assembly_type])
-#                             mapped += 1
-
-#             response_data = {
-#                 "status": "success",
-#                 "message": f"Excel processed successfully. Inserted: {inserted}, Updated: {updated}, Linked: {mapped}",
-#                 "inserted": inserted,
-#                 "updated": updated,
-#                 "mapped": mapped
-#             }
-#             return ApiResponse.success(True, "type_2", response_data)
-
-#         except DatabaseError as e:
-#             logging.exception("Database error in ComponentUpload API:")
-#             return ApiResponse.exception_error(False, str(e))
-
-#         except Exception as e:
-#             logging.exception("Error processing Excel file:")
-#             return ApiResponse.exception_error(False, str(e))
 
 
 class ComponentUpload(APIView):
@@ -265,7 +150,7 @@ class ComponentUpload(APIView):
 
             required_columns = [
                 'part_number', 'name', 'description',
-                'torque', 'is_active', 'vehicle_model_id', 'assembly_type'
+                'torque', 'is_active', 'vehicle_model_id', 'main_assembly'
             ]
             missing = [col for col in required_columns if col not in df.columns]
             if missing:
@@ -277,6 +162,8 @@ class ComponentUpload(APIView):
             inserted, updated, mapped = 0, 0, 0
 
             with connection.cursor() as cursor:
+
+                # Sequence fix
                 cursor.execute("""
                     SELECT setval(
                         pg_get_serial_sequence('component_mst', 'id'),
@@ -284,6 +171,7 @@ class ComponentUpload(APIView):
                         true
                     )
                 """)
+
                 cursor.execute("""
                     SELECT setval(
                         pg_get_serial_sequence('vehicle_components', 'id'),
@@ -292,44 +180,42 @@ class ComponentUpload(APIView):
                     )
                 """)
 
-                cursor.execute("SELECT id, LOWER(name) FROM vehicle_mst")  # FIXED
+                cursor.execute("SELECT id, LOWER(model_id) FROM vehicle_mst")
                 vehicle_lookup = {str(v[1]).lower().strip(): v[0] for v in cursor.fetchall()}
 
-                cursor.execute("SELECT id, LOWER(name) FROM assembly_type")
-                assembly_lookup = {a[1].strip(): a[0] for a in cursor.fetchall()}
 
-                logging.info(f"Vehicle lookup loaded: {vehicle_lookup}")
-                logging.info(f"Assembly lookup loaded: {assembly_lookup}")
+                cursor.execute("SELECT id, LOWER(main_assembly) FROM main_assembly_mst WHERE is_active = TRUE")
+                main_assembly_lookup = {str(a[1]).strip(): a[0] for a in cursor.fetchall()}
 
                 for _, row in df.iterrows():
+
                     part_number = str(row.get('part_number')).strip() if row.get('part_number') else None
                     if not part_number:
-                        logging.warning("Skipping row: Missing part_number")
                         continue
 
                     name = row.get('name')
                     description = row.get('description')
                     torque = row.get('torque', 0)
                     is_active = bool(row.get('is_active', True))
+
                     vehicle_model_id = str(row.get('vehicle_model_id')).lower().strip() if row.get('vehicle_model_id') else None
-                    assembly_type_name = str(row.get('assembly_type')).lower().strip() if row.get('assembly_type') else None
+                    main_assembly_name = str(row.get('main_assembly')).lower().strip() if row.get('main_assembly') else None
 
                     vehicle_id = vehicle_lookup.get(vehicle_model_id)
-                    assembly_type_id = assembly_lookup.get(assembly_type_name)
-
-                    logging.info(f"Row check: vehicle='{vehicle_model_id}' → {vehicle_id}, assembly='{assembly_type_name}' → {assembly_type_id}")
+                    main_assembly_id = main_assembly_lookup.get(main_assembly_name)
 
                     if not vehicle_id:
                         return ApiResponse.response_data(
-                            f"Error: Vehicle model '{vehicle_model_id}' does not exist in vehicle_mst.",
+                            f"Error: Vehicle model '{vehicle_model_id}' not found.",
                             status.HTTP_400_BAD_REQUEST
                         )
 
-                    if not assembly_type_id:
+                    if not main_assembly_id:
                         return ApiResponse.response_data(
-                            f"Error: Assembly type '{assembly_type_name}' does not exist in assembly_type table.",
+                            f"Error: Main assembly '{main_assembly_name}' not found in main_assembly_mst.",
                             status.HTTP_400_BAD_REQUEST
                         )
+
                     cursor.execute("SELECT id FROM component_mst WHERE part_number = %s", [part_number])
                     existing = cursor.fetchone()
 
@@ -341,47 +227,46 @@ class ComponentUpload(APIView):
                             WHERE id=%s
                         """, [name, description, torque, is_active, component_id])
                         updated += 1
-                        logging.info(f"Updated component: {part_number} (ID={component_id})")
                     else:
                         cursor.execute("""
-                            INSERT INTO component_mst (part_number, name, description, torque, is_active, created_at, updated_at)
+                            INSERT INTO component_mst (
+                                part_number, name, description, torque,
+                                is_active, created_at, updated_at
+                            )
                             VALUES (%s, %s, %s, %s, %s, NOW(), NOW())
                             RETURNING id
                         """, [part_number, name, description, torque, is_active])
+
                         component_id = cursor.fetchone()[0]
                         inserted += 1
-                        logging.info(f"Inserted new component: {part_number} (ID={component_id})")
 
+                    # --- MAPPING ---
                     cursor.execute("""
                         SELECT id FROM vehicle_components
                         WHERE vehicle_id=%s AND component_id=%s
                     """, [vehicle_id, component_id])
+
                     exists = cursor.fetchone()
 
                     if not exists:
                         cursor.execute("""
-                            INSERT INTO vehicle_components (vehicle_id, component_id, assembly_type, created_at, updated_at)
+                            INSERT INTO vehicle_components (
+                                vehicle_id, component_id, main_assembly,
+                                created_at, updated_at
+                            )
                             VALUES (%s, %s, %s, NOW(), NOW())
-                        """, [vehicle_id, component_id, assembly_type_id])
+                        """, [vehicle_id, component_id, main_assembly_id])
                         mapped += 1
-                        logging.info(f"Mapped component {component_id} to vehicle {vehicle_id} (assembly {assembly_type_id})")
 
-            response_data = {
+            return ApiResponse.success(True, "type_2", {
                 "status": "success",
-                "message": f"Excel processed successfully. Inserted: {inserted}, Updated: {updated}, Linked: {mapped}",
-                "inserted": inserted,
-                "updated": updated,
-                "mapped": mapped
-            }
-            return ApiResponse.success(True, "type_2", response_data)
-
-        except DatabaseError as e:
-            logging.exception("Database error in ComponentUpload API:")
-            return ApiResponse.exception_error(False, str(e))
+                "message": f"Excel processed. Inserted: {inserted}, Updated: {updated}, Linked: {mapped}"
+            })
 
         except Exception as e:
-            logging.exception("Error processing Excel file:")
+            logging.exception("Error:")
             return ApiResponse.exception_error(False, str(e))
+
 
 class ComponentFilter(APIView):
     def post(self,request):

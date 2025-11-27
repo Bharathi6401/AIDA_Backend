@@ -29,7 +29,7 @@ urlpatterns=[
         path("vehicle_filter",VehicleFilter.as_view(),name="vehicle_filter"),
         path("stationby_assembly",StationByAssembly.as_view(),name="stationby_assembly"),
         path("vehicle_by_station",VehiclesByStation.as_view(),name="vehicle_by_station"),
-        path("assembly",Assembly.as_view(),name="assembly"),
+        path("main_assembly",MainAssembly.as_view(),name="main_assembly"),
         path("vehicles",Vehicles.as_view(),name="vehicles"),
         path("component_upload",ComponentUpload.as_view(),name="component_upload"),
         path("component_filter",ComponentFilter.as_view(),name="component_filter"),
@@ -45,6 +45,7 @@ urlpatterns=[
         path("sub-assembly",SubAssemblyListingAPI.as_view(),name="GetSubAssemblyView")
         
         
+        path("main_assembly_byplant",MainAAssemblyByPlant.as_view(),name="main_assembly_byplant"),
         
 
 
