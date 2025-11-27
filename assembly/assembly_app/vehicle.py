@@ -18,13 +18,16 @@ class GetVehiclesView(APIView):
                     vt.name AS vehicle_type_name,
                     v.department AS department_id,
                     d.department_name,
-                    v.station AS station_id,
-                    sm.station_name,
+                    v.assembly_id,
+                    ma.main_assembly,
+                    ma.plant,
+                    pm.plant_name,
                     v.is_active As status
                 FROM vehicle_mst v
-                INNER JOIN vehicle_type vt ON vt.id = v.vehicle_type
-                INNER JOIN department_mst d ON d.department_id = v.department
-                INNER JOIN station_mst sm ON sm.id = v.station
+                LEFT JOIN  vehicle_type vt ON vt.id = v.vehicle_type
+                LEFT JOIN department_mst d ON d.department_id = v.department
+                LEFT JOIN main_assembly_mst ma ON ma.id = v.assembly_id
+                LEFT JOIN plant_mst pm ON ma.plant=pm.plant_id
             """
             )
             columns = [col[0] for col in cursor.description]
@@ -42,7 +45,7 @@ class Vehicle(APIView):
         model_id = data.get("model_id")
         vehicle_type = data.get("vehicle_type")
         department = data.get("department")
-        station = data.get("station")
+        main_assembly = data.get("main_assembly")
         is_active = data.get("is_active", True)
 
         if not model_id:
@@ -64,27 +67,9 @@ class Vehicle(APIView):
                     cursor.execute("""
                         UPDATE vehicle_mst
                         SET name = %s, is_active = %s, updated_at = NOW(),
-                            model_id = %s, vehicle_type = %s, department = %s, station = %s
+                            model_id = %s, vehicle_type = %s, department = %s, assembly_id = %s
                         WHERE id = %s
-                    """, [name, is_active, model_id, vehicle_type, department, station, vehicle_id])
-
-                    cursor.execute("""
-                        SELECT id FROM station_mapping 
-                        WHERE vehicle_id = %s AND station_id = %s
-                    """, [vehicle_id, station])
-                    mapping = cursor.fetchone()
-
-                    if mapping:
-                        cursor.execute("""
-                            UPDATE station_mapping
-                            SET updated_at = NOW(), time = 0
-                            WHERE vehicle_id = %s AND station_id = %s
-                        """, [vehicle_id, station])
-                    else:
-                        cursor.execute("""
-                            INSERT INTO station_mapping (station_id, vehicle_id, time, created_at, updated_at)
-                            VALUES (%s, %s, 0, NOW(), NOW())
-                        """, [station, vehicle_id])
+                    """, [name, is_active, model_id, vehicle_type, department, main_assembly, vehicle_id])
 
                     response_data = {"status": "success", "message": "Vehicle updated successfully."}
                     return ApiResponse.success(True, "type_2", response_data)
@@ -104,17 +89,13 @@ class Vehicle(APIView):
 
 
                     cursor.execute("""
-                        INSERT INTO vehicle_mst (name, model_id, vehicle_type, department, station, is_active, created_at, updated_at)
+                        INSERT INTO vehicle_mst (name, model_id, vehicle_type, department, assembly_id, is_active, created_at, updated_at)
                         VALUES (%s, %s, %s, %s, %s, %s, NOW(), NOW())
                         RETURNING id
-                    """, [name, model_id, vehicle_type, department, station, is_active])
+                    """, [name, model_id, vehicle_type, department, main_assembly, is_active])
                     new_vehicle_id = cursor.fetchone()[0]
 
-                    cursor.execute("""
-                        INSERT INTO station_mapping (station_id, vehicle_id, time, created_at, updated_at)
-                        VALUES (%s, %s, 0, NOW(), NOW())
-                    """, [station, new_vehicle_id])
-
+                    
                     response_data = {
                         "status": "success",
                         "message": "Vehicle inserted successfully.",
