@@ -273,14 +273,14 @@ class ComponentFilter(APIView):
             status=data.get("Status",[])
             vehicle_type=data.get("Vehicletype",[])
             vehicle=data.get("Vehicle",[])
-            assembly_type=data.get("Assemblytype",[])
+            plant=data.get("Plant",[])
 
             status_ids = [s if isinstance(s, bool) else s.get("id") for s in status] if status else [] 
             vehicle_type_ids = [v["id"] for v in vehicle_type] if vehicle_type else []
             vehicle_ids = [m["id"] for m in vehicle] if vehicle else []
-            assembly_type_ids=[a["id"] for a in assembly_type] if assembly_type else []
+            plant_ids=[a["id"] for a in plant] if plant else []
 
-            result=component_filter_data(status_ids,vehicle_type_ids,vehicle_ids,assembly_type_ids)
+            result=component_filter_data(status_ids,vehicle_type_ids,vehicle_ids,plant_ids)
             return ApiResponse.success("true","Filtered components",result)
 
 

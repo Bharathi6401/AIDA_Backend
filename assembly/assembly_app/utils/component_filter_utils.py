@@ -1,24 +1,28 @@
 from django.db import connection
 
-def component_filter_data(status,vehicle_type,vehicle,assembly_type):
+def component_filter_data(status,vehicle_type,vehicle,plant):
     query="""
-        SELECT vc.component_id,
-                cm.name, 
-                vc.vehicle_id, 
-                vm.name AS vehicle_name,
-                vm.vehicle_type,
-                vt.name AS vehicle_type_name,
-                vc.assembly_type,
-                at.name AS assembly_type_name,
-                cm.torque,
-                cm.part_number,
-                cm.is_active
-            FROM vehicle_components vc
-            INNER JOIN component_mst cm ON vc.component_id=cm.id
-            INNER JOIN vehicle_mst vm ON vc.vehicle_id=vm.id
-            INNER JOIN assembly_type at ON vc.assembly_type=at.id
-            INNER JOIN vehicle_type vt ON vm.vehicle_type=vt.id
-            WHERE 1=1"""
+        SELECT 
+            vc.component_id,
+            cm.name, 
+            vc.vehicle_id, 
+            vm.name AS vehicle_name,
+            vm.vehicle_type,
+            vt.name AS vehicle_type_name,
+            cm.torque,
+            cm.part_number,
+            cm.is_active,
+            vc.main_assembly,
+            mat.main_assembly AS main_assembly_name,
+            mat.plant,
+            pm.plant_name
+        FROM vehicle_components vc
+        LEFT JOIN component_mst cm ON vc.component_id=cm.id
+        LEFT JOIN vehicle_mst vm ON vc.vehicle_id=vm.id
+        LEFT JOIN vehicle_type vt ON vm.vehicle_type=vt.id
+        LEFT JOIN main_assembly_mst mat ON vc.main_assembly=mat.id
+        LEFT JOIN plant_mst pm ON mat.plant=pm.plant_id
+        WHERE 1=1"""
     params=[]
 
     if status:
@@ -44,14 +48,14 @@ def component_filter_data(status,vehicle_type,vehicle,assembly_type):
             query += f" AND vc.vehicle_id IN ({placeholders})"
             params.extend(vehicle)
 
-    if assembly_type:
-        if len(assembly_type) == 1:
-            query += " AND vc.assembly_type=%s"
-            params.append(assembly_type[0])
+    if plant:
+        if len(plant) == 1:
+            query += " AND mat.plant=%s"
+            params.append(plant[0])
         else:
-            placeholders = ','.join(['%s'] * len(assembly_type))
-            query += f" AND vc.assembly_type IN ({placeholders})"
-            params.extend(assembly_type)
+            placeholders = ','.join(['%s'] * len(plant))
+            query += f" AND mat.plant IN ({placeholders})"
+            params.extend(plant)
 
     # if component:
     #     if len(component) == 1:
