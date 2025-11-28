@@ -35,14 +35,18 @@ urlpatterns=[
         path("component_filter",ComponentFilter.as_view(),name="component_filter"),
 
 
-        path("station-mapping", StationMappingAPIView.as_view(), name="station-map"),
-        path("station_component_quantity_upsert",StationMappingUpdateAPIView.as_view(), name="component_quantity"),
+        # path("station-mapping", StationMappingAPIView.as_view(), name="station-map"),
+        # path("station_component_quantity_upsert",StationMappingUpdateAPIView.as_view(), name="component_quantity"),
         path('station_by_assembly', StationByAssemblyView.as_view(), name='station-by-assembly'),
         path('station_setup', StationSetup.as_view(), name='station_setup'),
-        path('assembly_component_quantity_upsert', AssemblyMappingUpdateAPIView.as_view(), name='station_setup'),
+        # path('assembly_component_quantity_upsert', AssemblyMappingUpdateAPIView.as_view(), name='station_setup'),
         path("assembly_type",AssemblyType.as_view(),name="assembly_type"),
         path("main-assembly",MainAssemblyHierarchyAPIView.as_view(),name="MainAssemblyHierarchyAPIView"),
         path("sub-assembly",SubAssemblyListingAPI.as_view(),name="GetSubAssemblyView"),
+        path("main-assembly-update",MainAssemblyHierarchyUpdateAPI.as_view(),name="GetSubAssemblyView"),
+        path("sub-assembly-update",SubAssemblyHierarchyUpdateAPI.as_view(),name="GetSubAssemblyView"),
+        
+        
 
 
 ]
