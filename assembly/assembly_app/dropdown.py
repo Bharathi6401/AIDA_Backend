@@ -22,8 +22,7 @@ class VehicleByVehicletype(APIView):
                            name,
                            model_id,
                            department,
-                           station
-                           FROM vehicle_mst
+                           vehicle_type                          FROM vehicle_mst
                            WHERE vehicle_type = %s 
                               AND is_active = true
                            ORDER BY id ASC""",
