@@ -392,7 +392,8 @@ class MainAssemblyHierarchyAPIView(BaseHierarchyAPIView):
                 GROUP BY ma.id
             )
             
-            SELECT 
+            SELECT
+                p.plant_id,  
                 p.plant_name,
                 ma.id as main_assembly_id,
                 ma.main_assembly,
@@ -403,7 +404,7 @@ class MainAssemblyHierarchyAPIView(BaseHierarchyAPIView):
                 s.is_sub_assembly,
                 svc.vehicle_count as station_vehicle_count,
                 v.id as vehicle_id,
-                v.name as vehicle_name,
+                v.name as vehicle_name, 
                 masm.time as minutes,
                 c.id as component_id,
                 c.name as component_name,
@@ -433,7 +434,7 @@ class MainAssemblyHierarchyAPIView(BaseHierarchyAPIView):
         assemblies_map = {}
         
         for row in rows:
-            (plant_name, main_assembly_id, main_assembly_name, station_count, 
+            (plant_id, plant_name, main_assembly_id, main_assembly_name, station_count, 
              vehicle_count, station_id, station_name, has_sub_assembly, 
              station_vehicle_count, vehicle_id, vehicle_name, minutes, 
              component_id, component_name, component_count) = row
@@ -444,7 +445,9 @@ class MainAssemblyHierarchyAPIView(BaseHierarchyAPIView):
             # Initialize assembly
             if assembly_key not in assemblies_map:
                 assemblies_map[assembly_key] = {
+                    "plant_id":  plant_id,
                     "plant_name": plant_name,
+                    "main_assembly_id": main_assembly_id,
                     "main_assembly_name": main_assembly_name,
                     "no_of_stations": station_count or 0,
                     "no_of_vehicles": vehicle_count or 0,
@@ -461,6 +464,7 @@ class MainAssemblyHierarchyAPIView(BaseHierarchyAPIView):
             station_key = str(station_id)
             if station_key not in assembly["stations"]:
                 assembly["stations"][station_key] = {
+                    "station_id": station_id,
                     "station_name": station_name,
                     "has_sub_assembly": bool(has_sub_assembly),
                     "no_of_vehicles": station_vehicle_count or 0,
@@ -477,6 +481,7 @@ class MainAssemblyHierarchyAPIView(BaseHierarchyAPIView):
             vehicle_key = str(vehicle_id)
             if vehicle_key not in station["vehicles"]:
                 station["vehicles"][vehicle_key] = {
+                    "vehicle_id": vehicle_id,
                     "vehicle_name": vehicle_name,
                     "minutes": minutes,
                     "components": []
@@ -487,6 +492,7 @@ class MainAssemblyHierarchyAPIView(BaseHierarchyAPIView):
             # Add component if exists
             if component_id and component_name:
                 vehicle["components"].append({
+                    "component_id": component_id,
                     "component_name": component_name,
                     "count": component_count
                 })
@@ -616,6 +622,7 @@ class SubAssemblyListingAPI(BaseHierarchyAPIView):
             # Add component if exists
             if component_id and component_name:
                 vehicle["components"].append({
+                    "component_id": component_id,
                     "component_name": component_name,
                     "count": component_count
                 })
