@@ -2008,8 +2008,8 @@ class AssemblyView(APIView):
         assembly_id = data.get("id")
         assembly_name = data.get("assembly_name")
         is_active = data.get("is_active")
-        assembly_type = data.get("assembly_type")
-        is_station = data.get("is_station")
+        plant= data.get("plant")
+        
 
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
@@ -2024,7 +2024,7 @@ class AssemblyView(APIView):
             return value if value is not None else default
 
         is_active = str_to_bool(is_active)
-        is_station = str_to_bool(is_station)
+        
 
         if not assembly_name:
             return ApiResponse.response_data("Missing required field: assembly_name", status.HTTP_400_BAD_REQUEST)
@@ -2037,31 +2037,30 @@ class AssemblyView(APIView):
                     # --- UPDATE ---
                     cursor.execute(
                         """
-                        SELECT id FROM assembly_mst
-                        WHERE LOWER(assembly_name) = LOWER(%s)
-                        AND assembly_type = %s
-                        AND id != %s
+                        SELECT a.id, p.plant_name
+                        FROM main_assembly_mst a
+                        JOIN plant_mst p ON a.plant = p.plant_id
+                        WHERE a.plant = %s AND a.id != %s
                         """,
-                        [assembly_name, assembly_type, assembly_id],
+                        [plant, assembly_id],
                     )
                     duplicate = cursor.fetchone()
                     if duplicate:
+                        _, plant_name = duplicate
                         return ApiResponse.response_data(
-                            f"Assembly '{assembly_name}' already exists for this assembly type.",
+                            f"Plant '{plant_name}' already has an Assembly. Only one Assembly is allowed per Plant.",
                             status.HTTP_409_CONFLICT
                         )
-
                     cursor.execute(
                         """
-                        UPDATE assembly_mst
-                        SET assembly_name = %s,
+                        UPDATE main_assembly_mst
+                        SET main_assembly = %s,
                             is_active = %s,
                             updated_at = %s,
-                            assembly_type = %s,
-                            is_station = %s
+                            plant = %s
                         WHERE id = %s
                         """,
-                        [assembly_name, is_active, updated_at, assembly_type, is_station, assembly_id],
+                        [assembly_name, is_active, updated_at, plant,assembly_id],
                     )
                     log_msg = f"{username} updated Assembly '{assembly_name}'"
                     user_activity_log(user_id, log_msg)
@@ -2076,26 +2075,28 @@ class AssemblyView(APIView):
                     created_at = timezone.now()
                     cursor.execute(
                         """
-                        SELECT id FROM assembly_mst
-                        WHERE LOWER(assembly_name) = LOWER(%s)
-                        AND assembly_type = %s
-                        """,
-                        [assembly_name, assembly_type],
+                            SELECT a.id, p.plant_name
+                            FROM main_assembly_mst a
+                            JOIN plant_mst p ON a.plant = p.plant_id
+                            WHERE a.plant = %s
+                            """,
+                        [plant],
                     )
                     duplicate = cursor.fetchone()
                     if duplicate:
-                        return ApiResponse.response_data(
-                            f"Assembly '{assembly_name}' already exists for this assembly type.",
-                            status.HTTP_409_CONFLICT
-                        )
+                            _, plant_name = duplicate
+                            return ApiResponse.response_data(
+                                f"Plant '{plant_name}' already has an Assembly. Only one Assembly is allowed per Plant.",
+                                status.HTTP_409_CONFLICT
+                            )
 
                     cursor.execute(
                         """
-                        INSERT INTO assembly_mst (assembly_name, is_active, assembly_type, is_station, created_at, updated_at)
-                        VALUES (%s, %s, %s, %s, %s, %s)
+                        INSERT INTO main_assembly_mst (main_assembly, is_active, plant,created_at, updated_at)
+                        VALUES (%s, %s, %s, %s, %s)
                         RETURNING id
                         """,
-                        [assembly_name, is_active, assembly_type, is_station, created_at, updated_at],
+                        [assembly_name, is_active, plant, created_at, updated_at],
                     )
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new Assembly '{assembly_name}'"
@@ -2109,7 +2110,7 @@ class AssemblyView(APIView):
 
         except IntegrityError:
             return ApiResponse.response_data(
-                f"Assembly '{assembly_name}' already exists for this assembly type.",
+                f"Assembly '{assembly_name}' already exists for this Plant.",
                 status.HTTP_409_CONFLICT
             )
 
