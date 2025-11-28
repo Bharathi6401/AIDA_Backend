@@ -41,11 +41,15 @@ urlpatterns=[
         path('station_setup', StationSetup.as_view(), name='station_setup'),
         path('assembly_component_quantity_upsert', AssemblyMappingUpdateAPIView.as_view(), name='station_setup'),
         path("assembly_type",AssemblyType.as_view(),name="assembly_type"),
+<<<<<<< Updated upstream
         path("main-assembly",MainAssemblyHierarchyAPIView.as_view(),name="MainAssemblyHierarchyAPIView"),
         path("sub-assembly",SubAssemblyListingAPI.as_view(),name="GetSubAssemblyView"),
         
         
         path("main_assembly_byplant",MainAAssemblyByPlant.as_view(),name="main_assembly_byplant"),
+=======
+        path("main_assembly_byplant",MainAssemblyByPlant.as_view(),name="main_assembly_byplant"),
+>>>>>>> Stashed changes
         
 
 
