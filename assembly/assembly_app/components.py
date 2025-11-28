@@ -163,7 +163,6 @@ class ComponentUpload(APIView):
 
             with connection.cursor() as cursor:
 
-                # Sequence fix
                 cursor.execute("""
                     SELECT setval(
                         pg_get_serial_sequence('component_mst', 'id'),
@@ -240,7 +239,6 @@ class ComponentUpload(APIView):
                         component_id = cursor.fetchone()[0]
                         inserted += 1
 
-                    # --- MAPPING ---
                     cursor.execute("""
                         SELECT id FROM vehicle_components
                         WHERE vehicle_id=%s AND component_id=%s
