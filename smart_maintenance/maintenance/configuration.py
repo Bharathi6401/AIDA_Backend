@@ -245,16 +245,13 @@ class Station(APIView):
                         s.id,
                         s.station_name,
                         s.assembly_id,
-                        sa.assembly_name,
+                        sa.main_assembly,
                         s.is_active,
-                        s.plant,
-                        pm.plant_name
+                        s.is_sub_assembly
                     FROM 
                         station_mst s
-                    INNER JOIN 
-                        assembly_mst sa ON s.assembly_id = sa.id
-                    INNER JOIN 
-                        plant_mst pm ON s.plant= pm.plant_id
+                    LEFT JOIN 
+                        main_assembly_mst sa ON s.assembly_id = sa.id
                     ORDER BY 
                         s.id ASC
                 """)
