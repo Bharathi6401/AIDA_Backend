@@ -1,7 +1,7 @@
 from django.db import connection
 
 
-def get_vehicle_filter_data(status,vehicle_type,vehicle,model_id,department,station):
+def get_vehicle_filter_data(status,vehicle_type,vehicle,model_id,department,plant):
     query="""
           SELECT 
                     v.id,
@@ -11,13 +11,16 @@ def get_vehicle_filter_data(status,vehicle_type,vehicle,model_id,department,stat
                     vt.name AS vehicle_type_name,
                     v.department AS department_id,
                     d.department_name,
-                    v.station AS station_id,
-                    sm.station_name,
+                    v.assembly_id,
+                    ma.main_assembly,
+                    ma.plant,
+                    pm.plant_name,
                     v.is_active As status
                 FROM vehicle_mst v
-                INNER JOIN vehicle_type vt ON vt.id = v.vehicle_type
-                INNER JOIN department_mst d ON d.department_id = v.department
-                INNER JOIN station_mst sm ON sm.id = v.station
+                LEFT JOIN  vehicle_type vt ON vt.id = v.vehicle_type
+                LEFT JOIN department_mst d ON d.department_id = v.department
+                LEFT JOIN main_assembly_mst ma ON ma.id = v.assembly_id
+                LEFT JOIN plant_mst pm ON ma.plant=pm.plant_id
                 WHERE 1=1
     """
     params=[]
@@ -67,14 +70,14 @@ def get_vehicle_filter_data(status,vehicle_type,vehicle,model_id,department,stat
             query += f" AND v.department IN ({placeholders})"
             params.extend(department)
 
-    if station:
-            if len(station) == 1:
-                query += " AND v.station=%s"
-                params.append(station[0])
+    if plant:
+            if len(plant) == 1:
+                query += " AND ma.plant=%s"
+                params.append(plant[0])
             else:
-                placeholders = ','.join(['%s'] * len(station))
-                query += f" AND v.station IN ({placeholders})"
-                params.extend(station)
+                placeholders = ','.join(['%s'] * len(plant))
+                query += f" AND ma.plant IN ({placeholders})"
+                params.extend(plant)
     
     query += " ORDER BY v.id ASC;"
 
