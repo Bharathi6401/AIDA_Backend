@@ -10,6 +10,7 @@ from .prod_dashoard import *
 from .vehicle import *
 from .vehicle_filter import *
 from .station_mapping  import *
+from .instruction_sop  import *
 from .dropdown import *
 
 
@@ -45,6 +46,8 @@ urlpatterns=[
         path("sub-assembly",SubAssemblyListingAPI.as_view(),name="GetSubAssemblyView"),
         path("main-assembly-update",MainAssemblyHierarchyUpdateAPI.as_view(),name="GetSubAssemblyView"),
         path("sub-assembly-update",SubAssemblyHierarchyUpdateAPI.as_view(),name="GetSubAssemblyView"),
+
+        path("main-assembly-by-plant",MainAssemblybyPlant.as_view(),name="main-assembly-by-plant"),
         
         
 
