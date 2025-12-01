@@ -245,16 +245,13 @@ class Station(APIView):
                         s.id,
                         s.station_name,
                         s.assembly_id,
-                        sa.assembly_name,
+                        sa.main_assembly,
                         s.is_active,
-                        s.plant,
-                        pm.plant_name
+                        s.is_sub_assembly
                     FROM 
                         station_mst s
-                    INNER JOIN 
-                        assembly_mst sa ON s.assembly_id = sa.id
-                    INNER JOIN 
-                        plant_mst pm ON s.plant= pm.plant_id
+                    LEFT JOIN 
+                        main_assembly_mst sa ON s.assembly_id = sa.id
                     ORDER BY 
                         s.id ASC
                 """)
@@ -273,19 +270,17 @@ class Assembly(APIView):
             with connection.cursor() as cursor:
                 cursor.execute("""
                     SELECT 
-                        sa.id,
-                        sa.assembly_name,
-                        sa.is_active,
-                        sa.assembly_type,
-                        at.name,
-                        sa.is_station
-                               
+                        ma.id,
+                        ma.main_assembly,
+                        ma.is_active,
+                        ma.plant,
+                        pm.plant_name         
                     FROM 
-                        assembly_mst sa
-                    INNER JOIN 
-                        assembly_type at ON sa.assembly_type=at.id
+                        main_assembly_mst ma
+                    LEFT JOIN 
+                        plant_mst pm ON ma.plant=pm.plant_id
                     ORDER BY 
-                        sa.id ASC
+                        ma.id ASC
                 """)
                 columns = [col[0] for col in cursor.description]
                 rows = cursor.fetchall()
