@@ -900,7 +900,6 @@ class ModuleMasterView(APIView):
             return ApiResponse.exception_error('false',str(e))
 
 
-# ADD and Update Screen For Shift ::
 class ShiftMasterView(APIView):
     def post(self, request):
 
@@ -2520,3 +2519,116 @@ class MTTRMTBFView(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error("False", str(e))
+
+class SubAssemblyView(APIView):
+    def post(self, request):
+        data = request.data
+
+        sub_id = data.get("id")     
+        name = data.get("name")
+        station_id = data.get("station_id")
+        is_station=data.get("is_station",True)
+        is_active = data.get("is_active", True)
+
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
+
+        if not name or not station_id:
+            return ApiResponse.response_data("Name and Station are required", 400)
+
+        try:
+            with connection.cursor() as cursor:
+
+               
+                cursor.execute(
+                    """
+                    SELECT station_name, is_sub_assembly 
+                    FROM station_mst 
+                    WHERE id = %s
+                    """,
+                    [station_id]
+                )
+                station = cursor.fetchone()
+
+                if not station:
+                    return ApiResponse.response_data("Station not found", 404)
+
+                station_name, sub_flag = station
+
+                if not sub_flag:
+                    return ApiResponse.response_data(
+                        f"Station '{station_name}' does not allow sub assemblies",
+                        400
+                    )
+
+
+                if sub_id:
+                    cursor.execute(
+                        """
+                        SELECT id FROM sub_assembly_mst 
+                        WHERE LOWER(name) = LOWER(%s)
+                        AND station = %s
+                        AND id != %s
+                        """,
+                        [name, station_id, sub_id]
+                    )
+                    duplicate = cursor.fetchone()
+                    if duplicate:
+                        return ApiResponse.response_data(
+                            f"Sub assembly '{name}' already exists under this station",
+                            409
+                        )
+
+                    cursor.execute(
+                        """
+                        UPDATE sub_assembly_mst
+                        SET name=%s, station=%s, is_active=%s,is_station=%s, updated_at=NOW()
+                        WHERE id=%s
+                        """,
+                        [name, station_id, is_active, is_station,sub_id]
+                    )
+
+                    user_activity_log(user_id, f"{username} updated sub assembly '{name}'")
+
+                    return ApiResponse.success(
+                        "True", "type_2",
+                        {"message": "Sub Assembly updated successfully"}
+                    )
+
+                else:
+                    cursor.execute(
+                        """
+                        SELECT id FROM sub_assembly_mst 
+                        WHERE LOWER(name) = LOWER(%s)
+                        AND station = %s
+                        """,
+                        [name, station_id]
+                    )
+                    duplicate = cursor.fetchone()
+
+                    if duplicate:
+                        return ApiResponse.response_data(
+                            f"Sub assembly '{name}' already exists for this station",
+                            409
+                        )
+
+                    cursor.execute(
+                        """
+                        INSERT INTO sub_assembly_mst (name, station, is_active, is_station, created_at, updated_at)
+                        VALUES (%s, %s, %s, %s, NOW(), NOW())
+                        RETURNING id
+                        """,
+                        [name, station_id, is_active,is_station]
+                    )
+
+                    new_id = cursor.fetchone()[0]
+
+                    user_activity_log(user_id, f"{username} created sub assembly '{name}'")
+
+                    return ApiResponse.created(
+                        "True", "type_2",
+                        {"message": "Sub Assembly created successfully", "id": new_id}
+                    )
+
+        except Exception as e:
+            return ApiResponse.exception_error("false", str(e))
