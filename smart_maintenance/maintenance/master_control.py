@@ -2632,3 +2632,102 @@ class SubAssemblyView(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
+
+
+class Subassemblystation(APIView):
+    def post(self, request):
+        data = request.data
+
+        sub_station_id = data.get("id")
+        name = data.get("name")
+        sub_assembly_id = data.get("sub_assembly_id")
+        is_active = data.get("is_active", True)
+
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
+
+        if not name or not sub_assembly_id:
+            return ApiResponse.response_data("Station name and Sub Assembly are required", 400)
+
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT name, is_station 
+                    FROM sub_assembly_mst 
+                    WHERE id = %s
+                """, [sub_assembly_id])
+
+                row = cursor.fetchone()
+
+                if not row:
+                    return ApiResponse.response_data("Sub Assembly not found", 404)
+
+                sub_assembly_name, is_station = row
+
+                if not is_station:
+                    return ApiResponse.response_data(
+                        f"Sub Assembly '{sub_assembly_name}' does not allow stations",
+                        400
+                    )
+                if sub_station_id:
+
+                    cursor.execute("""
+                        SELECT id FROM sub_assembly_station
+                        WHERE LOWER(name) = LOWER(%s)
+                        AND sub_assembly_id = %s 
+                        AND id != %s
+                    """, [name, sub_assembly_id, sub_station_id])
+
+                    duplicate = cursor.fetchone()
+                    if duplicate:
+                        return ApiResponse.response_data(
+                            f"Station '{name}' already exists under this Sub Assembly",
+                            409
+                        )
+
+                    cursor.execute("""
+                        UPDATE sub_assembly_station
+                        SET name = %s,
+                            sub_assembly_id = %s,
+                            is_active = %s,
+                            updated_at = NOW()
+                        WHERE id = %s
+                    """, [name, sub_assembly_id, is_active, sub_station_id])
+
+                    user_activity_log(user_id, f"{username} updated station '{name}'")
+
+                    return ApiResponse.success(
+                        "True", "type_2",
+                        {"message": "Station updated successfully"}
+                    )
+                cursor.execute("""
+                    SELECT id FROM sub_assembly_station
+                    WHERE LOWER(name) = LOWER(%s)
+                    AND sub_assembly_id = %s
+                """, [name, sub_assembly_id])
+
+                duplicate = cursor.fetchone()
+                if duplicate:
+                    return ApiResponse.response_data(
+                        f"Station '{name}' already exists for this Sub Assembly",
+                        409
+                    )
+
+                cursor.execute("""
+                    INSERT INTO sub_assembly_station 
+                    (name, sub_assembly_id, is_active, created_at, updated_at)
+                    VALUES (%s, %s, %s, NOW(), NOW())
+                    RETURNING id
+                """, [name, sub_assembly_id, is_active])
+
+                new_id = cursor.fetchone()[0]
+
+                user_activity_log(user_id, f"{username} created station '{name}'")
+
+                return ApiResponse.created(
+                    "True", "type_2",
+                    {"message": "Station created successfully", "id": new_id}
+                )
+
+        except Exception as e:
+            return ApiResponse.exception_error("false", str(e))

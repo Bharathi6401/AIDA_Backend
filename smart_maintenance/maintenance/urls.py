@@ -249,7 +249,9 @@ urlpatterns = [
     path('app-versions-desktop',AppVersionAPIView.as_view(), name='app-versions'),
     path("apk-file-path", DownloadAppVersionAPIView.as_view(), name="apk"),
     path("sub_assembly/",SubAssemblyView.as_view(),name="sub_assembly"),
-    path("sub_assembly_conf",Subassembly.as_view(),name="sub_assembly_conf")
+    path("sub_assembly_conf",Subassembly.as_view(),name="sub_assembly_conf"),
+    path("sub_assembly_station/",Subassemblystation.as_view(),name="sub_assembly_station/"),
+    path("sub_assembly_station_conf",SubAssemblystation.as_view(),name="sub_assembly_station_conf")
 
 
 

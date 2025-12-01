@@ -383,3 +383,19 @@ class Subassembly(APIView):
             return ApiResponse.success('true','type_2',data)
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
+        
+class SubAssemblystation(APIView):
+    def get(self,request):
+        try:
+            with connection.cursor()as cursor:
+                cursor.execute("""SELECT sa.id,sa.name,sa.sub_assembly_id,sam.name AS sub_assembly_name,sa.is_active
+                               FROM sub_assembly_station sa 
+                               LEFT JOIN sub_assembly_mst sam ON sa.sub_assembly_id=sam.id
+                                """)
+                columns=[col[0] for col in cursor.description]
+                rows=cursor.fetchall()
+            data=[dict(zip(columns,row)) for row in rows]
+            return ApiResponse.success('true','type_2',data)
+        except Exception as e:
+            return ApiResponse.exception_error('false',str(e))
+        
