@@ -29,7 +29,6 @@ class MainAssemblyHierarchyAPIView(BaseHierarchyAPIView):
         try:
             final_result = self.get_assembly_hierarchy()
             return JsonResponse(final_result, safe=False)
-            
         except Exception as e:
             return self.handle_exception(e)
 
@@ -94,9 +93,9 @@ class MainAssemblyHierarchyAPIView(BaseHierarchyAPIView):
         return self.structure_assembly_data(rows)
 
     def structure_assembly_data(self, rows):
-        """Structure the flat SQL result into hierarchical format"""
+        """Structure the flat SQL result into plant → assemblies → stations → vehicles → components"""
         
-        assemblies_map = {}
+        plants_map = {}
         
         for row in rows:
             (plant_id, plant_name, main_assembly_id, main_assembly_name, station_count, 
@@ -104,14 +103,19 @@ class MainAssemblyHierarchyAPIView(BaseHierarchyAPIView):
              station_vehicle_count, vehicle_id, vehicle_name, minutes, 
              component_id, component_name, component_count) = row
             
-            # Create assembly key
-            assembly_key = f"{plant_name}_{main_assembly_id}"
-            
-            # Initialize assembly
-            if assembly_key not in assemblies_map:
-                assemblies_map[assembly_key] = {
-                    "plant_id":  plant_id,
+            # ---- GROUP BY PLANT ----
+            if plant_id not in plants_map:
+                plants_map[plant_id] = {
+                    "plant_id": plant_id,
                     "plant_name": plant_name,
+                    "main_assemblies": {}
+                }
+            
+            plant = plants_map[plant_id]
+            
+            # ---- GROUP BY MAIN ASSEMBLY INSIDE PLANT ----
+            if main_assembly_id not in plant["main_assemblies"]:
+                plant["main_assemblies"][main_assembly_id] = {
                     "main_assembly_id": main_assembly_id,
                     "main_assembly_name": main_assembly_name,
                     "no_of_stations": station_count or 0,
@@ -119,14 +123,14 @@ class MainAssemblyHierarchyAPIView(BaseHierarchyAPIView):
                     "stations": {}
                 }
             
-            assembly = assemblies_map[assembly_key]
+            assembly = plant["main_assemblies"][main_assembly_id]
             
             if not station_id:
                 continue
-                
-            station_key = str(station_id)
-            if station_key not in assembly["stations"]:
-                assembly["stations"][station_key] = {
+            
+            # ---- GROUP BY STATION ----
+            if station_id not in assembly["stations"]:
+                assembly["stations"][station_id] = {
                     "station_id": station_id,
                     "station_name": station_name,
                     "has_sub_assembly": bool(has_sub_assembly),
@@ -134,40 +138,44 @@ class MainAssemblyHierarchyAPIView(BaseHierarchyAPIView):
                     "vehicles": {}
                 }
             
-            station = assembly["stations"][station_key]
+            station = assembly["stations"][station_id]
             
             if not vehicle_id:
                 continue
-                
-            vehicle_key = str(vehicle_id)
-            if vehicle_key not in station["vehicles"]:
-                station["vehicles"][vehicle_key] = {
+            
+            # ---- GROUP BY VEHICLE ----
+            if vehicle_id not in station["vehicles"]:
+                station["vehicles"][vehicle_id] = {
                     "vehicle_id": vehicle_id,
                     "vehicle_name": vehicle_name,
                     "minutes": minutes,
                     "components": []
                 }
             
-            vehicle = station["vehicles"][vehicle_key]
+            vehicle = station["vehicles"][vehicle_id]
             
-            if component_id and component_name:
+            if component_id:
                 vehicle["components"].append({
                     "component_id": component_id,
                     "component_name": component_name,
                     "count": component_count
                 })
         
-        return self.convert_maps_to_lists(assemblies_map)
+        return self.convert_maps_to_lists(plants_map)
 
-    def convert_maps_to_lists(self, assemblies_map):
-        """Convert nested dictionaries to lists for final response"""
-        result = []
-        for assembly in assemblies_map.values():
-            assembly["stations"] = list(assembly["stations"].values())
-            for station in assembly["stations"]:
-                station["vehicles"] = list(station["vehicles"].values())
-            result.append(assembly)
-        return result
+    def convert_maps_to_lists(self, plants_map):
+        """Convert maps to lists for final JSON"""
+        final = []
+        for plant in plants_map.values():
+            plant["main_assemblies"] = list(plant["main_assemblies"].values())
+            plant["no_of_main_assemblies"] = len(plant["main_assemblies"])
+            for assembly in plant["main_assemblies"]:
+                assembly["stations"] = list(assembly["stations"].values())
+                for station in assembly["stations"]:
+                    station["vehicles"] = list(station["vehicles"].values())
+            final.append(plant)
+        return final
+
 
 
 class SubAssemblyListingAPI(BaseHierarchyAPIView):
@@ -186,6 +194,10 @@ class SubAssemblyListingAPI(BaseHierarchyAPIView):
         
         query = """
             SELECT 
+                p.plant_id,
+                p.plant_name,
+                ma.id as main_assembly_id,
+                ma.main_assembly as main_assembly_name,
                 s.id as station_id,
                 s.station_name,
                 sa.id as sub_assembly_id,
@@ -199,15 +211,18 @@ class SubAssemblyListingAPI(BaseHierarchyAPIView):
                 c.id as component_id,
                 c.name as component_name,
                 sasmc.count as component_count
-                
-            FROM station_mst s
+
+            FROM plant_mst p
+            JOIN main_assembly_mst ma ON ma.plant = p.plant_id
+            JOIN station_mst s ON s.assembly_id = ma.id
             JOIN sub_assembly_mst sa ON sa.station = s.id
             JOIN sub_assembly_station sas ON sas.sub_assembly_id = sa.id
             JOIN sub_assembly_station_mapping sasm ON sasm.station_id = sas.id
             JOIN vehicle_mst v ON v.id = sasm.vehicle_id
             LEFT JOIN sub_assembly_station_mapping_component sasmc ON sasmc.sub_assembly_station_mapping = sasm.id
             LEFT JOIN component_mst c ON c.id = sasmc.component
-            ORDER BY s.station_name, sa.name, sas.name, v.name, c.name
+            ORDER BY p.plant_name, ma.main_assembly, s.station_name, sa.name, sas.name, v.name, c.name
+
         """
         
         with connection.cursor() as cursor:
@@ -225,7 +240,9 @@ class SubAssemblyListingAPI(BaseHierarchyAPIView):
         current_sub_station = None
         
         for row in rows:
-            (station_id, station_name, sub_assembly_id, sub_assembly_name,
+            (plant_id, plant_name, main_assembly_id, main_assembly_name, 
+            station_id, station_name, sub_assembly_id, sub_assembly_name,
+
              sub_station_id, sub_station_name, mapping_id, vehicle_id,
              vehicle_name, time, component_id, component_name, component_count) = row
             
@@ -233,8 +250,12 @@ class SubAssemblyListingAPI(BaseHierarchyAPIView):
                 current_station = {
                     "station_id": station_id,
                     "station_name": station_name,
-                    "has_sub_assembly": True,  # Always true for this API
-                    "no_of_vehicles": 0,  # Will calculate below
+                    "plant_id": plant_id,
+                    "plant_name": plant_name,
+                    "main_assembly_id": main_assembly_id,
+                    "main_assembly_name": main_assembly_name,
+                    "has_sub_assembly": True, 
+                    "no_of_vehicles": 0,  
                     "sub_assemblies": {}
                 }
                 result.append(current_station)
@@ -296,7 +317,6 @@ class MainAssemblyHierarchyUpdateAPI(APIView):
 
     def post(self, request):
         try:
-            # Validate request data
             if not request.body:
                 return JsonResponse(
                     {"status": False, "error": "Request body is empty"}, 
@@ -370,7 +390,6 @@ class MainAssemblyHierarchyUpdateAPI(APIView):
                             "minutes": minutes
                         })
                     
-                    # Process components for this vehicle-station combination
                     components_result = self.process_vehicle_components(
                         station_id, vehicle_id, vehicle_data.get('components', [])
                     )
@@ -383,7 +402,6 @@ class MainAssemblyHierarchyUpdateAPI(APIView):
     def update_vehicle_minutes(self, station_id, vehicle_id, minutes):
         """Update minutes for a vehicle in main_assembly_station_mapping and return mapping_id"""
         with connection.cursor() as cursor:
-            # Check if mapping exists
             cursor.execute("""
                 SELECT id FROM main_assembly_station_mapping 
                 WHERE station = %s AND vehicle_id = %s
@@ -392,7 +410,6 @@ class MainAssemblyHierarchyUpdateAPI(APIView):
             mapping = cursor.fetchone()
             
             if mapping:
-                # Update existing mapping
                 cursor.execute("""
                     UPDATE main_assembly_station_mapping 
                     SET time = %s 
@@ -400,7 +417,6 @@ class MainAssemblyHierarchyUpdateAPI(APIView):
                 """, [minutes, station_id, vehicle_id])
                 return mapping[0]
             else:
-                # Create new mapping if it doesn't exist
                 cursor.execute("""
                     INSERT INTO main_assembly_station_mapping (station, vehicle_id, time)
                     VALUES (%s, %s, %s) RETURNING id
@@ -414,7 +430,6 @@ class MainAssemblyHierarchyUpdateAPI(APIView):
             "added": 0
         }
         
-        # First, get or create the mapping_id for this station-vehicle combination
         with connection.cursor() as cursor:
             cursor.execute("""
                 SELECT id FROM main_assembly_station_mapping 
@@ -424,7 +439,6 @@ class MainAssemblyHierarchyUpdateAPI(APIView):
             mapping_result = cursor.fetchone()
             
             if not mapping_result:
-                # If no mapping exists, create one with default time
                 cursor.execute("""
                     INSERT INTO main_assembly_station_mapping (station, vehicle_id, time)
                     VALUES (%s, %s, %s) RETURNING id
@@ -433,12 +447,10 @@ class MainAssemblyHierarchyUpdateAPI(APIView):
             else:
                 mapping_id = mapping_result[0]
             
-            # Process each component (only existing components with component_id)
             for component_data in components:
                 component_id = component_data.get('component_id')
                 count = component_data.get('count')
                 
-                # Only process if component_id and count are provided
                 if component_id is not None and count is not None:
                     self.handle_component_mapping(mapping_id, component_id, count, result)
         
@@ -447,7 +459,6 @@ class MainAssemblyHierarchyUpdateAPI(APIView):
     def handle_component_mapping(self, mapping_id, component_id, count, result):
         """Handle component mapping - update existing or insert new"""
         with connection.cursor() as cursor:
-            # Check if component mapping exists
             cursor.execute("""
                 SELECT id FROM station_mapping_component 
                 WHERE station_mapping_id = %s AND component = %s
@@ -456,7 +467,6 @@ class MainAssemblyHierarchyUpdateAPI(APIView):
             existing_mapping = cursor.fetchone()
             
             if existing_mapping:
-                # Update existing component count
                 cursor.execute("""
                     UPDATE station_mapping_component 
                     SET count = %s 
@@ -464,7 +474,6 @@ class MainAssemblyHierarchyUpdateAPI(APIView):
                 """, [count, mapping_id, component_id])
                 result["updated"] += 1
             else:
-                # Create new component mapping
                 cursor.execute("""
                     INSERT INTO station_mapping_component (station_mapping_id, component, count)
                     VALUES (%s, %s, %s)
@@ -473,7 +482,6 @@ class MainAssemblyHierarchyUpdateAPI(APIView):
 
     def get_updated_hierarchy(self, updated_plants):
         """Get complete updated hierarchy after all changes"""
-        # Extract all plant IDs from the update request
         plant_ids = [plant['plant_id'] for plant in updated_plants if plant.get('plant_id')]
         
         if not plant_ids:
@@ -548,10 +556,8 @@ class MainAssemblyHierarchyUpdateAPI(APIView):
              station_vehicle_count, vehicle_id, vehicle_name, minutes, 
              component_id, component_name, component_count) = row
             
-            # Create assembly key
             assembly_key = f"{plant_id}_{main_assembly_id}"
             
-            # Initialize assembly
             if assembly_key not in assemblies_map:
                 assemblies_map[assembly_key] = {
                     "plant_id": plant_id,
@@ -618,7 +624,6 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
 
     def post(self, request):
         try:
-            # Validate request data
             if not request.body:
                 return JsonResponse(
                     {"status": False, "error": "Request body is empty"}, 
@@ -633,17 +638,14 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
                     status=status.HTTP_400_BAD_REQUEST
                 )
             
-            # Validate data structure
             if not isinstance(data, list):
                 return JsonResponse(
                     {"status": False, "error": "Expected list of stations"}, 
                     status=status.HTTP_400_BAD_REQUEST
                 )
             
-            # Process updates within transaction
             with transaction.atomic():
                 updated_data = self.process_sub_assembly_updates(data)
-                # Get the complete updated hierarchy after all changes
                 complete_updated_data = self.get_updated_sub_assembly_hierarchy(data)
             
             return JsonResponse({
@@ -686,7 +688,6 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
                         vehicle_name = vehicle_data.get('vehicle_name')
                         time = vehicle_data.get('time')
                         
-                        # Update vehicle time in sub_assembly_station_mapping
                         if time is not None:
                             mapping_id = self.update_vehicle_time(sub_station_id, vehicle_id, time)
                             updated_records["vehicles_updated"] += 1
@@ -701,7 +702,6 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
                                 "time": time
                             })
                         
-                        # Process components for this vehicle-sub_station combination
                         components_result = self.process_sub_assembly_components(
                             sub_station_id, vehicle_id, vehicle_data.get('components', [])
                         )
@@ -714,7 +714,6 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
     def update_vehicle_time(self, sub_station_id, vehicle_id, time):
         """Update time for a vehicle in sub_assembly_station_mapping and return mapping_id"""
         with connection.cursor() as cursor:
-            # Check if mapping exists
             cursor.execute("""
                 SELECT id FROM sub_assembly_station_mapping 
                 WHERE station_id = %s AND vehicle_id = %s
@@ -723,7 +722,6 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
             mapping = cursor.fetchone()
             
             if mapping:
-                # Update existing mapping
                 cursor.execute("""
                     UPDATE sub_assembly_station_mapping 
                     SET time = %s 
@@ -731,7 +729,6 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
                 """, [time, sub_station_id, vehicle_id])
                 return mapping[0]
             else:
-                # Create new mapping if it doesn't exist
                 cursor.execute("""
                     INSERT INTO sub_assembly_station_mapping (station_id, vehicle_id, time)
                     VALUES (%s, %s, %s) RETURNING id
@@ -745,7 +742,6 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
             "added": 0
         }
         
-        # First, get or create the mapping_id for this sub_station-vehicle combination
         with connection.cursor() as cursor:
             cursor.execute("""
                 SELECT id FROM sub_assembly_station_mapping 
@@ -755,7 +751,6 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
             mapping_result = cursor.fetchone()
             
             if not mapping_result:
-                # If no mapping exists, create one with default time
                 cursor.execute("""
                     INSERT INTO sub_assembly_station_mapping (station_id, vehicle_id, time)
                     VALUES (%s, %s, %s) RETURNING id
@@ -764,12 +759,10 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
             else:
                 mapping_id = mapping_result[0]
             
-            # Process each component (only existing components with component_id)
             for component_data in components:
                 component_id = component_data.get('component_id')
                 count = component_data.get('count')
                 
-                # Only process if component_id and count are provided
                 if component_id is not None and count is not None:
                     self.handle_sub_assembly_component_mapping(mapping_id, component_id, count, result)
         
@@ -778,7 +771,6 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
     def handle_sub_assembly_component_mapping(self, mapping_id, component_id, count, result):
         """Handle component mapping - update existing or insert new"""
         with connection.cursor() as cursor:
-            # Check if component mapping exists
             cursor.execute("""
                 SELECT id FROM sub_assembly_station_mapping_component 
                 WHERE sub_assembly_station_mapping = %s AND component = %s
@@ -787,7 +779,6 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
             existing_mapping = cursor.fetchone()
             
             if existing_mapping:
-                # Update existing component count
                 cursor.execute("""
                     UPDATE sub_assembly_station_mapping_component 
                     SET count = %s 
@@ -795,7 +786,6 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
                 """, [count, mapping_id, component_id])
                 result["updated"] += 1
             else:
-                # Create new component mapping
                 cursor.execute("""
                     INSERT INTO sub_assembly_station_mapping_component (sub_assembly_station_mapping, component, count)
                     VALUES (%s, %s, %s)
@@ -804,7 +794,6 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
 
     def get_updated_sub_assembly_hierarchy(self, updated_stations):
         """Get complete updated sub-assembly hierarchy after all changes"""
-        # Extract all station IDs from the update request
         station_ids = [station['station_id'] for station in updated_stations if station.get('station_id')]
         
         if not station_ids:
@@ -846,7 +835,6 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
     def structure_sub_assembly_data(self, rows):
         """Structure the flat SQL result into hierarchical format"""
         
-        # Transform to match sub-assembly structure
         result = []
         stations_map = {}
         
@@ -867,7 +855,6 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
             
             station = stations_map[station_id]
             
-            # Initialize sub-assembly
             if sub_assembly_id not in station["sub_assemblies"]:
                 station["sub_assemblies"][sub_assembly_id] = {
                     "sub_assembly_id": sub_assembly_id,
@@ -877,7 +864,6 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
             
             sub_assembly = station["sub_assemblies"][sub_assembly_id]
             
-            # Initialize sub-station
             if sub_station_id not in sub_assembly["stations"]:
                 sub_assembly["stations"][sub_station_id] = {
                     "sub_station_id": sub_station_id,
@@ -887,7 +873,6 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
             
             sub_station = sub_assembly["stations"][sub_station_id]
             
-            # Initialize vehicle
             if vehicle_id not in sub_station["vehicles"]:
                 sub_station["vehicles"][vehicle_id] = {
                     "vehicle_id": vehicle_id,
@@ -896,12 +881,10 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
                     "time": time,
                     "components": []
                 }
-                # Count vehicles for the main station
                 station["no_of_vehicles"] += 1
             
             vehicle = sub_station["vehicles"][vehicle_id]
             
-            # Add component if exists
             if component_id and component_name:
                 vehicle["components"].append({
                     "component_id": component_id,
@@ -909,7 +892,6 @@ class SubAssemblyHierarchyUpdateAPI(APIView):
                     "count": component_count or 0
                 })
         
-        # Convert nested dictionaries to lists
         return self.convert_sub_assembly_maps_to_lists(stations_map)
 
     def convert_sub_assembly_maps_to_lists(self, stations_map):

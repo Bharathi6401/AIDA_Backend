@@ -361,3 +361,25 @@ class MTTR_MTBF(APIView):
             return ApiResponse.success('true','mttr_mtbf_list',data)
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
+
+
+class Subassembly(APIView):
+    def get(self,request):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                            SELECT
+                               sam.id,
+                               sam.name,
+                               sam.station,
+                               sm.station_name AS station_name,
+                               sam.is_active,
+                               sam.is_station
+                            FROM sub_assembly_mst sam
+                            LEFT JOIN station_mst sm ON sam.station=sm.id""")
+                columns=[col[0] for col in cursor.description]
+                rows=cursor.fetchall()
+            data=[dict(zip(columns,row)) for row in rows]
+            return ApiResponse.success('true','type_2',data)
+        except Exception as e:
+            return ApiResponse.exception_error('false',str(e))

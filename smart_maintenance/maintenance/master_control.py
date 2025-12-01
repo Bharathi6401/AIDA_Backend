@@ -900,7 +900,6 @@ class ModuleMasterView(APIView):
             return ApiResponse.exception_error('false',str(e))
 
 
-# ADD and Update Screen For Shift ::
 class ShiftMasterView(APIView):
     def post(self, request):
 
@@ -1864,21 +1863,22 @@ class StationView(APIView):
         station_id = data.get("station_id")
         station_name = data.get("station_name")
         assembly_id = data.get("assembly_id")
-        is_active = data.get("is_active"),
-        plant=data.get("plant")
-
-        
+        is_active = data.get("is_active")
+        is_sub_assembly = data.get("is_sub_assembly")
 
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
 
-        if isinstance(is_active, str):
-            if is_active.strip() == "":
-                is_active = True
-            else:
-                is_active = is_active.lower() in ["true", "1", "t", "yes"]
-        elif is_active in [None]:
-            is_active = True
+        def to_bool(val, default=True):
+            if isinstance(val, str):
+                val = val.strip().lower()
+                if val == "":
+                    return default
+                return val in ["true", "1", "yes", "t"]
+            return val if val is not None else default
+
+        is_active = to_bool(is_active)
+        is_sub_assembly = to_bool(is_sub_assembly)
 
         if not station_name:
             return ApiResponse.response_data("Missing required fields", status.HTTP_400_BAD_REQUEST)
@@ -1888,116 +1888,118 @@ class StationView(APIView):
         try:
             with connection.cursor() as cursor:
 
-                if assembly_id:
-                    cursor.execute(
-                        """
-                        SELECT is_station FROM assembly_mst WHERE id = %s
-                        """,
-                        [assembly_id],
-                    )
-                    assembly = cursor.fetchone()
-                    if not assembly:
-                        return ApiResponse.response_data("Assembly ID not found", status.HTTP_404_NOT_FOUND)
-
-                    if not assembly[0]:  # is_station = False
-                        return ApiResponse.response_data(
-                            "Cannot create or update station for this Assembly.",
-                            status.HTTP_400_BAD_REQUEST,
-                        )
-
                 if station_id:
+
                     cursor.execute(
                         """
-                        SELECT id FROM station_mst
-                        WHERE (LOWER(station_name) = LOWER(%s) AND assembly_id=%s)
-                        AND id != %s
+                        SELECT s.id, a.main_assembly
+                        FROM station_mst s
+                        JOIN main_assembly_mst a ON s.assembly_id = a.id
+                        WHERE LOWER(s.station_name) = LOWER(%s)
+                        AND s.assembly_id = %s
+                        AND s.id != %s
                         """,
-                        [station_name, station_id,plant],
+                        [station_name, assembly_id, station_id],
                     )
                     duplicate = cursor.fetchone()
+
                     if duplicate:
-                        message = f"Station '{station_name}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                        _, assembly_name = duplicate
+                        return ApiResponse.response_data(
+                            f"Station '{station_name}' already exists under Main Assembly '{assembly_name}'",
+                            status.HTTP_409_CONFLICT
+                        )
+
+                    cursor.execute("SELECT station_name FROM station_mst WHERE id = %s", [station_id])
+                    result = cursor.fetchone()
+                    if not result:
+                        return ApiResponse.response_data("Station ID not found", status.HTTP_404_NOT_FOUND)
+
+                    old_name = result[0]
 
                     cursor.execute(
-                        "SELECT station_name FROM station_mst WHERE id = %s",
-                        [station_id],
+                        """
+                        UPDATE station_mst
+                        SET station_name = %s,
+                            assembly_id = %s,
+                            is_active = %s,
+                            is_sub_assembly = %s,
+                            updated_at = %s
+                        WHERE id = %s
+                        """,
+                        [
+                            station_name,
+                            assembly_id,
+                            is_active,
+                            is_sub_assembly,
+                            updated_at,
+                            station_id,
+                        ],
                     )
-                    result = cursor.fetchone()
-                    if result:
-                        old_station_name = result[0]
-                        cursor.execute(
-                            """
-                            UPDATE station_mst
-                            SET station_name = %s,
-                                assembly_id = %s,
-                                is_active = %s,
-                                plant=%s,
-                                updated_at = %s
-                            WHERE id = %s
-                            """,
-                            [
-                                station_name,
-                                assembly_id,
-                                is_active,
-                                plant,
-                                updated_at,
-                                station_id,
-                            ],
-                        )
-                        log_msg = f"{username} updated station from '{old_station_name}' to '{station_name}'"
-                        user_activity_log(user_id, log_msg)
-                        response_data = {
-                            "status": "success",
-                            "message": "Station updated successfully",
-                        }
-                        return ApiResponse.success("True", "type_2", response_data)
-                    else:
-                        return ApiResponse.response_data("Station ID not found", status.HTTP_404_NOT_FOUND)
+
+                    log_msg = f"{username} updated station from '{old_name}' to '{station_name}'"
+                    user_activity_log(user_id, log_msg)
+
+                    return ApiResponse.success("True", "type_2", {
+                        "status": "success",
+                        "message": "Station updated successfully",
+                    })
 
                 else:
                     created_at = timezone.now()
-                    cursor.execute(
-                        """
-                        SELECT id FROM station_mst
-                        WHERE LOWER(station_name) = LOWER(%s) AND assembly_id=%s
-                        """,
-                        [station_name,plant],
-                    )
-                    duplicate = cursor.fetchone()
-                    if duplicate:
-                        message = f"Station '{station_name}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
 
                     cursor.execute(
                         """
-                        INSERT INTO station_mst (station_name, assembly_id, is_active, plant,created_at, updated_at)
-                        VALUES (%s, %s, %s, %s, %s,%s)
+                        SELECT s.id, a.main_assembly
+                        FROM station_mst s
+                        JOIN main_assembly_mst a ON s.assembly_id = a.id
+                        WHERE LOWER(s.station_name) = LOWER(%s)
+                        AND s.assembly_id = %s
+                        """,
+                        [station_name, assembly_id],
+                    )
+                    duplicate = cursor.fetchone()
+
+                    if duplicate:
+                        _, assembly_name = duplicate
+                        return ApiResponse.response_data(
+                            f"Station '{station_name}' already exists under Main Assembly '{assembly_name}'",
+                            status.HTTP_409_CONFLICT
+                        )
+
+                    cursor.execute(
+                        """
+                        INSERT INTO station_mst 
+                        (station_name, assembly_id, is_active, is_sub_assembly, created_at, updated_at)
+                        VALUES (%s, %s, %s, %s, %s, %s)
                         RETURNING id
                         """,
                         [
                             station_name,
                             assembly_id,
                             is_active,
-                            plant,
+                            is_sub_assembly,
                             created_at,
                             updated_at,
                         ],
                     )
+
                     new_id = cursor.fetchone()[0]
+
                     log_msg = f"{username} created new station '{station_name}'"
                     user_activity_log(user_id, log_msg)
-                    response_data = {
+
+                    return ApiResponse.created("True", "type_2", {
                         "status": "success",
                         "message": "Station created successfully",
-                    }
-                    return ApiResponse.created("True", "type_2", response_data)
+                    })
 
         except DatabaseError as e:
             return ApiResponse.exception_error("false", str(e))
 
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
+
 
 
 
@@ -2008,13 +2010,11 @@ class AssemblyView(APIView):
         assembly_id = data.get("id")
         assembly_name = data.get("assembly_name")
         is_active = data.get("is_active")
-        plant= data.get("plant")
-        
+        plant = data.get("plant")
 
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
 
-        # Convert booleans safely
         def str_to_bool(value, default=True):
             if isinstance(value, str):
                 value = value.strip().lower()
@@ -2024,44 +2024,47 @@ class AssemblyView(APIView):
             return value if value is not None else default
 
         is_active = str_to_bool(is_active)
-        
 
         if not assembly_name:
-            return ApiResponse.response_data("Missing required field: assembly_name", status.HTTP_400_BAD_REQUEST)
+            return ApiResponse.response_data(
+                "Missing required field: assembly_name", 
+                status.HTTP_400_BAD_REQUEST
+            )
 
         updated_at = timezone.now()
 
         try:
             with connection.cursor() as cursor:
+
                 if assembly_id:
-                    # --- UPDATE ---
-                    cursor.execute(
-                        """
-                        SELECT a.id, p.plant_name
-                        FROM main_assembly_mst a
-                        JOIN plant_mst p ON a.plant = p.plant_id
-                        WHERE a.plant = %s AND a.id != %s
-                        """,
-                        [plant, assembly_id],
-                    )
+
+                    cursor.execute("""
+                                    SELECT a.id, p.plant_name
+                FROM main_assembly_mst a
+                JOIN plant_mst p ON a.plant = p.plant_id
+                WHERE a.plant = %s
+                AND LOWER(TRIM(a.main_assembly)) = LOWER(TRIM(%s))
+                AND a.id != %s;
+
+                    """, [plant, assembly_name, assembly_id])
                     duplicate = cursor.fetchone()
+
+
                     if duplicate:
-                        _, plant_name = duplicate
                         return ApiResponse.response_data(
-                            f"Plant '{plant_name}' already has an Assembly. Only one Assembly is allowed per Plant.",
+                            f"Assembly name '{assembly_name}' already exists for this Plant.",
                             status.HTTP_409_CONFLICT
                         )
-                    cursor.execute(
-                        """
+
+                    cursor.execute("""
                         UPDATE main_assembly_mst
                         SET main_assembly = %s,
                             is_active = %s,
-                            updated_at = %s,
-                            plant = %s
+                            plant = %s,
+                            updated_at = %s
                         WHERE id = %s
-                        """,
-                        [assembly_name, is_active, updated_at, plant,assembly_id],
-                    )
+                    """, [assembly_name, is_active, plant, updated_at, assembly_id])
+
                     log_msg = f"{username} updated Assembly '{assembly_name}'"
                     user_activity_log(user_id, log_msg)
 
@@ -2071,34 +2074,31 @@ class AssemblyView(APIView):
                     })
 
                 else:
-                    # --- INSERT ---
-                    created_at = timezone.now()
-                    cursor.execute(
-                        """
-                            SELECT a.id, p.plant_name
-                            FROM main_assembly_mst a
-                            JOIN plant_mst p ON a.plant = p.plant_id
-                            WHERE a.plant = %s
-                            """,
-                        [plant],
-                    )
+                    cursor.execute("""
+                        SELECT id 
+                        FROM main_assembly_mst
+                        WHERE plant = %s 
+                        AND LOWER(TRIM(main_assembly)) = LOWER(TRIM(%s))
+                    """, [plant, assembly_name])
                     duplicate = cursor.fetchone()
-                    if duplicate:
-                            _, plant_name = duplicate
-                            return ApiResponse.response_data(
-                                f"Plant '{plant_name}' already has an Assembly. Only one Assembly is allowed per Plant.",
-                                status.HTTP_409_CONFLICT
-                            )
 
-                    cursor.execute(
-                        """
-                        INSERT INTO main_assembly_mst (main_assembly, is_active, plant,created_at, updated_at)
+
+                    if duplicate:
+                        return ApiResponse.response_data(
+                            f"Assembly name '{assembly_name}' already exists for this Plant.",
+                            status.HTTP_409_CONFLICT
+                        )
+
+                    created_at = timezone.now()
+                    cursor.execute("""
+                        INSERT INTO main_assembly_mst
+                        (main_assembly, is_active, plant, created_at, updated_at)
                         VALUES (%s, %s, %s, %s, %s)
                         RETURNING id
-                        """,
-                        [assembly_name, is_active, plant, created_at, updated_at],
-                    )
+                    """, [assembly_name, is_active, plant, created_at, updated_at])
+
                     new_id = cursor.fetchone()[0]
+
                     log_msg = f"{username} created new Assembly '{assembly_name}'"
                     user_activity_log(user_id, log_msg)
 
@@ -2119,6 +2119,7 @@ class AssemblyView(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
+
 
 
 class VehicleTypeView(APIView):
@@ -2518,3 +2519,116 @@ class MTTRMTBFView(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error("False", str(e))
+
+class SubAssemblyView(APIView):
+    def post(self, request):
+        data = request.data
+
+        sub_id = data.get("id")     
+        name = data.get("name")
+        station_id = data.get("station_id")
+        is_station=data.get("is_station",True)
+        is_active = data.get("is_active", True)
+
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
+
+        if not name or not station_id:
+            return ApiResponse.response_data("Name and Station are required", 400)
+
+        try:
+            with connection.cursor() as cursor:
+
+               
+                cursor.execute(
+                    """
+                    SELECT station_name, is_sub_assembly 
+                    FROM station_mst 
+                    WHERE id = %s
+                    """,
+                    [station_id]
+                )
+                station = cursor.fetchone()
+
+                if not station:
+                    return ApiResponse.response_data("Station not found", 404)
+
+                station_name, sub_flag = station
+
+                if not sub_flag:
+                    return ApiResponse.response_data(
+                        f"Station '{station_name}' does not allow sub assemblies",
+                        400
+                    )
+
+
+                if sub_id:
+                    cursor.execute(
+                        """
+                        SELECT id FROM sub_assembly_mst 
+                        WHERE LOWER(name) = LOWER(%s)
+                        AND station = %s
+                        AND id != %s
+                        """,
+                        [name, station_id, sub_id]
+                    )
+                    duplicate = cursor.fetchone()
+                    if duplicate:
+                        return ApiResponse.response_data(
+                            f"Sub assembly '{name}' already exists under this station",
+                            409
+                        )
+
+                    cursor.execute(
+                        """
+                        UPDATE sub_assembly_mst
+                        SET name=%s, station=%s, is_active=%s,is_station=%s, updated_at=NOW()
+                        WHERE id=%s
+                        """,
+                        [name, station_id, is_active, is_station,sub_id]
+                    )
+
+                    user_activity_log(user_id, f"{username} updated sub assembly '{name}'")
+
+                    return ApiResponse.success(
+                        "True", "type_2",
+                        {"message": "Sub Assembly updated successfully"}
+                    )
+
+                else:
+                    cursor.execute(
+                        """
+                        SELECT id FROM sub_assembly_mst 
+                        WHERE LOWER(name) = LOWER(%s)
+                        AND station = %s
+                        """,
+                        [name, station_id]
+                    )
+                    duplicate = cursor.fetchone()
+
+                    if duplicate:
+                        return ApiResponse.response_data(
+                            f"Sub assembly '{name}' already exists for this station",
+                            409
+                        )
+
+                    cursor.execute(
+                        """
+                        INSERT INTO sub_assembly_mst (name, station, is_active, is_station, created_at, updated_at)
+                        VALUES (%s, %s, %s, %s, NOW(), NOW())
+                        RETURNING id
+                        """,
+                        [name, station_id, is_active,is_station]
+                    )
+
+                    new_id = cursor.fetchone()[0]
+
+                    user_activity_log(user_id, f"{username} created sub assembly '{name}'")
+
+                    return ApiResponse.created(
+                        "True", "type_2",
+                        {"message": "Sub Assembly created successfully", "id": new_id}
+                    )
+
+        except Exception as e:
+            return ApiResponse.exception_error("false", str(e))
