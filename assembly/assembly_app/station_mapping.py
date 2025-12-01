@@ -194,6 +194,10 @@ class SubAssemblyListingAPI(BaseHierarchyAPIView):
         
         query = """
             SELECT 
+                p.plant_id,
+                p.plant_name,
+                ma.id as main_assembly_id,
+                ma.main_assembly as main_assembly_name,
                 s.id as station_id,
                 s.station_name,
                 sa.id as sub_assembly_id,
@@ -207,15 +211,18 @@ class SubAssemblyListingAPI(BaseHierarchyAPIView):
                 c.id as component_id,
                 c.name as component_name,
                 sasmc.count as component_count
-                
-            FROM station_mst s
+
+            FROM plant_mst p
+            JOIN main_assembly_mst ma ON ma.plant = p.plant_id
+            JOIN station_mst s ON s.assembly_id = ma.id
             JOIN sub_assembly_mst sa ON sa.station = s.id
             JOIN sub_assembly_station sas ON sas.sub_assembly_id = sa.id
             JOIN sub_assembly_station_mapping sasm ON sasm.station_id = sas.id
             JOIN vehicle_mst v ON v.id = sasm.vehicle_id
             LEFT JOIN sub_assembly_station_mapping_component sasmc ON sasmc.sub_assembly_station_mapping = sasm.id
             LEFT JOIN component_mst c ON c.id = sasmc.component
-            ORDER BY s.station_name, sa.name, sas.name, v.name, c.name
+            ORDER BY p.plant_name, ma.main_assembly, s.station_name, sa.name, sas.name, v.name, c.name
+
         """
         
         with connection.cursor() as cursor:
@@ -233,7 +240,9 @@ class SubAssemblyListingAPI(BaseHierarchyAPIView):
         current_sub_station = None
         
         for row in rows:
-            (station_id, station_name, sub_assembly_id, sub_assembly_name,
+            (plant_id, plant_name, main_assembly_id, main_assembly_name, 
+            station_id, station_name, sub_assembly_id, sub_assembly_name,
+
              sub_station_id, sub_station_name, mapping_id, vehicle_id,
              vehicle_name, time, component_id, component_name, component_count) = row
             
@@ -241,6 +250,10 @@ class SubAssemblyListingAPI(BaseHierarchyAPIView):
                 current_station = {
                     "station_id": station_id,
                     "station_name": station_name,
+                    "plant_id": plant_id,
+                    "plant_name": plant_name,
+                    "main_assembly_id": main_assembly_id,
+                    "main_assembly_name": main_assembly_name,
                     "has_sub_assembly": True, 
                     "no_of_vehicles": 0,  
                     "sub_assemblies": {}
