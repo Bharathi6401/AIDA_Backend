@@ -28,7 +28,9 @@ class MainAssemblybyPlant(APIView):
             cursor.execute("""SELECT
                            mam.id,
                            mam.main_assembly,
-                           mam.is_active
+                           mam.is_active,
+                           mam.plant,
+                           pm.plant_name
                            FROM main_assembly_mst mam
                            INNER JOIN plant_mst pm ON mam.plant= pm.plant_id
                            WHERE mam.plant=ANY(%s)
