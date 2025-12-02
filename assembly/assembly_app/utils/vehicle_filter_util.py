@@ -1,7 +1,7 @@
 from django.db import connection
 
 
-def get_vehicle_filter_data(status,vehicle_type,vehicle,model_id,department,plant):
+def get_vehicle_filter_data(status,vehicle_type,vehicle,model_id,department,plant,main_assembly):
     query="""
           SELECT 
                     v.id,
@@ -78,6 +78,16 @@ def get_vehicle_filter_data(status,vehicle_type,vehicle,model_id,department,plan
                 placeholders = ','.join(['%s'] * len(plant))
                 query += f" AND ma.plant IN ({placeholders})"
                 params.extend(plant)
+    if main_assembly:
+        if len(main_assembly) == 1:
+                query += " AND ma.id=%s"
+                params.append(main_assembly[0])
+        else:
+                placeholders = ','.join(['%s'] * len(main_assembly))
+                query += f" AND ma.id IN ({placeholders})"
+                params.extend(main_assembly)
+
+    
     
     query += " ORDER BY v.id ASC;"
 
