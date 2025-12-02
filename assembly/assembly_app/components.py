@@ -151,7 +151,7 @@ class ComponentUpload(APIView):
 
             required_columns = [
                 'part_number', 'name', 'description',
-                'torque', 'is_active', 'vehicle_model_id', 'main_assembly'
+                'torque',  'vehicle_model_id', 'main_assembly'
             ]
             missing = [col for col in required_columns if col not in df.columns]
             if missing:
