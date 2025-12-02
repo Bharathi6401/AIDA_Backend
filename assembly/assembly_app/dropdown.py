@@ -486,4 +486,29 @@ class AssemblyType(APIView):
         data=[dict(zip(columns,row))for row in rows]
         return JsonResponse(data,safe=False)
     
-    
+class MainAssemblyByPlant(APIView):
+    def post(self,request):
+        try:
+            plant_id=request.data.get("plant_id")
+            
+            if not plant_id:
+             return JsonResponse({'error': 'assembly_id is required'}, status=400)
+            
+            with connection.cursor()as cursor:
+                cursor.execute("""SELECT id,main_assembly FROM main_assembly_mst
+                               WHERE plant=%s AND is_active=TRUE""",[plant_id])
+                columns = [col[0] for col in cursor.description]
+                rows = cursor.fetchall()
+
+                data = [dict(zip(columns, row)) for row in rows]
+                return JsonResponse(data, safe=False)
+
+        except Exception as e:
+            return JsonResponse({'error': str(e)}, status=500)
+
+                
+            
+
+
+
+

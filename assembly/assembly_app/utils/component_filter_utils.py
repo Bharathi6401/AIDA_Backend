@@ -1,6 +1,6 @@
 from django.db import connection
 
-def component_filter_data(status,vehicle_type,vehicle,plant,main_assembly):
+def component_filter_data(status,vehicle_type,vehicle,plant):
     query="""
         SELECT 
             vc.component_id,
@@ -57,14 +57,14 @@ def component_filter_data(status,vehicle_type,vehicle,plant,main_assembly):
             query += f" AND mat.plant IN ({placeholders})"
             params.extend(plant)
 
-    if main_assembly:
-        if len(main_assembly) == 1:
-            query += " AND vc.main_assembly=%s"
-            params.append(main_assembly[0])
-        else:
-            placeholders = ','.join(['%s'] * len(main_assembly))
-            query += f" AND vc.main_assembly IN ({placeholders})"
-            params.extend(main_assembly)
+    # if component:
+    #     if len(component) == 1:
+    #         query += " AND vc.component_id=%s"
+    #         params.append(component[0])
+    #     else:
+    #         placeholders = ','.join(['%s'] * len(component))
+    #         query += f" AND vc.component_id IN ({placeholders})"
+    #         params.extend(component)
     
     query += " ORDER BY vc.id ASC;"
 
