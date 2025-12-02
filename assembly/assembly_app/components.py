@@ -7,6 +7,8 @@ from django.conf import settings
 import os
 import logging
 from .utils.component_filter_utils import *
+logger = logging.getLogger(__name__)
+
 
 class Component(APIView):
     def get(self,request):
@@ -129,10 +131,6 @@ class Component(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
 
-
-
-
-logger = logging.getLogger(__name__)
 
 class ComponentUpload(APIView):
     def post(self, request):
