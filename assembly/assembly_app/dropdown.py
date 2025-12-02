@@ -155,12 +155,9 @@ class Station(APIView):
                         sm.id,
                         sm.station_name,
                         sm.assembly_id,
-                        sa.assembly_name,
-                        sm.plant,
-                        pm.plant_name  
+                        sa.main_assembly
                         FROM station_mst sm
-                        INNER JOIN assembly_mst sa ON sm.assembly_id=sa.id
-                        INNER JOIN plant_mst pm ON sm.plant=pm.plant_id 
+                        LEFT JOIN main_assembly_mst sa ON sm.assembly_id=sa.id
                         WHERE sm.is_active=true
                         ORDER BY sm.id ASC""")
             columns=[col[0] for col in cursor.description]

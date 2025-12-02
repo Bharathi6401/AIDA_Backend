@@ -251,7 +251,9 @@ urlpatterns = [
     path("sub_assembly/",SubAssemblyView.as_view(),name="sub_assembly"),
     path("sub_assembly_conf",Subassembly.as_view(),name="sub_assembly_conf"),
     path("sub_assembly_station/",Subassemblystation.as_view(),name="sub_assembly_station/"),
-    path("sub_assembly_station_conf",SubAssemblystation.as_view(),name="sub_assembly_station_conf")
+    path("sub_assembly_station_conf",SubAssemblystation.as_view(),name="sub_assembly_station_conf"),
+    path("station",Station.as_view(),name="station"),
+    path("sub_assembly",SubAssembly.as_view(),name="sub_assembly"),
 
 
 
