@@ -144,6 +144,9 @@ class FilterUserView(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
 
+
+
+
 class MaintenanceDashboard(APIView):
     def post(self, request):
         try:
@@ -229,7 +232,7 @@ class MaintenanceDashboard(APIView):
                         WHERE mm.model_plant = %s
                         AND tb.maintanence_type = 1
                         AND tb.assigned_at IS NOT NULL
-                        AND EXTRACT(YEAR FROM tb.assigned_at) = EXTRACT(YEAR FROM CURRENT_DATE)
+                        
                     ),
                     uptime_intervals AS (
                         SELECT 
@@ -270,8 +273,8 @@ class MaintenanceDashboard(APIView):
                     AND tb.status = 3                  -- Completed ticket
                     AND tb.assigned_at IS NOT NULL
                     AND tb.completed_at IS NOT NULL
-                    AND tb.completed_at > tb.assigned_at
-                    AND EXTRACT(YEAR FROM tb.assigned_at) = EXTRACT(YEAR FROM CURRENT_DATE);
+                    AND tb.completed_at > tb.assigned_at;
+                    
                 """, [plant_id])
 
                 row = cursor.fetchone()

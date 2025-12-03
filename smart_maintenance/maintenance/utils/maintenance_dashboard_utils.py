@@ -3,7 +3,7 @@ from datetime import timedelta
 from django.db.models import Avg, ExpressionWrapper, DurationField, F
 from django.db.models.functions import TruncMonth
 from maintenance.models import *
-
+from django.db import connection
 
 import datetime
 import logging
@@ -244,33 +244,99 @@ def ensure_aware(dt):
 
 
 
-def get_mttr_map(service_name, year, plant_id):
-    qs = (
-        TaskBoard.objects.filter(
-            maintanence_type__service_name__iexact=service_name,
-            asset_master__model_plant=plant_id,
-            is_active=True,
-            status=3,
-            assigned_at__isnull=False,
-            completed_at__isnull=False,
-            assigned_at__year=year
-        )
-        .annotate(
-            month=TruncMonth('assigned_at'),
-            repair_duration=ExpressionWrapper(
-                F('completed_at') - F('assigned_at'),
-                output_field=DurationField()
-            )
-        )
-        .values('month')
-        .annotate(mttr=Avg('repair_duration'))
-        .order_by('month')
-    )
+from datetime import timedelta
 
-    return {
-        item['month'].month: format_duration(item['mttr'])
-        for item in qs
-    }
+def seconds_to_hours_float(seconds):
+    # seconds may be float
+    return round(float(seconds) / 3600.0, 2)
+
+def format_hms_from_seconds(seconds):
+    seconds = int(round(seconds))
+    h = seconds // 3600
+    m = (seconds % 3600) // 60
+    s = seconds % 60
+    return f"{h:02d}:{m:02d}:{s:02d}"
+
+def format_duration_from_timedelta(td):
+    # existing function format_duration expects timedelta
+    # if you already have format_duration(td) keep using it.
+    total = int(td.total_seconds())
+    return format_hms_from_seconds(total)
+
+
+
+# from django.db.models import Sum, Count, F, ExpressionWrapper, DurationField
+# from django.db.models.functions import TruncMonth
+# from datetime import timedelta
+
+# def get_mttr_map(service_name, year, plant_id):
+#     """
+#     ORM implementation equivalent to the SQL above.
+#     Returns same structure as get_mttr_map_sql.
+#     """
+#     # annotate downtime seconds per row and group by month in DB
+#     qs = (
+#         TaskBoard.objects
+#         .filter(
+#             maintanence_type__service_name__iexact=service_name,
+#             asset_master__model_plant=plant_id,
+#             assigned_at__isnull=False,
+#             completed_at__isnull=False,
+#             completed_at__gt=F('assigned_at'),
+#             assigned_at__year=year
+#         )
+#         .annotate(month=TruncMonth('assigned_at'))
+#         .annotate(
+#             downtime_seconds=ExpressionWrapper(
+#                 (F('completed_at') - F('assigned_at')),
+#                 output_field=DurationField()
+#             )
+#         )
+#         # Use aggregation on DB: sum/count
+#         .values('month')
+#         .annotate(
+#             failures=Count('pk'),
+#             total_downtime_seconds=Sum(
+#                 # Sum of timedelta expressed in seconds: use ExtractEpoch via raw SQL fallback
+#                 # Django doesn't have a built-in ExtractEpoch, so we call Sum on ExpressionWrapper and then convert.
+#                 # Safer to use raw SQL for seconds; but you can Sum durations then use .total_seconds() in Python.
+#                 # We'll Sum durations (timedelta) and then convert to seconds in Python below.
+#                 F('downtime_seconds')
+#             )
+#         )
+#         .order_by('month')
+#     )
+
+#     result_map = {}
+#     for row in qs:
+#         month_dt = row['month']  # a datetime date at first day of month
+#         total_td = row['total_downtime_seconds']  # will be a timedelta or None
+#         failures = int(row['failures'] or 0)
+
+#         total_seconds = 0.0
+#         if total_td is not None:
+#             # total_td is a datetime.timedelta
+#             total_seconds = float(total_td.total_seconds())
+
+#         mttr_seconds = (total_seconds / failures) if failures > 0 else 0.0
+
+#         result_map[month_dt.month] = {
+#             "seconds": mttr_seconds,
+#             "hours": seconds_to_hours_float(mttr_seconds),
+#             "hms": format_hms_from_seconds(mttr_seconds),
+#             "failures": failures,
+#             "total_downtime_seconds": total_seconds,
+#         }
+
+#     # fill 1..12
+#     for m in range(1, 13):
+#         if m not in result_map:
+#             result_map[m] = {
+#                 "seconds": 0.0, "hours": 0.0, "hms": "00:00:00", "failures": 0, "total_downtime_seconds": 0.0
+#             }
+
+#     return result_map
+
 
 
 
@@ -322,5 +388,87 @@ def get_mtbf_map(year, plant_id):
     return mtbf_map
 
 
+from django.db import connection
+import datetime
+
+# Map service name → maintenance type ID
+SERVICE_MAP = {
+    "Breakdown": 1,
+    "Preventive Maintenance": 2
+}
+
+def format_hms_from_seconds(seconds):
+    if seconds is None:
+        return "00:00:00"
+    seconds = int(seconds)
+    h = seconds // 3600
+    m = (seconds % 3600) // 60
+    s = seconds % 60
+    return f"{h:02d}:{m:02d}:{s:02d}"
+
+def get_mttr_map(service_name, year, plant_id):
+    """
+    Returns dict: 
+    { 
+        month_num: {
+            "seconds": float,
+            "hours": float,
+            "hms": "HH:MM:SS",
+            "failures": int,
+            "total_downtime_seconds": float
+        }
+    }
+    """
+    maint_type = SERVICE_MAP.get(service_name)
+    if maint_type is None:
+        raise ValueError("Invalid service_name")
+
+    result_map = {}
+
+    for month in range(1, 13):
+
+        sql = """
+            SELECT
+              COUNT(*) AS failures,
+              COALESCE(SUM(EXTRACT(EPOCH FROM (tb.completed_at - tb.assigned_at))), 0) 
+                    AS total_downtime_seconds,
+              CASE 
+                  WHEN COUNT(*) > 0 THEN 
+                        SUM(EXTRACT(EPOCH FROM (tb.completed_at - tb.assigned_at))) / COUNT(*)
+                  ELSE 0 
+              END AS mttr_seconds
+            FROM task_board tb
+            JOIN model_master mm ON tb.asset_master_id = mm.id
+            WHERE mm.model_plant = %s
+              AND tb.maintanence_type = %s
+              AND tb.status = 3
+              AND tb.assigned_at IS NOT NULL
+              AND tb.completed_at IS NOT NULL
+              AND tb.completed_at > tb.assigned_at
+              AND EXTRACT(YEAR FROM tb.assigned_at) = %s
+              AND EXTRACT(MONTH FROM tb.assigned_at) = %s;
+        """
+
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [plant_id, maint_type, year, month])
+            failures, total_seconds, mttr_seconds = cursor.fetchone()
+
+        failures = failures or 0
+        total_seconds = float(total_seconds or 0)
+        mttr_seconds = float(mttr_seconds or 0)
+
+        # Debug the exact result coming from SQL
+        print(f"[DEBUG][{service_name}] Month={month}  Failures={failures}  "
+              f"Total={total_seconds}  MTTR={mttr_seconds}")
+
+        result_map[month] = {
+            "seconds": mttr_seconds,
+            "hours": round(mttr_seconds / 3600, 2),
+            "hms": format_hms_from_seconds(mttr_seconds),
+            "failures": failures,
+            "total_downtime_seconds": total_seconds,
+        }
+
+    return result_map
 
 
