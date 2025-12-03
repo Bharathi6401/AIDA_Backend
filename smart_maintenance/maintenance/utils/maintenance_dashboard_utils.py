@@ -151,18 +151,112 @@ def ensure_aware(dt):
 #------------ new-----
 
 
+# def get_mttr_map(service_name, year, plant_id):
+#     qs = (
+#         TaskBoard.objects.filter(
+#             maintanence_type__service_name__iexact=service_name,
+#             asset_master__model_plant=plant_id,
+#             is_active=True,                         # ensure valid tasks
+#             assigned_at__isnull=False,
+#             completed_at__isnull=False,
+#             assigned_at__year=year                  # use failure year, not completion year
+#         )
+#         .annotate(
+#             month=TruncMonth('assigned_at'),        # FIXED: month of FAILURE, not completion
+#             repair_duration=ExpressionWrapper(
+#                 F('completed_at') - F('assigned_at'),
+#                 output_field=DurationField()
+#             )
+#         )
+#         .values('month')
+#         .annotate(mttr=Avg('repair_duration'))
+#         .order_by('month')
+#     )
+
+#     # Convert timedelta to HH:MM:SS
+#     return {
+#         item['month'].month: format_duration(item['mttr'])
+#         for item in qs
+#     }
+
+
+
+# def get_mtbf_map(year, plant_id):
+#     # Step 1 — Load only breakdown failures assigned this year
+#     failures = (
+#         TaskBoard.objects.filter(
+#             maintanence_type__service_name__iexact="Breakdown",
+#             asset_master__model_plant=plant_id,
+#             assigned_at__isnull=False,
+#             assigned_at__year=year
+#         )
+#         .annotate(month=TruncMonth('assigned_at'))
+#         .order_by('asset_master__id', 'assigned_at')
+#         .values('month', 'asset_master__id', 'assigned_at')
+#     )
+
+#     # Step 2 — Group failures by month
+#     monthly_tasks = defaultdict(list)
+#     for task in failures:
+#         month = task["month"].month
+#         monthly_tasks[month].append(task)
+
+#     mtbf_map = {}
+
+#     # Step 3 — Compute MTBF per month
+#     for month, tasks in monthly_tasks.items():
+#         uptimes = []
+
+#         # Compute uptime intervals
+#         for i in range(1, len(tasks)):
+#             prev = tasks[i - 1]
+#             curr = tasks[i]
+
+#             # Only uptime for SAME MACHINE
+#             if prev["asset_master__id"] != curr["asset_master__id"]:
+#                 continue
+
+#             prev_fail = ensure_aware(prev["assigned_at"])
+#             curr_fail = ensure_aware(curr["assigned_at"])
+
+#             if not prev_fail or not curr_fail:
+#                 continue
+
+#             uptime = curr_fail - prev_fail
+
+#             if uptime.total_seconds() > 0:
+#                 uptimes.append(uptime)
+
+#         # Step 4 — Apply MTBF formula
+#         if uptimes:
+#             total_operating_time = sum(uptimes, timedelta())
+
+#             # number_of_failures = uptime_intervals + 1  
+#             # Example: 3 failures = 2 intervals
+#             number_of_failures = len(uptimes) + 1
+
+#             mtbf_value = total_operating_time / number_of_failures
+#             mtbf_map[month] = format_duration(mtbf_value)
+#         else:
+#             mtbf_map[month] = "00:00:00"
+
+#     return mtbf_map
+
+
+
 def get_mttr_map(service_name, year, plant_id):
     qs = (
         TaskBoard.objects.filter(
             maintanence_type__service_name__iexact=service_name,
             asset_master__model_plant=plant_id,
-            is_active=True,                         # ensure valid tasks
+            is_active=True,
+            status=3,
             assigned_at__isnull=False,
             completed_at__isnull=False,
-            assigned_at__year=year                  # use failure year, not completion year
+            assigned_at__year=year
         )
         .annotate(
-            month=TruncMonth('assigned_at'),        # FIXED: month of FAILURE, not completion
+            month=TruncMonth('assigned_at'),
             repair_duration=ExpressionWrapper(
                 F('completed_at') - F('assigned_at'),
                 output_field=DurationField()
@@ -173,7 +267,6 @@ def get_mttr_map(service_name, year, plant_id):
         .order_by('month')
     )
 
-    # Convert timedelta to HH:MM:SS
     return {
         item['month'].month: format_duration(item['mttr'])
         for item in qs
@@ -182,7 +275,6 @@ def get_mttr_map(service_name, year, plant_id):
 
 
 def get_mtbf_map(year, plant_id):
-    # Step 1 — Load only breakdown failures assigned this year
     failures = (
         TaskBoard.objects.filter(
             maintanence_type__service_name__iexact="Breakdown",
@@ -195,55 +287,39 @@ def get_mtbf_map(year, plant_id):
         .values('month', 'asset_master__id', 'assigned_at')
     )
 
-    # Step 2 — Group failures by month
     monthly_tasks = defaultdict(list)
     for task in failures:
-        month = task["month"].month
-        monthly_tasks[month].append(task)
+        monthly_tasks[task["month"].month].append(task)
 
     mtbf_map = {}
 
-    # Step 3 — Compute MTBF per month
     for month, tasks in monthly_tasks.items():
         uptimes = []
 
-        # Compute uptime intervals
         for i in range(1, len(tasks)):
             prev = tasks[i - 1]
             curr = tasks[i]
 
-            # Only uptime for SAME MACHINE
             if prev["asset_master__id"] != curr["asset_master__id"]:
                 continue
 
             prev_fail = ensure_aware(prev["assigned_at"])
             curr_fail = ensure_aware(curr["assigned_at"])
 
-            if not prev_fail or not curr_fail:
-                continue
+            if prev_fail and curr_fail:
+                uptime = curr_fail - prev_fail
+                if uptime.total_seconds() > 0:
+                    uptimes.append(uptime)
 
-            uptime = curr_fail - prev_fail
-
-            if uptime.total_seconds() > 0:
-                uptimes.append(uptime)
-
-        # Step 4 — Apply MTBF formula
         if uptimes:
-            total_operating_time = sum(uptimes, timedelta())
-
-            # number_of_failures = uptime_intervals + 1  
-            # Example: 3 failures = 2 intervals
+            total_uptime = sum(uptimes, timedelta())
             number_of_failures = len(uptimes) + 1
-
-            mtbf_value = total_operating_time / number_of_failures
-            mtbf_map[month] = format_duration(mtbf_value)
+            mtbf_val = total_uptime / number_of_failures
+            mtbf_map[month] = format_duration(mtbf_val)
         else:
             mtbf_map[month] = "00:00:00"
 
     return mtbf_map
-
-
-
 
 
 

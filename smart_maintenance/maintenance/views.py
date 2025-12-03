@@ -214,6 +214,7 @@ class MaintenanceDashboard(APIView):
                     mtbf_target = 0
 
                 # MTBF
+                # ---- MTBF (Correct, Year Filter, Same-asset consecutive failures) ----
                 cursor.execute("""
                     WITH ordered_failures AS (
                         SELECT
@@ -228,6 +229,7 @@ class MaintenanceDashboard(APIView):
                         WHERE mm.model_plant = %s
                         AND tb.maintanence_type = 1
                         AND tb.assigned_at IS NOT NULL
+                        AND EXTRACT(YEAR FROM tb.assigned_at) = EXTRACT(YEAR FROM CURRENT_DATE)
                     ),
                     uptime_intervals AS (
                         SELECT 
@@ -243,14 +245,15 @@ class MaintenanceDashboard(APIView):
                     FROM uptime_intervals;
                 """, [plant_id])
 
-
                 row = cursor.fetchone()
                 mtbf_seconds = row[0] or 0
                 mtbf_value = seconds_to_hours(mtbf_seconds)
 
 
 
+
                 # MTTR
+                # ---- MTTR (Correct, Year + Completed Status) ----
                 cursor.execute("""
                     SELECT
                         SUM(EXTRACT(EPOCH FROM (tb.completed_at - tb.assigned_at))) AS total_downtime_seconds,
@@ -263,17 +266,18 @@ class MaintenanceDashboard(APIView):
                     FROM task_board tb
                     JOIN model_master mm ON tb.asset_master_id = mm.id
                     WHERE mm.model_plant = %s
-                    AND tb.maintanence_type = 1         -- Breakdown
-                    AND tb.status = 3                   -- Only completed failures
+                    AND tb.maintanence_type = 1        -- Breakdown only
+                    AND tb.status = 3                  -- Completed ticket
                     AND tb.assigned_at IS NOT NULL
                     AND tb.completed_at IS NOT NULL
-                    AND tb.completed_at > tb.assigned_at;
-
+                    AND tb.completed_at > tb.assigned_at
+                    AND EXTRACT(YEAR FROM tb.assigned_at) = EXTRACT(YEAR FROM CURRENT_DATE);
                 """, [plant_id])
 
                 row = cursor.fetchone()
                 mttr_seconds = row[2] or 0
                 mttr_value = seconds_to_hours(mttr_seconds)
+
 
 
                 # regular maintenance
