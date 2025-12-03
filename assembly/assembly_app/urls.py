@@ -12,7 +12,7 @@ from .vehicle_filter import *
 from .station_mapping  import *
 from .instruction_sop  import *
 from .dropdown import *
-
+from .views import *
 
 urlpatterns=[
         path("live_stream", LiveStreamAPIView.as_view(), name="live_stream"),    
@@ -49,6 +49,21 @@ urlpatterns=[
 
         path("main-assembly-by-plant",MainAssemblybyPlant.as_view(),name="main-assembly-by-plant"),
         path("main-assembly-mapping",MainAssemblyStationMappingAPI.as_view(),name="main-assembly-mapping"),
+        path('operator-panel-initial-data', OperatorPanelDataAPI.as_view(), name='operator_panel_initial_data'),
+        path('mainassemblybyplant', MainAssemblyByPlantAPI.as_view(), name='operator_panel_initial_data'),
+        path('station-by-main-assembly', StationsByMainAssemblyAPI.as_view(), name='station-by-main-assembly'),
+        path('vehicle-by-station', VehiclesByStationAPI.as_view(), name='vehicle-by-station'),
+        path('components-by-vehicle', VehicleComponentsAPI.as_view(), name='vehicle-by-station'),
+            # Sub Assembly APIs
+        path('subassemblies-by-station', SubAssembliesByStationAPI.as_view(), name='sub_assemblies_by_station'),
+        path('subassembly-stations', SubAssemblyStationsAPI.as_view(), name='sub_assembly_stations'),
+        path('subassembly-vehicles', SubAssemblyVehiclesAPI.as_view(), name='sub_assembly_vehicles'),
+        path('subassembly-components', SubAssemblyVehicleComponentsAPI.as_view(), name='sub_assembly_components'),
+        
+        # Unified API
+        path('operator-panel-all-data', OperatorPanelAllDataAPI.as_view(), name='operator_panel_all_data'),
+                
+        
         
         
 
