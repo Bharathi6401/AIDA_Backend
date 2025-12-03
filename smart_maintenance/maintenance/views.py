@@ -214,36 +214,71 @@ class MaintenanceDashboard(APIView):
                     mtbf_target = 0
 
                 # MTBF
+                # ---- MTBF (Correct, Year Filter, Same-asset consecutive failures) ----
                 cursor.execute("""
-                    WITH failures AS (
-                        SELECT 
+                    WITH ordered_failures AS (
+                        SELECT
                             tb.asset_master_id,
-                            tb.assigned_at,
-                            LEAD(tb.assigned_at) OVER (PARTITION BY tb.asset_master_id ORDER BY tb.assigned_at) AS next_assigned
+                            tb.assigned_at AS failure_time,
+                            LEAD(tb.assigned_at) OVER (
+                                PARTITION BY tb.asset_master_id
+                                ORDER BY tb.assigned_at
+                            ) AS next_failure_time
                         FROM task_board tb
                         JOIN model_master mm ON tb.asset_master_id = mm.id
                         WHERE mm.model_plant = %s
+                        AND tb.maintanence_type = 1
+                        AND tb.assigned_at IS NOT NULL
+                        AND EXTRACT(YEAR FROM tb.assigned_at) = EXTRACT(YEAR FROM CURRENT_DATE)
+                    ),
+                    uptime_intervals AS (
+                        SELECT 
+                            EXTRACT(EPOCH FROM (next_failure_time - failure_time)) AS uptime_seconds
+                        FROM ordered_failures
+                        WHERE next_failure_time IS NOT NULL
                     )
-                    SELECT AVG(EXTRACT(EPOCH FROM (next_assigned - assigned_at))) AS mtbf_hours
-                    FROM failures
-                    WHERE next_assigned IS NOT NULL;
+                    SELECT 
+                        CASE 
+                            WHEN COUNT(*) > 0 THEN AVG(uptime_seconds)
+                            ELSE 0
+                        END AS mtbf_seconds
+                    FROM uptime_intervals;
                 """, [plant_id])
-                mtbf_seconds = cursor.fetchone()[0]
 
-                mtbf_value = seconds_to_hours(float(mtbf_seconds)) if mtbf_seconds else 0
+                row = cursor.fetchone()
+                mtbf_seconds = row[0] or 0
+                mtbf_value = seconds_to_hours(mtbf_seconds)
+
+
+
 
                 # MTTR
+                # ---- MTTR (Correct, Year + Completed Status) ----
                 cursor.execute("""
-                    SELECT AVG(EXTRACT(EPOCH FROM (tb.completed_at - tb.assigned_at))) AS mttr_hours
+                    SELECT
+                        SUM(EXTRACT(EPOCH FROM (tb.completed_at - tb.assigned_at))) AS total_downtime_seconds,
+                        COUNT(*) AS failure_count,
+                        CASE 
+                            WHEN COUNT(*) > 0 THEN 
+                                SUM(EXTRACT(EPOCH FROM (tb.completed_at - tb.assigned_at))) / COUNT(*)
+                            ELSE 0
+                        END AS mttr_seconds
                     FROM task_board tb
                     JOIN model_master mm ON tb.asset_master_id = mm.id
                     WHERE mm.model_plant = %s
+                    AND tb.maintanence_type = 1        -- Breakdown only
+                    AND tb.status = 3                  -- Completed ticket
+                    AND tb.assigned_at IS NOT NULL
                     AND tb.completed_at IS NOT NULL
-                    AND tb.started_at IS NOT NULL
-                    AND tb.completed_at > tb.assigned_at;
+                    AND tb.completed_at > tb.assigned_at
+                    AND EXTRACT(YEAR FROM tb.assigned_at) = EXTRACT(YEAR FROM CURRENT_DATE);
                 """, [plant_id])
-                mttr_seconds = cursor.fetchone()[0]
-                mttr_value = seconds_to_hours(float(mttr_seconds)) if mttr_seconds else 0
+
+                row = cursor.fetchone()
+                mttr_seconds = row[2] or 0
+                mttr_value = seconds_to_hours(mttr_seconds)
+
+
 
                 # regular maintenance
                 cursor.execute(
@@ -363,7 +398,7 @@ class MaintenanceDashboard(APIView):
 
                 year = today.year
                 breakdown_mttr_map = get_mttr_map("Breakdown", year,plant_id)
-                regular_mttr_map = get_mttr_map("Preventive  Maintenance", year,plant_id)
+                regular_mttr_map = get_mttr_map("Preventive Maintenance", year,plant_id)
                 mttr_result = [
                     {
                         "month": datetime.date(year, m, 1).strftime("%B %Y"),
