@@ -11,7 +11,7 @@ from datetime import datetime
 from django.http import JsonResponse
 
 class StationCombinedReportView(APIView):
-    def get(self, request):
+    def post(self, request):
         try:
             usertype = request.headers.get("X-USERTYPE")
             user_id = request.headers.get("X-USER-ID")
@@ -31,7 +31,15 @@ class StationCombinedReportView(APIView):
                     status.HTTP_400_BAD_REQUEST
                 )
 
-            report_data = get_all_assembly_process()
+            search_list = request.data.get("id", [])
+
+            if not search_list:
+                return ApiResponse.response_data(
+                    "search list cannot be empty",
+                    status.HTTP_400_BAD_REQUEST
+                )
+
+            report_data = get_all_assembly_process(search_list)
 
             return ApiResponse.success(
                 "true",
@@ -44,6 +52,40 @@ class StationCombinedReportView(APIView):
 
 
 
+# class StationCombinedReportView(APIView):
+#     def get(self, request):
+#         try:
+#             usertype = request.headers.get("X-USERTYPE")
+#             user_id = request.headers.get("X-USER-ID")
+
+#             if not user_id or usertype is None:
+#                 return ApiResponse.response_data(
+#                     "Missing X-USERTYPE or X-USER-ID header",
+#                     status.HTTP_401_UNAUTHORIZED
+#                 )
+
+#             try:
+#                 usertype = int(usertype)
+#                 user_id = int(user_id)
+#             except ValueError:
+#                 return ApiResponse.response_data(
+#                     "Invalid X-USERTYPE or X-USER-ID header values",
+#                     status.HTTP_400_BAD_REQUEST
+#                 )
+
+#             report_data = get_all_assembly_process()
+
+#             return ApiResponse.success(
+#                 "true",
+#                 "Combined Station Report fetched successfully",
+#                 report_data
+#             )
+
+#         except Exception as e:
+#             return ApiResponse.exception_error("false", str(e))
+
+
+
 
 class AssemblyReportFilter(APIView):
     def post(self, request):
@@ -51,10 +93,13 @@ class AssemblyReportFilter(APIView):
             data = request.data
 
             status = data.get("Status", [])
-            # plant= data.get("Plant", [])
             assembly = data.get("Assembly", [])
             station = data.get("Station", [])
             vehicle = data.get("Vehicle", [])
+            assembly_type = data.get("AssemblyType", [])  
+            component = data.get("Component", [])         
+            tool = data.get("Tool", [])                    
+
             date_filters = data.get("date", [])
 
             from_date = None
@@ -66,17 +111,21 @@ class AssemblyReportFilter(APIView):
                     to_date = datetime.strptime(date_filter.get("toDate"), "%d/%m/%Y").date()
 
             status_ids = [s["id"] for s in status] if status else []
-            # plant_ids = [p["id"] for p in plant] if plant else []
-            vehicle_ids = [v["id"] for v in vehicle] if vehicle else []
-            station_ids = [s["id"] for s in station] if station else []
             assembly_ids = [a["id"] for a in assembly] if assembly else []
+            station_ids = [s["id"] for s in station] if station else []
+            vehicle_ids = [v["id"] for v in vehicle] if vehicle else []
+            assembly_type_ids = [t["id"] for t in assembly_type] if assembly_type else [] 
+            component_ids = [c["id"] for c in component] if component else []             
+            tool_ids = [t["id"] for t in tool] if tool else []                             
 
             result = get_report_filter_data(
                 status_ids,
-                # plant_ids,
                 assembly_ids,
                 station_ids,
                 vehicle_ids,
+                assembly_type_ids,   
+                component_ids,       
+                tool_ids,            
                 from_date=from_date,
                 to_date=to_date
             )
@@ -85,4 +134,3 @@ class AssemblyReportFilter(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
-
