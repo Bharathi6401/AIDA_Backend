@@ -47,8 +47,11 @@ urlpatterns=[
         path("main-assembly-update",MainAssemblyHierarchyUpdateAPI.as_view(),name="GetSubAssemblyView"),
         path("sub-assembly-update",SubAssemblyHierarchyUpdateAPI.as_view(),name="GetSubAssemblyView"),
 
-        path("main-assembly-by-plant",MainAssemblybyPlant.as_view(),name="main-assembly-by-plant"),
+         path("main-assembly-by-plant",MainAssemblybyPlant.as_view(),name="main-assembly-by-plant"),
         path("main-assembly-mapping",MainAssemblyStationMappingAPI.as_view(),name="main-assembly-mapping"),
+        path("add-sop-component",MainAssemblySOPCreateAPI.as_view(),name="add-sop-component"),
+        path("exist-sop-component",MainAssemblySOPEXistingAPI.as_view(),name="exist-sop-component"),
+        # path("main-assembly-sop",MainAssemblyWithStationsVehiclesComponentsAPI.as_view(),name="main-assembly-sop"),
         
         
 
