@@ -67,6 +67,7 @@ class MainAssemblyHierarchyAPIView(BaseHierarchyAPIView):
                 s.station_name,
                 s.is_sub_assembly,
                 svc.vehicle_count as station_vehicle_count,
+                masm.id as station_mapping_id,
                 v.id as vehicle_id,
                 v.name as vehicle_name, 
                 masm.time as minutes,
@@ -99,10 +100,10 @@ class MainAssemblyHierarchyAPIView(BaseHierarchyAPIView):
         
         for row in rows:
             (plant_id, plant_name, main_assembly_id, main_assembly_name, station_count, 
-             vehicle_count, station_id, station_name, has_sub_assembly, 
-             station_vehicle_count, vehicle_id, vehicle_name, minutes, 
-             component_id, component_name, component_count) = row
-            
+            vehicle_count, station_id, station_name, has_sub_assembly, 
+            station_vehicle_count, station_mapping_id, vehicle_id, vehicle_name, minutes, 
+            component_id, component_name, component_count) = row
+
             # ---- GROUP BY PLANT ----
             if plant_id not in plants_map:
                 plants_map[plant_id] = {
@@ -140,19 +141,21 @@ class MainAssemblyHierarchyAPIView(BaseHierarchyAPIView):
             
             station = assembly["stations"][station_id]
             
-            if not vehicle_id:
+            if not vehicle_id or station_mapping_id is None:
                 continue
             
-            # ---- GROUP BY VEHICLE ----
-            if vehicle_id not in station["vehicles"]:
-                station["vehicles"][vehicle_id] = {
+            # ---- GROUP BY VEHICLE MAPPING (use station_mapping_id as unique key) ----
+            # Use station_mapping_id as key so we can return the exact mapping id
+            if station_mapping_id not in station["vehicles"]:
+                station["vehicles"][station_mapping_id] = {
+                    "station_mapping_id": station_mapping_id,   # the mapping id requested
                     "vehicle_id": vehicle_id,
                     "vehicle_name": vehicle_name,
                     "minutes": minutes,
                     "components": []
                 }
             
-            vehicle = station["vehicles"][vehicle_id]
+            vehicle = station["vehicles"][station_mapping_id]
             
             if component_id:
                 vehicle["components"].append({
@@ -162,6 +165,7 @@ class MainAssemblyHierarchyAPIView(BaseHierarchyAPIView):
                 })
         
         return self.convert_maps_to_lists(plants_map)
+
 
     def convert_maps_to_lists(self, plants_map):
         """Convert maps to lists for final JSON"""
@@ -283,6 +287,8 @@ class SubAssemblyListingAPI(BaseHierarchyAPIView):
             vehicle_key = str(vehicle_id)
             if vehicle_key not in current_sub_station["vehicles"]:
                 current_sub_station["vehicles"][vehicle_key] = {
+                                        "sub_assembly_station_mapping_id": mapping_id,
+
                     "vehicle_id": vehicle_id,
                     "vehicle_name": vehicle_name,
                     "time": time,

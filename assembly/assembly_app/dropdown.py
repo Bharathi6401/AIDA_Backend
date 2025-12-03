@@ -512,3 +512,143 @@ class MainAssemblyByPlant(APIView):
 
 
 
+# views.py
+from django.db import connection
+from django.http import JsonResponse
+from rest_framework.views import APIView
+from rest_framework import status
+
+class StationComponentsPostAPIView(APIView):
+    """
+    API endpoint to get component_id and component_name 
+    using POST method with station_mapping_id in body
+    """
+    
+    def post(self, request):
+        """
+        Get component IDs and names using POST method
+        """
+        try:
+            # Get station_mapping_id from request body
+            station_mapping_id = request.data.get('station_mapping_id')
+            
+            if not station_mapping_id:
+                return JsonResponse({
+                    'success': False,
+                    'message': 'station_mapping_id is required in request body'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Convert to integer
+            try:
+                station_mapping_id = int(station_mapping_id)
+            except (ValueError, TypeError):
+                return JsonResponse({
+                    'success': False,
+                    'message': 'station_mapping_id must be an integer'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Raw SQL query
+            query = """
+            SELECT 
+                smc.component as component_id,
+                cm.name as component_name
+            FROM public.station_mapping_component smc
+            LEFT JOIN public.component_mst cm ON smc.component = cm.id
+            WHERE smc.station_mapping_id = %s
+            ORDER BY smc.id ASC
+            """
+            
+            with connection.cursor() as cursor:
+                cursor.execute(query, [station_mapping_id])
+                results = cursor.fetchall()
+            
+            # Format response
+            components = []
+            for row in results:
+                components.append({
+                    'component_id': row[0],
+                    'component_name': row[1] if row[1] else 'Unknown'
+                })
+            
+            return JsonResponse({
+                'success': True,
+                'station_mapping_id': station_mapping_id,
+                'component_count': len(components),
+                'components': components
+            }, status=status.HTTP_200_OK)
+            
+        except Exception as e:
+            return JsonResponse({
+                'success': False,
+                'error': str(e),
+                'message': 'An error occurred while fetching components'
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            
+            
+class SubAssemblyStationComponentsAPIView(APIView):
+    """
+    API endpoint to get component_id and component_name 
+    using POST method with sub_assembly_station_mapping_id in body
+    """
+    
+    def post(self, request):
+        """
+        Get component IDs and names for a sub_assembly_station_mapping
+        """
+        try:
+            # Get sub_assembly_station_mapping_id from request body
+            sub_assembly_station_mapping_id = request.data.get('sub_assembly_station_mapping_id')
+            
+            if not sub_assembly_station_mapping_id:
+                return JsonResponse({
+                    'success': False,
+                    'message': 'sub_assembly_station_mapping_id is required in request body'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Convert to integer
+            try:
+                sub_assembly_station_mapping_id = int(sub_assembly_station_mapping_id)
+            except (ValueError, TypeError):
+                return JsonResponse({
+                    'success': False,
+                    'message': 'sub_assembly_station_mapping_id must be an integer'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Raw SQL query
+            query = """
+            SELECT 
+                sas.component as component_id,
+                cm.name as component_name,
+                sas.count
+            FROM public.sub_assembly_station_mapping_component sas
+            LEFT JOIN public.component_mst cm ON sas.component = cm.id
+            WHERE sas.sub_assembly_station_mapping = %s
+            ORDER BY sas.id ASC
+            """
+            
+            with connection.cursor() as cursor:
+                cursor.execute(query, [sub_assembly_station_mapping_id])
+                results = cursor.fetchall()
+            
+            # Format response
+            components = []
+            for row in results:
+                components.append({
+                    'component_id': row[0],
+                    'component_name': row[1] if row[1] else 'Unknown',
+                    'count': row[2]
+                })
+            
+            return JsonResponse({
+                'success': True,
+                'sub_assembly_station_mapping_id': sub_assembly_station_mapping_id,
+                'component_count': len(components),
+                'components': components
+            }, status=status.HTTP_200_OK)
+            
+        except Exception as e:
+            return JsonResponse({
+                'success': False,
+                'error': str(e),
+                'message': 'An error occurred while fetching components'
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

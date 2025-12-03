@@ -1,23 +1,31 @@
-FROM nvidia/cuda:12.2.0-devel-ubuntu22.04
+# Dockerfile
 
-RUN apt-get update && apt-get install -y \
-    python3 python3-pip python3-dev git cmake build-essential \
-    && ln -sf /usr/bin/python3 /usr/bin/python \
-    && rm -rf /var/lib/apt/lists/*
+# Lightweight Python base image
+FROM python:3.12-slim
 
-RUN pip3 install --upgrade pip setuptools wheel
-
-ENV CMAKE_ARGS="-DGGML_CUDA=on"
-ENV FORCE_CMAKE=1
-
-RUN pip install --force-reinstall \
-    llama-cpp-python==0.2.83 \
-    --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cu122/
+# Avoid .pyc + ensure logs are flushed
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
 WORKDIR /app
+
+# Install system deps (for psycopg2, etc.)
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements first (better build cache)
 COPY requirements.txt .
+
+# Install Python deps
 RUN pip install -r requirements.txt
 
+# Copy rest of the project
 COPY . .
 
-CMD ["python", "main.py"]
+# Expose uvicorn port
+EXPOSE 8000
+
+# Default command: run FastAPI with uvicorn
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

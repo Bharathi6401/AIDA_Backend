@@ -62,7 +62,9 @@ urlpatterns=[
         
         # Unified API
         path('operator-panel-all-data', OperatorPanelAllDataAPI.as_view(), name='operator_panel_all_data'),
-                
+        path('component-by-station-mapping', StationComponentsPostAPIView.as_view(), name="StationComponentNamesView"),
+        path('component-by-subassembly-station-mapping', SubAssemblyStationComponentsAPIView.as_view(), name="StationComponentNamesView"),
+        
         
         
         
