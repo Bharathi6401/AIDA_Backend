@@ -609,3 +609,33 @@ class Module(APIView):
     
 
 
+class Station(APIView):
+    def get(self,request):
+        with connection.cursor()as cursor:
+            cursor.execute("""
+                        SELECT 
+                        sm.id,
+                        sm.station_name,
+                        sm.assembly_id,
+                        sa.main_assembly
+                        FROM station_mst sm
+                        LEFT JOIN main_assembly_mst sa ON sm.assembly_id=sa.id
+                        WHERE sm.is_active=true
+                        ORDER BY sm.id ASC""")
+            columns=[col[0] for col in cursor.description]
+            rows=cursor.fetchall()
+        data=[dict(zip(columns,row))for row in rows]
+        return JsonResponse(data,safe=False)
+    
+class SubAssembly(APIView):
+    def get(self,request):
+        with connection.cursor() as cursor:
+            cursor.execute("""SELECT sam.id,sam.name,sam.station,sm.station_name,sam.is_active,sam.is_station
+                           FROM sub_assembly_mst sam
+                           LEFT JOIN station_mst sm ON sam.station=sm.id
+                           WHERE sam.is_active=true
+                           ORDER BY sam.id ASC""")
+            columns=[col[0]for col in cursor.description]
+            rows=cursor.fetchall()
+        data=[dict(zip(columns,row))for row in rows]
+        return JsonResponse(data,safe=False)

@@ -40,7 +40,36 @@ class MainAssemblybyPlant(APIView):
             rows=cursor.fetchall()
             data=[dict(zip(columns,row))for row in rows]
             return JsonResponse(data, safe=False)
-        
+    
+    def put(self, request):
+        try:
+            plant_ids = request.data.get("plant_id", [])
+
+            if not plant_ids:
+                return JsonResponse({'error': 'plant_id is required'}, status=400)
+
+            plant_ids = [str(pid) for pid in plant_ids]
+
+            placeholders = ",".join(["%s"] * len(plant_ids))
+
+            query = f"""
+                SELECT ma.id, ma.main_assembly,ma.plant,pm.plant_name
+                FROM main_assembly_mst ma
+                LEFT JOIN plant_mst pm ON ma.plant=pm.plant_id
+                WHERE plant IN ({placeholders}) AND ma.is_active = TRUE
+            """
+
+            with connection.cursor() as cursor:
+                cursor.execute(query, plant_ids)
+                columns = [col[0] for col in cursor.description]
+                rows = cursor.fetchall()
+
+                data = [dict(zip(columns, row)) for row in rows]
+                return JsonResponse(data, safe=False)
+
+        except Exception as e:
+            return JsonResponse({'error': str(e)}, status=500)
+    
 import json
 from django.db import connection
 from django.http import JsonResponse
