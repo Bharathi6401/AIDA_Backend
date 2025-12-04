@@ -26,7 +26,7 @@ urlpatterns=[
         path("vehicle_type",Vehicletype.as_view(),name="vehicle_type"),
         path("vehicle_station_time",VehicleStationTimeAPIView.as_view(),name="vehicle_station_time"),
         path("station",Station.as_view(),name="station"),
-        path("report_filter",AssemblyReportFilter.as_view(),name="report_filter"),
+        # path("report_filter",AssemblyReportFilter.as_view(),name="report_filter"),
         path("vehicle_filter",VehicleFilter.as_view(),name="vehicle_filter"),
         path("stationby_assembly",StationByAssembly.as_view(),name="stationby_assembly"),
         path("vehicle_by_station",VehiclesByStation.as_view(),name="vehicle_by_station"),
@@ -52,6 +52,25 @@ urlpatterns=[
         path("add-sop-component",MainAssemblySOPCreateAPI.as_view(),name="add-sop-component"),
         path("exist-sop-component",MainAssemblySOPEXistingAPI.as_view(),name="exist-sop-component"),
         # path("main-assembly-sop",MainAssemblyWithStationsVehiclesComponentsAPI.as_view(),name="main-assembly-sop"),
+        path("operator-panel-initial-data",OperatorPanelDataAPI.as_view(),name="exist-sop-component"),
+        path("mainassemblybyplant",MainAssemblyByPlantAPI.as_view(),name="exist-sop-component"),
+        path("station-by-main-assembly",StationsByMainAssemblyAPI.as_view(),name="exist-sop-component"),
+        path("vehicle-by-station",VehiclesByStationAPI.as_view(),name="exist-sop-component"),
+        path("components-by-vehicle",VehicleComponentsAPI.as_view(),name="exist-sop-component"),
+        path("subassemblies-by-station",SubAssembliesByStationAPI.as_view(),name="exist-sop-component"),
+        path("subassembly-stations",SubAssemblyStationsAPI.as_view(),name="exist-sop-component"),
+        path("subassembly-vehicles",SubAssemblyVehiclesAPI.as_view(),name="exist-sop-component"),
+        path("subassembly-components",SubAssemblyVehicleComponentsAPI.as_view(),name="exist-sop-component"),
+        path("report_get",StationCombinedReportAll.as_view(),name="report_get"),
+        
+        
+        
+        
+        
+        
+        
+        
+        
         
         
 
