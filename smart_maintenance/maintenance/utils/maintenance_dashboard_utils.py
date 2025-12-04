@@ -3,14 +3,11 @@ from datetime import timedelta
 from django.db.models import Avg, ExpressionWrapper, DurationField, F
 from django.db.models.functions import TruncMonth
 from maintenance.models import *
-
-
+from django.db import connection
 import datetime
 import logging
-
 from django.utils import timezone
 from django.db.models.functions import TruncMonth
-
 logger = logging.getLogger(__name__)
 
 
@@ -142,54 +139,185 @@ def ensure_aware(dt):
 
 
 
+# def get_mtbf_map(year, plant_id):
+#     failures = (
+#         TaskBoard.objects.filter(
+#             maintanence_type__service_name__iexact="Breakdown",
+#             asset_master__model_plant=plant_id,
+#             assigned_at__isnull=False,
+#             assigned_at__year=year
+#         )
+#         .annotate(month=TruncMonth('assigned_at'))
+#         .order_by('asset_master__id', 'assigned_at')
+#         .values('month', 'asset_master__id', 'assigned_at')
+#     )
+
+#     monthly_tasks = defaultdict(list)
+#     for task in failures:
+#         monthly_tasks[task["month"].month].append(task)
+
+#     mtbf_map = {}
+
+#     for month, tasks in monthly_tasks.items():
+#         uptimes = []
+
+#         for i in range(1, len(tasks)):
+#             prev = tasks[i - 1]
+#             curr = tasks[i]
+
+#             if prev["asset_master__id"] != curr["asset_master__id"]:
+#                 continue
+
+#             prev_fail = ensure_aware(prev["assigned_at"])
+#             curr_fail = ensure_aware(curr["assigned_at"])
+
+#             if prev_fail and curr_fail:
+#                 uptime = curr_fail - prev_fail
+#                 if uptime.total_seconds() > 0:
+#                     uptimes.append(uptime)
+
+#         if uptimes:
+#             total_uptime = sum(uptimes, timedelta())
+#             number_of_failures = len(uptimes) + 1
+#             mtbf_val = total_uptime / number_of_failures
+#             mtbf_map[month] = format_duration(mtbf_val)
+#         else:
+#             mtbf_map[month] = "00:00:00"
+
+#     return mtbf_map
+
+
+
+from collections import defaultdict
+from datetime import timedelta
+from django.db.models import F
+from django.db.models.functions import TruncMonth
+from django.utils.timezone import make_aware
+from collections import defaultdict
+from datetime import timedelta
+from django.utils.timezone import make_aware
+from django.db.models.functions import TruncMonth
+
+
+
+def ensure_aware(dt):
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return make_aware(dt)
+    return dt
+
+# def get_mtbf_map(year, plant_id):
+
+#     failures = (
+#         TaskBoard.objects.filter(
+#             maintanence_type__service_name__iexact="Breakdown",
+#             asset_master__model_plant=plant_id,
+#             assigned_at__isnull=False,
+#             completed_at__isnull=False,
+#             assigned_at__year=year
+#         )
+#         .order_by('asset_master__id', 'assigned_at')
+#         .values(
+#             'asset_master__id',
+#             'assigned_at',
+#             'completed_at'
+#         )
+#     )
+
+#     # group by machine
+#     machines = defaultdict(list)
+#     for row in failures:
+#         machines[row["asset_master__id"]].append(row)
+
+#     monthly_mtbf = defaultdict(list)
+
+#     for machine_id, tasks in machines.items():
+
+#         for i in range(1, len(tasks)):
+#             prev = tasks[i-1]
+#             curr = tasks[i]
+
+#             # compute uptime
+#             prev_completed = ensure_aware(prev["completed_at"])
+#             curr_assigned = ensure_aware(curr["assigned_at"])
+
+#             uptime = curr_assigned - prev_completed
+
+#             if uptime.total_seconds() > 0:
+
+#                 # assign to month of PREVIOUS assigned_at
+#                 month = ensure_aware(prev["assigned_at"]).month
+#                 monthly_mtbf[month].append(uptime)
+
+#     # final map
+#     result = {}
+#     for month in range(1, 12+1):
+#         if month in monthly_mtbf and monthly_mtbf[month]:
+#             avg_uptime = sum(monthly_mtbf[month], timedelta()) / len(monthly_mtbf[month])
+#             result[month] = format_duration(avg_uptime)
+#         else:
+#             result[month] = "00:00:00"
+
+#     return result
+
+
+
 def get_mtbf_map(year, plant_id):
+
     failures = (
         TaskBoard.objects.filter(
             maintanence_type__service_name__iexact="Breakdown",
             asset_master__model_plant=plant_id,
             assigned_at__isnull=False,
+            completed_at__isnull=False,
             assigned_at__year=year
         )
-        .annotate(month=TruncMonth('assigned_at'))
         .order_by('asset_master__id', 'assigned_at')
-        .values('month', 'asset_master__id', 'assigned_at')
+        .values(
+            'asset_master__id',
+            'assigned_at',
+            'completed_at'
+        )
     )
 
-    monthly_tasks = defaultdict(list)
-    for task in failures:
-        monthly_tasks[task["month"].month].append(task)
+    # group by machine
+    machines = defaultdict(list)
+    for row in failures:
+        machines[row["asset_master__id"]].append(row)
 
-    mtbf_map = {}
+    monthly_mtbf = defaultdict(list)
 
-    for month, tasks in monthly_tasks.items():
-        uptimes = []
+    for machine_id, tasks in machines.items():
 
         for i in range(1, len(tasks)):
-            prev = tasks[i - 1]
+            prev = tasks[i-1]
             curr = tasks[i]
 
-            if prev["asset_master__id"] != curr["asset_master__id"]:
-                continue
+            # compute uptime
+            prev_completed = ensure_aware(prev["completed_at"])
+            curr_assigned = ensure_aware(curr["assigned_at"])
 
-            prev_fail = ensure_aware(prev["assigned_at"])
-            curr_fail = ensure_aware(curr["assigned_at"])
+            uptime = curr_assigned - prev_completed
 
-            if prev_fail and curr_fail:
-                uptime = curr_fail - prev_fail
-                if uptime.total_seconds() > 0:
-                    uptimes.append(uptime)
+            if uptime.total_seconds() > 0:
 
-        if uptimes:
-            total_uptime = sum(uptimes, timedelta())
-            number_of_failures = len(uptimes) + 1
-            mtbf_val = total_uptime / number_of_failures
-            mtbf_map[month] = format_duration(mtbf_val)
+                # assign to month of PREVIOUS assigned_at
+                month = ensure_aware(prev["assigned_at"]).month
+                monthly_mtbf[month].append(uptime)
+
+    # final map
+    result = {}
+    for month in range(1, 12+1):
+        if month in monthly_mtbf and monthly_mtbf[month]:
+            avg_uptime = sum(monthly_mtbf[month], timedelta()) / len(monthly_mtbf[month])
+            result[month] = format_duration(avg_uptime)
         else:
-            mtbf_map[month] = "00:00:00"
+            result[month] = "00:00:00"
 
-    return mtbf_map
+    return result
 
-from django.db import connection
+
 
 def get_mttr_map(service_name, year, plant_id):
 
