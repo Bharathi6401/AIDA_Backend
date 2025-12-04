@@ -14,6 +14,8 @@ from django.db.models.functions import TruncMonth
 logger = logging.getLogger(__name__)
 
 
+
+
 def format_duration(td):
     """Convert timedelta to HH:MM:SS format."""
     if isinstance(td, timedelta):
@@ -138,36 +140,53 @@ def ensure_aware(dt):
 
 #----------Neww----------
 
-
+from django.db import connection
+from calendar import month_name
 
 def get_mttr_map(service_name, year, plant_id):
-    qs = (
-        TaskBoard.objects.filter(
-            maintanence_type__service_name__iexact=service_name,
-            asset_master__model_plant=plant_id,
-            is_active=True,
-            status=3,
-            assigned_at__isnull=False,
-            completed_at__isnull=False,
-            assigned_at__year=year
-        )
-        .annotate(
-            month=TruncMonth('assigned_at'),
-            repair_duration=ExpressionWrapper(
-                F('completed_at') - F('assigned_at'),
-                output_field=DurationField()
-            )
-        )
-        .values('month')
-        .annotate(mttr=Avg('repair_duration'))
-        .order_by('month')
-    )
+    """
+    Returns MTTR as:  { 8: "96:29:48" }
+    This matches your view logic: breakdown_mttr_map.get(m)
+    """
 
-    return {
-        item['month'].month: format_duration(item['mttr'])
-        for item in qs
-    }
+    query = """
+        WITH calc AS (
+            SELECT 
+                EXTRACT(EPOCH FROM (tb.completed_at - tb.assigned_at)) AS downtime_seconds,
+                DATE_TRUNC('month', tb.assigned_at) AS month
+            FROM task_board tb
+            JOIN model_master mm ON tb.asset_master_id = mm.id
+            JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+            WHERE mm.model_plant = %s
+              AND mt.service_name ILIKE %s
+              AND tb.status = 3
+              AND tb.assigned_at IS NOT NULL
+              AND tb.completed_at IS NOT NULL
+              AND tb.completed_at > tb.assigned_at
+              AND EXTRACT(YEAR FROM tb.assigned_at) = %s
+        )
+        SELECT 
+            month,
+            TO_CHAR(
+                (SUM(downtime_seconds) / COUNT(*)) * INTERVAL '1 second',
+                'HH24:MI:SS'
+            ) AS mttr_time
+        FROM calc
+        GROUP BY month
+        ORDER BY month;
+    """
 
+    with connection.cursor() as cursor:
+        cursor.execute(query, [plant_id, service_name, year])
+        rows = cursor.fetchall()
+
+    # Convert to dict { month_number: "HH:MM:SS" }
+    result = {}
+
+    for month, mttr_time in rows:
+        result[month.month] = mttr_time
+
+    return result
 
 
 
