@@ -8,7 +8,9 @@ def get_all_assembly_process(search_list):
         SELECT  
             ap.id,
             ap.vehicle_id,
+            ap.job_card_id,
             vm.name AS vehicle_name,
+            vm.model_id,
             ap.assembly_type AS assembly_type_id,
             at.name AS assembly_type,
             ap.assembly_id,
@@ -28,6 +30,7 @@ def get_all_assembly_process(search_list):
             ap.status,
             ap.component_id,
             cm.name AS component_name,
+            cm.part_number,
             ap.torque_spec,
             ap.tool_id,
             tm.name AS tool_name,
@@ -89,101 +92,101 @@ def get_all_assembly_process(search_list):
 
 
 
-def get_report_filter_data(status, assembly, station, vehicle, from_date=None, to_date=None):
-    query = """
-        SELECT  
-            ap.id,
-            ap.vehicle_id,
-            vm.name AS vehicle_name,
-            ap.assembly_id,
-            asm.assembly_name,
-            ap.station_id,
-            sm.station_name,
-            ap.status,
-            ap.component_id,
-            cm.name AS component_name,
-            ap.torque_spec,
-            ap.tool_id,
-            tm.name,
-            ap.start_time,
-            ap.end_time,
-            CASE 
-                WHEN ap.end_time IS NOT NULL THEN
-                    (TRUNC(EXTRACT(EPOCH FROM (ap.end_time - ap.start_time)) / 86400) || 'd ' ||
-                    TO_CHAR(justify_hours(justify_days(ap.end_time - ap.start_time)), 'HH24\"h\" MI\"m\" SS\"s\"'))
-                ELSE NULL
-            END AS time_taken,
-            TO_CHAR(ap.created_at, 'DD-MM-YYYY') AS date
-        FROM public.assembly_process ap
-        INNER JOIN vehicle_mst vm ON ap.vehicle_id = vm.id
-        INNER JOIN assembly_mst asm ON ap.assembly_id = asm.id
-        INNER JOIN station_mst sm ON ap.station_id = sm.id
-        INNER JOIN component_mst cm ON ap.component_id = cm.id
-        INNER JOIN tool_mst tm ON ap.tool_id = tm.id
-        WHERE 1=1
-    """
-    params = []
+# def get_report_filter_data(status, assembly, station, vehicle, from_date=None, to_date=None):
+#     query = """
+#         SELECT  
+#             ap.id,
+#             ap.vehicle_id,
+#             vm.name AS vehicle_name,
+#             ap.assembly_id,
+#             asm.assembly_name,
+#             ap.station_id,
+#             sm.station_name,
+#             ap.status,
+#             ap.component_id,
+#             cm.name AS component_name,
+#             ap.torque_spec,
+#             ap.tool_id,
+#             tm.name,
+#             ap.start_time,
+#             ap.end_time,
+#             CASE 
+#                 WHEN ap.end_time IS NOT NULL THEN
+#                     (TRUNC(EXTRACT(EPOCH FROM (ap.end_time - ap.start_time)) / 86400) || 'd ' ||
+#                     TO_CHAR(justify_hours(justify_days(ap.end_time - ap.start_time)), 'HH24\"h\" MI\"m\" SS\"s\"'))
+#                 ELSE NULL
+#             END AS time_taken,
+#             TO_CHAR(ap.created_at, 'DD-MM-YYYY') AS date
+#         FROM public.assembly_process ap
+#         INNER JOIN vehicle_mst vm ON ap.vehicle_id = vm.id
+#         INNER JOIN assembly_mst asm ON ap.assembly_id = asm.id
+#         INNER JOIN station_mst sm ON ap.station_id = sm.id
+#         INNER JOIN component_mst cm ON ap.component_id = cm.id
+#         INNER JOIN tool_mst tm ON ap.tool_id = tm.id
+#         WHERE 1=1
+#     """
+#     params = []
 
-    if status:
-        if len(status) == 1:
-            query += " AND ap.status=%s"
-            params.append(status[0])
-        else:
-            placeholders = ','.join(['%s'] * len(status))
-            query += f" AND ap.status IN ({placeholders})"
-            params.extend(status)
+#     if status:
+#         if len(status) == 1:
+#             query += " AND ap.status=%s"
+#             params.append(status[0])
+#         else:
+#             placeholders = ','.join(['%s'] * len(status))
+#             query += f" AND ap.status IN ({placeholders})"
+#             params.extend(status)
 
-    # if plant:
-    #     if len(plant) == 1:
-    #         query += " AND sm.plant=%s"
-    #         params.append(plant[0])
-    #     else:
-    #         placeholders = ','.join(['%s'] * len(plant))
-    #         query += f" AND sm.plant IN ({placeholders})"
-    #         params.extend(plant)
+#     # if plant:
+#     #     if len(plant) == 1:
+#     #         query += " AND sm.plant=%s"
+#     #         params.append(plant[0])
+#     #     else:
+#     #         placeholders = ','.join(['%s'] * len(plant))
+#     #         query += f" AND sm.plant IN ({placeholders})"
+#     #         params.extend(plant)
 
-    if assembly:
-        if len(assembly) == 1:
-            query += " AND ap.assembly_id=%s"
-            params.append(assembly[0])
-        else:
-            placeholders = ','.join(['%s'] * len(assembly))
-            query += f" AND ap.assembly_id IN ({placeholders})"
-            params.extend(assembly)
+#     if assembly:
+#         if len(assembly) == 1:
+#             query += " AND ap.assembly_id=%s"
+#             params.append(assembly[0])
+#         else:
+#             placeholders = ','.join(['%s'] * len(assembly))
+#             query += f" AND ap.assembly_id IN ({placeholders})"
+#             params.extend(assembly)
 
-    if station:
-        if len(station) == 1:
-            query += " AND ap.station_id=%s"
-            params.append(station[0])
-        else:
-            placeholders = ','.join(['%s'] * len(station))
-            query += f" AND ap.station_id IN ({placeholders})"
-            params.extend(station)
+#     if station:
+#         if len(station) == 1:
+#             query += " AND ap.station_id=%s"
+#             params.append(station[0])
+#         else:
+#             placeholders = ','.join(['%s'] * len(station))
+#             query += f" AND ap.station_id IN ({placeholders})"
+#             params.extend(station)
 
-    if vehicle:
-        if len(vehicle) == 1:
-            query += " AND ap.vehicle_id=%s"
-            params.append(vehicle[0])
-        else:
-            placeholders = ','.join(['%s'] * len(vehicle))
-            query += f" AND ap.vehicle_id IN ({placeholders})"
-            params.extend(vehicle)
+#     if vehicle:
+#         if len(vehicle) == 1:
+#             query += " AND ap.vehicle_id=%s"
+#             params.append(vehicle[0])
+#         else:
+#             placeholders = ','.join(['%s'] * len(vehicle))
+#             query += f" AND ap.vehicle_id IN ({placeholders})"
+#             params.extend(vehicle)
 
-    if from_date and to_date:
-        query += " AND DATE(ap.created_at) BETWEEN %s AND %s"
-        params.extend([from_date, to_date])
-    elif from_date:
-        query += " AND DATE(ap.created_at) >= %s"
-        params.append(from_date)
-    elif to_date:
-        query += " AND DATE(ap.created_at) <= %s"
-        params.append(to_date)
+#     if from_date and to_date:
+#         query += " AND DATE(ap.created_at) BETWEEN %s AND %s"
+#         params.extend([from_date, to_date])
+#     elif from_date:
+#         query += " AND DATE(ap.created_at) >= %s"
+#         params.append(from_date)
+#     elif to_date:
+#         query += " AND DATE(ap.created_at) <= %s"
+#         params.append(to_date)
 
-    query += " ORDER BY ap.id DESC;"
+#     query += " ORDER BY ap.id DESC;"
 
-    with connection.cursor() as cursor:
-        cursor.execute(query, params)
-        rows = cursor.fetchall()
-        columns = [col[0] for col in cursor.description]
+#     with connection.cursor() as cursor:
+#         cursor.execute(query, params)
+#         rows = cursor.fetchall()
+#         columns = [col[0] for col in cursor.description]
 
-    return [dict(zip(columns, row)) for row in rows]
+#     return [dict(zip(columns, row)) for row in rows]
