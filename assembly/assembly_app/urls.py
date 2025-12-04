@@ -26,7 +26,7 @@ urlpatterns=[
         path("vehicle_type",Vehicletype.as_view(),name="vehicle_type"),
         path("vehicle_station_time",VehicleStationTimeAPIView.as_view(),name="vehicle_station_time"),
         path("station",Station.as_view(),name="station"),
-        path("report_filter",AssemblyReportFilter.as_view(),name="report_filter"),
+        # path("report_filter",AssemblyReportFilter.as_view(),name="report_filter"),
         path("vehicle_filter",VehicleFilter.as_view(),name="vehicle_filter"),
         path("stationby_assembly",StationByAssembly.as_view(),name="stationby_assembly"),
         path("vehicle_by_station",VehiclesByStation.as_view(),name="vehicle_by_station"),
@@ -61,6 +61,7 @@ urlpatterns=[
         path("subassembly-stations",SubAssemblyStationsAPI.as_view(),name="exist-sop-component"),
         path("subassembly-vehicles",SubAssemblyVehiclesAPI.as_view(),name="exist-sop-component"),
         path("subassembly-components",SubAssemblyVehicleComponentsAPI.as_view(),name="exist-sop-component"),
+        path("report_get",StationCombinedReportAll.as_view(),name="report_get"),
         
         
         
