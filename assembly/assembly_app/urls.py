@@ -52,6 +52,24 @@ urlpatterns=[
         path("add-sop-component",MainAssemblySOPCreateAPI.as_view(),name="add-sop-component"),
         path("exist-sop-component",MainAssemblySOPEXistingAPI.as_view(),name="exist-sop-component"),
         # path("main-assembly-sop",MainAssemblyWithStationsVehiclesComponentsAPI.as_view(),name="main-assembly-sop"),
+        path("operator-panel-initial-data",OperatorPanelDataAPI.as_view(),name="exist-sop-component"),
+        path("mainassemblybyplant",MainAssemblyByPlantAPI.as_view(),name="exist-sop-component"),
+        path("station-by-main-assembly",StationsByMainAssemblyAPI.as_view(),name="exist-sop-component"),
+        path("vehicle-by-station",VehiclesByStationAPI.as_view(),name="exist-sop-component"),
+        path("components-by-vehicle",VehicleComponentsAPI.as_view(),name="exist-sop-component"),
+        path("subassemblies-by-station",SubAssembliesByStationAPI.as_view(),name="exist-sop-component"),
+        path("subassembly-stations",SubAssemblyStationsAPI.as_view(),name="exist-sop-component"),
+        path("subassembly-vehicles",SubAssemblyVehiclesAPI.as_view(),name="exist-sop-component"),
+        path("subassembly-components",SubAssemblyVehicleComponentsAPI.as_view(),name="exist-sop-component"),
+        
+        
+        
+        
+        
+        
+        
+        
+        
         
         
 
