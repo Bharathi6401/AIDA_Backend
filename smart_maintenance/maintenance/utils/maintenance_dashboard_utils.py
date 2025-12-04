@@ -189,168 +189,10 @@ def get_mtbf_map(year, plant_id):
 
     return mtbf_map
 
-
-
-
-# from django.db import connection
-# from calendar import month_name
-
-# def get_mttr_map(service_name, year, plant_id):
-
-#     debug_query = """
-#         SELECT
-#             tb.task_id,
-
-#             -- assigned_at (timestamptz) → convert UTC → IST
-#             to_char(
-#                 (tb.assigned_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Kolkata',
-#                 'YYYY-MM-DD HH24:MI:SS.US'
-#             ) AS assigned_exact,
-
-#             -- completed_at (timestamp without tz) → interpret as IST directly
-#             to_char(
-#                 (tb.completed_at AT TIME ZONE 'Asia/Kolkata'),
-#                 'YYYY-MM-DD HH24:MI:SS.US'
-#             ) AS completed_exact,
-
-#             -- correct downtime
-#             EXTRACT(
-#                 EPOCH FROM (
-#                     (tb.completed_at AT TIME ZONE 'Asia/Kolkata')
-#                     -
-#                     ((tb.assigned_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Kolkata')
-#                 )
-#             ) AS downtime_seconds
-
-#         FROM task_board tb
-#         JOIN model_master mm ON tb.asset_master_id = mm.id
-#         JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-
-#         WHERE mm.model_plant = %s
-#           AND mt.service_name ILIKE %s
-#           AND tb.status = 3
-#           AND tb.completed_at IS NOT NULL
-#           AND tb.assigned_at IS NOT NULL
-#           AND EXTRACT(YEAR FROM tb.assigned_at) = %s
-
-#         ORDER BY tb.assigned_at;
-#     """
-
-#     with connection.cursor() as cursor:
-#         cursor.execute(debug_query, [plant_id, service_name, year])
-#         debug_rows = cursor.fetchall()
-
-#     print("\n===================== DEBUG EACH TASK =====================\n")
-#     for task_id, assigned, completed, secs in debug_rows:
-#         print(f"Task ID: {task_id}")
-#         print(f"  Assigned At:   {assigned}")
-#         print(f"  Completed At:  {completed}")
-#         print(f"  Downtime (sec): {secs}")
-#         print("---------------------------------------------------------")
-#     print("===========================================================\n")
-
-#     # MTTR QUERY (monthly)
-#     mttr_query = """
-#         WITH calc AS (
-#             SELECT
-#                 EXTRACT(
-#                     EPOCH FROM (
-#                         (tb.completed_at AT TIME ZONE 'Asia/Kolkata')
-#                         -
-#                         ((tb.assigned_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Kolkata')
-#                     )
-#                 ) AS downtime_seconds,
-
-#                 DATE_TRUNC(
-#                     'month',
-#                     ((tb.assigned_at AT TIME ZONE 'UTC') AT TIME_ZONE 'Asia/Kolkata')
-#                 ) AS month
-
-#             FROM task_board tb
-#             JOIN model_master mm ON tb.asset_master_id = mm.id
-#             JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-
-#             WHERE mm.model_plant = %s
-#               AND mt.service_name ILIKE %s
-#               AND tb.status = 3
-#               AND tb.completed_at IS NOT NULL
-#               AND tb.assigned_at IS NOT NULL
-#               AND EXTRACT(YEAR FROM tb.assigned_at) = %s
-#         )
-#         SELECT 
-#             month,
-#             TO_CHAR(
-#                 (SUM(downtime_seconds) / COUNT(*)) * INTERVAL '1 second',
-#                 'HH24:MI:SS'
-#             )
-#         FROM calc
-#         GROUP BY month
-#         ORDER BY month;
-#     """
-
-#     with connection.cursor() as cursor:
-#         cursor.execute(mttr_query, [plant_id, service_name, year])
-#         mttr_rows = cursor.fetchall()
-
-#     result = {month.month: mttr for month, mttr in mttr_rows}
-#     return result
-
-
-
 from django.db import connection
 
 def get_mttr_map(service_name, year, plant_id):
 
-    # 1️⃣ DEBUG QUERY — exact timestamps (IST)
-    debug_query = """
-        SELECT
-            tb.task_id,
-
-            -- assigned_at: timestamptz auto-converted to IST by PostgreSQL
-            to_char(
-                tb.assigned_at,
-                'YYYY-MM-DD HH24:MI:SS.US'
-            )::text AS assigned_exact,
-
-            -- completed_at: also timestamptz, auto IST
-            to_char(
-                tb.completed_at,
-                'YYYY-MM-DD HH24:MI:SS.US'
-            )::text AS completed_exact,
-
-            -- Correct downtime (timestamptz - timestamptz)
-            EXTRACT(
-                EPOCH FROM (tb.completed_at - tb.assigned_at)
-            ) AS downtime_seconds
-
-        FROM task_board tb
-        JOIN model_master mm ON tb.asset_master_id = mm.id
-        JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-
-        WHERE mm.model_plant = %s
-          AND mt.service_name ILIKE %s
-          AND tb.status = 3
-          AND tb.completed_at IS NOT NULL
-          AND tb.assigned_at IS NOT NULL
-          AND EXTRACT(YEAR FROM tb.assigned_at) = %s
-
-        ORDER BY tb.assigned_at;
-    """
-
-    with connection.cursor() as cursor:
-        cursor.execute(debug_query, [plant_id, service_name, year])
-        debug_rows = cursor.fetchall()
-
-    print("\n=========== DEBUG — EXACT IST ===========")
-    for tid, a, c, secs in debug_rows:
-        print(f"Task {tid}")
-        print(f" Assigned IST  : {a}")
-        print(f" Completed IST : {c}")
-        print(f" Downtime (s)  : {secs}")
-        print("-------------------------------------")
-    print("========================================\n")
-
-    # 2️⃣ MTTR QUERY (monthly)
     mttr_query = """
         WITH calc AS (
             SELECT
@@ -381,12 +223,105 @@ def get_mttr_map(service_name, year, plant_id):
         cursor.execute(mttr_query, [plant_id, service_name, year])
         mttr_rows = cursor.fetchall()
 
-    # Always return dict
+    # Convert SQL rows → { month_number: "HH:MM:SS" }
     result = {}
-    for month, mttr in mttr_rows:
-        result[month.month] = mttr
+    for month, mttr_time in mttr_rows:
+        result[month.month] = mttr_time
 
     return result
+ 
+
+
+# from django.db import connection
+
+# def get_mttr_map(service_name, year, plant_id):
+
+#     # 1️⃣ DEBUG QUERY — exact timestamps (IST)
+#     debug_query = """
+#         SELECT
+#             tb.task_id,
+
+#             -- assigned_at: timestamptz auto-converted to IST by PostgreSQL
+#             to_char(
+#                 tb.assigned_at,
+#                 'YYYY-MM-DD HH24:MI:SS.US'
+#             )::text AS assigned_exact,
+
+#             -- completed_at: also timestamptz, auto IST
+#             to_char(
+#                 tb.completed_at,
+#                 'YYYY-MM-DD HH24:MI:SS.US'
+#             )::text AS completed_exact,
+
+#             -- Correct downtime (timestamptz - timestamptz)
+#             EXTRACT(
+#                 EPOCH FROM (tb.completed_at - tb.assigned_at)
+#             ) AS downtime_seconds
+
+#         FROM task_board tb
+#         JOIN model_master mm ON tb.asset_master_id = mm.id
+#         JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+
+#         WHERE mm.model_plant = %s
+#           AND mt.service_name ILIKE %s
+#           AND tb.status = 3
+#           AND tb.completed_at IS NOT NULL
+#           AND tb.assigned_at IS NOT NULL
+#           AND EXTRACT(YEAR FROM tb.assigned_at) = %s
+
+#         ORDER BY tb.assigned_at;
+#     """
+
+#     with connection.cursor() as cursor:
+#         cursor.execute(debug_query, [plant_id, service_name, year])
+#         debug_rows = cursor.fetchall()
+
+#     print("\n=========== DEBUG — EXACT IST ===========")
+#     for tid, a, c, secs in debug_rows:
+#         print(f"Task {tid}")
+#         print(f" Assigned IST  : {a}")
+#         print(f" Completed IST : {c}")
+#         print(f" Downtime (s)  : {secs}")
+#         print("-------------------------------------")
+#     print("========================================\n")
+
+#     # 2️⃣ MTTR QUERY (monthly)
+#     mttr_query = """
+#         WITH calc AS (
+#             SELECT
+#                 EXTRACT(EPOCH FROM (tb.completed_at - tb.assigned_at)) AS downtime_seconds,
+#                 DATE_TRUNC('month', tb.assigned_at) AS month
+#             FROM task_board tb
+#             JOIN model_master mm ON tb.asset_master_id = mm.id
+#             JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+#             WHERE mm.model_plant = %s
+#               AND mt.service_name ILIKE %s
+#               AND tb.status = 3
+#               AND tb.completed_at IS NOT NULL
+#               AND tb.assigned_at IS NOT NULL
+#               AND EXTRACT(YEAR FROM tb.assigned_at) = %s
+#         )
+#         SELECT
+#             month,
+#             TO_CHAR(
+#                 (SUM(downtime_seconds) / COUNT(*)) * INTERVAL '1 second',
+#                 'HH24:MI:SS'
+#             )::text AS mttr_time
+#         FROM calc
+#         GROUP BY month
+#         ORDER BY month;
+#     """
+
+#     with connection.cursor() as cursor:
+#         cursor.execute(mttr_query, [plant_id, service_name, year])
+#         mttr_rows = cursor.fetchall()
+
+#     # Always return dict
+#     result = {}
+#     for month, mttr in mttr_rows:
+#         result[month.month] = mttr
+
+#     return result
 
 
 
