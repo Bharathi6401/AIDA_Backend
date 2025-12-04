@@ -384,6 +384,8 @@ class MaintenanceDashboard(APIView):
 
             year = today.year
             breakdown_mttr_map = get_mttr_map("Breakdown", year,plant_id)
+            # print("DEBUG breakdown_mttr_map =", breakdown_mttr_map)
+
             regular_mttr_map = get_mttr_map("Preventive  Maintenance", year,plant_id)
             mttr_result = [
                 {
