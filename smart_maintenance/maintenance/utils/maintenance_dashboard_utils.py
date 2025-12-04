@@ -3,14 +3,11 @@ from datetime import timedelta
 from django.db.models import Avg, ExpressionWrapper, DurationField, F
 from django.db.models.functions import TruncMonth
 from maintenance.models import *
-
-
+from django.db import connection
 import datetime
 import logging
-
 from django.utils import timezone
 from django.db.models.functions import TruncMonth
-
 logger = logging.getLogger(__name__)
 
 
@@ -142,215 +139,188 @@ def ensure_aware(dt):
 
 
 
+# def get_mtbf_map(year, plant_id):
+#     failures = (
+#         TaskBoard.objects.filter(
+#             maintanence_type__service_name__iexact="Breakdown",
+#             asset_master__model_plant=plant_id,
+#             assigned_at__isnull=False,
+#             assigned_at__year=year
+#         )
+#         .annotate(month=TruncMonth('assigned_at'))
+#         .order_by('asset_master__id', 'assigned_at')
+#         .values('month', 'asset_master__id', 'assigned_at')
+#     )
+
+#     monthly_tasks = defaultdict(list)
+#     for task in failures:
+#         monthly_tasks[task["month"].month].append(task)
+
+#     mtbf_map = {}
+
+#     for month, tasks in monthly_tasks.items():
+#         uptimes = []
+
+#         for i in range(1, len(tasks)):
+#             prev = tasks[i - 1]
+#             curr = tasks[i]
+
+#             if prev["asset_master__id"] != curr["asset_master__id"]:
+#                 continue
+
+#             prev_fail = ensure_aware(prev["assigned_at"])
+#             curr_fail = ensure_aware(curr["assigned_at"])
+
+#             if prev_fail and curr_fail:
+#                 uptime = curr_fail - prev_fail
+#                 if uptime.total_seconds() > 0:
+#                     uptimes.append(uptime)
+
+#         if uptimes:
+#             total_uptime = sum(uptimes, timedelta())
+#             number_of_failures = len(uptimes) + 1
+#             mtbf_val = total_uptime / number_of_failures
+#             mtbf_map[month] = format_duration(mtbf_val)
+#         else:
+#             mtbf_map[month] = "00:00:00"
+
+#     return mtbf_map
+
+
+
+from collections import defaultdict
+from datetime import timedelta
+from django.db.models import F
+from django.db.models.functions import TruncMonth
+from django.utils.timezone import make_aware
+from collections import defaultdict
+from datetime import timedelta
+from django.utils.timezone import make_aware
+from django.db.models.functions import TruncMonth
+
+
+
+def ensure_aware(dt):
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return make_aware(dt)
+    return dt
+
+# def get_mtbf_map(year, plant_id):
+
+#     failures = (
+#         TaskBoard.objects.filter(
+#             maintanence_type__service_name__iexact="Breakdown",
+#             asset_master__model_plant=plant_id,
+#             assigned_at__isnull=False,
+#             completed_at__isnull=False,
+#             assigned_at__year=year
+#         )
+#         .order_by('asset_master__id', 'assigned_at')
+#         .values(
+#             'asset_master__id',
+#             'assigned_at',
+#             'completed_at'
+#         )
+#     )
+
+#     # group by machine
+#     machines = defaultdict(list)
+#     for row in failures:
+#         machines[row["asset_master__id"]].append(row)
+
+#     monthly_mtbf = defaultdict(list)
+
+#     for machine_id, tasks in machines.items():
+
+#         for i in range(1, len(tasks)):
+#             prev = tasks[i-1]
+#             curr = tasks[i]
+
+#             # compute uptime
+#             prev_completed = ensure_aware(prev["completed_at"])
+#             curr_assigned = ensure_aware(curr["assigned_at"])
+
+#             uptime = curr_assigned - prev_completed
+
+#             if uptime.total_seconds() > 0:
+
+#                 # assign to month of PREVIOUS assigned_at
+#                 month = ensure_aware(prev["assigned_at"]).month
+#                 monthly_mtbf[month].append(uptime)
+
+#     # final map
+#     result = {}
+#     for month in range(1, 12+1):
+#         if month in monthly_mtbf and monthly_mtbf[month]:
+#             avg_uptime = sum(monthly_mtbf[month], timedelta()) / len(monthly_mtbf[month])
+#             result[month] = format_duration(avg_uptime)
+#         else:
+#             result[month] = "00:00:00"
+
+#     return result
+
+
+
 def get_mtbf_map(year, plant_id):
+
     failures = (
         TaskBoard.objects.filter(
             maintanence_type__service_name__iexact="Breakdown",
             asset_master__model_plant=plant_id,
             assigned_at__isnull=False,
+            completed_at__isnull=False,
             assigned_at__year=year
         )
-        .annotate(month=TruncMonth('assigned_at'))
         .order_by('asset_master__id', 'assigned_at')
-        .values('month', 'asset_master__id', 'assigned_at')
+        .values(
+            'asset_master__id',
+            'assigned_at',
+            'completed_at'
+        )
     )
 
-    monthly_tasks = defaultdict(list)
-    for task in failures:
-        monthly_tasks[task["month"].month].append(task)
+    # group by machine
+    machines = defaultdict(list)
+    for row in failures:
+        machines[row["asset_master__id"]].append(row)
 
-    mtbf_map = {}
+    monthly_mtbf = defaultdict(list)
 
-    for month, tasks in monthly_tasks.items():
-        uptimes = []
+    for machine_id, tasks in machines.items():
 
         for i in range(1, len(tasks)):
-            prev = tasks[i - 1]
+            prev = tasks[i-1]
             curr = tasks[i]
 
-            if prev["asset_master__id"] != curr["asset_master__id"]:
-                continue
+            # compute uptime
+            prev_completed = ensure_aware(prev["completed_at"])
+            curr_assigned = ensure_aware(curr["assigned_at"])
 
-            prev_fail = ensure_aware(prev["assigned_at"])
-            curr_fail = ensure_aware(curr["assigned_at"])
+            uptime = curr_assigned - prev_completed
 
-            if prev_fail and curr_fail:
-                uptime = curr_fail - prev_fail
-                if uptime.total_seconds() > 0:
-                    uptimes.append(uptime)
+            if uptime.total_seconds() > 0:
 
-        if uptimes:
-            total_uptime = sum(uptimes, timedelta())
-            number_of_failures = len(uptimes) + 1
-            mtbf_val = total_uptime / number_of_failures
-            mtbf_map[month] = format_duration(mtbf_val)
+                # assign to month of PREVIOUS assigned_at
+                month = ensure_aware(prev["assigned_at"]).month
+                monthly_mtbf[month].append(uptime)
+
+    # final map
+    result = {}
+    for month in range(1, 12+1):
+        if month in monthly_mtbf and monthly_mtbf[month]:
+            avg_uptime = sum(monthly_mtbf[month], timedelta()) / len(monthly_mtbf[month])
+            result[month] = format_duration(avg_uptime)
         else:
-            mtbf_map[month] = "00:00:00"
+            result[month] = "00:00:00"
 
-    return mtbf_map
-
-
+    return result
 
 
-# from django.db import connection
-# from calendar import month_name
-
-# def get_mttr_map(service_name, year, plant_id):
-
-#     debug_query = """
-#         SELECT
-#             tb.task_id,
-
-#             -- assigned_at (timestamptz) → convert UTC → IST
-#             to_char(
-#                 (tb.assigned_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Kolkata',
-#                 'YYYY-MM-DD HH24:MI:SS.US'
-#             ) AS assigned_exact,
-
-#             -- completed_at (timestamp without tz) → interpret as IST directly
-#             to_char(
-#                 (tb.completed_at AT TIME ZONE 'Asia/Kolkata'),
-#                 'YYYY-MM-DD HH24:MI:SS.US'
-#             ) AS completed_exact,
-
-#             -- correct downtime
-#             EXTRACT(
-#                 EPOCH FROM (
-#                     (tb.completed_at AT TIME ZONE 'Asia/Kolkata')
-#                     -
-#                     ((tb.assigned_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Kolkata')
-#                 )
-#             ) AS downtime_seconds
-
-#         FROM task_board tb
-#         JOIN model_master mm ON tb.asset_master_id = mm.id
-#         JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-
-#         WHERE mm.model_plant = %s
-#           AND mt.service_name ILIKE %s
-#           AND tb.status = 3
-#           AND tb.completed_at IS NOT NULL
-#           AND tb.assigned_at IS NOT NULL
-#           AND EXTRACT(YEAR FROM tb.assigned_at) = %s
-
-#         ORDER BY tb.assigned_at;
-#     """
-
-#     with connection.cursor() as cursor:
-#         cursor.execute(debug_query, [plant_id, service_name, year])
-#         debug_rows = cursor.fetchall()
-
-#     print("\n===================== DEBUG EACH TASK =====================\n")
-#     for task_id, assigned, completed, secs in debug_rows:
-#         print(f"Task ID: {task_id}")
-#         print(f"  Assigned At:   {assigned}")
-#         print(f"  Completed At:  {completed}")
-#         print(f"  Downtime (sec): {secs}")
-#         print("---------------------------------------------------------")
-#     print("===========================================================\n")
-
-#     # MTTR QUERY (monthly)
-#     mttr_query = """
-#         WITH calc AS (
-#             SELECT
-#                 EXTRACT(
-#                     EPOCH FROM (
-#                         (tb.completed_at AT TIME ZONE 'Asia/Kolkata')
-#                         -
-#                         ((tb.assigned_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Kolkata')
-#                     )
-#                 ) AS downtime_seconds,
-
-#                 DATE_TRUNC(
-#                     'month',
-#                     ((tb.assigned_at AT TIME ZONE 'UTC') AT TIME_ZONE 'Asia/Kolkata')
-#                 ) AS month
-
-#             FROM task_board tb
-#             JOIN model_master mm ON tb.asset_master_id = mm.id
-#             JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-
-#             WHERE mm.model_plant = %s
-#               AND mt.service_name ILIKE %s
-#               AND tb.status = 3
-#               AND tb.completed_at IS NOT NULL
-#               AND tb.assigned_at IS NOT NULL
-#               AND EXTRACT(YEAR FROM tb.assigned_at) = %s
-#         )
-#         SELECT 
-#             month,
-#             TO_CHAR(
-#                 (SUM(downtime_seconds) / COUNT(*)) * INTERVAL '1 second',
-#                 'HH24:MI:SS'
-#             )
-#         FROM calc
-#         GROUP BY month
-#         ORDER BY month;
-#     """
-
-#     with connection.cursor() as cursor:
-#         cursor.execute(mttr_query, [plant_id, service_name, year])
-#         mttr_rows = cursor.fetchall()
-
-#     result = {month.month: mttr for month, mttr in mttr_rows}
-#     return result
-
-
-
-from django.db import connection
 
 def get_mttr_map(service_name, year, plant_id):
 
-    # 1️⃣ DEBUG QUERY — exact timestamps (IST)
-    debug_query = """
-        SELECT
-            tb.task_id,
-
-            -- assigned_at: timestamptz auto-converted to IST by PostgreSQL
-            to_char(
-                tb.assigned_at,
-                'YYYY-MM-DD HH24:MI:SS.US'
-            )::text AS assigned_exact,
-
-            -- completed_at: also timestamptz, auto IST
-            to_char(
-                tb.completed_at,
-                'YYYY-MM-DD HH24:MI:SS.US'
-            )::text AS completed_exact,
-
-            -- Correct downtime (timestamptz - timestamptz)
-            EXTRACT(
-                EPOCH FROM (tb.completed_at - tb.assigned_at)
-            ) AS downtime_seconds
-
-        FROM task_board tb
-        JOIN model_master mm ON tb.asset_master_id = mm.id
-        JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
-
-        WHERE mm.model_plant = %s
-          AND mt.service_name ILIKE %s
-          AND tb.status = 3
-          AND tb.completed_at IS NOT NULL
-          AND tb.assigned_at IS NOT NULL
-          AND EXTRACT(YEAR FROM tb.assigned_at) = %s
-
-        ORDER BY tb.assigned_at;
-    """
-
-    with connection.cursor() as cursor:
-        cursor.execute(debug_query, [plant_id, service_name, year])
-        debug_rows = cursor.fetchall()
-
-    print("\n=========== DEBUG — EXACT IST ===========")
-    for tid, a, c, secs in debug_rows:
-        print(f"Task {tid}")
-        print(f" Assigned IST  : {a}")
-        print(f" Completed IST : {c}")
-        print(f" Downtime (s)  : {secs}")
-        print("-------------------------------------")
-    print("========================================\n")
-
-    # 2️⃣ MTTR QUERY (monthly)
     mttr_query = """
         WITH calc AS (
             SELECT
@@ -381,12 +351,105 @@ def get_mttr_map(service_name, year, plant_id):
         cursor.execute(mttr_query, [plant_id, service_name, year])
         mttr_rows = cursor.fetchall()
 
-    # Always return dict
+    # Convert SQL rows → { month_number: "HH:MM:SS" }
     result = {}
-    for month, mttr in mttr_rows:
-        result[month.month] = mttr
+    for month, mttr_time in mttr_rows:
+        result[month.month] = mttr_time
 
     return result
+ 
+
+
+# from django.db import connection
+
+# def get_mttr_map(service_name, year, plant_id):
+
+#     # 1️⃣ DEBUG QUERY — exact timestamps (IST)
+#     debug_query = """
+#         SELECT
+#             tb.task_id,
+
+#             -- assigned_at: timestamptz auto-converted to IST by PostgreSQL
+#             to_char(
+#                 tb.assigned_at,
+#                 'YYYY-MM-DD HH24:MI:SS.US'
+#             )::text AS assigned_exact,
+
+#             -- completed_at: also timestamptz, auto IST
+#             to_char(
+#                 tb.completed_at,
+#                 'YYYY-MM-DD HH24:MI:SS.US'
+#             )::text AS completed_exact,
+
+#             -- Correct downtime (timestamptz - timestamptz)
+#             EXTRACT(
+#                 EPOCH FROM (tb.completed_at - tb.assigned_at)
+#             ) AS downtime_seconds
+
+#         FROM task_board tb
+#         JOIN model_master mm ON tb.asset_master_id = mm.id
+#         JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+
+#         WHERE mm.model_plant = %s
+#           AND mt.service_name ILIKE %s
+#           AND tb.status = 3
+#           AND tb.completed_at IS NOT NULL
+#           AND tb.assigned_at IS NOT NULL
+#           AND EXTRACT(YEAR FROM tb.assigned_at) = %s
+
+#         ORDER BY tb.assigned_at;
+#     """
+
+#     with connection.cursor() as cursor:
+#         cursor.execute(debug_query, [plant_id, service_name, year])
+#         debug_rows = cursor.fetchall()
+
+#     print("\n=========== DEBUG — EXACT IST ===========")
+#     for tid, a, c, secs in debug_rows:
+#         print(f"Task {tid}")
+#         print(f" Assigned IST  : {a}")
+#         print(f" Completed IST : {c}")
+#         print(f" Downtime (s)  : {secs}")
+#         print("-------------------------------------")
+#     print("========================================\n")
+
+#     # 2️⃣ MTTR QUERY (monthly)
+#     mttr_query = """
+#         WITH calc AS (
+#             SELECT
+#                 EXTRACT(EPOCH FROM (tb.completed_at - tb.assigned_at)) AS downtime_seconds,
+#                 DATE_TRUNC('month', tb.assigned_at) AS month
+#             FROM task_board tb
+#             JOIN model_master mm ON tb.asset_master_id = mm.id
+#             JOIN maintanence_type_mst mt ON tb.maintanence_type = mt.service_id
+#             WHERE mm.model_plant = %s
+#               AND mt.service_name ILIKE %s
+#               AND tb.status = 3
+#               AND tb.completed_at IS NOT NULL
+#               AND tb.assigned_at IS NOT NULL
+#               AND EXTRACT(YEAR FROM tb.assigned_at) = %s
+#         )
+#         SELECT
+#             month,
+#             TO_CHAR(
+#                 (SUM(downtime_seconds) / COUNT(*)) * INTERVAL '1 second',
+#                 'HH24:MI:SS'
+#             )::text AS mttr_time
+#         FROM calc
+#         GROUP BY month
+#         ORDER BY month;
+#     """
+
+#     with connection.cursor() as cursor:
+#         cursor.execute(mttr_query, [plant_id, service_name, year])
+#         mttr_rows = cursor.fetchall()
+
+#     # Always return dict
+#     result = {}
+#     for month, mttr in mttr_rows:
+#         result[month.month] = mttr
+
+#     return result
 
 
 
