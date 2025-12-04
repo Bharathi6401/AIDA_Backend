@@ -39,29 +39,33 @@ def ensure_aware(dt):
     return dt
     
 
-def get_mttr_map(service_name, year):
-    qs = (
-        TaskBoard.objects.filter(
-            maintanence_type__service_name__iexact=service_name,
-            started_at__isnull=False,
-            completed_at__isnull=False,
-            completed_at__year=year
-        )
-        .annotate(
-            month=TruncMonth('completed_at'),
-            repair_duration=ExpressionWrapper(
-                F('completed_at') - F('started_at'),
-                output_field=DurationField()
-            )
-        )
-        .values('month')
-        .annotate(mttr=Avg('repair_duration'))
-        .order_by('month')
-    )
-    return {
-        item['month'].month: format_duration(item['mttr'])
-        for item in qs
-    }
+#----------old----------
+
+# def get_mttr_map(service_name, year):
+#     qs = (
+#         TaskBoard.objects.filter(
+#             maintanence_type__service_name__iexact=service_name,
+#             started_at__isnull=False,
+#             completed_at__isnull=False,
+#             completed_at__year=year
+#         )
+#         .annotate(
+#             month=TruncMonth('completed_at'),
+#             repair_duration=ExpressionWrapper(
+#                 F('completed_at') - F('started_at'),
+#                 output_field=DurationField()
+#             )
+#         )
+#         .values('month')
+#         .annotate(mttr=Avg('repair_duration'))
+#         .order_by('month')
+#     )
+#     return {
+#         item['month'].month: format_duration(item['mttr'])
+#         for item in qs
+#     }
+
+
 
 # def get_mtbf_map(year):
 #     breakdown_tasks = (
@@ -75,11 +79,22 @@ def get_mttr_map(service_name, year):
 #         .order_by('asset_master__id', 'started_at')
 #         .values('month', 'asset_master__id', 'started_at', 'completed_at')
 #     )
-#     print(breakdown_tasks,'breakdown_tasks')
+
+#     # small debug: log count / sample (avoid logging huge querysets in prod)
+#     try:
+#         sample = list(breakdown_tasks[:5])
+#         logger.debug("breakdown_tasks sample: %s", sample)
+#     except Exception:
+#         logger.debug("Couldn't materialize breakdown_tasks sample")
 
 #     monthly_tasks = defaultdict(list)
 #     for task in breakdown_tasks:
-#         monthly_tasks[task['month'].month].append(task)
+#         month_dt = task.get('month')
+#         if month_dt is None:
+#             # defensive: skip tasks missing truncated month
+#             logger.debug("Skipping task without month: %s", task)
+#             continue
+#         monthly_tasks[month_dt.month].append(task)
 
 #     mtbf_map = {}
 #     for month, tasks in monthly_tasks.items():
@@ -87,10 +102,32 @@ def get_mttr_map(service_name, year):
 #         for i in range(1, len(tasks)):
 #             prev = tasks[i - 1]
 #             curr = tasks[i]
-#             if prev['asset_master__id'] == curr['asset_master__id']:
-#                 uptime = curr['started_at'] - prev['completed_at']
-#                 if uptime.total_seconds() > 0:
-#                     uptimes.append(uptime)
+#             # only compare tasks for the same asset
+#             if prev['asset_master__id'] != curr['asset_master__id']:
+#                 continue
+
+#             start = ensure_aware(curr.get('started_at'))
+#             end = ensure_aware(prev.get('completed_at'))
+
+#             if start is None or end is None:
+#                 logger.debug("Skipping pair with None datetime: prev=%s curr=%s", prev, curr)
+#                 continue
+
+#             try:
+#                 uptime = start - end
+#             except Exception as exc:
+#                 # log and skip any unexpected subtraction error
+#                 logger.exception(
+#                     "Failed to compute uptime for prev=%s curr=%s: %s", prev, curr, exc
+#                 )
+#                 continue
+
+#             # keep only positive uptimes
+#             if uptime.total_seconds() > 0:
+#                 uptimes.append(uptime)
+#             else:
+#                 logger.debug("Non-positive uptime skipped: %s (prev=%s curr=%s)", uptime, prev, curr)
+
 #         if uptimes:
 #             avg_uptime = sum(uptimes, timedelta()) / len(uptimes)
 #             mtbf_map[month] = format_duration(avg_uptime)
@@ -99,77 +136,87 @@ def get_mttr_map(service_name, year):
 #     return mtbf_map
 
 
-def get_mtbf_map(year):
-    breakdown_tasks = (
+#----------Neww----------
+
+
+
+def get_mttr_map(service_name, year, plant_id):
+    qs = (
         TaskBoard.objects.filter(
-            maintanence_type__service_name__iexact="breakdown",
-            started_at__isnull=False,
+            maintanence_type__service_name__iexact=service_name,
+            asset_master__model_plant=plant_id,
+            is_active=True,
+            status=3,
+            assigned_at__isnull=False,
             completed_at__isnull=False,
-            completed_at__year=year
+            assigned_at__year=year
         )
-        .annotate(month=TruncMonth('completed_at'))
-        .order_by('asset_master__id', 'started_at')
-        .values('month', 'asset_master__id', 'started_at', 'completed_at')
+        .annotate(
+            month=TruncMonth('assigned_at'),
+            repair_duration=ExpressionWrapper(
+                F('completed_at') - F('assigned_at'),
+                output_field=DurationField()
+            )
+        )
+        .values('month')
+        .annotate(mttr=Avg('repair_duration'))
+        .order_by('month')
     )
 
-    # small debug: log count / sample (avoid logging huge querysets in prod)
-    try:
-        sample = list(breakdown_tasks[:5])
-        logger.debug("breakdown_tasks sample: %s", sample)
-    except Exception:
-        logger.debug("Couldn't materialize breakdown_tasks sample")
+    return {
+        item['month'].month: format_duration(item['mttr'])
+        for item in qs
+    }
+
+
+
+
+def get_mtbf_map(year, plant_id):
+    failures = (
+        TaskBoard.objects.filter(
+            maintanence_type__service_name__iexact="Breakdown",
+            asset_master__model_plant=plant_id,
+            assigned_at__isnull=False,
+            assigned_at__year=year
+        )
+        .annotate(month=TruncMonth('assigned_at'))
+        .order_by('asset_master__id', 'assigned_at')
+        .values('month', 'asset_master__id', 'assigned_at')
+    )
 
     monthly_tasks = defaultdict(list)
-    for task in breakdown_tasks:
-        month_dt = task.get('month')
-        if month_dt is None:
-            # defensive: skip tasks missing truncated month
-            logger.debug("Skipping task without month: %s", task)
-            continue
-        monthly_tasks[month_dt.month].append(task)
+    for task in failures:
+        monthly_tasks[task["month"].month].append(task)
 
     mtbf_map = {}
+
     for month, tasks in monthly_tasks.items():
         uptimes = []
+
         for i in range(1, len(tasks)):
             prev = tasks[i - 1]
             curr = tasks[i]
-            # only compare tasks for the same asset
-            if prev['asset_master__id'] != curr['asset_master__id']:
+
+            if prev["asset_master__id"] != curr["asset_master__id"]:
                 continue
 
-            start = ensure_aware(curr.get('started_at'))
-            end = ensure_aware(prev.get('completed_at'))
+            prev_fail = ensure_aware(prev["assigned_at"])
+            curr_fail = ensure_aware(curr["assigned_at"])
 
-            if start is None or end is None:
-                logger.debug("Skipping pair with None datetime: prev=%s curr=%s", prev, curr)
-                continue
-
-            try:
-                uptime = start - end
-            except Exception as exc:
-                # log and skip any unexpected subtraction error
-                logger.exception(
-                    "Failed to compute uptime for prev=%s curr=%s: %s", prev, curr, exc
-                )
-                continue
-
-            # keep only positive uptimes
-            if uptime.total_seconds() > 0:
-                uptimes.append(uptime)
-            else:
-                logger.debug("Non-positive uptime skipped: %s (prev=%s curr=%s)", uptime, prev, curr)
+            if prev_fail and curr_fail:
+                uptime = curr_fail - prev_fail
+                if uptime.total_seconds() > 0:
+                    uptimes.append(uptime)
 
         if uptimes:
-            avg_uptime = sum(uptimes, timedelta()) / len(uptimes)
-            mtbf_map[month] = format_duration(avg_uptime)
+            total_uptime = sum(uptimes, timedelta())
+            number_of_failures = len(uptimes) + 1
+            mtbf_val = total_uptime / number_of_failures
+            mtbf_map[month] = format_duration(mtbf_val)
         else:
             mtbf_map[month] = "00:00:00"
+
     return mtbf_map
-
-
-
-
 
 
 
