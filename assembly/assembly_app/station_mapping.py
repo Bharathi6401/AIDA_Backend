@@ -202,6 +202,7 @@ class SubAssemblyListingAPI(BaseHierarchyAPIView):
                 s.station_name,
                 sa.id as sub_assembly_id,
                 sa.name as sub_assembly_name,
+                sa.is_station,
                 sas.id as sub_station_id,
                 sas.name as sub_station_name,
                 sasm.id as mapping_id,
@@ -216,9 +217,9 @@ class SubAssemblyListingAPI(BaseHierarchyAPIView):
             JOIN main_assembly_mst ma ON ma.plant = p.plant_id
             JOIN station_mst s ON s.assembly_id = ma.id
             JOIN sub_assembly_mst sa ON sa.station = s.id
-            JOIN sub_assembly_station sas ON sas.sub_assembly_id = sa.id
-            JOIN sub_assembly_station_mapping sasm ON sasm.station_id = sas.id
-            JOIN vehicle_mst v ON v.id = sasm.vehicle_id
+            LEFT JOIN sub_assembly_station sas ON sas.sub_assembly_id = sa.id
+            LEFT JOIN sub_assembly_station_mapping sasm ON sasm.station_id = sas.id
+            LEFT JOIN vehicle_mst v ON v.id = sasm.vehicle_id
             LEFT JOIN sub_assembly_station_mapping_component sasmc ON sasmc.sub_assembly_station_mapping = sasm.id
             LEFT JOIN component_mst c ON c.id = sasmc.component
             ORDER BY p.plant_name, ma.main_assembly, s.station_name, sa.name, sas.name, v.name, c.name
@@ -241,7 +242,7 @@ class SubAssemblyListingAPI(BaseHierarchyAPIView):
         
         for row in rows:
             (plant_id, plant_name, main_assembly_id, main_assembly_name, 
-            station_id, station_name, sub_assembly_id, sub_assembly_name,
+            station_id, station_name, sub_assembly_id, sub_assembly_name,is_station,
 
              sub_station_id, sub_station_name, mapping_id, vehicle_id,
              vehicle_name, time, component_id, component_name, component_count) = row
@@ -265,6 +266,7 @@ class SubAssemblyListingAPI(BaseHierarchyAPIView):
                 current_station["sub_assemblies"][sub_assembly_key] = {
                     "sub_assembly_id": sub_assembly_id,
                     "sub_assembly_name": sub_assembly_name,
+                    "is_station": is_station,
                     "stations": {}
                 }
             
