@@ -11,7 +11,7 @@ from datetime import datetime
 from django.http import JsonResponse
 
 class StationCombinedReportView(APIView):
-    def get(self, request):
+    def post(self, request):
         try:
             usertype = request.headers.get("X-USERTYPE")
             user_id = request.headers.get("X-USER-ID")
@@ -31,7 +31,15 @@ class StationCombinedReportView(APIView):
                     status.HTTP_400_BAD_REQUEST
                 )
 
-            report_data = get_all_assembly_process()
+            search_list = request.data.get("id", [])
+
+            if not search_list:
+                return ApiResponse.response_data(
+                    "search list cannot be empty",
+                    status.HTTP_400_BAD_REQUEST
+                )
+
+            report_data = get_all_assembly_process(search_list)
 
             return ApiResponse.success(
                 "true",
@@ -41,6 +49,7 @@ class StationCombinedReportView(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
+
 
 
 
