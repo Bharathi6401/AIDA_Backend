@@ -144,6 +144,9 @@ class FilterUserView(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false', str(e))
 
+
+
+
 class MaintenanceDashboard(APIView):
     def post(self, request):
         try:
@@ -152,6 +155,9 @@ class MaintenanceDashboard(APIView):
 
             if not plant_id:
                 return ApiResponse.validation_error('False','plant_id is required.')
+
+            today = timezone.now().date()
+            year = today.year
                 
             # total users (no plant filter)
             with connection.cursor() as cursor:
@@ -213,58 +219,60 @@ class MaintenanceDashboard(APIView):
                     mttr_target = 0
                     mtbf_target = 0
 
-                # MTBF
+                # --- MTBF ---
                 cursor.execute("""
                     WITH ordered_failures AS (
                         SELECT
                             tb.asset_master_id,
-                            tb.assigned_at AS failure_time,
-                            LEAD(tb.assigned_at) OVER (
+                            tb.started_at AS failure_time,
+                            LEAD(tb.started_at) OVER (
                                 PARTITION BY tb.asset_master_id
-                                ORDER BY tb.assigned_at
+                                ORDER BY tb.started_at
                             ) AS next_failure_time
                         FROM task_board tb
                         JOIN model_master mm ON tb.asset_master_id = mm.id
                         WHERE mm.model_plant = %s
-                          AND tb.maintanence_type = 1
-                          AND tb.assigned_at IS NOT NULL
-                          AND EXTRACT(YEAR FROM tb.assigned_at) = EXTRACT(YEAR FROM CURRENT_DATE)
+                        AND tb.maintanence_type = 1
+                        AND tb.started_at IS NOT NULL
+                        AND EXTRACT(YEAR FROM tb.started_at) = %s
                     ),
                     uptime_intervals AS (
                         SELECT EXTRACT(EPOCH FROM (next_failure_time - failure_time)) AS uptime_seconds
                         FROM ordered_failures
                         WHERE next_failure_time IS NOT NULL
                     )
-                    SELECT CASE WHEN COUNT(*)>0 THEN AVG(uptime_seconds) ELSE 0 END AS mtbf_seconds
+                    SELECT CASE WHEN COUNT(*) > 0 THEN AVG(uptime_seconds) ELSE 0 END AS mtbf_seconds
                     FROM uptime_intervals;
-                """, [plant_id])
+                """, [plant_id, year])
+
                 row = cursor.fetchone()
                 mtbf_seconds = row[0] or 0
                 mtbf_value = seconds_to_hours(mtbf_seconds)
 
 
-                # MTTR
+                # --- MTTR ---
                 cursor.execute("""
                     SELECT
-                        COALESCE(SUM(EXTRACT(EPOCH FROM (tb.completed_at - tb.assigned_at))), 0) AS total_downtime_seconds,
-                        COUNT(*) AS failure_count,
-                        CASE WHEN COUNT(*)>0
-                             THEN SUM(EXTRACT(EPOCH FROM (tb.completed_at - tb.assigned_at))) / COUNT(*)
-                             ELSE 0
+                        COALESCE(SUM(EXTRACT(EPOCH FROM (tb.completed_at - tb.started_at))), 0),
+                        COUNT(*),
+                        CASE WHEN COUNT(*) > 0
+                            THEN SUM(EXTRACT(EPOCH FROM (tb.completed_at - tb.started_at))) / COUNT(*)
+                            ELSE 0
                         END AS mttr_seconds
                     FROM task_board tb
                     JOIN model_master mm ON tb.asset_master_id = mm.id
                     WHERE mm.model_plant = %s
-                      AND tb.maintanence_type = 1
-                      AND tb.status = 3
-                      AND tb.assigned_at IS NOT NULL
-                      AND tb.completed_at IS NOT NULL
-                      AND tb.completed_at > tb.assigned_at
-                      AND EXTRACT(YEAR FROM tb.assigned_at) = EXTRACT(YEAR FROM CURRENT_DATE);
-                """, [plant_id])
+                    AND tb.maintanence_type = 1
+                    AND tb.status = 3
+                    AND tb.started_at IS NOT NULL
+                    AND tb.completed_at IS NOT NULL
+                    AND tb.completed_at > tb.started_at
+                    AND EXTRACT(YEAR FROM tb.started_at) = %s;
+                """, [plant_id, year])
+
                 row = cursor.fetchone()
                 mttr_seconds = row[2] or 0
-                mttr_value = seconds_to_hours(float(mttr_seconds))
+                mttr_value = seconds_to_hours(mttr_seconds)
 
                 # regular maintenance
                 cursor.execute(
@@ -483,6 +491,9 @@ class MaintenanceDashboard(APIView):
         except Exception as e:
             logger.error(f"Error in MaintenanceDashboard API: {str(e)}", exc_info=True)
             return ApiResponse.exception_error('false', str(e))
+
+
+
 
 def create_dummy_breakdown_tasks(request):
     try:
