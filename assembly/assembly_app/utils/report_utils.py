@@ -91,6 +91,79 @@ def get_all_assembly_process(search_list):
     return [dict(zip(columns, row)) for row in rows]
 
 
+def get_all_assembly_process_all():
+    query = """
+        SELECT  
+            ap.id,
+            ap.vehicle_id,
+            ap.job_card_id,
+            vm.name AS vehicle_name,
+            vm.model_id,
+            ap.assembly_type AS assembly_type_id,
+            at.name AS assembly_type,
+            ap.assembly_id,
+            CASE 
+                WHEN ap.assembly_type = 1 THEN mam.main_assembly
+                WHEN ap.assembly_type = 2 THEN sam.name
+                ELSE NULL
+            END AS assembly_name,
+
+            ap.station_id,
+            CASE
+                WHEN ap.assembly_type = 1 THEN sm.station_name
+                WHEN ap.assembly_type = 2 THEN sas.name
+                ELSE NULL
+            END AS station_name,
+
+            ap.status,
+            ap.component_id,
+            cm.name AS component_name,
+            cm.part_number,
+            ap.torque_spec,
+            ap.tool_id,
+            tm.name AS tool_name,
+
+            ap.start_time,
+            ap.end_time,
+            CASE 
+                WHEN ap.end_time IS NOT NULL THEN
+                    (TRUNC(EXTRACT(EPOCH FROM (ap.end_time - ap.start_time)) / 86400) 
+                    || 'd ' ||
+                    TO_CHAR(justify_hours(justify_days(ap.end_time - ap.start_time)),
+                    'HH24"h" MI"m" SS"s"'))
+                ELSE NULL
+            END AS time_taken,
+
+            TO_CHAR(ap.created_at, 'DD-MM-YYYY') AS date
+
+        FROM public.assembly_process ap
+
+        LEFT JOIN vehicle_mst vm ON ap.vehicle_id = vm.id
+        LEFT JOIN component_mst cm ON ap.component_id = cm.id
+        LEFT JOIN tool_mst tm ON ap.tool_id = tm.id
+
+        LEFT JOIN main_assembly_mst mam
+            ON ap.assembly_type = 1 AND ap.assembly_id = mam.id
+        LEFT JOIN station_mst sm
+            ON ap.assembly_type = 1 AND ap.station_id = sm.id
+
+        LEFT JOIN sub_assembly_mst sam
+            ON ap.assembly_type = 2 AND ap.assembly_id = sam.id
+        LEFT JOIN sub_assembly_station sas
+            ON ap.assembly_type = 2 AND ap.station_id = sas.id
+
+        LEFT JOIN assembly_type at 
+            ON ap.assembly_type = at.id
+
+        ORDER BY ap.id ASC;
+    """
+
+    with connection.cursor() as cursor:
+        cursor.execute(query)
+        rows = cursor.fetchall()
+        columns = [col[0] for col in cursor.description]
+
+    return [dict(zip(columns, row)) for row in rows]
 
 # def get_report_filter_data(status, assembly, station, vehicle, from_date=None, to_date=None):
 #     query = """

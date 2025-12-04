@@ -61,6 +61,7 @@ urlpatterns=[
         path("subassembly-stations",SubAssemblyStationsAPI.as_view(),name="exist-sop-component"),
         path("subassembly-vehicles",SubAssemblyVehiclesAPI.as_view(),name="exist-sop-component"),
         path("subassembly-components",SubAssemblyVehicleComponentsAPI.as_view(),name="exist-sop-component"),
+        path("report_get",StationCombinedReportAll.as_view(),name="report_get"),
         
         
         

@@ -52,6 +52,37 @@ class StationCombinedReportView(APIView):
 
 
 
+class StationCombinedReportAll(APIView):
+    def get(self, request):
+        try:
+            usertype = request.headers.get("X-USERTYPE")
+            user_id = request.headers.get("X-USER-ID")
+
+            if not user_id or usertype is None:
+                return ApiResponse.response_data(
+                    "Missing X-USERTYPE or X-USER-ID header",
+                    status.HTTP_401_UNAUTHORIZED
+                )
+
+            try:
+                int(usertype)
+                int(user_id)
+            except ValueError:
+                return ApiResponse.response_data(
+                    "Invalid X-USERTYPE or X-USER-ID header values",
+                    status.HTTP_400_BAD_REQUEST
+                )
+
+            report_data = get_all_assembly_process_all()
+
+            return ApiResponse.success(
+                "true",
+                "All Assembly Process Records Fetched Successfully",
+                report_data
+            )
+
+        except Exception as e:
+            return ApiResponse.exception_error("false", str(e))
 
 
 # class AssemblyReportFilter(APIView):
