@@ -366,36 +366,39 @@ class MainAssemblyHierarchyUpdateAPI(APIView):
         
         for plant_data in data:
             plant_id = plant_data.get('plant_id')
-            plant_name = plant_data.get('plant_name')
             
-            for station_data in plant_data.get('stations', []):
-                station_id = station_data.get('station_id')
-                station_name = station_data.get('station_name')
+            # Iterate through main assemblies
+            for main_assembly_data in plant_data.get('main_assemblies', []):
+                main_assembly_id = main_assembly_data.get('main_assembly_id')
                 
-                for vehicle_data in station_data.get('vehicles', []):
-                    vehicle_id = vehicle_data.get('vehicle_id')
-                    vehicle_name = vehicle_data.get('vehicle_name')
-                    minutes = vehicle_data.get('minutes')
+                # Iterate through stations within each main assembly
+                for station_data in main_assembly_data.get('stations', []):
+                    station_id = station_data.get('station_id')
                     
-                    if minutes is not None:
-                        mapping_id = self.update_vehicle_minutes(station_id, vehicle_id, minutes)
-                        updated_records["vehicles_updated"] += 1
+                    for vehicle_data in station_data.get('vehicles', []):
+                        vehicle_id = vehicle_data.get('vehicle_id')
+                        minutes = vehicle_data.get('minutes')
                         
-                        updated_records["details"].append({
-                            "type": "vehicle_minutes_updated",
-                            "plant_id": plant_id,
-                            "station_id": station_id,
-                            "vehicle_id": vehicle_id,
-                            "mapping_id": mapping_id,
-                            "minutes": minutes
-                        })
-                    
-                    components_result = self.process_vehicle_components(
-                        station_id, vehicle_id, vehicle_data.get('components', [])
-                    )
-                    
-                    updated_records["components_updated"] += components_result["updated"]
-                    updated_records["components_added"] += components_result["added"]
+                        if minutes is not None:
+                            mapping_id = self.update_vehicle_minutes(station_id, vehicle_id, minutes)
+                            updated_records["vehicles_updated"] += 1
+                            
+                            updated_records["details"].append({
+                                "type": "vehicle_minutes_updated",
+                                "plant_id": plant_id,
+                                "main_assembly_id": main_assembly_id,
+                                "station_id": station_id,
+                                "vehicle_id": vehicle_id,
+                                "mapping_id": mapping_id,
+                                "minutes": minutes
+                            })
+                        
+                        components_result = self.process_vehicle_components(
+                            station_id, vehicle_id, vehicle_data.get('components', [])
+                        )
+                        
+                        updated_records["components_updated"] += components_result["updated"]
+                        updated_records["components_added"] += components_result["added"]
         
         return updated_records
 
