@@ -467,216 +467,216 @@ class SubAssemblyVehicleComponentsAPI(APIView):
 # UNIFIED APIs
 # ============================
 
-class OperatorPanelAllDataAPI(APIView):
-    """
-    API to get all data in one call for Operator Panel (POST method)
-    """
-    def post(self, request):
-        try:
-            data = json.loads(request.body)
-            plant_id = data.get('plant_id')
-            assembly_type_id = data.get('assembly_type_id')
-            main_assembly_id = data.get('main_assembly_id')
-            station_id = data.get('station_id')
-            sub_assembly_id = data.get('sub_assembly_id')
-            sub_assembly_station_id = data.get('sub_assembly_station_id')
-            vehicle_id = data.get('vehicle_id')
+# class OperatorPanelAllDataAPI(APIView):
+#     """
+#     API to get all data in one call for Operator Panel (POST method)
+#     """
+#     def post(self, request):
+#         try:
+#             data = json.loads(request.body)
+#             plant_id = data.get('plant_id')
+#             assembly_type_id = data.get('assembly_type_id')
+#             main_assembly_id = data.get('main_assembly_id')
+#             station_id = data.get('station_id')
+#             sub_assembly_id = data.get('sub_assembly_id')
+#             sub_assembly_station_id = data.get('sub_assembly_station_id')
+#             vehicle_id = data.get('vehicle_id')
             
-            result = {}
+#             result = {}
             
-            with connection.cursor() as cursor:
-                # Get Plants
-                cursor.execute("""
-                    SELECT plant_id, plant_name 
-                    FROM plant_mst 
-                    WHERE is_active = true 
-                    ORDER BY plant_name
-                """)
-                plants = cursor.fetchall()
-                result['plants'] = [{'plant_id': row[0], 'plant_name': row[1]} for row in plants]
+#             with connection.cursor() as cursor:
+#                 # Get Plants
+#                 cursor.execute("""
+#                     SELECT plant_id, plant_name 
+#                     FROM plant_mst 
+#                     WHERE is_active = true 
+#                     ORDER BY plant_name
+#                 """)
+#                 plants = cursor.fetchall()
+#                 result['plants'] = [{'plant_id': row[0], 'plant_name': row[1]} for row in plants]
                 
-                # Get Assembly Types
-                cursor.execute("""
-                    SELECT id, name 
-                    FROM assembly_type 
-                    WHERE is_active = true 
-                    ORDER BY id
-                """)
-                assembly_types = cursor.fetchall()
-                result['assembly_types'] = [{'id': row[0], 'name': row[1]} for row in assembly_types]
+#                 # Get Assembly Types
+#                 cursor.execute("""
+#                     SELECT id, name 
+#                     FROM assembly_type 
+#                     WHERE is_active = true 
+#                     ORDER BY id
+#                 """)
+#                 assembly_types = cursor.fetchall()
+#                 result['assembly_types'] = [{'id': row[0], 'name': row[1]} for row in assembly_types]
                 
-                # Get Main Assemblies if plant is provided and assembly_type is Main Assembly (id: 1)
-                if plant_id and assembly_type_id == '1':
-                    cursor.execute("""
-                        SELECT id, main_assembly 
-                        FROM main_assembly_mst 
-                        WHERE plant = %s AND is_active = true 
-                        ORDER BY main_assembly
-                    """, [plant_id])
-                    main_assemblies = cursor.fetchall()
-                    result['main_assemblies'] = [{'id': row[0], 'name': row[1]} for row in main_assemblies]
+#                 # Get Main Assemblies if plant is provided and assembly_type is Main Assembly (id: 1)
+#                 if plant_id and assembly_type_id == '1':
+#                     cursor.execute("""
+#                         SELECT id, main_assembly 
+#                         FROM main_assembly_mst 
+#                         WHERE plant = %s AND is_active = true 
+#                         ORDER BY main_assembly
+#                     """, [plant_id])
+#                     main_assemblies = cursor.fetchall()
+#                     result['main_assemblies'] = [{'id': row[0], 'name': row[1]} for row in main_assemblies]
                     
-                    # Get Stations if main assembly is provided
-                    if main_assembly_id:
-                        cursor.execute("""
-                            SELECT DISTINCT sm.id, sm.station_name
-                            FROM station_mst sm
-                            INNER JOIN main_assembly_station_mapping masm ON sm.id = masm.station
-                            INNER JOIN vehicle_mst vm ON masm.vehicle_id = vm.id
-                            WHERE vm.assembly_id = %s
-                            ORDER BY sm.station_name
-                        """, [main_assembly_id])
-                        stations = cursor.fetchall()
-                        result['stations'] = [{'id': row[0], 'name': row[1]} for row in stations]
+#                     # Get Stations if main assembly is provided
+#                     if main_assembly_id:
+#                         cursor.execute("""
+#                             SELECT DISTINCT sm.id, sm.station_name
+#                             FROM station_mst sm
+#                             INNER JOIN main_assembly_station_mapping masm ON sm.id = masm.station
+#                             INNER JOIN vehicle_mst vm ON masm.vehicle_id = vm.id
+#                             WHERE vm.assembly_id = %s
+#                             ORDER BY sm.station_name
+#                         """, [main_assembly_id])
+#                         stations = cursor.fetchall()
+#                         result['stations'] = [{'id': row[0], 'name': row[1]} for row in stations]
                         
-                        # Get Vehicles if station is provided
-                        if station_id:
-                            cursor.execute("""
-                                SELECT vm.id, vm.name, vm.model_id, masm.time as assembly_time
-                                FROM vehicle_mst vm
-                                INNER JOIN main_assembly_station_mapping masm ON vm.id = masm.vehicle_id
-                                WHERE vm.assembly_id = %s 
-                                AND masm.station = %s
-                                AND vm.is_active = true
-                                ORDER BY vm.name
-                            """, [main_assembly_id, station_id])
-                            vehicles = cursor.fetchall()
-                            result['vehicles'] = [{
-                                'id': row[0],
-                                'name': row[1],
-                                'model_id': row[2],
-                                'assembly_time': row[3]
-                            } for row in vehicles]
+#                         # Get Vehicles if station is provided
+#                         if station_id:
+#                             cursor.execute("""
+#                                 SELECT vm.id, vm.name, vm.model_id, masm.time as assembly_time
+#                                 FROM vehicle_mst vm
+#                                 INNER JOIN main_assembly_station_mapping masm ON vm.id = masm.vehicle_id
+#                                 WHERE vm.assembly_id = %s 
+#                                 AND masm.station = %s
+#                                 AND vm.is_active = true
+#                                 ORDER BY vm.name
+#                             """, [main_assembly_id, station_id])
+#                             vehicles = cursor.fetchall()
+#                             result['vehicles'] = [{
+#                                 'id': row[0],
+#                                 'name': row[1],
+#                                 'model_id': row[2],
+#                                 'assembly_time': row[3]
+#                             } for row in vehicles]
                             
-                            # Get Components if vehicle is provided
-                            if vehicle_id:
-                                # Get station mapping ID
-                                cursor.execute("""
-                                    SELECT masm.id
-                                    FROM main_assembly_station_mapping masm
-                                    WHERE masm.vehicle_id = %s 
-                                    AND masm.station = %s
-                                """, [vehicle_id, station_id])
+#                             # Get Components if vehicle is provided
+#                             if vehicle_id:
+#                                 # Get station mapping ID
+#                                 cursor.execute("""
+#                                     SELECT masm.id
+#                                     FROM main_assembly_station_mapping masm
+#                                     WHERE masm.vehicle_id = %s 
+#                                     AND masm.station = %s
+#                                 """, [vehicle_id, station_id])
                                 
-                                mapping_result = cursor.fetchone()
-                                if mapping_result:
-                                    station_mapping_id = mapping_result[0]
+#                                 mapping_result = cursor.fetchone()
+#                                 if mapping_result:
+#                                     station_mapping_id = mapping_result[0]
                                     
-                                    cursor.execute("""
-                                        SELECT cm.id, cm.name, cm.torque, cm.part_number, 
-                                               cm.description, smc.count
-                                        FROM station_mapping_component smc
-                                        INNER JOIN component_mst cm ON smc.component = cm.id
-                                        WHERE smc.station_mapping_id = %s
-                                        AND cm.is_active = true
-                                        ORDER BY cm.name
-                                    """, [station_mapping_id])
+#                                     cursor.execute("""
+#                                         SELECT cm.id, cm.name, cm.torque, cm.part_number, 
+#                                                cm.description, smc.count
+#                                         FROM station_mapping_component smc
+#                                         INNER JOIN component_mst cm ON smc.component = cm.id
+#                                         WHERE smc.station_mapping_id = %s
+#                                         AND cm.is_active = true
+#                                         ORDER BY cm.name
+#                                     """, [station_mapping_id])
                                     
-                                    components = cursor.fetchall()
-                                    result['components'] = [{
-                                        'id': row[0],
-                                        'name': row[1],
-                                        'torque': row[2],
-                                        'part_number': row[3],
-                                        'description': row[4],
-                                        'count': row[5]
-                                    } for row in components]
+#                                     components = cursor.fetchall()
+#                                     result['components'] = [{
+#                                         'id': row[0],
+#                                         'name': row[1],
+#                                         'torque': row[2],
+#                                         'part_number': row[3],
+#                                         'description': row[4],
+#                                         'count': row[5]
+#                                     } for row in components]
                 
-                # Get Sub Assemblies if plant is provided and assembly_type is Sub Assembly (id: 2)
-                elif plant_id and assembly_type_id == '2':
-                    # Get stations for this plant
-                    cursor.execute("""
-                        SELECT sm.id, sm.station_name
-                        FROM station_mst sm
-                        WHERE sm.is_active = true
-                        ORDER BY sm.station_name
-                    """)
-                    stations = cursor.fetchall()
-                    result['stations'] = [{'id': row[0], 'name': row[1]} for row in stations]
+#                 # Get Sub Assemblies if plant is provided and assembly_type is Sub Assembly (id: 2)
+#                 elif plant_id and assembly_type_id == '2':
+#                     # Get stations for this plant
+#                     cursor.execute("""
+#                         SELECT sm.id, sm.station_name
+#                         FROM station_mst sm
+#                         WHERE sm.is_active = true
+#                         ORDER BY sm.station_name
+#                     """)
+#                     stations = cursor.fetchall()
+#                     result['stations'] = [{'id': row[0], 'name': row[1]} for row in stations]
                     
-                    # Get Sub Assemblies if station is provided
-                    if station_id:
-                        cursor.execute("""
-                            SELECT id, name 
-                            FROM sub_assembly_mst 
-                            WHERE station = %s 
-                            AND is_active = true 
-                            ORDER BY name
-                        """, [station_id])
-                        sub_assemblies = cursor.fetchall()
-                        result['sub_assemblies'] = [{'id': row[0], 'name': row[1]} for row in sub_assemblies]
+#                     # Get Sub Assemblies if station is provided
+#                     if station_id:
+#                         cursor.execute("""
+#                             SELECT id, name 
+#                             FROM sub_assembly_mst 
+#                             WHERE station = %s 
+#                             AND is_active = true 
+#                             ORDER BY name
+#                         """, [station_id])
+#                         sub_assemblies = cursor.fetchall()
+#                         result['sub_assemblies'] = [{'id': row[0], 'name': row[1]} for row in sub_assemblies]
                         
-                        # Get Sub Assembly Stations if sub_assembly is provided
-                        if sub_assembly_id:
-                            cursor.execute("""
-                                SELECT id, name 
-                                FROM sub_assembly_station 
-                                WHERE sub_assembly_id = %s 
-                                AND is_active = true 
-                                ORDER BY name
-                            """, [sub_assembly_id])
-                            sub_assembly_stations = cursor.fetchall()
-                            result['sub_assembly_stations'] = [{'id': row[0], 'name': row[1]} for row in sub_assembly_stations]
+#                         # Get Sub Assembly Stations if sub_assembly is provided
+#                         if sub_assembly_id:
+#                             cursor.execute("""
+#                                 SELECT id, name 
+#                                 FROM sub_assembly_station 
+#                                 WHERE sub_assembly_id = %s 
+#                                 AND is_active = true 
+#                                 ORDER BY name
+#                             """, [sub_assembly_id])
+#                             sub_assembly_stations = cursor.fetchall()
+#                             result['sub_assembly_stations'] = [{'id': row[0], 'name': row[1]} for row in sub_assembly_stations]
                             
-                            # Get Vehicles if sub_assembly_station is provided
-                            if sub_assembly_station_id:
-                                cursor.execute("""
-                                    SELECT vm.id, vm.name, vm.model_id, sasm.time as assembly_time
-                                    FROM vehicle_mst vm
-                                    INNER JOIN sub_assembly_station_mapping sasm ON vm.id = sasm.vehicle_id
-                                    WHERE sasm.station_id = %s
-                                    AND vm.is_active = true
-                                    ORDER BY vm.name
-                                """, [sub_assembly_station_id])
-                                vehicles = cursor.fetchall()
-                                result['vehicles'] = [{
-                                    'id': row[0],
-                                    'name': row[1],
-                                    'model_id': row[2],
-                                    'assembly_time': row[3]
-                                } for row in vehicles]
+#                             # Get Vehicles if sub_assembly_station is provided
+#                             if sub_assembly_station_id:
+#                                 cursor.execute("""
+#                                     SELECT vm.id, vm.name, vm.model_id, sasm.time as assembly_time
+#                                     FROM vehicle_mst vm
+#                                     INNER JOIN sub_assembly_station_mapping sasm ON vm.id = sasm.vehicle_id
+#                                     WHERE sasm.station_id = %s
+#                                     AND vm.is_active = true
+#                                     ORDER BY vm.name
+#                                 """, [sub_assembly_station_id])
+#                                 vehicles = cursor.fetchall()
+#                                 result['vehicles'] = [{
+#                                     'id': row[0],
+#                                     'name': row[1],
+#                                     'model_id': row[2],
+#                                     'assembly_time': row[3]
+#                                 } for row in vehicles]
                                 
-                                # Get Components if vehicle is provided
-                                if vehicle_id:
-                                    # Get sub-assembly station mapping ID
-                                    cursor.execute("""
-                                        SELECT sasm.id
-                                        FROM sub_assembly_station_mapping sasm
-                                        WHERE sasm.vehicle_id = %s 
-                                        AND sasm.station_id = %s
-                                    """, [vehicle_id, sub_assembly_station_id])
+#                                 # Get Components if vehicle is provided
+#                                 if vehicle_id:
+#                                     # Get sub-assembly station mapping ID
+#                                     cursor.execute("""
+#                                         SELECT sasm.id
+#                                         FROM sub_assembly_station_mapping sasm
+#                                         WHERE sasm.vehicle_id = %s 
+#                                         AND sasm.station_id = %s
+#                                     """, [vehicle_id, sub_assembly_station_id])
                                     
-                                    mapping_result = cursor.fetchone()
-                                    if mapping_result:
-                                        station_mapping_id = mapping_result[0]
+#                                     mapping_result = cursor.fetchone()
+#                                     if mapping_result:
+#                                         station_mapping_id = mapping_result[0]
                                         
-                                        cursor.execute("""
-                                            SELECT cm.id, cm.name, cm.torque, cm.part_number, 
-                                                   cm.description, sasmc.count
-                                            FROM sub_assembly_station_mapping_component sasmc
-                                            INNER JOIN component_mst cm ON sasmc.component = cm.id
-                                            WHERE sasmc.sub_assembly_station_mapping = %s
-                                            AND cm.is_active = true
-                                            ORDER BY cm.name
-                                        """, [station_mapping_id])
+#                                         cursor.execute("""
+#                                             SELECT cm.id, cm.name, cm.torque, cm.part_number, 
+#                                                    cm.description, sasmc.count
+#                                             FROM sub_assembly_station_mapping_component sasmc
+#                                             INNER JOIN component_mst cm ON sasmc.component = cm.id
+#                                             WHERE sasmc.sub_assembly_station_mapping = %s
+#                                             AND cm.is_active = true
+#                                             ORDER BY cm.name
+#                                         """, [station_mapping_id])
                                         
-                                        components = cursor.fetchall()
-                                        result['components'] = [{
-                                            'id': row[0],
-                                            'name': row[1],
-                                            'torque': row[2],
-                                            'part_number': row[3],
-                                            'description': row[4],
-                                            'count': row[5]
-                                        } for row in components]
+#                                         components = cursor.fetchall()
+#                                         result['components'] = [{
+#                                             'id': row[0],
+#                                             'name': row[1],
+#                                             'torque': row[2],
+#                                             'part_number': row[3],
+#                                             'description': row[4],
+#                                             'count': row[5]
+#                                         } for row in components]
             
-            return JsonResponse({
-                'status': 'success',
-                'data': result
-            })
+#             return JsonResponse({
+#                 'status': 'success',
+#                 'data': result
+#             })
             
-        except Exception as e:
-            return JsonResponse({
-                'status': 'error',
-                'message': str(e)
-            }, status=500)
+#         except Exception as e:
+#             return JsonResponse({
+#                 'status': 'error',
+#                 'message': str(e)
+#             }, status=500)

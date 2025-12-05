@@ -12,7 +12,7 @@ from .vehicle_filter import *
 from .station_mapping  import *
 from .instruction_sop  import *
 from .dropdown import *
-
+from .assembly_process import *
 
 urlpatterns=[
         path("live_stream", LiveStreamAPIView.as_view(), name="live_stream"),    
@@ -62,6 +62,12 @@ urlpatterns=[
         path("subassembly-vehicles",SubAssemblyVehiclesAPI.as_view(),name="exist-sop-component"),
         path("subassembly-components",SubAssemblyVehicleComponentsAPI.as_view(),name="exist-sop-component"),
         path("report_get",StationCombinedReportAll.as_view(),name="report_get"),
+        path("assembly-process",AssemblyProcessAPI.as_view(),name="report_get"),
+        path('component-status',ComponentStatusAPI.as_view(), name='component-status'),
+        path('component-status-by-id', ComponentStatusByIDAPI.as_view(), name='component-status-by-id'),
+
+        
+        
         
         
         
