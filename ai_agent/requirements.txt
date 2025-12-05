@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+psycopg2-binary
+pydantic
+pydantic-settings
+langgraph
+openai==1.52.0
+python-docx
+openpyxl
+httpx==0.27.0
