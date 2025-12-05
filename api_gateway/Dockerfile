@@ -44,4 +44,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD python manage.py check || exit 1
 
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "4", "api_gateway.wsgi:application"]
+CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "4", "--timeout", "300", "--keep-alive", "30", "--log-level", "info", "api_gateway.wsgi:application"]

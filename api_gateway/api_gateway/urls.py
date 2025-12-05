@@ -22,7 +22,7 @@ SERVICE_MAPPING = {
     "ai_chat": os.getenv("AI_CHAT_URL", "http://ai-chat:8000"),
     "ai_extractor": os.getenv("AI_EXTRACTOR_URL", "http://ai-extractor:8000"),
     "ai_agent": os.getenv("AI_AGENT_URL", "http://ai-agent:8000"),
-    "assembly":os.getenv("ASSEMBLY_SERVICE_URL","http://assembly:8000"),
+    "assembly": os.getenv("ASSEMBLY_SERVICE_URL", "http://assembly:8000"),
 }
 
 
@@ -71,7 +71,6 @@ def forward_request(service_name: str, path: str, request):
 
         hop_by_hop = {"host", "x-auth-token", "connection"}
 
-        # Keep Content-Length and Transfer-Encoding so file uploads work
         headers = {
             k: v for k, v in request.headers.items() if k.lower() not in hop_by_hop
         }
@@ -91,7 +90,7 @@ def forward_request(service_name: str, path: str, request):
         method = request.method.upper()
 
         timeout_map = {
-            "ai_agent": 180,
+            "ai-agent": 180,
             "ai_chat": 120,
             "ai_extractor": 90,
             "utility": 60,
@@ -171,12 +170,13 @@ def forward_request(service_name: str, path: str, request):
                 "application/msword",
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",  # <-- Excel .xlsx
-                "application/vnd.ms-excel",                                           # <-- old Excel
-                "text/csv",                                                           # <-- CSV exports
+                "application/vnd.ms-excel",  # <-- old Excel
+                "text/csv",  # <-- CSV exports
                 "image/",
                 "application/zip",
             ]
         ):
+
             def stream_response(resp, chunk_size=8192):
                 for chunk in resp.iter_content(chunk_size=chunk_size):
                     if chunk:
@@ -196,7 +196,6 @@ def forward_request(service_name: str, path: str, request):
                 ]:
                     django_response[header] = value
             return django_response
-
 
         elif "application/json" in content_type:
             return JsonResponse(
@@ -218,19 +217,6 @@ urlpatterns = [
     path("api/", api.urls),
     path("health/", health_check),
 ]
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 # from django.urls import path

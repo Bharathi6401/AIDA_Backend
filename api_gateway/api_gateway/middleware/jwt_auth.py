@@ -92,10 +92,16 @@ class JWTAuthMiddleware:
 
     def _should_exempt_request(self, request):
         path = request.path.lower()
+
+        # Fix double prefix issue: /api/api/ → /api/
+        if path.startswith("/api/api/"):
+            path = path[4:]
+
         return (
             any(path.startswith(exempt.lower()) for exempt in self.exempt_paths)
             or request.method == "OPTIONS"
         )
+
 
 
 class UserContextMiddleware:

@@ -4,6 +4,11 @@ from django.db import connection
 from smart_maintenance.response import *
 from django.conf import settings
 import os
+import logging
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 class AppVersionCheckView(APIView):
     """
     Check the app version and respond if an update is needed.
@@ -166,7 +171,7 @@ class DownloadAppVersionAPIView(APIView):
             # Clean path
             apk_url = apk_url.strip().lstrip("/")
             full_path = os.path.join(settings.MEDIA_ROOT, apk_url)
-            
+            logger.info("============", full_path)
             # Validate file exists
             if not os.path.exists(full_path):
                 return JsonResponse({"success": False, "error": "APK file not found"}, status=404)
@@ -198,7 +203,6 @@ class DownloadAppVersionAPIView(APIView):
             )
             
             # Set appropriate headers
-            response['Content-Length'] = file_size
             response['Content-Disposition'] = f'attachment; filename="{filename}"'
             
             return response
