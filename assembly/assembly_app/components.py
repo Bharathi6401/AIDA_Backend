@@ -146,11 +146,24 @@ class ComponentUpload(APIView):
                 for chunk in uploaded_file.chunks():
                     destination.write(chunk)
 
-            df = pd.read_excel(file_path)
+            ext = os.path.splitext(file_path)[1].lower()
+
+            if ext == ".xlsx":
+                df = pd.read_excel(file_path, engine="openpyxl")
+            elif ext == ".xls":
+                df = pd.read_excel(file_path, engine="xlrd")
+            elif ext in [".csv"]:
+                df = pd.read_csv(file_path)
+            else:
+                return ApiResponse.response_data(
+                    f"Unsupported file type: {ext}",
+                    status.HTTP_400_BAD_REQUEST
+    )
+
 
             required_columns = [
                 'part_number', 'name', 'description',
-                'torque', 'is_active', 'vehicle_model_id', 'main_assembly'
+                'torque',  'vehicle_model_id', 'main_assembly'
             ]
             missing = [col for col in required_columns if col not in df.columns]
             if missing:
