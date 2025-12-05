@@ -69,18 +69,14 @@ urlpatterns=[
         
         
         
+        path("main-assembly-by-plant",MainAssemblybyPlant.as_view(),name="main-assembly-by-plant"),
+        path("main-assembly-mapping",MainAssemblyStationMappingAPI.as_view(),name="main-assembly-mapping"),
+        path("add-sop-component",MainAssemblySOPCreateAPI.as_view(),name="add-sop-component"),
+        path("update-sop-component",MainAssemblySOPUpdateAPI.as_view(),name="update-sop-component"),
+        path("exist-sop-component",MainAssemblySOPEXistingAPI.as_view(),name="exist-sop-component"),
         
         
         
-        
-        
-        
-        
-        
-        
-        
-
-
 ]
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

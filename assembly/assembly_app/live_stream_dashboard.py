@@ -9,7 +9,7 @@ import pytz
 
 
 
-class LiveStreamAPIView(APIView):
+class oldLiveStreamAPIView(APIView):
     def get(self, request):
         try:
             # ------------------------------------------------------
@@ -487,6 +487,41 @@ class LiveStreamAPIView(APIView):
 
 
 
+
+class LiveStreamAPIView(APIView):
+    def get(self, request):
+        try:
+            # ------------------------------------------------------
+            # 1️⃣  Aggregate counts
+            # ------------------------------------------------------
+            with connection.cursor() as cursor:
+
+                print('1111------')
+               
+              
+                cursor.execute("""
+                    SELECT 
+                        COUNT(*) AS total_station,
+                        COUNT(*) FILTER (WHERE is_active = TRUE) AS active_station
+                    FROM station_mst
+                """)
+                row = cursor.fetchone()
+                total_station, active_station = row
+
+
+
+            # ------------------------------------------------------
+            # ✅  Final API Response
+            # ------------------------------------------------------
+            return Response({
+                
+                "total_station": total_station,
+                "active_station": active_station
+                
+            })
+
+        except Exception as e:
+            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 
