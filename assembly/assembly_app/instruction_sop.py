@@ -1349,3 +1349,63 @@ class MainAssemblyVehicleComponentsAPI(APIView):
                 'status': 'error',
                 'message': str(e)
             }, status=500)
+
+class SubAssemblyVehicleComponentsForSOPAPI(APIView):
+    def post(self, request):
+        try:
+            data = json.loads(request.body)
+            vehicle_id = data.get('vehicle_id')
+            sub_assembly_station_id = data.get('sub_assembly_station_id')
+            
+            if not vehicle_id or not sub_assembly_station_id:
+                return JsonResponse({
+                    'status': 'error',
+                    'message': 'vehicle_id and sub_assembly_station_id are required'
+                }, status=400)
+            
+            with connection.cursor() as cursor:
+
+                # Get mapping ID
+                cursor.execute("""
+                    SELECT sasm.id
+                    FROM sub_assembly_station_mapping sasm
+                    WHERE sasm.vehicle_id = %s 
+                    AND sasm.station_id = %s
+                """, [vehicle_id, sub_assembly_station_id])
+                
+                mapping_result = cursor.fetchone()
+                if not mapping_result:
+                    return JsonResponse({'status': 'success', 'data': []})
+                
+                station_mapping_id = mapping_result[0]
+
+                # Get ONLY id and name
+                cursor.execute("""
+                    SELECT 
+                        cm.id,
+                        cm.name
+                    FROM sub_assembly_station_mapping_component sasmc
+                    INNER JOIN component_mst cm ON sasmc.component = cm.id
+                    WHERE sasmc.sub_assembly_station_mapping = %s
+                    AND cm.is_active = TRUE
+                    ORDER BY 
+                        COALESCE(sasmc.sequence, 999999),
+                        cm.name
+                """, [station_mapping_id])
+
+                components = cursor.fetchall()
+
+                components_list = []
+                for row in components:
+                    components_list.append({
+                        'id': row[0],
+                        'name': row[1]
+                    })
+
+                return JsonResponse({
+                    'status': 'success',
+                    'data': components_list
+                })
+
+        except Exception as e:
+            return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
