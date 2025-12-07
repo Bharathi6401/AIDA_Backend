@@ -254,8 +254,13 @@ class MainAssemblySOPCreateAPI(APIView):
                             else:
                                 folder_name = 'media'
 
-                            main_assembly_folder = 'main_assembly'
-                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, main_assembly_folder)
+                            # Assign Folder Path 
+                            main_assembly_folder = "main_assembly"
+                            component_folder = f"component_{component}"
+                            sop_folder = f"sop_{sop_main_id}"
+                            stage_folder = f"stage_{sop_stage_id}"
+
+                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, main_assembly_folder,component_folder,sop_folder,stage_folder)
                             os.makedirs(upload_dir, exist_ok=True)
 
                             file_path_on_disk = os.path.join(upload_dir, uploaded_file.name)
@@ -263,7 +268,7 @@ class MainAssemblySOPCreateAPI(APIView):
                                 for chunk in uploaded_file.chunks():
                                     f.write(chunk)
 
-                            relative_path = os.path.join(folder_name, today, main_assembly_folder, uploaded_file.name)
+                            relative_path = os.path.join(folder_name, today, main_assembly_folder,component_folder,sop_folder,stage_folder,uploaded_file.name)
                             file_inserts.append((
                                 sop_main_id,
                                 sop_stage_id,
@@ -278,9 +283,15 @@ class MainAssemblySOPCreateAPI(APIView):
                         # --- DOCUMENT FILES ---
                         doc_files = request.FILES.getlist(f'stages[{idx}].documents')
                         for uploaded_file in doc_files:
+
+                            # Assign Folder Path 
                             folder_name = 'documents'
-                            main_assembly_folder = 'main_assembly'
-                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, main_assembly_folder)
+                            main_assembly_folder = "main_assembly"
+                            component_folder = f"component_{component}"
+                            sop_folder = f"sop_{sop_main_id}"
+                            stage_folder = f"stage_{sop_stage_id}"
+
+                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, main_assembly_folder,component_folder,sop_folder,stage_folder)
                             os.makedirs(upload_dir, exist_ok=True)
 
                             file_path_on_disk = os.path.join(upload_dir, uploaded_file.name)
@@ -288,7 +299,7 @@ class MainAssemblySOPCreateAPI(APIView):
                                 for chunk in uploaded_file.chunks():
                                     f.write(chunk)
 
-                            relative_path = os.path.join(folder_name, today, main_assembly_folder, uploaded_file.name)
+                            relative_path = os.path.join(folder_name, today, main_assembly_folder,component_folder,sop_folder,stage_folder,uploaded_file.name)
                             file_inserts.append((
                                 sop_main_id,
                                 sop_stage_id,
@@ -318,7 +329,21 @@ class MainAssemblySOPCreateAPI(APIView):
             return JsonResponse({"status": "False", "message": "Invalid JSON in 'payload'"}, status=400)
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
-        
+
+# Delete Componens folder 
+def delete_component_folder(assembly_type,component_id):
+   
+    try:
+        component_id = int(component_id)
+        deleted_any = False
+        for folder in ["images", "videos", "documents"]:
+            if delete_component_folder(folder, component_id):
+                deleted_any = True
+        return True
+    except Exception as e:
+        return JsonResponse({"status": False, "message": str(e)}, status=500)
+
+
 # Update Main Assembly Standard Operating Procedure
 class MainAssemblySOPUpdateAPI(APIView):
     parser_classes = [MultiPartParser, FormParser]
@@ -422,8 +447,14 @@ class MainAssemblySOPUpdateAPI(APIView):
                             
                         for uploaded_file in media_files:
                             folder_name = get_folder_name(uploaded_file)
-                            main_assembly_folder = 'main_assembly'
-                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, main_assembly_folder)
+
+                            # Assign Folder Path 
+                            main_assembly_folder = "main_assembly"
+                            component_folder = f"component_{component}"
+                            sop_folder = f"sop_{sop_main_id}"
+                            stage_folder = f"stage_{sop_stage_id}"
+
+                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, main_assembly_folder,component_folder,sop_folder,stage_folder)
                             os.makedirs(upload_dir, exist_ok=True)
 
                             file_path_on_disk = os.path.join(upload_dir, uploaded_file.name)
@@ -431,7 +462,7 @@ class MainAssemblySOPUpdateAPI(APIView):
                                 for chunk in uploaded_file.chunks():
                                     f.write(chunk)
 
-                            relative_path = os.path.join(folder_name, today, main_assembly_folder, uploaded_file.name)
+                            relative_path = os.path.join(folder_name, today, main_assembly_folder,component_folder,sop_folder,stage_folder,uploaded_file.name)
                             actual_size = os.path.getsize(file_path_on_disk)
                             file_inserts.append((
                                 sop_main_id,
@@ -447,9 +478,15 @@ class MainAssemblySOPUpdateAPI(APIView):
                         # --- DOCUMENT FILES ---
                         doc_files = request.FILES.getlist(f'stages[{idx}].documents')
                         for uploaded_file in doc_files:
+
+                            # Assign Folder Path 
                             folder_name = 'documents'
-                            main_assembly_folder = 'main_assembly'
-                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, main_assembly_folder)
+                            main_assembly_folder = "main_assembly"
+                            component_folder = f"component_{component}"
+                            sop_folder = f"sop_{sop_main_id}"
+                            stage_folder = f"stage_{sop_stage_id}"
+
+                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, main_assembly_folder,component_folder,sop_folder,stage_folder)
                             os.makedirs(upload_dir, exist_ok=True)
 
                             file_path_on_disk = os.path.join(upload_dir, uploaded_file.name)
@@ -457,7 +494,7 @@ class MainAssemblySOPUpdateAPI(APIView):
                                 for chunk in uploaded_file.chunks():
                                     f.write(chunk)
 
-                            relative_path = os.path.join(folder_name, today, main_assembly_folder, uploaded_file.name)
+                            relative_path = os.path.join(folder_name, today, main_assembly_folder,component_folder,sop_folder,stage_folder,uploaded_file.name)
                             file_inserts.append((
                                 sop_main_id,
                                 sop_stage_id,
@@ -1522,7 +1559,6 @@ class SubAssemblySOPGuideAPI(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
         
-
 # Main Assembly SOP FILES
 class MainASSemblySOPFileGuideViewAPI(APIView):
     def post(self, request):
