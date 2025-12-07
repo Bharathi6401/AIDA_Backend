@@ -1170,8 +1170,138 @@ class SubAssemblySOPUpdateAPI(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
         
+# Main assembly Vehicle Components
+class MainAssemblyVehicleComponentsAPI(APIView):
+    def post(self, request):
+        try:
+            data = json.loads(request.body)
+            vehicle_id = data.get('vehicle_id')
+            station_id = data.get('station_id')
 
-# Get Main Assembly SOP GUID
+            # Validate required fields
+            if not vehicle_id or not station_id:
+                return JsonResponse({
+                    'status': 'error',
+                    'message': 'vehicle_id and station_id are required'
+                }, status=400)
+
+            with connection.cursor() as cursor:
+
+                # 1️⃣ Check Vehicle & Station Mapping
+                cursor.execute("""
+                    SELECT id 
+                    FROM main_assembly_station_mapping 
+                    WHERE vehicle_id = %s AND station = %s
+                """, [vehicle_id, station_id])
+
+                mapping = cursor.fetchone()
+
+                if not mapping:
+                    return JsonResponse({
+                        'status': 'success',
+                        'data': []
+                    })
+
+                station_mapping_id = mapping[0]
+
+                # 2️⃣ Get Components for Mapping → Only id + name
+                cursor.execute("""
+                    SELECT cm.id, cm.name 
+                    FROM station_mapping_component smc
+                    INNER JOIN component_mst cm 
+                        ON smc.component = cm.id
+                    WHERE smc.station_mapping_id = %s
+                        AND cm.is_active = TRUE
+                    ORDER BY 
+                        CASE WHEN smc.sequence IS NULL THEN 999999 ELSE smc.sequence END,
+                        cm.name
+                """, [station_mapping_id])
+
+                rows = cursor.fetchall()
+
+                # Format response
+                components = [
+                    {
+                        "id": row[0],
+                        "name": row[1]
+                    }
+                    for row in rows
+                ]
+
+                return JsonResponse({
+                    "status": "success",
+                    "data": components
+                })
+
+        except Exception as e:
+            return JsonResponse({
+                'status': 'error',
+                'message': str(e)
+            }, status=500)
+
+# Sub assembly Vehicle Components
+class SubAssemblyVehicleComponentsForSOPAPI(APIView):
+    def post(self, request):
+        try:
+            data = json.loads(request.body)
+            vehicle_id = data.get('vehicle_id')
+            sub_assembly_station_id = data.get('sub_assembly_station_id')
+            
+            if not vehicle_id or not sub_assembly_station_id:
+                return JsonResponse({
+                    'status': 'error',
+                    'message': 'vehicle_id and sub_assembly_station_id are required'
+                }, status=400)
+            
+            with connection.cursor() as cursor:
+
+                # Get mapping ID
+                cursor.execute("""
+                    SELECT sasm.id
+                    FROM sub_assembly_station_mapping sasm
+                    WHERE sasm.vehicle_id = %s 
+                    AND sasm.station_id = %s
+                """, [vehicle_id, sub_assembly_station_id])
+                
+                mapping_result = cursor.fetchone()
+                if not mapping_result:
+                    return JsonResponse({'status': 'success', 'data': []})
+                
+                station_mapping_id = mapping_result[0]
+
+                # Get ONLY id and name
+                cursor.execute("""
+                    SELECT 
+                        cm.id,
+                        cm.name
+                    FROM sub_assembly_station_mapping_component sasmc
+                    INNER JOIN component_mst cm ON sasmc.component = cm.id
+                    WHERE sasmc.sub_assembly_station_mapping = %s
+                    AND cm.is_active = TRUE
+                    ORDER BY 
+                        COALESCE(sasmc.sequence, 999999),
+                        cm.name
+                """, [station_mapping_id])
+
+                components = cursor.fetchall()
+
+                components_list = []
+                for row in components:
+                    components_list.append({
+                        'id': row[0],
+                        'name': row[1]
+                    })
+
+                return JsonResponse({
+                    'status': 'success',
+                    'data': components_list
+                })
+
+        except Exception as e:
+            return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
+
+
+# Get Main Assembly SOP GUIDE Instructions ::
 class MainAssemblySOPGuideAPI(APIView):
     def post(self, request):
 
@@ -1280,132 +1410,114 @@ class MainAssemblySOPGuideAPI(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
         
-
-class MainAssemblyVehicleComponentsAPI(APIView):
-
+# Get Sub Assembly SOP
+class SubAssemblySOPGuideAPI(APIView):
     def post(self, request):
-        try:
-            data = json.loads(request.body)
-            vehicle_id = data.get('vehicle_id')
-            station_id = data.get('station_id')
 
-            # Validate required fields
-            if not vehicle_id or not station_id:
+        data = request.data
+        required_fields = ['plant','station','sub_assembly', 'sub_assembly_station', 'vehicle', 'components']
+        for field in required_fields:
+            if field not in data:
                 return JsonResponse({
-                    'status': 'error',
-                    'message': 'vehicle_id and station_id are required'
+                    "status": "False",
+                    "message": f"Missing required field: {field}"
                 }, status=400)
 
-            with connection.cursor() as cursor:
+        try:
+            plant = int(data['plant'])
+            station = int(data['station'])
+            sub_assembly = int(data['sub_assembly'])
+            sub_assembly_station = int(data['sub_assembly_station'])
+            vehicle = int(data['vehicle'])
+            component = int(data['components'])
 
-                # 1️⃣ Check Vehicle & Station Mapping
-                cursor.execute("""
-                    SELECT id 
-                    FROM main_assembly_station_mapping 
-                    WHERE vehicle_id = %s AND station = %s
-                """, [vehicle_id, station_id])
-
-                mapping = cursor.fetchone()
-
-                if not mapping:
-                    return JsonResponse({
-                        'status': 'success',
-                        'data': []
-                    })
-
-                station_mapping_id = mapping[0]
-
-                # 2️⃣ Get Components for Mapping → Only id + name
-                cursor.execute("""
-                    SELECT cm.id, cm.name 
-                    FROM station_mapping_component smc
-                    INNER JOIN component_mst cm 
-                        ON smc.component = cm.id
-                    WHERE smc.station_mapping_id = %s
-                        AND cm.is_active = TRUE
-                    ORDER BY 
-                        CASE WHEN smc.sequence IS NULL THEN 999999 ELSE smc.sequence END,
-                        cm.name
-                """, [station_mapping_id])
-
-                rows = cursor.fetchall()
-
-                # Format response
-                components = [
-                    {
-                        "id": row[0],
-                        "name": row[1]
-                    }
-                    for row in rows
-                ]
-
-                return JsonResponse({
-                    "status": "success",
-                    "data": components
-                })
-
-        except Exception as e:
+        except (ValueError, TypeError):
             return JsonResponse({
-                'status': 'error',
-                'message': str(e)
-            }, status=500)
+                "status": "False",
+                "message": "plant, sub_assembly,sub_assembly_station, station, vehicle, components must be integers"
+            }, status=400)
 
-class SubAssemblyVehicleComponentsForSOPAPI(APIView):
-    def post(self, request):
         try:
-            data = json.loads(request.body)
-            vehicle_id = data.get('vehicle_id')
-            sub_assembly_station_id = data.get('sub_assembly_station_id')
-            
-            if not vehicle_id or not sub_assembly_station_id:
-                return JsonResponse({
-                    'status': 'error',
-                    'message': 'vehicle_id and sub_assembly_station_id are required'
-                }, status=400)
-            
             with connection.cursor() as cursor:
-
-                # Get mapping ID
                 cursor.execute("""
-                    SELECT sasm.id
-                    FROM sub_assembly_station_mapping sasm
-                    WHERE sasm.vehicle_id = %s 
-                    AND sasm.station_id = %s
-                """, [vehicle_id, sub_assembly_station_id])
-                
-                mapping_result = cursor.fetchone()
-                if not mapping_result:
-                    return JsonResponse({'status': 'success', 'data': []})
-                
-                station_mapping_id = mapping_result[0]
+                    SELECT id FROM sub_assembly_sop_main
+                    WHERE plant = %s
+                      AND station = %s
+                      AND sub_assembly = %s
+                      AND sub_assembly_station = %s
+                      AND vehicle = %s
+                      AND component = %s
+                """, [plant,station,sub_assembly,sub_assembly_station, vehicle, component])
 
-                # Get ONLY id and name
+                row = cursor.fetchone()
+                response_data = {
+                    "status": "True",
+                    "plant": plant,
+                    "station": station,
+                    "sub_assembly": sub_assembly,
+                    "sub_assembly_station": sub_assembly_station,
+                    "vehicle": vehicle,
+                    "component": component,
+                    "is_exist_sop": False,
+                    "sop_stages": []
+                }
+                if not row:
+                    return JsonResponse(response_data)
+
+                sop_sub_id = row[0]
                 cursor.execute("""
-                    SELECT 
-                        cm.id,
-                        cm.name
-                    FROM sub_assembly_station_mapping_component sasmc
-                    INNER JOIN component_mst cm ON sasmc.component = cm.id
-                    WHERE sasmc.sub_assembly_station_mapping = %s
-                    AND cm.is_active = TRUE
-                    ORDER BY 
-                        COALESCE(sasmc.sequence, 999999),
-                        cm.name
-                """, [station_mapping_id])
+                    SELECT id, sop_sub_id, stage_id, stage_description, is_active
+                    FROM sub_assembly_sop_stages
+                    WHERE sop_sub_id = %s
+                    ORDER BY stage_id
+                """, [sop_sub_id])
 
-                components = cursor.fetchall()
+                stages = []
+                for record in cursor.fetchall():
+                    sop_stages_id = record[0]
+                    stage_id = record[2]
+                    stage_entry = {
+                        "stage_id": stage_id,
+                        "stage_description": record[3],
+                        "is_active": record[4],
+                        "sop_sub_id": record[1],  
+                        "sop_stages_id": sop_stages_id,
+                        "is_existing_stage" :True,
+                        "files": [],
+                        "documents": []
+                    }
+                    cursor.execute("""
+                        SELECT id, file_path, file_name, filetype, is_active, is_media
+                        FROM sub_assembly_sop_files
+                        WHERE sop_sub_id = %s AND stage_id = %s
+                        ORDER BY id
+                    """, [sop_sub_id, sop_stages_id])
 
-                components_list = []
-                for row in components:
-                    components_list.append({
-                        'id': row[0],
-                        'name': row[1]
-                    })
+                    files = []
+                    documents = []
+                    for f in cursor.fetchall():
+                        file_obj = {
+                            "file_id": f[0],
+                            "file_path": f[1],
+                            "file_name": f[2],
+                            "filetype": f[3],
+                            "is_active": f[4],
+                            "is_media": f[5],
+                        }
 
-                return JsonResponse({
-                    'status': 'success',
-                    'data': components_list
-                })
+                        if f[4] is True:  
+                            files.append(file_obj)
+                        else:
+                            documents.append(file_obj)
+
+                    stage_entry["files"] = files
+                    stage_entry["documents"] = documents
+                    stages.append(stage_entry)
+
+                response_data["is_exist_sop"] = True
+                response_data["sop_stages"] = stages
+
+                return JsonResponse(response_data)
 
         except Exception as e:
-            return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
+            return ApiResponse.exception_error('false',str(e))
