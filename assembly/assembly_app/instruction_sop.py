@@ -1521,3 +1521,64 @@ class SubAssemblySOPGuideAPI(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
+        
+
+# Main Assembly SOP FILES
+class MainASSemblySOPFileGuideViewAPI(APIView):
+    def post(self, request):
+        try:
+            # 1️⃣ Validate file ID
+            sop_main_id = request.data.get("sop_main_id")
+            sop_stage_id = request.data.get("sop_stage_id")
+
+            try:
+                sop_files_id = int(sop_files_id)
+                if sop_files_id <= 0:
+                    raise ValueError
+            except (ValueError, TypeError):
+                return ApiResponse.validation_error('False', 'Invalid or missing file ID')
+
+            # 2️⃣ Fetch file record from DB
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT file_path, file_name, filetype,is_media
+                    FROM main_assembly_sop_files
+                    WHERE sop_main_id = %s AND stage_id = %s
+                    """,
+                    [sop_main_id,sop_stage_id],
+                )
+                row = cursor.fetchone()
+
+            if not row:
+                return ApiResponse.not_found_error('False', 'File not found in database')
+
+            # Unpack values properly
+            file_path, file_name, file_type = row
+
+            # 3️⃣ Construct full file path
+            full_path = os.path.join(settings.MEDIA_ROOT, file_path)
+
+            if not os.path.exists(full_path):
+                raise Http404("File not found on disk")
+
+            # 4️⃣ Serve file response
+            file = open(full_path, "rb")
+
+            content_type = file_type or "application/octet-stream"
+            response = FileResponse(file, content_type=content_type)
+
+            safe_filename = file_name.replace('"', "")
+
+            response["Content-Disposition"] = (
+                f'inline; filename="{safe_filename}"'
+            )
+            response["X-Filename"] = safe_filename
+            response["Access-Control-Expose-Headers"] = (
+                "Content-Disposition, X-Filename"
+            )
+
+            return response
+
+        except Exception as e:
+            return ApiResponse.exception_error('False', str(e))
