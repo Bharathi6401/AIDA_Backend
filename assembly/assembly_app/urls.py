@@ -74,6 +74,8 @@ urlpatterns=[
         path("add-sop-component",MainAssemblySOPCreateAPI.as_view(),name="add-sop-component"),
         path("update-sop-component",MainAssemblySOPUpdateAPI.as_view(),name="update-sop-component"),
         path("exist-sop-component",MainAssemblySOPEXistingAPI.as_view(),name="exist-sop-component"),
+        path("main-assembly-vehicle-component",MainAssemblyVehicleComponentsAPI.as_view(),name="main-assembly-vehicle-component"),
+        path("guide-main-sop-component",MainAssemblySOPGuideAPI.as_view(),name="guide-main-sop-component"),
         path("view-sop-file",SOPFileViewAPI.as_view(),name="view-sop-file"),
         
         # Sub Assembly SOP INstructions

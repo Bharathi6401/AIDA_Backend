@@ -263,8 +263,7 @@ class MainAssemblySOPCreateAPI(APIView):
                                 for chunk in uploaded_file.chunks():
                                     f.write(chunk)
 
-                            # relative_path = f"{folder_name}/{today}/{uploaded_file.name}"
-                            relative_path = os.path.join(folder_name,today,uploaded_file.name)
+                            relative_path = os.path.join(folder_name, today, main_assembly_folder, uploaded_file.name)
                             file_inserts.append((
                                 sop_main_id,
                                 sop_stage_id,
@@ -289,8 +288,7 @@ class MainAssemblySOPCreateAPI(APIView):
                                 for chunk in uploaded_file.chunks():
                                     f.write(chunk)
 
-                            # relative_path = f"{folder_name}/{today}/{uploaded_file.name}"
-                            relative_path = os.path.join(folder_name,today,uploaded_file.name)
+                            relative_path = os.path.join(folder_name, today, main_assembly_folder, uploaded_file.name)
                             file_inserts.append((
                                 sop_main_id,
                                 sop_stage_id,
@@ -433,7 +431,7 @@ class MainAssemblySOPUpdateAPI(APIView):
                                 for chunk in uploaded_file.chunks():
                                     f.write(chunk)
 
-                            relative_path = os.path.join(folder_name, today, uploaded_file.name)
+                            relative_path = os.path.join(folder_name, today, main_assembly_folder, uploaded_file.name)
                             actual_size = os.path.getsize(file_path_on_disk)
                             file_inserts.append((
                                 sop_main_id,
@@ -459,8 +457,7 @@ class MainAssemblySOPUpdateAPI(APIView):
                                 for chunk in uploaded_file.chunks():
                                     f.write(chunk)
 
-                            # relative_path = f"{folder_name}/{today}/{uploaded_file.name}"
-                            relative_path = os.path.join(folder_name,today,uploaded_file.name)
+                            relative_path = os.path.join(folder_name, today, main_assembly_folder, uploaded_file.name)
                             file_inserts.append((
                                 sop_main_id,
                                 sop_stage_id,
@@ -895,8 +892,7 @@ class SubAssemblySOPCreateAPI(APIView):
                                 for chunk in uploaded_file.chunks():
                                     f.write(chunk)
 
-                            # relative_path = f"{folder_name}/{today}/{uploaded_file.name}"
-                            relative_path = os.path.join(folder_name,today,uploaded_file.name)
+                            relative_path = os.path.join(folder_name, today, sub_assembly_folder, uploaded_file.name)
                             file_inserts.append((
                                 sop_sub_id,
                                 sop_stage_id,
@@ -921,8 +917,7 @@ class SubAssemblySOPCreateAPI(APIView):
                                 for chunk in uploaded_file.chunks():
                                     f.write(chunk)
 
-                            # relative_path = f"{folder_name}/{today}/{uploaded_file.name}"
-                            relative_path = os.path.join(folder_name,today,uploaded_file.name)
+                            relative_path = os.path.join(folder_name, today, sub_assembly_folder, uploaded_file.name)
                             file_inserts.append((
                                 sop_sub_id,
                                 sop_stage_id,
@@ -1119,8 +1114,7 @@ class SubAssemblySOPUpdateAPI(APIView):
                                 for chunk in uploaded_file.chunks():
                                     f.write(chunk)
 
-                            # relative_path = f"{folder_name}/{today}/{uploaded_file.name}"
-                            relative_path = os.path.join(folder_name,today,uploaded_file.name)
+                            relative_path = os.path.join(folder_name, today, sub_assembly_folder, uploaded_file.name)
                             file_inserts.append((
                                 sop_sub_id,
                                 sop_stage_id,
@@ -1145,8 +1139,7 @@ class SubAssemblySOPUpdateAPI(APIView):
                                 for chunk in uploaded_file.chunks():
                                     f.write(chunk)
 
-                            # relative_path = f"{folder_name}/{today}/{uploaded_file.name}"
-                            relative_path = os.path.join(folder_name,today,uploaded_file.name)
+                            relative_path = os.path.join(folder_name, today, sub_assembly_folder, uploaded_file.name)
                             file_inserts.append((
                                 sop_sub_id,
                                 sop_stage_id,
@@ -1176,3 +1169,183 @@ class SubAssemblySOPUpdateAPI(APIView):
             return JsonResponse({"status": "False", "message": "Invalid JSON in 'payload'"}, status=400)
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
+        
+
+# Get Main Assembly SOP GUID
+class MainAssemblySOPGuideAPI(APIView):
+    def post(self, request):
+
+        data = request.data
+        required_fields = ['plant', 'main_assembly', 'station', 'vehicle', 'components']
+        for field in required_fields:
+            if field not in data:
+                return JsonResponse({
+                    "status": "False",
+                    "message": f"Missing required field: {field}"
+                }, status=400)
+
+        try:
+            plant = int(data['plant'])
+            main_assembly = int(data['main_assembly'])
+            station = int(data['station'])
+            vehicle = int(data['vehicle'])
+            component = int(data['components'])
+
+        except (ValueError, TypeError):
+            return JsonResponse({
+                "status": "False",
+                "message": "plant, main_assembly, station, vehicle, components must be integers"
+            }, status=400)
+
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT id FROM main_assembly_sop_main
+                    WHERE plant = %s
+                      AND main_assembly = %s
+                      AND station = %s
+                      AND vehicle = %s
+                      AND component = %s
+                """, [plant, main_assembly, station, vehicle, component])
+
+                row = cursor.fetchone()
+                response_data = {
+                    "status": "True",
+                    "plant": plant,
+                    "main_assembly": main_assembly,
+                    "station": station,
+                    "vehicle": vehicle,
+                    "component": component,
+                    "is_exist_sop": False,
+                    "sop_stages": []
+                }
+                if not row:
+                    return JsonResponse(response_data)
+
+                sop_main_id = row[0]
+                cursor.execute("""
+                    SELECT id, sop_main_id, stage_id, stage_description, is_active
+                    FROM main_assembly_sop_stages
+                    WHERE sop_main_id = %s
+                    ORDER BY stage_id
+                """, [sop_main_id])
+
+                stages = []
+                for record in cursor.fetchall():
+                    sop_stages_id = record[0]
+                    stage_id = record[2]
+                    stage_entry = {
+                        "stage_id": stage_id,
+                        "stage_description": record[3],
+                        "is_active": record[4],
+                        "sop_main_id": record[1],  
+                        "sop_stages_id": sop_stages_id,
+                        "is_existing_stage" :True,
+                        "files": [],
+                        "documents": []
+                    }
+                    cursor.execute("""
+                        SELECT id, file_path, file_name, filetype, is_active, is_media
+                        FROM main_assembly_sop_files
+                        WHERE sop_main_id = %s AND stage_id = %s
+                        ORDER BY id
+                    """, [sop_main_id, sop_stages_id])
+
+                    files = []
+                    documents = []
+                    for f in cursor.fetchall():
+                        file_obj = {
+                            "file_id": f[0],
+                            "file_path": f[1],
+                            "file_name": f[2],
+                            "filetype": f[3],
+                            "is_active": f[4],
+                            "is_media": f[5],
+                        }
+
+                        if f[4] is True:  
+                            files.append(file_obj)
+                        else:
+                            documents.append(file_obj)
+
+                    stage_entry["files"] = files
+                    stage_entry["documents"] = documents
+                    stages.append(stage_entry)
+
+                response_data["is_exist_sop"] = True
+                response_data["sop_stages"] = stages
+
+                return JsonResponse(response_data)
+
+        except Exception as e:
+            return ApiResponse.exception_error('false',str(e))
+        
+
+class MainAssemblyVehicleComponentsAPI(APIView):
+
+    def post(self, request):
+        try:
+            data = json.loads(request.body)
+            vehicle_id = data.get('vehicle_id')
+            station_id = data.get('station_id')
+
+            # Validate required fields
+            if not vehicle_id or not station_id:
+                return JsonResponse({
+                    'status': 'error',
+                    'message': 'vehicle_id and station_id are required'
+                }, status=400)
+
+            with connection.cursor() as cursor:
+
+                # 1️⃣ Check Vehicle & Station Mapping
+                cursor.execute("""
+                    SELECT id 
+                    FROM main_assembly_station_mapping 
+                    WHERE vehicle_id = %s AND station = %s
+                """, [vehicle_id, station_id])
+
+                mapping = cursor.fetchone()
+
+                if not mapping:
+                    return JsonResponse({
+                        'status': 'success',
+                        'data': []
+                    })
+
+                station_mapping_id = mapping[0]
+
+                # 2️⃣ Get Components for Mapping → Only id + name
+                cursor.execute("""
+                    SELECT cm.id, cm.name 
+                    FROM station_mapping_component smc
+                    INNER JOIN component_mst cm 
+                        ON smc.component = cm.id
+                    WHERE smc.station_mapping_id = %s
+                        AND cm.is_active = TRUE
+                    ORDER BY 
+                        CASE WHEN smc.sequence IS NULL THEN 999999 ELSE smc.sequence END,
+                        cm.name
+                """, [station_mapping_id])
+
+                rows = cursor.fetchall()
+
+                # Format response
+                components = [
+                    {
+                        "id": row[0],
+                        "name": row[1]
+                    }
+                    for row in rows
+                ]
+
+                return JsonResponse({
+                    "status": "success",
+                    "data": components
+                })
+
+        except Exception as e:
+            return JsonResponse({
+                'status': 'error',
+                'message': str(e)
+            }, status=500)
