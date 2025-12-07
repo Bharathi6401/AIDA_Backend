@@ -68,13 +68,20 @@ urlpatterns=[
 
         
         
-        
+        # Main Assembly SOP Instructions
         path("main-assembly-by-plant",MainAssemblybyPlant.as_view(),name="main-assembly-by-plant"),
         path("main-assembly-mapping",MainAssemblyStationMappingAPI.as_view(),name="main-assembly-mapping"),
         path("add-sop-component",MainAssemblySOPCreateAPI.as_view(),name="add-sop-component"),
         path("update-sop-component",MainAssemblySOPUpdateAPI.as_view(),name="update-sop-component"),
         path("exist-sop-component",MainAssemblySOPEXistingAPI.as_view(),name="exist-sop-component"),
+        path("view-sop-file",SOPFileViewAPI.as_view(),name="view-sop-file"),
         
+        # Sub Assembly SOP INstructions
+        path("station-for-sub-assembly",StationForSubAssembliesAPI.as_view(),name="station-for-sub-assembly"),
+        path("exist-sub-sop-component",SubAssemblySOPEXistingAPI.as_view(),name="exist-sub-sop-component"),
+        path("add-sub-sop-component",SubAssemblySOPCreateAPI.as_view(),name="add-sub-sop-component"),
+        path("update-sub-sop-component",SubAssemblySOPUpdateAPI.as_view(),name="update-sub-sop-component"),
+        path("view-sub-sop-file",SubSOPFileViewAPI.as_view(),name="view-sub-sop-file"),
         
         
 ]
