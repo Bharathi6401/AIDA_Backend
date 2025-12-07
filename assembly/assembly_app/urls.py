@@ -47,8 +47,8 @@ urlpatterns=[
         path("main-assembly-update",MainAssemblyHierarchyUpdateAPI.as_view(),name="GetSubAssemblyView"),
         path("sub-assembly-update",SubAssemblyHierarchyUpdateAPI.as_view(),name="GetSubAssemblyView"),
 
-         path("main-assembly-by-plant",MainAssemblybyPlant.as_view(),name="main-assembly-by-plant"),
-        path("main-assembly-mapping",MainAssemblyStationMappingAPI.as_view(),name="main-assembly-mapping"),
+        # path("main-assembly-by-plant",MainAssemblybyPlant.as_view(),name="main-assembly-by-plant"),
+        # path("main-assembly-mapping",MainAssemblyStationMappingAPI.as_view(),name="main-assembly-mapping"),
         path("add-sop-component",MainAssemblySOPCreateAPI.as_view(),name="add-sop-component"),
         path("exist-sop-component",MainAssemblySOPEXistingAPI.as_view(),name="exist-sop-component"),
         # path("main-assembly-sop",MainAssemblyWithStationsVehiclesComponentsAPI.as_view(),name="main-assembly-sop"),
@@ -69,14 +69,16 @@ urlpatterns=[
         
         
         # Main Assembly SOP Instructions
-        path("main-assembly-by-plant",MainAssemblybyPlant.as_view(),name="main-assembly-by-plant"),
-        path("main-assembly-mapping",MainAssemblyStationMappingAPI.as_view(),name="main-assembly-mapping"),
+        path("main-assembly-vehicle-component",MainAssemblyVehicleComponentsAPI.as_view(),name="main-assembly-vehicle-component"),
         path("add-sop-component",MainAssemblySOPCreateAPI.as_view(),name="add-sop-component"),
         path("update-sop-component",MainAssemblySOPUpdateAPI.as_view(),name="update-sop-component"),
         path("exist-sop-component",MainAssemblySOPEXistingAPI.as_view(),name="exist-sop-component"),
-        path("main-assembly-vehicle-component",MainAssemblyVehicleComponentsAPI.as_view(),name="main-assembly-vehicle-component"),
-        path("guide-main-sop-component",MainAssemblySOPGuideAPI.as_view(),name="guide-main-sop-component"),
         path("view-sop-file",SOPFileViewAPI.as_view(),name="view-sop-file"),
+        path("guide-main-sop-component",MainAssemblySOPGuideAPI.as_view(),name="guide-main-sop-component"),
+
+        # path("main-assembly-by-plant",MainAssemblybyPlant.as_view(),name="main-assembly-by-plant"),
+        # path("main-assembly-mapping",MainAssemblyStationMappingAPI.as_view(),name="main-assembly-mapping"),
+        
         
         # Sub Assembly SOP INstructions
         path("station-for-sub-assembly",StationForSubAssembliesAPI.as_view(),name="station-for-sub-assembly"),
