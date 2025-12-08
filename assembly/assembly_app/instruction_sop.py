@@ -11,161 +11,73 @@ from django.http import JsonResponse
 logger = logging.getLogger(__name__)
 from rest_framework.views import APIView
 from django.db import connection, transaction
+from django.http import JsonResponse, FileResponse, Http404
 from rest_framework.parsers import MultiPartParser, JSONParser, FormParser
 
-# Get Main Assembly By Plant
-class MainAssemblybyPlant(APIView):
-    def post(self,request):
-        
-        plant=request.data.get("plant")
-        try:
-            if not plant:
-                return ApiResponse.not_found_error('False','Plant IDs are required')
-            if isinstance(plant, str):
-                try:
-                    plant = json.loads(plant)  
-                except json.JSONDecodeError:
-                    plant = [int(plant)] if plant.isdigit() else [plant]
-            elif isinstance(plant, int):
-                plant = [plant]
-            elif not isinstance(plant, list):
-                return ApiResponse.validation_error('False', 'Plants must be int or list of ints')
-            
-            with connection.cursor()as cursor:
-                cursor.execute("""SELECT
-                            mam.id,
-                            mam.main_assembly,
-                            mam.is_active,
-                            mam.plant,
-                            pm.plant_name
-                            FROM main_assembly_mst mam
-                            INNER JOIN plant_mst pm ON mam.plant= pm.plant_id
-                            WHERE mam.plant=ANY(%s)
-                            AND mam.is_active=true
-                            AND pm.is_active=true""",[plant])
-                columns=[col[0] for col in cursor.description]
-                rows=cursor.fetchall()
-                data=[dict(zip(columns,row))for row in rows]
-                return JsonResponse(data, safe=False)
-            
-        except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
 
-# Get Station,Vehicle,Station By Main Assembly
-class MainAssemblyStationMappingAPI(APIView):
+# Main assembly Vehicle Components
+class MainAssemblyVehicleComponentsAPI(APIView):
     def post(self, request):
         try:
-            assembly_id = request.data.get("assembly_id")
-            if not assembly_id:
-                return JsonResponse(
-                    {"status": "False", "message": "Assembly ID is required"},
-                    status=400
-                )
-            if isinstance(assembly_id, str):
-                try:
-                    assembly_id = json.loads(assembly_id)
-                except json.JSONDecodeError:
-                    if assembly_id.isdigit():
-                        assembly_id = [int(assembly_id)]
-                    else:
-                        return JsonResponse(
-                            {"status": "False", "message": "Invalid assembly_id format"},
-                            status=400
-                        )
-            elif isinstance(assembly_id, int):
-                assembly_id = [assembly_id]
-            elif not isinstance(assembly_id, list):
-                return JsonResponse(
-                    {"status": "False", "message": "assembly_id must be an int or list of ints"},
-                    status=400
-                )
-            try:
-                assembly_id = [int(x) for x in assembly_id]
-            except (ValueError, TypeError):
-                return JsonResponse(
-                    {"status": "False", "message": "All assembly_id values must be integers"},
-                    status=400
-                )
+            data = json.loads(request.body)
+            vehicle_id = data.get('vehicle_id')
+            station_id = data.get('station_id')
+
+            # Validate required fields
+            if not vehicle_id or not station_id:
+                return JsonResponse({
+                    'status': 'error',
+                    'message': 'vehicle_id and station_id are required'
+                }, status=400)
+
             with connection.cursor() as cursor:
+
+                # 1️⃣ Check Vehicle & Station Mapping
                 cursor.execute("""
-                    SELECT 
-                        vm.id AS vehicle_id,
-                        vm.name AS vehicle_name,
-                        sm.id AS station_id,
-                        sm.station_name,
-                        masm.id AS mapping_id
-                    FROM vehicle_mst vm
-                    LEFT JOIN main_assembly_station_mapping masm
-                        ON vm.id = masm.vehicle_id
-                    LEFT JOIN station_mst sm
-                        ON masm.station = sm.id
-                    WHERE vm.assembly_id = ANY(%s)
-                    AND vm.is_active = TRUE
-                    AND (sm.is_active = TRUE OR sm.id IS NULL)
-                """, [assembly_id])
+                    SELECT id 
+                    FROM main_assembly_station_mapping 
+                    WHERE vehicle_id = %s AND station = %s
+                """, [vehicle_id, station_id])
+
+                mapping = cursor.fetchone()
+
+                if not mapping:
+                    return JsonResponse({
+                        'status': 'success',
+                        'data': []
+                    })
+
+                station_mapping_id = mapping[0]
+
+                # 2️⃣ Get Components for Mapping → Only id + name
+                cursor.execute("""
+                    SELECT cm.id, cm.name 
+                    FROM station_mapping_component smc
+                    INNER JOIN component_mst cm 
+                        ON smc.component = cm.id
+                    WHERE smc.station_mapping_id = %s
+                        AND cm.is_active = TRUE
+                    ORDER BY 
+                        CASE WHEN smc.sequence IS NULL THEN 999999 ELSE smc.sequence END,
+                        cm.name
+                """, [station_mapping_id])
 
                 rows = cursor.fetchall()
-                if not rows:
-                    return JsonResponse({
-                        "vehicles": [],
-                        "stations": [],
-                        "components": []
-                    }, safe=False)
 
-                vehicles_dict = {}
-                stations_dict = {}
-                mapping_ids = []
-
-                for row in rows:
-                    vehicle_id = row[0]
-                    vehicle_name = row[1] or f"Vehicle {vehicle_id}"
-                    station_id = row[2]
-                    station_name = row[3] or (f"Station {station_id}" if station_id else None)
-                    mapping_id = row[4]
-
-                    # Store vehicle
-                    if vehicle_id not in vehicles_dict:
-                        vehicles_dict[vehicle_id] = {
-                            "vehicle": vehicle_id,
-                            "vehicle_name": vehicle_name
-                        }
-                    # Store station only if station exists
-                    if station_id is not None and station_id not in stations_dict:
-                        stations_dict[station_id] = {
-                            "station_id": station_id,
-                            "station_name": station_name
-                        }
-                    if mapping_id:
-                        mapping_ids.append(mapping_id)
-
-                vehicles_list = sorted(vehicles_dict.values(), key=lambda x: x["vehicle"])
-                stations_list = sorted(stations_dict.values(), key=lambda x: x["station_id"])
-
-                # Step 2: Fetch components
-                components = []
-                if mapping_ids:
-                    cursor.execute("""
-                        SELECT DISTINCT
-                            smc.component AS component_id,
-                            cm.name AS component_name
-                        FROM station_mapping_component smc
-                        INNER JOIN component_mst cm
-                            ON smc.component = cm.id
-                        WHERE smc.station_mapping_id = ANY(%s)
-                    """, [mapping_ids])
-
-                    comp_rows = cursor.fetchall()
-                    components = [
-                        {"component_id": row[0], "name": row[1] or f"Component {row[0]}"}
-                        for row in comp_rows
-                    ]
+                # Format response
+                components = [
+                    {
+                        "id": row[0],
+                        "name": row[1]
+                    }
+                    for row in rows
+                ]
 
                 return JsonResponse({
-                    "vehicles": vehicles_list,
-                    "stations": stations_list,
-                    "components": components
-                }, safe=False)
-        
+                    "status": "success",
+                    "data": components
+                })
+
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
 
@@ -253,7 +165,13 @@ class MainAssemblySOPCreateAPI(APIView):
                             else:
                                 folder_name = 'media'
 
-                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today)
+                            # Assign Folder Path 
+                            main_assembly_folder = "main_assembly"
+                            component_folder = f"component_{component}"
+                            sop_folder = f"sop_{sop_main_id}"
+                            stage_folder = f"stage_{sop_stage_id}"
+
+                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, main_assembly_folder,component_folder,sop_folder,stage_folder)
                             os.makedirs(upload_dir, exist_ok=True)
 
                             file_path_on_disk = os.path.join(upload_dir, uploaded_file.name)
@@ -261,8 +179,7 @@ class MainAssemblySOPCreateAPI(APIView):
                                 for chunk in uploaded_file.chunks():
                                     f.write(chunk)
 
-                            # relative_path = f"{folder_name}/{today}/{uploaded_file.name}"
-                            relative_path = os.path.join(folder_name,today,uploaded_file.name)
+                            relative_path = os.path.join(folder_name, today, main_assembly_folder,component_folder,sop_folder,stage_folder,uploaded_file.name)
                             file_inserts.append((
                                 sop_main_id,
                                 sop_stage_id,
@@ -277,8 +194,15 @@ class MainAssemblySOPCreateAPI(APIView):
                         # --- DOCUMENT FILES ---
                         doc_files = request.FILES.getlist(f'stages[{idx}].documents')
                         for uploaded_file in doc_files:
+
+                            # Assign Folder Path 
                             folder_name = 'documents'
-                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today)
+                            main_assembly_folder = "main_assembly"
+                            component_folder = f"component_{component}"
+                            sop_folder = f"sop_{sop_main_id}"
+                            stage_folder = f"stage_{sop_stage_id}"
+
+                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, main_assembly_folder,component_folder,sop_folder,stage_folder)
                             os.makedirs(upload_dir, exist_ok=True)
 
                             file_path_on_disk = os.path.join(upload_dir, uploaded_file.name)
@@ -286,8 +210,7 @@ class MainAssemblySOPCreateAPI(APIView):
                                 for chunk in uploaded_file.chunks():
                                     f.write(chunk)
 
-                            # relative_path = f"{folder_name}/{today}/{uploaded_file.name}"
-                            relative_path = os.path.join(folder_name,today,uploaded_file.name)
+                            relative_path = os.path.join(folder_name, today, main_assembly_folder,component_folder,sop_folder,stage_folder,uploaded_file.name)
                             file_inserts.append((
                                 sop_main_id,
                                 sop_stage_id,
@@ -317,7 +240,6 @@ class MainAssemblySOPCreateAPI(APIView):
             return JsonResponse({"status": "False", "message": "Invalid JSON in 'payload'"}, status=400)
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
-        
 
 # Update Main Assembly Standard Operating Procedure
 class MainAssemblySOPUpdateAPI(APIView):
@@ -344,13 +266,13 @@ class MainAssemblySOPUpdateAPI(APIView):
                         "status": "False",
                         "message": f"Missing required field: {field}"
                     }, status=400)
+            
             try:
                 plant = int(data["plant"])
                 main_assembly = int(data["main_assembly"])
                 station = int(data["station"])
                 vehicle = int(data["vehicle"])
                 component = int(data["components"])
-
             except (ValueError, TypeError):
                 return JsonResponse({
                     "status": "False",
@@ -369,6 +291,7 @@ class MainAssemblySOPUpdateAPI(APIView):
             
             with transaction.atomic():
                 with connection.cursor() as cursor:
+                    # --- Find existing SOP main record ---
                     cursor.execute("""
                         SELECT id FROM main_assembly_sop_main
                         WHERE plant=%s AND main_assembly=%s AND station=%s 
@@ -379,15 +302,20 @@ class MainAssemblySOPUpdateAPI(APIView):
                     if not row:
                         return JsonResponse({
                             "status": "False",
-                            "message": "main_assembly sop instruction is not available"
-                        }, status=400)
+                            "message": "Main assembly SOP not found"
+                        }, status=404)
                     sop_main_id = row[0]
 
-                    cursor.execute("DELETE FROM main_assembly_sop_files WHERE sop_main_id=%s", [sop_main_id])
-                    cursor.execute("DELETE FROM main_assembly_sop_stages WHERE sop_main_id=%s", [sop_main_id])
+                    # --- Helper: delete file from disk if exists ---
+                    def safe_remove_file(relative_path):
+                        full_path = os.path.join(settings.MEDIA_ROOT, relative_path)
+                        if os.path.exists(full_path):
+                            try:
+                                os.remove(full_path)
+                            except OSError:
+                                pass  # Ignore if can't delete
 
-                    file_inserts = []
-
+                    # --- Process each stage ---
                     for idx, stage in enumerate(stages_data):
                         try:
                             stage_id = int(stage.get("stage_id"))
@@ -397,26 +325,71 @@ class MainAssemblySOPUpdateAPI(APIView):
                         stage_description = str(stage.get("stage_description", "")).strip()
                         is_active = bool(stage.get("is_active", True))
 
+                        # --- Upsert stage (no deletion!) ---
                         cursor.execute("""
-                            INSERT INTO main_assembly_sop_stages (
-                                sop_main_id, stage_id, stage_description, is_active, created_at, updated_at
-                            ) VALUES (%s, %s, %s, %s, %s, %s)
-                            RETURNING id
-                        """, [sop_main_id, stage_id, stage_description, is_active, now, now])
+                            SELECT id FROM main_assembly_sop_stages
+                            WHERE sop_main_id = %s AND stage_id = %s
+                        """, [sop_main_id, stage_id])
+                        stage_row = cursor.fetchone()
 
-                        sop_stage_id = cursor.fetchone()[0]
+                        if stage_row:
+                            # Update existing stage
+                            cursor.execute("""
+                                UPDATE main_assembly_sop_stages
+                                SET stage_description = %s, is_active = %s, updated_at = %s
+                                WHERE id = %s
+                            """, [stage_description, is_active, now, stage_row[0]])
+                            sop_stage_id = stage_row[0]
+                        else:
+                            # Insert new stage
+                            cursor.execute("""
+                                INSERT INTO main_assembly_sop_stages (
+                                    sop_main_id, stage_id, stage_description, is_active, created_at, updated_at
+                                ) VALUES (%s, %s, %s, %s, %s, %s)
+                                RETURNING id
+                            """, [sop_main_id, stage_id, stage_description, is_active, now, now])
+                            sop_stage_id = cursor.fetchone()[0]
 
-                        # --- MEDIA FILES ---
+                        # ========================
+                        # PROCESS MEDIA FILES
+                        # ========================
                         media_files = request.FILES.getlist(f'stages[{idx}].media')
                         for uploaded_file in media_files:
-                            if uploaded_file.content_type.startswith('image/'):
-                                folder_name = 'images'
-                            elif uploaded_file.content_type.startswith('video/'):
-                                folder_name = 'videos'
-                            else:
-                                folder_name = 'media'
+                            # Skip placeholder files (1-byte)
+                            if uploaded_file.size <= 1:
+                                continue
 
-                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today)
+                            # Check if this filename already exists for this stage
+                            cursor.execute("""
+                                SELECT id, file_path FROM main_assembly_sop_files
+                                WHERE stage_id = %s AND file_name = %s AND is_media = TRUE
+                            """, [sop_stage_id, uploaded_file.name])
+                            existing = cursor.fetchone()
+
+                            if existing:
+                                # Delete old file from disk
+                                safe_remove_file(existing[1])
+                                # Delete old DB record
+                                cursor.execute("DELETE FROM main_assembly_sop_files WHERE id = %s", [existing[0]])
+
+                            # Save new file
+                            def get_folder_name(uploaded_file):
+                                content_type = uploaded_file.content_type
+                                filename = uploaded_file.name.lower()
+                                if content_type.startswith('image/') or filename.endswith(('.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp')):
+                                    return 'images'
+                                elif content_type.startswith('video/') or filename.endswith(('.mp4', '.avi', '.mov', '.mkv', '.wmv')):
+                                    return 'videos'
+                                else:
+                                    return 'media'
+
+                            folder_name = get_folder_name(uploaded_file)
+                            main_assembly_folder = "main_assembly"
+                            component_folder = f"component_{component}"
+                            sop_folder = f"sop_{sop_main_id}"
+                            stage_folder = f"stage_{sop_stage_id}"
+
+                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, main_assembly_folder, component_folder, sop_folder, stage_folder)
                             os.makedirs(upload_dir, exist_ok=True)
 
                             file_path_on_disk = os.path.join(upload_dir, uploaded_file.name)
@@ -424,24 +397,40 @@ class MainAssemblySOPUpdateAPI(APIView):
                                 for chunk in uploaded_file.chunks():
                                     f.write(chunk)
 
-                            # relative_path = f"{folder_name}/{today}/{uploaded_file.name}"
-                            relative_path = os.path.join(folder_name,today,uploaded_file.name)
-                            file_inserts.append((
-                                sop_main_id,
-                                sop_stage_id,
-                                relative_path,
-                                uploaded_file.content_type,
-                                uploaded_file.name,
-                                uploaded_file.size,
-                                is_active,
-                                True  # is_media = True for images/videos
-                            ))
+                            relative_path = os.path.join(folder_name, today, main_assembly_folder, component_folder, sop_folder, stage_folder, uploaded_file.name)
+                            actual_size = os.path.getsize(file_path_on_disk)
 
-                        # --- DOCUMENT FILES ---
+                            cursor.execute("""
+                                INSERT INTO main_assembly_sop_files 
+                                (sop_main_id, stage_id, file_path, filetype, file_name, file_size, is_active, is_media)
+                                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                            """, [sop_main_id, sop_stage_id, relative_path, uploaded_file.content_type, uploaded_file.name, actual_size, is_active, True])
+
+                        # ========================
+                        # PROCESS DOCUMENT FILES
+                        # ========================
                         doc_files = request.FILES.getlist(f'stages[{idx}].documents')
                         for uploaded_file in doc_files:
+                            if uploaded_file.size <= 1:
+                                continue
+
+                            cursor.execute("""
+                                SELECT id, file_path FROM main_assembly_sop_files
+                                WHERE stage_id = %s AND file_name = %s AND is_media = FALSE
+                            """, [sop_stage_id, uploaded_file.name])
+                            existing = cursor.fetchone()
+
+                            if existing:
+                                safe_remove_file(existing[1])
+                                cursor.execute("DELETE FROM main_assembly_sop_files WHERE id = %s", [existing[0]])
+
                             folder_name = 'documents'
-                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today)
+                            main_assembly_folder = "main_assembly"
+                            component_folder = f"component_{component}"
+                            sop_folder = f"sop_{sop_main_id}"
+                            stage_folder = f"stage_{sop_stage_id}"
+
+                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, main_assembly_folder, component_folder, sop_folder, stage_folder)
                             os.makedirs(upload_dir, exist_ok=True)
 
                             file_path_on_disk = os.path.join(upload_dir, uploaded_file.name)
@@ -449,39 +438,24 @@ class MainAssemblySOPUpdateAPI(APIView):
                                 for chunk in uploaded_file.chunks():
                                     f.write(chunk)
 
-                            # relative_path = f"{folder_name}/{today}/{uploaded_file.name}"
-                            relative_path = os.path.join(folder_name,today,uploaded_file.name)
-                            file_inserts.append((
-                                sop_main_id,
-                                sop_stage_id,
-                                relative_path,
-                                uploaded_file.content_type,
-                                uploaded_file.name,
-                                uploaded_file.size,
-                                is_active,
-                                False  # is_media = False for documents
-                            ))
-                    if file_inserts:
-                        file_sql = """
-                            INSERT INTO public.main_assembly_sop_files 
-                            (sop_main_id, stage_id, file_path,filetype,file_name, file_size, is_active, is_media)
-                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                        """
-                        with connection.cursor() as file_cursor:
-                            file_cursor.executemany(file_sql, file_inserts)
+                            relative_path = os.path.join(folder_name, today, main_assembly_folder, component_folder, sop_folder, stage_folder, uploaded_file.name)
+
+                            cursor.execute("""
+                                INSERT INTO main_assembly_sop_files 
+                                (sop_main_id, stage_id, file_path, filetype, file_name, file_size, is_active, is_media)
+                                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                            """, [sop_main_id, sop_stage_id, relative_path, uploaded_file.content_type, uploaded_file.name, uploaded_file.size, is_active, False])
 
             return JsonResponse({
                 "status": "True",
                 "message": "SOP updated successfully",
                 "sop_main_id": sop_main_id
-            }, status=201)
+            }, status=200)
 
-        except json.JSONDecodeError:
-            return JsonResponse({"status": "False", "message": "Invalid JSON in 'payload'"}, status=400)
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
 
-# Get Main Assembly SOP
+# Get Main Assembly SOP Data
 class MainAssemblySOPEXistingAPI(APIView):
     def post(self, request):
 
@@ -555,21 +529,22 @@ class MainAssemblySOPEXistingAPI(APIView):
                         "documents": []
                     }
                     cursor.execute("""
-                        SELECT file_path, file_name, filetype, is_active, is_media
+                        SELECT id, file_path, file_name, filetype, is_active, is_media
                         FROM main_assembly_sop_files
                         WHERE sop_main_id = %s AND stage_id = %s
-                        ORDER BY file_name
+                        ORDER BY id
                     """, [sop_main_id, sop_stages_id])
 
                     files = []
                     documents = []
                     for f in cursor.fetchall():
                         file_obj = {
-                            "file_path": f[0],
-                            "file_name": f[1],
-                            "filetype": f[2],
-                            "is_active": f[3],
-                            "is_media": f[4],
+                            "file_id": f[0],
+                            "file_path": f[1],
+                            "file_name": f[2],
+                            "filetype": f[3],
+                            "is_active": f[4],
+                            "is_media": f[5],
                         }
 
                         if f[4] is True:  
@@ -589,3 +564,1517 @@ class MainAssemblySOPEXistingAPI(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
         
+# Main Assembly SOP FILES
+class SOPFileViewAPI(APIView):
+    def post(self, request):
+        try:
+            # 1️⃣ Validate file ID
+            sop_files_id = request.data.get("sop_files_id")
+            try:
+                sop_files_id = int(sop_files_id)
+                if sop_files_id <= 0:
+                    raise ValueError
+            except (ValueError, TypeError):
+                return ApiResponse.validation_error('False', 'Invalid or missing file ID')
+
+            # 2️⃣ Fetch file record from DB
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT file_path, file_name, filetype
+                    FROM main_assembly_sop_files
+                    WHERE id = %s
+                    """,
+                    [sop_files_id],
+                )
+                row = cursor.fetchone()
+
+            if not row:
+                return ApiResponse.not_found_error('False', 'File not found in database')
+
+            # Unpack values properly
+            file_path, file_name, file_type = row
+
+            # 3️⃣ Construct full file path
+            full_path = os.path.join(settings.MEDIA_ROOT, file_path)
+
+            if not os.path.exists(full_path):
+                raise Http404("File not found on disk")
+
+            # 4️⃣ Serve file response
+            file = open(full_path, "rb")
+
+            content_type = file_type or "application/octet-stream"
+            response = FileResponse(file, content_type=content_type)
+
+            safe_filename = file_name.replace('"', "")
+
+            response["Content-Disposition"] = (
+                f'inline; filename="{safe_filename}"'
+            )
+            response["X-Filename"] = safe_filename
+            response["Access-Control-Expose-Headers"] = (
+                "Content-Disposition, X-Filename"
+            )
+
+            return response
+
+        except Exception as e:
+            return ApiResponse.exception_error('False', str(e))
+
+# Get Main Assembly SOP GUIDE Instructions ::
+class MainAssemblySOPGuideAPI(APIView):
+    def post(self, request):
+
+        data = request.data
+        required_fields = ['plant', 'main_assembly', 'station', 'vehicle', 'components']
+        for field in required_fields:
+            if field not in data:
+                return JsonResponse({
+                    "status": "False",
+                    "message": f"Missing required field: {field}"
+                }, status=400)
+
+        try:
+            plant = int(data['plant'])
+            main_assembly = int(data['main_assembly'])
+            station = int(data['station'])
+            vehicle = int(data['vehicle'])
+            component = int(data['components'])
+
+        except (ValueError, TypeError):
+            return JsonResponse({
+                "status": "False",
+                "message": "plant, main_assembly, station, vehicle, components must be integers"
+            }, status=400)
+
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT id FROM main_assembly_sop_main
+                    WHERE plant = %s
+                      AND main_assembly = %s
+                      AND station = %s
+                      AND vehicle = %s
+                      AND component = %s
+                """, [plant, main_assembly, station, vehicle, component])
+
+                row = cursor.fetchone()
+                response_data = {
+                    "status": "True",
+                    "plant": plant,
+                    "main_assembly": main_assembly,
+                    "station": station,
+                    "vehicle": vehicle,
+                    "component": component,
+                    "is_exist_sop": False,
+                    "sop_stages": []
+                }
+                if not row:
+                    return JsonResponse(response_data)
+
+                sop_main_id = row[0]
+                cursor.execute("""
+                    SELECT id, sop_main_id, stage_id, stage_description, is_active
+                    FROM main_assembly_sop_stages
+                    WHERE sop_main_id = %s
+                    ORDER BY stage_id
+                """, [sop_main_id])
+
+                stages = []
+                for record in cursor.fetchall():
+                    sop_stages_id = record[0]
+                    stage_id = record[2]
+                    stage_entry = {
+                        "stage_id": stage_id,
+                        "stage_description": record[3],
+                        "is_active": record[4],
+                        "sop_main_id": record[1],  
+                        "sop_stages_id": sop_stages_id,
+                        "is_existing_stage" :True,
+                        "files": [],
+                        "documents": []
+                    }
+                    cursor.execute("""
+                        SELECT id, file_path, file_name, filetype, is_active, is_media
+                        FROM main_assembly_sop_files
+                        WHERE sop_main_id = %s AND stage_id = %s
+                        ORDER BY id
+                    """, [sop_main_id, sop_stages_id])
+
+                    files = []
+                    documents = []
+                    for f in cursor.fetchall():
+                        file_obj = {
+                            "file_id": f[0],
+                            "file_path": f[1],
+                            "file_name": f[2],
+                            "filetype": f[3],
+                            "is_active": f[4],
+                            "is_media": f[5],
+                        }
+
+                        if f[4] is True:  
+                            files.append(file_obj)
+                        else:
+                            documents.append(file_obj)
+
+                    stage_entry["files"] = files
+                    stage_entry["documents"] = documents
+                    stages.append(stage_entry)
+
+                response_data["is_exist_sop"] = True
+                response_data["sop_stages"] = stages
+
+                return JsonResponse(response_data)
+
+        except Exception as e:
+            return ApiResponse.exception_error('false',str(e))
+
+# Default Station For Sub Assemblies ::
+class StationForSubAssembliesAPI(APIView):
+
+    def get(self, request):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT id, station_name
+                    FROM station_mst
+                    WHERE is_sub_assembly = TRUE
+                      AND is_active = TRUE
+                    ORDER BY id ASC
+                """)
+
+                rows = cursor.fetchall()
+
+            station_list = [
+                {"id": row[0], "name": row[1]}
+                for row in rows
+            ]
+
+            return JsonResponse({
+                "status": "True",
+                "message": "Station sub-assemblies fetched successfully",
+                "data": station_list
+            }, status=200)
+
+        except Exception as e:
+            return ApiResponse.exception_error('False', str(e))
+    
+# Get Sub Assembly SOP
+class SubAssemblySOPEXistingAPI(APIView):
+    def post(self, request):
+
+        data = request.data
+        required_fields = ['plant','station','sub_assembly', 'sub_assembly_station', 'vehicle', 'components']
+        for field in required_fields:
+            if field not in data:
+                return JsonResponse({
+                    "status": "False",
+                    "message": f"Missing required field: {field}"
+                }, status=400)
+
+        try:
+            plant = int(data['plant'])
+            station = int(data['station'])
+            sub_assembly = int(data['sub_assembly'])
+            sub_assembly_station = int(data['sub_assembly_station'])
+            vehicle = int(data['vehicle'])
+            component = int(data['components'])
+
+        except (ValueError, TypeError):
+            return JsonResponse({
+                "status": "False",
+                "message": "plant, sub_assembly,sub_assembly_station, station, vehicle, components must be integers"
+            }, status=400)
+
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT id FROM sub_assembly_sop_main
+                    WHERE plant = %s
+                      AND station = %s
+                      AND sub_assembly = %s
+                      AND sub_assembly_station = %s
+                      AND vehicle = %s
+                      AND component = %s
+                """, [plant,station,sub_assembly,sub_assembly_station, vehicle, component])
+
+                row = cursor.fetchone()
+                response_data = {
+                    "status": "True",
+                    "plant": plant,
+                    "station": station,
+                    "sub_assembly": sub_assembly,
+                    "sub_assembly_station": sub_assembly_station,
+                    "vehicle": vehicle,
+                    "component": component,
+                    "is_exist_sop": False,
+                    "sop_stages": []
+                }
+                if not row:
+                    return JsonResponse(response_data)
+
+                sop_sub_id = row[0]
+                cursor.execute("""
+                    SELECT id, sop_sub_id, stage_id, stage_description, is_active
+                    FROM sub_assembly_sop_stages
+                    WHERE sop_sub_id = %s
+                    ORDER BY stage_id
+                """, [sop_sub_id])
+
+                stages = []
+                for record in cursor.fetchall():
+                    sop_stages_id = record[0]
+                    stage_id = record[2]
+                    stage_entry = {
+                        "stage_id": stage_id,
+                        "stage_description": record[3],
+                        "is_active": record[4],
+                        "sop_sub_id": record[1],  
+                        "sop_stages_id": sop_stages_id,
+                        "is_existing_stage" :True,
+                        "files": [],
+                        "documents": []
+                    }
+                    cursor.execute("""
+                        SELECT id, file_path, file_name, filetype, is_active, is_media
+                        FROM sub_assembly_sop_files
+                        WHERE sop_sub_id = %s AND stage_id = %s
+                        ORDER BY id
+                    """, [sop_sub_id, sop_stages_id])
+
+                    files = []
+                    documents = []
+                    for f in cursor.fetchall():
+                        file_obj = {
+                            "file_id": f[0],
+                            "file_path": f[1],
+                            "file_name": f[2],
+                            "filetype": f[3],
+                            "is_active": f[4],
+                            "is_media": f[5],
+                        }
+
+                        if f[4] is True:  
+                            files.append(file_obj)
+                        else:
+                            documents.append(file_obj)
+
+                    stage_entry["files"] = files
+                    stage_entry["documents"] = documents
+                    stages.append(stage_entry)
+
+                response_data["is_exist_sop"] = True
+                response_data["sop_stages"] = stages
+
+                return JsonResponse(response_data)
+
+        except Exception as e:
+            return ApiResponse.exception_error('false',str(e))
+        
+# Create Sub Assembly Standard Operating Procedure
+class SubAssemblySOPCreateAPI(APIView):
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        try:
+            payload_str = request.data.get('payload')
+            if not payload_str:
+                return JsonResponse({"status": "False", "message": "Missing 'payload'"}, status=400)
+
+            if isinstance(payload_str, list):
+                payload_str = payload_str[0]
+            data = json.loads(payload_str)
+
+            required_fields = ["plant","station","sub_assembly","sub_assembly_station","vehicle", "components", "sub_assembly_stages"]
+            for field in required_fields:
+                if field not in data:
+                    return JsonResponse({
+                        "status": "False",
+                        "message": f"Missing required field: {field}"
+                    }, status=400)
+            try:
+                plant = int(data["plant"])
+                station = int(data["station"])
+                sub_assembly = int(data["sub_assembly"])
+                sub_assembly_station = int(data["sub_assembly_station"])
+                vehicle = int(data["vehicle"])
+                component = int(data["components"])
+
+            except (ValueError, TypeError):
+                return JsonResponse({
+                    "status": "False",
+                    "message": "plant, sub_assembly,sub_assembly_station,station, vehicle, components must be integers"
+                }, status=400)
+
+            stages_data = data.get("sub_assembly_stages", [])
+            if not isinstance(stages_data, list) or len(stages_data) == 0:
+                return JsonResponse({
+                    "status": "False",
+                    "message": "sub_assembly_stages must be a non-empty list"
+                }, status=400)
+
+            now = timezone.now()
+            today = datetime.now().strftime("%d%m%Y")
+            
+            with transaction.atomic():
+                with connection.cursor() as cursor:
+                    cursor.execute("""
+                        INSERT INTO sub_assembly_sop_main (
+                            plant,station,sub_assembly,sub_assembly_station, vehicle, component, created_at, updated_at
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        RETURNING id
+                    """, [plant, station, sub_assembly,sub_assembly_station,vehicle, component, now, now])
+                    sop_sub_id = cursor.fetchone()[0]
+
+                    file_inserts = []
+
+                    for idx, stage in enumerate(stages_data):
+                        try:
+                            stage_id = int(stage.get("stage_id"))
+                        except (ValueError, TypeError):
+                            continue
+
+                        stage_description = str(stage.get("stage_description", "")).strip()
+                        is_active = bool(stage.get("is_active", True))
+
+                        cursor.execute("""
+                            INSERT INTO sub_assembly_sop_stages (
+                                sop_sub_id, stage_id, stage_description, is_active, created_at, updated_at
+                            ) VALUES (%s, %s, %s, %s, %s, %s)
+                            RETURNING id
+                        """, [sop_sub_id, stage_id, stage_description, is_active, now, now])
+
+                        sop_stage_id = cursor.fetchone()[0]
+
+                        # --- MEDIA FILES ---
+                        media_files = request.FILES.getlist(f'stages[{idx}].media')
+                        for uploaded_file in media_files:
+                            if uploaded_file.content_type.startswith('image/'):
+                                folder_name = 'images'
+                            elif uploaded_file.content_type.startswith('video/'):
+                                folder_name = 'videos'
+                            else:
+                                folder_name = 'media'
+
+                            # Assign Folder Path 
+                            sub_assembly_folder = "sub_assembly"
+                            component_folder = f"component_{component}"
+                            sop_folder = f"sop_{sop_sub_id}"
+                            stage_folder = f"stage_{sop_stage_id}"
+
+                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, sub_assembly_folder,component_folder,sop_folder,stage_folder)
+                            os.makedirs(upload_dir, exist_ok=True)
+
+                            file_path_on_disk = os.path.join(upload_dir, uploaded_file.name)
+                            with open(file_path_on_disk, 'wb+') as f:
+                                for chunk in uploaded_file.chunks():
+                                    f.write(chunk)
+
+                            relative_path = os.path.join(folder_name, today, sub_assembly_folder,component_folder,sop_folder,stage_folder,uploaded_file.name)
+                            file_inserts.append((
+                                sop_sub_id,
+                                sop_stage_id,
+                                relative_path,
+                                uploaded_file.content_type,
+                                uploaded_file.name,
+                                uploaded_file.size,
+                                is_active,
+                                True  # is_media = True for images/videos
+                            ))
+
+                        # --- DOCUMENT FILES ---
+                        doc_files = request.FILES.getlist(f'stages[{idx}].documents')
+                        for uploaded_file in doc_files:
+
+                            # Assign Folder Path 
+                            folder_name = 'documents'
+                            sub_assembly_folder = "sub_assembly"
+                            component_folder = f"component_{component}"
+                            sop_folder = f"sop_{sop_sub_id}"
+                            stage_folder = f"stage_{sop_stage_id}"
+
+                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, sub_assembly_folder,component_folder,sop_folder,stage_folder)
+                            os.makedirs(upload_dir, exist_ok=True)
+
+                            file_path_on_disk = os.path.join(upload_dir, uploaded_file.name)
+                            with open(file_path_on_disk, 'wb+') as f:
+                                for chunk in uploaded_file.chunks():
+                                    f.write(chunk)
+
+                            relative_path = os.path.join(folder_name, today, sub_assembly_folder,component_folder,sop_folder,stage_folder,uploaded_file.name)
+                            file_inserts.append((
+                                sop_sub_id,
+                                sop_stage_id,
+                                relative_path,
+                                uploaded_file.content_type,
+                                uploaded_file.name,
+                                uploaded_file.size,
+                                is_active,
+                                False  # is_media = False for documents
+                            ))
+                    if file_inserts:
+                        file_sql = """
+                            INSERT INTO public.sub_assembly_sop_files 
+                            (sop_sub_id, stage_id, file_path,filetype,file_name, file_size, is_active, is_media)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        """
+                        with connection.cursor() as file_cursor:
+                            file_cursor.executemany(file_sql, file_inserts)
+
+            return JsonResponse({
+                "status": "True",
+                "message": " Sub Assembly SOP created successfully",
+                "sop_sub_id": sop_sub_id
+            }, status=201)
+
+        except json.JSONDecodeError:
+            return JsonResponse({"status": "False", "message": "Invalid JSON in 'payload'"}, status=400)
+        except Exception as e:
+            return ApiResponse.exception_error('false',str(e))
+
+# Update Sub Assembly Standard Operating Procedure       
+class SubAssemblySOPUpdateAPI(APIView):
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        try:
+            payload_str = request.data.get('payload')
+            if not payload_str:
+                return JsonResponse({"status": "False", "message": "Missing 'payload'"}, status=400)
+
+            if isinstance(payload_str, list):
+                payload_str = payload_str[0]
+
+            try:
+                data = json.loads(payload_str)
+            except json.JSONDecodeError:
+                return JsonResponse({"status": "False", "message": "Invalid JSON in 'payload'"}, status=400)
+           
+            required_fields = ['plant', 'station', 'sub_assembly', 'sub_assembly_station', 'vehicle', 'components']
+            for field in required_fields:
+                if field not in data:
+                    return JsonResponse({
+                        "status": "False",
+                        "message": f"Missing required field: {field}"
+                    }, status=400)
+            
+            try:
+                plant = int(data['plant'])
+                station = int(data['station'])
+                sub_assembly = int(data['sub_assembly'])
+                sub_assembly_station = int(data['sub_assembly_station'])
+                vehicle = int(data['vehicle'])
+                component = int(data['components'])
+            except (ValueError, TypeError):
+                return JsonResponse({
+                    "status": "False",
+                    "message": "All ID fields must be integers"
+                }, status=400)
+
+            stages_data = data.get("sub_assembly_stages", [])
+            if not isinstance(stages_data, list) or len(stages_data) == 0:
+                return JsonResponse({
+                    "status": "False",
+                    "message": "sub_assembly_stages must be a non-empty list"
+                }, status=400)
+
+            now = timezone.now()
+            today = datetime.now().strftime("%d%m%Y")
+            
+            with transaction.atomic():
+                with connection.cursor() as cursor:
+                    # --- Find existing SOP record ---
+                    cursor.execute("""
+                        SELECT id FROM sub_assembly_sop_main
+                        WHERE plant=%s AND sub_assembly=%s AND sub_assembly_station=%s 
+                        AND station=%s AND vehicle=%s AND component=%s
+                    """, [plant, sub_assembly, sub_assembly_station, station, vehicle, component])
+
+                    row = cursor.fetchone()
+                    if not row:
+                        return JsonResponse({
+                            "status": "False",
+                            "message": "Sub-assembly SOP not found"
+                        }, status=404)
+                    sop_sub_id = row[0]
+
+                    # --- Helper to safely delete file from disk ---
+                    def safe_remove_file(relative_path):
+                        full_path = os.path.join(settings.MEDIA_ROOT, relative_path)
+                        if os.path.exists(full_path):
+                            try:
+                                os.remove(full_path)
+                            except OSError:
+                                pass
+
+                    # --- Process each stage ---
+                    for idx, stage in enumerate(stages_data):
+                        try:
+                            stage_id = int(stage.get("stage_id"))
+                        except (ValueError, TypeError):
+                            continue
+
+                        stage_description = str(stage.get("stage_description", "")).strip()
+                        is_active = bool(stage.get("is_active", True))
+
+                        # --- Upsert stage (no deletion!) ---
+                        cursor.execute("""
+                            SELECT id FROM sub_assembly_sop_stages
+                            WHERE sop_sub_id = %s AND stage_id = %s
+                        """, [sop_sub_id, stage_id])
+                        stage_row = cursor.fetchone()
+
+                        if stage_row:
+                            # Update existing
+                            cursor.execute("""
+                                UPDATE sub_assembly_sop_stages
+                                SET stage_description = %s, is_active = %s, updated_at = %s
+                                WHERE id = %s
+                            """, [stage_description, is_active, now, stage_row[0]])
+                            sop_stage_id = stage_row[0]
+                        else:
+                            # Insert new
+                            cursor.execute("""
+                                INSERT INTO sub_assembly_sop_stages (
+                                    sop_sub_id, stage_id, stage_description, is_active, created_at, updated_at
+                                ) VALUES (%s, %s, %s, %s, %s, %s)
+                                RETURNING id
+                            """, [sop_sub_id, stage_id, stage_description, is_active, now, now])
+                            sop_stage_id = cursor.fetchone()[0]
+
+                        # ========================
+                        # MEDIA FILES
+                        # ========================
+                        media_files = request.FILES.getlist(f'stages[{idx}].media')
+                        for uploaded_file in media_files:
+                            # Skip placeholder files (1-byte from frontend)
+                            if uploaded_file.size <= 1:
+                                continue
+
+                            # Infer folder: images/videos/media
+                            content_type = uploaded_file.content_type.lower()
+                            filename = uploaded_file.name.lower()
+                            image_exts = ('.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp')
+                            video_exts = ('.mp4', '.avi', '.mov', '.mkv', '.wmv', '.webm', '.flv', '.m4v')
+
+                            if content_type.startswith('image/') or any(filename.endswith(ext) for ext in image_exts):
+                                folder_name = 'images'
+                            elif content_type.startswith('video/') or any(filename.endswith(ext) for ext in video_exts):
+                                folder_name = 'videos'
+                            else:
+                                folder_name = 'media'
+
+                            # Delete existing file with same name in this stage
+                            cursor.execute("""
+                                SELECT id, file_path FROM sub_assembly_sop_files
+                                WHERE stage_id = %s AND file_name = %s AND is_media = TRUE
+                            """, [sop_stage_id, uploaded_file.name])
+                            existing = cursor.fetchone()
+
+                            if existing:
+                                safe_remove_file(existing[1])
+                                cursor.execute("DELETE FROM sub_assembly_sop_files WHERE id = %s", [existing[0]])
+
+                            # Save new file
+                            sub_assembly_folder = "sub_assembly"
+                            component_folder = f"component_{component}"
+                            sop_folder = f"sop_{sop_sub_id}"
+                            stage_folder = f"stage_{sop_stage_id}"
+
+                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, sub_assembly_folder, component_folder, sop_folder, stage_folder)
+                            os.makedirs(upload_dir, exist_ok=True)
+
+                            file_path_on_disk = os.path.join(upload_dir, uploaded_file.name)
+                            with open(file_path_on_disk, 'wb+') as f:
+                                for chunk in uploaded_file.chunks():
+                                    f.write(chunk)
+
+                            relative_path = os.path.join(folder_name, today, sub_assembly_folder, component_folder, sop_folder, stage_folder, uploaded_file.name)
+                            actual_size = os.path.getsize(file_path_on_disk)
+
+                            cursor.execute("""
+                                INSERT INTO sub_assembly_sop_files 
+                                (sop_sub_id, stage_id, file_path, filetype, file_name, file_size, is_active, is_media)
+                                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                            """, [sop_sub_id, sop_stage_id, relative_path, uploaded_file.content_type, uploaded_file.name, actual_size, is_active, True])
+
+                        # ========================
+                        # DOCUMENT FILES
+                        # ========================
+                        doc_files = request.FILES.getlist(f'stages[{idx}].documents')
+                        for uploaded_file in doc_files:
+                            if uploaded_file.size <= 1:
+                                continue
+
+                            # Optional: validate doc type (txt, doc, docx)
+                            ext = uploaded_file.name.split('.').pop().lower()
+                            if ext not in ['txt', 'doc', 'docx']:
+                                # You can return error or skip — here we skip silently
+                                # Or: raise ValueError(f"Invalid doc: {uploaded_file.name}")
+                                continue
+
+                            cursor.execute("""
+                                SELECT id, file_path FROM sub_assembly_sop_files
+                                WHERE stage_id = %s AND file_name = %s AND is_media = FALSE
+                            """, [sop_stage_id, uploaded_file.name])
+                            existing = cursor.fetchone()
+
+                            if existing:
+                                safe_remove_file(existing[1])
+                                cursor.execute("DELETE FROM sub_assembly_sop_files WHERE id = %s", [existing[0]])
+
+                            folder_name = 'documents'
+                            sub_assembly_folder = "sub_assembly"
+                            component_folder = f"component_{component}"
+                            sop_folder = f"sop_{sop_sub_id}"
+                            stage_folder = f"stage_{sop_stage_id}"
+
+                            upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, sub_assembly_folder, component_folder, sop_folder, stage_folder)
+                            os.makedirs(upload_dir, exist_ok=True)
+
+                            file_path_on_disk = os.path.join(upload_dir, uploaded_file.name)
+                            with open(file_path_on_disk, 'wb+') as f:
+                                for chunk in uploaded_file.chunks():
+                                    f.write(chunk)
+
+                            relative_path = os.path.join(folder_name, today, sub_assembly_folder, component_folder, sop_folder, stage_folder, uploaded_file.name)
+
+                            cursor.execute("""
+                                INSERT INTO sub_assembly_sop_files 
+                                (sop_sub_id, stage_id, file_path, filetype, file_name, file_size, is_active, is_media)
+                                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                            """, [sop_sub_id, sop_stage_id, relative_path, uploaded_file.content_type, uploaded_file.name, uploaded_file.size, is_active, False])
+
+            return JsonResponse({
+                "status": "True",
+                "message": "Sub SOP updated successfully",
+                "sop_sub_id": sop_sub_id
+            }, status=200)
+
+        except Exception as e:
+            return JsonResponse({
+                "status": "False",
+                "message": str(e)
+            }, status=500)
+
+# Sub Assembly SOP FILES
+class SubSOPFileViewAPI(APIView):
+    def post(self, request):
+        try:
+            # 1️⃣ Validate file ID
+            sub_sop_files_id = request.data.get("sub_sop_files_id")
+
+            try:
+                sub_sop_files_id = int(sub_sop_files_id)
+                if sub_sop_files_id <= 0:
+                    raise ValueError
+            except (ValueError, TypeError):
+                return ApiResponse.validation_error('False', 'Invalid or missing file ID')
+
+            # 2️⃣ Fetch file record from DB
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT file_path, file_name, filetype
+                    FROM sub_assembly_sop_files
+                    WHERE id = %s
+                    """,
+                    [sub_sop_files_id],
+                )
+                row = cursor.fetchone()
+
+            if not row:
+                return ApiResponse.not_found_error('False', 'File not found in database')
+
+            # Unpack values properly
+            file_path, file_name, file_type = row
+
+            # 3️⃣ Construct full file path
+            full_path = os.path.join(settings.MEDIA_ROOT, file_path)
+
+            if not os.path.exists(full_path):
+                raise Http404("File not found on disk")
+
+            # 4️⃣ Serve file response
+            file = open(full_path, "rb")
+
+            content_type = file_type or "application/octet-stream"
+            response = FileResponse(file, content_type=content_type)
+
+            safe_filename = file_name.replace('"', "")
+
+            response["Content-Disposition"] = (
+                f'inline; filename="{safe_filename}"'
+            )
+            response["X-Filename"] = safe_filename
+            response["Access-Control-Expose-Headers"] = (
+                "Content-Disposition, X-Filename"
+            )
+
+            return response
+
+        except Exception as e:
+            return ApiResponse.exception_error('False', str(e))
+        
+# Sub assembly Vehicle Components
+class SubAssemblyVehicleComponentsForSOPAPI(APIView):
+    def post(self, request):
+        try:
+            data = json.loads(request.body)
+            vehicle_id = data.get('vehicle_id')
+            sub_assembly_station_id = data.get('sub_assembly_station_id')
+            
+            if not vehicle_id or not sub_assembly_station_id:
+                return JsonResponse({
+                    'status': 'error',
+                    'message': 'vehicle_id and sub_assembly_station_id are required'
+                }, status=400)
+            
+            with connection.cursor() as cursor:
+
+                # Get mapping ID
+                cursor.execute("""
+                    SELECT sasm.id
+                    FROM sub_assembly_station_mapping sasm
+                    WHERE sasm.vehicle_id = %s 
+                    AND sasm.station_id = %s
+                """, [vehicle_id, sub_assembly_station_id])
+                
+                mapping_result = cursor.fetchone()
+                if not mapping_result:
+                    return JsonResponse({'status': 'success', 'data': []})
+                
+                station_mapping_id = mapping_result[0]
+
+                # Get ONLY id and name
+                cursor.execute("""
+                    SELECT 
+                        cm.id,
+                        cm.name
+                    FROM sub_assembly_station_mapping_component sasmc
+                    INNER JOIN component_mst cm ON sasmc.component = cm.id
+                    WHERE sasmc.sub_assembly_station_mapping = %s
+                    AND cm.is_active = TRUE
+                    ORDER BY 
+                        COALESCE(sasmc.sequence, 999999),
+                        cm.name
+                """, [station_mapping_id])
+
+                components = cursor.fetchall()
+
+                components_list = []
+                for row in components:
+                    components_list.append({
+                        'id': row[0],
+                        'name': row[1]
+                    })
+
+                return JsonResponse({
+                    'status': 'success',
+                    'data': components_list
+                })
+
+        except Exception as e:
+            return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
+
+# Get Sub Assembly SOP
+class SubAssemblySOPGuideAPI(APIView):
+    def post(self, request):
+
+        data = request.data
+        required_fields = ['plant','station','sub_assembly', 'sub_assembly_station', 'vehicle', 'components']
+        for field in required_fields:
+            if field not in data:
+                return JsonResponse({
+                    "status": "False",
+                    "message": f"Missing required field: {field}"
+                }, status=400)
+
+        try:
+            plant = int(data['plant'])
+            station = int(data['station'])
+            sub_assembly = int(data['sub_assembly'])
+            sub_assembly_station = int(data['sub_assembly_station'])
+            vehicle = int(data['vehicle'])
+            component = int(data['components'])
+
+        except (ValueError, TypeError):
+            return JsonResponse({
+                "status": "False",
+                "message": "plant, sub_assembly,sub_assembly_station, station, vehicle, components must be integers"
+            }, status=400)
+
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT id FROM sub_assembly_sop_main
+                    WHERE plant = %s
+                      AND station = %s
+                      AND sub_assembly = %s
+                      AND sub_assembly_station = %s
+                      AND vehicle = %s
+                      AND component = %s
+                """, [plant,station,sub_assembly,sub_assembly_station, vehicle, component])
+
+                row = cursor.fetchone()
+                response_data = {
+                    "status": "True",
+                    "plant": plant,
+                    "station": station,
+                    "sub_assembly": sub_assembly,
+                    "sub_assembly_station": sub_assembly_station,
+                    "vehicle": vehicle,
+                    "component": component,
+                    "is_exist_sop": False,
+                    "sop_stages": []
+                }
+                if not row:
+                    return JsonResponse(response_data)
+
+                sop_sub_id = row[0]
+                cursor.execute("""
+                    SELECT id, sop_sub_id, stage_id, stage_description, is_active
+                    FROM sub_assembly_sop_stages
+                    WHERE sop_sub_id = %s
+                    ORDER BY stage_id
+                """, [sop_sub_id])
+
+                stages = []
+                for record in cursor.fetchall():
+                    sop_stages_id = record[0]
+                    stage_id = record[2]
+                    stage_entry = {
+                        "stage_id": stage_id,
+                        "stage_description": record[3],
+                        "is_active": record[4],
+                        "sop_sub_id": record[1],  
+                        "sop_stages_id": sop_stages_id,
+                        "is_existing_stage" :True,
+                        "files": [],
+                        "documents": []
+                    }
+                    cursor.execute("""
+                        SELECT id, file_path, file_name, filetype, is_active, is_media
+                        FROM sub_assembly_sop_files
+                        WHERE sop_sub_id = %s AND stage_id = %s
+                        ORDER BY id
+                    """, [sop_sub_id, sop_stages_id])
+
+                    files = []
+                    documents = []
+                    for f in cursor.fetchall():
+                        file_obj = {
+                            "file_id": f[0],
+                            "file_path": f[1],
+                            "file_name": f[2],
+                            "filetype": f[3],
+                            "is_active": f[4],
+                            "is_media": f[5],
+                        }
+
+                        if f[4] is True:  
+                            files.append(file_obj)
+                        else:
+                            documents.append(file_obj)
+
+                    stage_entry["files"] = files
+                    stage_entry["documents"] = documents
+                    stages.append(stage_entry)
+
+                response_data["is_exist_sop"] = True
+                response_data["sop_stages"] = stages
+
+                return JsonResponse(response_data)
+
+        except Exception as e:
+            return ApiResponse.exception_error('false',str(e))
+        
+# Main Assembly SOP FILES
+class MainASSemblySOPFileGuideViewAPI(APIView):
+    def post(self, request):
+        try:
+            # 1️⃣ Validate file ID
+            sop_main_id = request.data.get("sop_main_id")
+            sop_stage_id = request.data.get("sop_stage_id")
+
+            try:
+                sop_files_id = int(sop_files_id)
+                if sop_files_id <= 0:
+                    raise ValueError
+            except (ValueError, TypeError):
+                return ApiResponse.validation_error('False', 'Invalid or missing file ID')
+
+            # 2️⃣ Fetch file record from DB
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT file_path, file_name, filetype,is_media
+                    FROM main_assembly_sop_files
+                    WHERE sop_main_id = %s AND stage_id = %s
+                    """,
+                    [sop_main_id,sop_stage_id],
+                )
+                row = cursor.fetchone()
+
+            if not row:
+                return ApiResponse.not_found_error('False', 'File not found in database')
+
+            # Unpack values properly
+            file_path, file_name, file_type = row
+
+            # 3️⃣ Construct full file path
+            full_path = os.path.join(settings.MEDIA_ROOT, file_path)
+
+            if not os.path.exists(full_path):
+                raise Http404("File not found on disk")
+
+            # 4️⃣ Serve file response
+            file = open(full_path, "rb")
+
+            content_type = file_type or "application/octet-stream"
+            response = FileResponse(file, content_type=content_type)
+
+            safe_filename = file_name.replace('"', "")
+
+            response["Content-Disposition"] = (
+                f'inline; filename="{safe_filename}"'
+            )
+            response["X-Filename"] = safe_filename
+            response["Access-Control-Expose-Headers"] = (
+                "Content-Disposition, X-Filename"
+            )
+
+            return response
+
+        except Exception as e:
+            return ApiResponse.exception_error('False', str(e))
+
+
+
+##############################################################################################################################
+
+# Get Main Assembly By Plant
+# class MainAssemblybyPlant(APIView):
+#     def post(self,request):
+        
+#         plant=request.data.get("plant")
+#         try:
+#             if not plant:
+#                 return ApiResponse.not_found_error('False','Plant IDs are required')
+#             if isinstance(plant, str):
+#                 try:
+#                     plant = json.loads(plant)  
+#                 except json.JSONDecodeError:
+#                     plant = [int(plant)] if plant.isdigit() else [plant]
+#             elif isinstance(plant, int):
+#                 plant = [plant]
+#             elif not isinstance(plant, list):
+#                 return ApiResponse.validation_error('False', 'Plants must be int or list of ints')
+            
+#             with connection.cursor()as cursor:
+#                 cursor.execute("""SELECT
+#                             mam.id,
+#                             mam.main_assembly,
+#                             mam.is_active,
+#                             mam.plant,
+#                             pm.plant_name
+#                             FROM main_assembly_mst mam
+#                             INNER JOIN plant_mst pm ON mam.plant= pm.plant_id
+#                             WHERE mam.plant=ANY(%s)
+#                             AND mam.is_active=true
+#                             AND pm.is_active=true""",[plant])
+#                 columns=[col[0] for col in cursor.description]
+#                 rows=cursor.fetchall()
+#                 data=[dict(zip(columns,row))for row in rows]
+#                 return JsonResponse(data, safe=False)
+            
+#         except Exception as e:
+#             return ApiResponse.exception_error('false',str(e))
+
+# Get Station,Vehicle,Station By Main Assembly
+# class MainAssemblyStationMappingAPI(APIView):
+#     def post(self, request):
+#         try:
+#             assembly_id = request.data.get("assembly_id")
+#             if not assembly_id:
+#                 return JsonResponse(
+#                     {"status": "False", "message": "Assembly ID is required"},
+#                     status=400
+#                 )
+#             if isinstance(assembly_id, str):
+#                 try:
+#                     assembly_id = json.loads(assembly_id)
+#                 except json.JSONDecodeError:
+#                     if assembly_id.isdigit():
+#                         assembly_id = [int(assembly_id)]
+#                     else:
+#                         return JsonResponse(
+#                             {"status": "False", "message": "Invalid assembly_id format"},
+#                             status=400
+#                         )
+#             elif isinstance(assembly_id, int):
+#                 assembly_id = [assembly_id]
+#             elif not isinstance(assembly_id, list):
+#                 return JsonResponse(
+#                     {"status": "False", "message": "assembly_id must be an int or list of ints"},
+#                     status=400
+#                 )
+#             try:
+#                 assembly_id = [int(x) for x in assembly_id]
+#             except (ValueError, TypeError):
+#                 return JsonResponse(
+#                     {"status": "False", "message": "All assembly_id values must be integers"},
+#                     status=400
+#                 )
+#             with connection.cursor() as cursor:
+#                 cursor.execute("""
+#                     SELECT 
+#                         vm.id AS vehicle_id,
+#                         vm.name AS vehicle_name,
+#                         sm.id AS station_id,
+#                         sm.station_name,
+#                         masm.id AS mapping_id
+#                     FROM vehicle_mst vm
+#                     LEFT JOIN main_assembly_station_mapping masm
+#                         ON vm.id = masm.vehicle_id
+#                     LEFT JOIN station_mst sm
+#                         ON masm.station = sm.id
+#                     WHERE vm.assembly_id = ANY(%s)
+#                     AND vm.is_active = TRUE
+#                     AND (sm.is_active = TRUE OR sm.id IS NULL)
+#                 """, [assembly_id])
+
+#                 rows = cursor.fetchall()
+#                 if not rows:
+#                     return JsonResponse({
+#                         "vehicles": [],
+#                         "stations": [],
+#                         "components": []
+#                     }, safe=False)
+
+#                 vehicles_dict = {}
+#                 stations_dict = {}
+#                 mapping_ids = []
+
+#                 for row in rows:
+#                     vehicle_id = row[0]
+#                     vehicle_name = row[1] or f"Vehicle {vehicle_id}"
+#                     station_id = row[2]
+#                     station_name = row[3] or (f"Station {station_id}" if station_id else None)
+#                     mapping_id = row[4]
+
+#                     # Store vehicle
+#                     if vehicle_id not in vehicles_dict:
+#                         vehicles_dict[vehicle_id] = {
+#                             "vehicle": vehicle_id,
+#                             "vehicle_name": vehicle_name
+#                         }
+#                     # Store station only if station exists
+#                     if station_id is not None and station_id not in stations_dict:
+#                         stations_dict[station_id] = {
+#                             "station_id": station_id,
+#                             "station_name": station_name
+#                         }
+#                     if mapping_id:
+#                         mapping_ids.append(mapping_id)
+
+#                 vehicles_list = sorted(vehicles_dict.values(), key=lambda x: x["vehicle"])
+#                 stations_list = sorted(stations_dict.values(), key=lambda x: x["station_id"])
+
+#                 # Step 2: Fetch components
+#                 components = []
+#                 if mapping_ids:
+#                     cursor.execute("""
+#                         SELECT DISTINCT
+#                             smc.component AS component_id,
+#                             cm.name AS component_name
+#                         FROM station_mapping_component smc
+#                         INNER JOIN component_mst cm
+#                             ON smc.component = cm.id
+#                         WHERE smc.station_mapping_id = ANY(%s)
+#                     """, [mapping_ids])
+
+#                     comp_rows = cursor.fetchall()
+#                     components = [
+#                         {"component_id": row[0], "name": row[1] or f"Component {row[0]}"}
+#                         for row in comp_rows
+#                     ]
+
+#                 return JsonResponse({
+#                     "vehicles": vehicles_list,
+#                     "stations": stations_list,
+#                     "components": components
+#                 }, safe=False)
+        
+#         except Exception as e:
+#             return ApiResponse.exception_error('false',str(e))
+
+
+
+
+
+# Update Main Assembly Standard Operating Procedure
+# class MainAssemblySOPUpdateAPI(APIView):
+#     parser_classes = [MultiPartParser, FormParser]
+
+#     def post(self, request):
+#         try:
+#             payload_str = request.data.get('payload')
+#             if not payload_str:
+#                 return JsonResponse({"status": "False", "message": "Missing 'payload'"}, status=400)
+
+#             if isinstance(payload_str, list):
+#                 payload_str = payload_str[0]
+
+#             try:
+#                 data = json.loads(payload_str)
+#             except json.JSONDecodeError:
+#                 return JsonResponse({"status": "False", "message": "Invalid JSON in 'payload'"}, status=400)
+           
+#             required_fields = ["plant", "main_assembly", "station", "vehicle", "components", "main_assembly_stages"]
+#             for field in required_fields:
+#                 if field not in data:
+#                     return JsonResponse({
+#                         "status": "False",
+#                         "message": f"Missing required field: {field}"
+#                     }, status=400)
+#             try:
+#                 plant = int(data["plant"])
+#                 main_assembly = int(data["main_assembly"])
+#                 station = int(data["station"])
+#                 vehicle = int(data["vehicle"])
+#                 component = int(data["components"])
+
+#             except (ValueError, TypeError):
+#                 return JsonResponse({
+#                     "status": "False",
+#                     "message": "plant, main_assembly, station, vehicle, components must be integers"
+#                 }, status=400)
+
+#             stages_data = data.get("main_assembly_stages", [])
+#             if not isinstance(stages_data, list) or len(stages_data) == 0:
+#                 return JsonResponse({
+#                     "status": "False",
+#                     "message": "main_assembly_stages must be a non-empty list"
+#                 }, status=400)
+
+#             now = timezone.now()
+#             today = datetime.now().strftime("%d%m%Y")
+            
+#             with transaction.atomic():
+#                 with connection.cursor() as cursor:
+#                     cursor.execute("""
+#                         SELECT id FROM main_assembly_sop_main
+#                         WHERE plant=%s AND main_assembly=%s AND station=%s 
+#                         AND vehicle=%s AND component=%s
+#                     """, [plant, main_assembly, station, vehicle, component])
+
+#                     row = cursor.fetchone()
+#                     if not row:
+#                         return JsonResponse({
+#                             "status": "False",
+#                             "message": "main_assembly sop instruction is not available"
+#                         }, status=400)
+#                     sop_main_id = row[0]
+
+#                     cursor.execute("DELETE FROM main_assembly_sop_files WHERE sop_main_id=%s", [sop_main_id])
+#                     cursor.execute("DELETE FROM main_assembly_sop_stages WHERE sop_main_id=%s", [sop_main_id])
+
+#                     file_inserts = []
+
+#                     for idx, stage in enumerate(stages_data):
+#                         try:
+#                             stage_id = int(stage.get("stage_id"))
+#                         except (ValueError, TypeError):
+#                             continue
+
+#                         stage_description = str(stage.get("stage_description", "")).strip()
+#                         is_active = bool(stage.get("is_active", True))
+
+#                         cursor.execute("""
+#                             INSERT INTO main_assembly_sop_stages (
+#                                 sop_main_id, stage_id, stage_description, is_active, created_at, updated_at
+#                             ) VALUES (%s, %s, %s, %s, %s, %s)
+#                             RETURNING id
+#                         """, [sop_main_id, stage_id, stage_description, is_active, now, now])
+
+#                         sop_stage_id = cursor.fetchone()[0]
+
+#                         # --- MEDIA FILES ---
+#                         media_files = request.FILES.getlist(f'stages[{idx}].media')
+                       
+#                         def get_folder_name(uploaded_file):
+#                             content_type = uploaded_file.content_type
+#                             filename = uploaded_file.name.lower()
+
+#                             if content_type.startswith('image/') or filename.endswith(('.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp')):
+#                                 return 'images'
+#                             elif content_type.startswith('video/') or filename.endswith(('.mp4', '.avi', '.mov', '.mkv', '.wmv')):
+#                                 return 'videos'
+#                             else:
+#                                 return 'media'
+                            
+#                         for uploaded_file in media_files:
+#                             folder_name = get_folder_name(uploaded_file)
+
+#                             # Assign Folder Path 
+#                             main_assembly_folder = "main_assembly"
+#                             component_folder = f"component_{component}"
+#                             sop_folder = f"sop_{sop_main_id}"
+#                             stage_folder = f"stage_{sop_stage_id}"
+
+#                             upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, main_assembly_folder,component_folder,sop_folder,stage_folder)
+#                             os.makedirs(upload_dir, exist_ok=True)
+
+#                             file_path_on_disk = os.path.join(upload_dir, uploaded_file.name)
+#                             with open(file_path_on_disk, 'wb+') as f:
+#                                 for chunk in uploaded_file.chunks():
+#                                     f.write(chunk)
+
+#                             relative_path = os.path.join(folder_name, today, main_assembly_folder,component_folder,sop_folder,stage_folder,uploaded_file.name)
+#                             actual_size = os.path.getsize(file_path_on_disk)
+#                             file_inserts.append((
+#                                 sop_main_id,
+#                                 sop_stage_id,
+#                                 relative_path,
+#                                 uploaded_file.content_type,
+#                                 uploaded_file.name,
+#                                 actual_size,
+#                                 is_active,
+#                                 True  # is_media = True for images/videos
+#                             ))
+
+#                         # --- DOCUMENT FILES ---
+#                         doc_files = request.FILES.getlist(f'stages[{idx}].documents')
+#                         for uploaded_file in doc_files:
+
+#                             # Assign Folder Path 
+#                             folder_name = 'documents'
+#                             main_assembly_folder = "main_assembly"
+#                             component_folder = f"component_{component}"
+#                             sop_folder = f"sop_{sop_main_id}"
+#                             stage_folder = f"stage_{sop_stage_id}"
+
+#                             upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, main_assembly_folder,component_folder,sop_folder,stage_folder)
+#                             os.makedirs(upload_dir, exist_ok=True)
+
+#                             file_path_on_disk = os.path.join(upload_dir, uploaded_file.name)
+#                             with open(file_path_on_disk, 'wb+') as f:
+#                                 for chunk in uploaded_file.chunks():
+#                                     f.write(chunk)
+
+#                             relative_path = os.path.join(folder_name, today, main_assembly_folder,component_folder,sop_folder,stage_folder,uploaded_file.name)
+#                             file_inserts.append((
+#                                 sop_main_id,
+#                                 sop_stage_id,
+#                                 relative_path,
+#                                 uploaded_file.content_type,
+#                                 uploaded_file.name,
+#                                 uploaded_file.size,
+#                                 is_active,
+#                                 False  # is_media = False for documents
+#                             ))
+#                     if file_inserts:
+#                         file_sql = """
+#                             INSERT INTO public.main_assembly_sop_files 
+#                             (sop_main_id, stage_id, file_path,filetype,file_name, file_size, is_active, is_media)
+#                             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+#                         """
+#                         with connection.cursor() as file_cursor:
+#                             file_cursor.executemany(file_sql, file_inserts)
+
+#             return JsonResponse({
+#                 "status": "True",
+#                 "message": "SOP updated successfully",
+#                 "sop_main_id": sop_main_id
+#             }, status=201)
+
+#         except json.JSONDecodeError:
+#             return JsonResponse({"status": "False", "message": "Invalid JSON in 'payload'"}, status=400)
+#         except Exception as e:
+#             return ApiResponse.exception_error('false',str(e))
+
+
+
+
+
+        
+
+
+
+# Update Sub Assembly Standard Operating Procedure
+# class SubAssemblySOPUpdateAPI(APIView):
+#     parser_classes = [MultiPartParser, FormParser]
+
+#     def post(self, request):
+#         try:
+#             payload_str = request.data.get('payload')
+#             if not payload_str:
+#                 return JsonResponse({"status": "False", "message": "Missing 'payload'"}, status=400)
+
+#             if isinstance(payload_str, list):
+#                 payload_str = payload_str[0]
+
+#             try:
+#                 data = json.loads(payload_str)
+#             except json.JSONDecodeError:
+#                 return JsonResponse({"status": "False", "message": "Invalid JSON in 'payload'"}, status=400)
+           
+#             required_fields = ['plant','station','sub_assembly', 'sub_assembly_station', 'vehicle', 'components']
+#             for field in required_fields:
+#                 if field not in data:
+#                     return JsonResponse({
+#                         "status": "False",
+#                         "message": f"Missing required field: {field}"
+#                     }, status=400)
+#             try:
+#                 plant = int(data['plant'])
+#                 station = int(data['station'])
+#                 sub_assembly = int(data['sub_assembly'])
+#                 sub_assembly_station = int(data['sub_assembly_station'])
+#                 vehicle = int(data['vehicle'])
+#                 component = int(data['components'])
+
+#             except (ValueError, TypeError):
+#                 return JsonResponse({
+#                     "status": "False",
+#                     "message": "plant, sub_assembly,sub_assembly_station,station, vehicle, components must be integers"
+#                 }, status=400)
+
+#             stages_data = data.get("sub_assembly_stages", [])
+#             if not isinstance(stages_data, list) or len(stages_data) == 0:
+#                 return JsonResponse({
+#                     "status": "False",
+#                     "message": "sub_assembly_stages must be a non-empty list"
+#                 }, status=400)
+
+#             now = timezone.now()
+#             today = datetime.now().strftime("%d%m%Y")
+            
+#             with transaction.atomic():
+#                 with connection.cursor() as cursor:
+#                     cursor.execute("""
+#                         SELECT id FROM sub_assembly_sop_main
+#                         WHERE plant=%s AND sub_assembly=%s AND sub_assembly_station=%s AND station=%s 
+#                         AND vehicle=%s AND component=%s
+#                     """, [plant, sub_assembly,sub_assembly_station,station, vehicle, component])
+
+#                     row = cursor.fetchone()
+#                     if not row:
+#                         return JsonResponse({
+#                             "status": "False",
+#                             "message": "Sub_assembly sop instruction is not available"
+#                         }, status=400)
+#                     sop_sub_id = row[0]
+
+#                     cursor.execute("DELETE FROM sub_assembly_sop_files WHERE sop_sub_id=%s", [sop_sub_id])
+#                     cursor.execute("DELETE FROM sub_assembly_sop_stages WHERE sop_sub_id=%s", [sop_sub_id])
+
+#                     file_inserts = []
+
+#                     for idx, stage in enumerate(stages_data):
+#                         try:
+#                             stage_id = int(stage.get("stage_id"))
+#                         except (ValueError, TypeError):
+#                             continue
+
+#                         stage_description = str(stage.get("stage_description", "")).strip()
+#                         is_active = bool(stage.get("is_active", True))
+
+#                         cursor.execute("""
+#                             INSERT INTO sub_assembly_sop_stages (
+#                                 sop_sub_id, stage_id, stage_description, is_active, created_at, updated_at
+#                             ) VALUES (%s, %s, %s, %s, %s, %s)
+#                             RETURNING id
+#                         """, [sop_sub_id, stage_id, stage_description, is_active, now, now])
+
+#                         sop_stage_id = cursor.fetchone()[0]
+
+#                         # --- MEDIA FILES ---
+#                         media_files = request.FILES.getlist(f'stages[{idx}].media')
+#                         for uploaded_file in media_files:
+#                             if uploaded_file.content_type.startswith('image/'):
+#                                 folder_name = 'images'
+#                             elif uploaded_file.content_type.startswith('video/'):
+#                                 folder_name = 'videos'
+#                             else:
+#                                 folder_name = 'media'
+
+#                             # Assign Folder Path 
+#                             sub_assembly_folder = "sub_assembly"
+#                             component_folder = f"component_{component}"
+#                             sop_folder = f"sop_{sop_sub_id}"
+#                             stage_folder = f"stage_{sop_stage_id}"
+
+#                             upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, sub_assembly_folder,component_folder,sop_folder,stage_folder)
+#                             os.makedirs(upload_dir, exist_ok=True)
+
+#                             file_path_on_disk = os.path.join(upload_dir, uploaded_file.name)
+#                             with open(file_path_on_disk, 'wb+') as f:
+#                                 for chunk in uploaded_file.chunks():
+#                                     f.write(chunk)
+
+#                             relative_path = os.path.join(folder_name, today, sub_assembly_folder,component_folder,sop_folder,stage_folder,uploaded_file.name)
+#                             file_inserts.append((
+#                                 sop_sub_id,
+#                                 sop_stage_id,
+#                                 relative_path,
+#                                 uploaded_file.content_type,
+#                                 uploaded_file.name,
+#                                 uploaded_file.size,
+#                                 is_active,
+#                                 True  # is_media = True for images/videos
+#                             ))
+
+#                         # --- DOCUMENT FILES ---
+#                         doc_files = request.FILES.getlist(f'stages[{idx}].documents')
+#                         for uploaded_file in doc_files:
+
+#                             # Assign Folder Path 
+#                             folder_name = 'documents'
+#                             sub_assembly_folder = "sub_assembly"
+#                             component_folder = f"component_{component}"
+#                             sop_folder = f"sop_{sop_sub_id}"
+#                             stage_folder = f"stage_{sop_stage_id}"
+
+#                             upload_dir = os.path.join(settings.MEDIA_ROOT, folder_name, today, sub_assembly_folder,component_folder,sop_folder,stage_folder)
+#                             os.makedirs(upload_dir, exist_ok=True)
+
+#                             file_path_on_disk = os.path.join(upload_dir, uploaded_file.name)
+#                             with open(file_path_on_disk, 'wb+') as f:
+#                                 for chunk in uploaded_file.chunks():
+#                                     f.write(chunk)
+
+#                             relative_path = os.path.join(folder_name, today, sub_assembly_folder,component_folder,sop_folder,stage_folder,uploaded_file.name)
+#                             file_inserts.append((
+#                                 sop_sub_id,
+#                                 sop_stage_id,
+#                                 relative_path,
+#                                 uploaded_file.content_type,
+#                                 uploaded_file.name,
+#                                 uploaded_file.size,
+#                                 is_active,
+#                                 False  # is_media = False for documents
+#                             ))
+#                     if file_inserts:
+#                         file_sql = """
+#                             INSERT INTO public.sub_assembly_sop_files 
+#                             (sop_sub_id, stage_id, file_path,filetype,file_name, file_size, is_active, is_media)
+#                             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+#                         """
+#                         with connection.cursor() as file_cursor:
+#                             file_cursor.executemany(file_sql, file_inserts)
+
+#             return JsonResponse({
+#                 "status": "True",
+#                 "message": "Sub SOP updated successfully",
+#                 "sop_sub_id": sop_sub_id
+#             }, status=201)
+
+#         except json.JSONDecodeError:
+#             return JsonResponse({"status": "False", "message": "Invalid JSON in 'payload'"}, status=400)
+#         except Exception as e:
+#             return ApiResponse.exception_error('false',str(e))
+
