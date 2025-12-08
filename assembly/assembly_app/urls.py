@@ -16,11 +16,16 @@ from .assembly_process import *
 
 urlpatterns=[
         path("live_stream", LiveStreamAPIView.as_view(), name="live_stream"),    
+        path("plant_list", plantDropDown.as_view(), name="plant_list"),    
+        
         path("report", StationCombinedReportView.as_view(), name="report"),
         path("component",Component.as_view(), name="component"),
         path("vehicle_by_vehicletype",VehicleByVehicletype.as_view(), name="vehicle_by_vehicletype"),
         path("components_by_vehicle",VehicleComponentsAPIView.as_view(),name="components_by_vehicle"),
-        path("prod_dashboard", ProductionDashboard.as_view(), name="production_dashboard"),
+        path("production_dashboard", ShiftWiseProductionAPIView.as_view(), name="production_dashboard"),
+        path("target",TargetActualProductionAPIView.as_view(),name="target"),
+        path("loss",LossCountAPIView.as_view(),name="loss"),
+        path("dashboard_card_data",PlantDashboardAPIView.as_view(),name="dashboard_card_data"),
         path("get_vehicles", GetVehiclesView.as_view(), name="get_vehicles"),
         path("vehicle",Vehicle.as_view(),name="vehicle"),
         path("vehicle_type",Vehicletype.as_view(),name="vehicle_type"),
@@ -47,7 +52,7 @@ urlpatterns=[
         path("main-assembly-update",MainAssemblyHierarchyUpdateAPI.as_view(),name="GetSubAssemblyView"),
         path("sub-assembly-update",SubAssemblyHierarchyUpdateAPI.as_view(),name="GetSubAssemblyView"),
 
-        # path("main-assembly-by-plant",MainAssemblybyPlant.as_view(),name="main-assembly-by-plant"),
+        path("sub-assembly-by-plant",PlantBasedSubAssemblyAPI.as_view(),name="sub-assembly-by-plant"),
         # path("main-assembly-mapping",MainAssemblyStationMappingAPI.as_view(),name="main-assembly-mapping"),
         path("add-sop-component",MainAssemblySOPCreateAPI.as_view(),name="add-sop-component"),
         path("exist-sop-component",MainAssemblySOPEXistingAPI.as_view(),name="exist-sop-component"),

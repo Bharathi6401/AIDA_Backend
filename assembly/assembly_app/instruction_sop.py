@@ -1552,6 +1552,52 @@ class MainASSemblySOPFileGuideViewAPI(APIView):
             return ApiResponse.exception_error('False', str(e))
 
 
+class PlantBasedSubAssemblyAPI(APIView):
+    def post(self, request):
+        try:
+            plant_id = request.data.get("plant_id")
+            if not plant_id:
+                return Response(
+                    {"status": "error", "message": "plant_id is required"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            with connection.cursor() as cursor:
+                query = """
+                SELECT DISTINCT
+                    sam.id AS sub_assembly_id,
+                    sam.name AS sub_assembly_name
+                FROM main_assembly_mst mam
+                JOIN station_mst sm 
+                    ON sm.assembly_id = mam.id 
+                    AND sm.is_sub_assembly = true
+                JOIN sub_assembly_mst sam 
+                    ON sam.station = sm.id
+                WHERE mam.plant = %s
+                  AND mam.is_active = true
+                ORDER BY sam.name
+                """
+                cursor.execute(query, [plant_id])
+                rows = cursor.fetchall()
+
+            # Convert to list of dicts
+            result = [
+                {
+                    "sub_assembly_id": row[0],
+                    "sub_assembly_name": row[1]
+                }
+                for row in rows
+            ]
+
+            return Response({"status": "success", "data": result}, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            logger.exception("Error in PlantBasedSubAssemblyAPI")
+            return Response(
+                {"status": "error", "message": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
 
 ##############################################################################################################################
 
