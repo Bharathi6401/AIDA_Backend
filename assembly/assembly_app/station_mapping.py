@@ -320,8 +320,6 @@ class SubAssemblyListingAPI(APIView):
       plant -> main_assembly -> station -> (either)
          - (if sub-assembly exists) sub_assembly -> sub_station -> vehicle -> components
          - (if no sub-assembly) vehicle -> components (at station level)
-
-    Uses UNION ALL to cleanly separate the two modes.
     """
 
     def get(self, request):
@@ -338,12 +336,12 @@ class SubAssemblyListingAPI(APIView):
 
     def _fetch_rows(self):
         """
-        Fetch all data in one query using UNION ALL to handle:
-          Mode 1: Stations with sub-assemblies (nested)
-          Mode 2: Stations without sub-assemblies (flat)
+        Fetch all data using UNION ALL to separate:
+        MODE 1: Stations with sub-assemblies
+        MODE 2: Stations without sub-assemblies
         """
         query = """
-        -- MODE 1: Stations WITH sub-assemblies
+        -- MODE 1
         SELECT 
             p.plant_id,
             p.plant_name,
@@ -377,7 +375,7 @@ class SubAssemblyListingAPI(APIView):
 
         UNION ALL
 
-        -- MODE 2: Stations WITHOUT any sub-assembly (flat mode)
+        -- MODE 2
         SELECT 
             p.plant_id,
             p.plant_name,
@@ -400,7 +398,6 @@ class SubAssemblyListingAPI(APIView):
         FROM plant_mst p
         JOIN main_assembly_mst ma ON ma.plant = p.plant_id
         JOIN station_mst s ON s.assembly_id = ma.id
-        -- Check if this station has NO linked sub-assembly
         LEFT JOIN sub_assembly_mst sa_check ON sa_check.station = s.id
         LEFT JOIN main_assembly_station_mapping masm ON masm.station = s.id
         LEFT JOIN vehicle_mst v ON v.id = masm.vehicle_id
@@ -417,20 +414,17 @@ class SubAssemblyListingAPI(APIView):
         with connection.cursor() as cursor:
             cursor.execute(query)
             columns = [col[0] for col in cursor.description]
-            rows = [dict(zip(columns, row)) for row in cursor.fetchall()]
-        return rows
+            return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
     def _structure_sub_assembly_data(self, rows):
         """
-        Convert flat SQL rows into nested dict structure:
-          station -> { sub_assemblies: [...], vehicles: [...] }
+        Convert SQL rows into nested structure.
         """
         station_map = {}
 
         for row in rows:
             station_id = row["station_id"]
 
-            # Initialize station if not seen before
             if station_id not in station_map:
                 station_map[station_id] = {
                     "station_id": station_id,
@@ -440,18 +434,18 @@ class SubAssemblyListingAPI(APIView):
                     "main_assembly_id": row["main_assembly_id"],
                     "main_assembly_name": row["main_assembly_name"],
                     "has_sub_assembly": bool(row["has_sub_assembly"]),
-                    "no_of_vehicles": 0,
+                    "no_of_stations": 0,
                     "sub_assemblies": {},
-                    "vehicles": {}
+                    "vehicles": {},
                 }
 
             station_obj = station_map[station_id]
 
-            # CASE 1: Flat mode — no sub-assembly
+            # FLAT MODE (no sub-assembly)
             if not station_obj["has_sub_assembly"]:
                 vehicle_id = row["vehicle_id"]
-                if vehicle_id is None:
-                    continue  # skip if no vehicle mapped
+                if not vehicle_id:
+                    continue
 
                 if vehicle_id not in station_obj["vehicles"]:
                     station_obj["vehicles"][vehicle_id] = {
@@ -460,19 +454,18 @@ class SubAssemblyListingAPI(APIView):
                         "time": row["vehicle_time"],
                         "components": []
                     }
-                    station_obj["no_of_vehicles"] += 1
 
-                # Add component if present
-                if row["component_id"] is not None:
+                if row["component_id"]:
                     station_obj["vehicles"][vehicle_id]["components"].append({
                         "component_id": row["component_id"],
                         "component_name": row["component_name"],
                         "count": row["component_count"]
                     })
 
-            # CASE 2: Nested mode — has sub-assembly
             else:
+                # NESTED MODE
                 sub_assembly_id = row["sub_assembly_id"]
+
                 if sub_assembly_id not in station_obj["sub_assemblies"]:
                     station_obj["sub_assemblies"][sub_assembly_id] = {
                         "sub_assembly_id": sub_assembly_id,
@@ -481,20 +474,22 @@ class SubAssemblyListingAPI(APIView):
                     }
 
                 sub_assembly_obj = station_obj["sub_assemblies"][sub_assembly_id]
-                sub_station_key = row["sub_station_id"]  # can be NULL
+                sub_station_id = row["sub_station_id"]
 
-                if sub_station_key not in sub_assembly_obj["stations"]:
-                    sub_assembly_obj["stations"][sub_station_key] = {
-                        "sub_station_id": row["sub_station_id"],
+                if sub_station_id not in sub_assembly_obj["stations"]:
+                    sub_assembly_obj["stations"][sub_station_id] = {
+                        "sub_station_id": sub_station_id,
                         "sub_station_name": row["sub_station_name"],
+                        "no_of_vehicles": 0,
                         "vehicles": {}
                     }
+                    station_obj["no_of_stations"] += 1
 
-                sub_station_obj = sub_assembly_obj["stations"][sub_station_key]
+                sub_station_obj = sub_assembly_obj["stations"][sub_station_id]
                 vehicle_id = row["vehicle_id"]
 
-                if vehicle_id is None:
-                    continue  # skip if no vehicle
+                if not vehicle_id:
+                    continue
 
                 if vehicle_id not in sub_station_obj["vehicles"]:
                     sub_station_obj["vehicles"][vehicle_id] = {
@@ -503,9 +498,9 @@ class SubAssemblyListingAPI(APIView):
                         "time": row["vehicle_time"],
                         "components": []
                     }
-                    station_obj["no_of_vehicles"] += 1
+                    sub_station_obj["no_of_vehicles"] += 1
 
-                if row["component_id"] is not None:
+                if row["component_id"]:
                     sub_station_obj["vehicles"][vehicle_id]["components"].append({
                         "component_id": row["component_id"],
                         "component_name": row["component_name"],
@@ -516,31 +511,38 @@ class SubAssemblyListingAPI(APIView):
 
     def _convert_maps_to_lists(self, stations):
         """
-        Convert internal dict structures to lists for JSON serialization.
+        Convert all dict maps to lists in final JSON.
         """
         output = []
+
         for station in stations:
             if station["has_sub_assembly"]:
-                # Convert sub_assemblies dict → list
                 sub_assemblies_list = []
+
                 for sa in station["sub_assemblies"].values():
-                    stations_list = []
+
+                    # Add number of sub stations
+                    sa["no_of_stations"] = len(sa["stations"])
+
+                    station_list = []
                     for st in sa["stations"].values():
-                        # Convert vehicles dict → list
                         st["vehicles"] = list(st["vehicles"].values())
-                        stations_list.append(st)
-                    sa["stations"] = stations_list
+                        station_list.append(st)
+
+                    sa["stations"] = station_list
                     sub_assemblies_list.append(sa)
+
                 station["sub_assemblies"] = sub_assemblies_list
-                station.pop("vehicles", None)  # remove unused key
+                station.pop("vehicles", None)
+
             else:
-                # Flat mode: convert vehicles dict → list
                 station["vehicles"] = list(station["vehicles"].values())
-                station.pop("sub_assemblies", None)  # remove unused key
+                station.pop("sub_assemblies", None)
 
             output.append(station)
 
         return output
+
 
 
 # =------------------------------------------INSERT---------------------------------------------------------
