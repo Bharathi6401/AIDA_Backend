@@ -702,3 +702,371 @@ class ProductionDashboard(APIView):
             return ApiResponse.exception_error("false", str(e))
 
 
+class ShiftWiseProductionAPIView(APIView):
+
+    def post(self, request):
+        try:
+            plant_id = request.data.get("plant_id")
+
+            if not plant_id:
+                return Response({
+                    "status": "false",
+                    "message": "plant_id is required"
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            query = """
+                WITH
+                ---------------------------------------------------------------------
+                -- 1. GET ALL MAIN ASSEMBLIES
+                ---------------------------------------------------------------------
+                main_asm AS (
+                    SELECT id, main_assembly AS name
+                    FROM main_assembly_mst
+                    WHERE plant = %s
+                ),
+
+                ---------------------------------------------------------------------
+                -- 2. GET ALL SUB ASSEMBLIES
+                ---------------------------------------------------------------------
+                sub_asm AS (
+                    SELECT sam.id, sam.name
+                    FROM sub_assembly_mst sam
+                    JOIN station_mst sm ON sm.id = sam.station
+                    JOIN main_assembly_mst mam ON mam.id = sm.assembly_id
+                    WHERE mam.plant = %s
+                ),
+
+                ---------------------------------------------------------------------
+                -- 3. GET ALL SHIFTS
+                ---------------------------------------------------------------------
+                shifts AS (
+                    SELECT shift_name, start_time, end_time
+                    FROM shift_mst
+                    WHERE plant = %s
+                ),
+
+                ---------------------------------------------------------------------
+                -- 4. SHIFT PRODUCTION COUNTS
+                ---------------------------------------------------------------------
+                production AS (
+                    SELECT 
+                        CASE WHEN ap.assembly_type = 1 THEN 'MAIN' ELSE 'SUB' END AS a_type,
+                        ap.assembly_id,
+                        sh.shift_name,
+                        COUNT(*) AS prod_count
+                    FROM assembly_process ap
+                    JOIN shift_mst sh 
+                        ON sh.plant = %s 
+                       AND (
+                            (sh.start_time < sh.end_time AND ap.start_time::time BETWEEN sh.start_time AND sh.end_time)
+                            OR
+                            (sh.start_time > sh.end_time AND 
+                                (ap.start_time::time >= sh.start_time OR ap.start_time::time <= sh.end_time)
+                            )
+                        )
+                    WHERE ap.status = 3
+                    GROUP BY a_type, ap.assembly_id, sh.shift_name
+                )
+
+                ---------------------------------------------------------------------
+                -- 5. CROSS JOIN MAIN ASSEMBLIES × SHIFTS
+                ---------------------------------------------------------------------
+                SELECT 
+                    'MAIN' AS type,
+                    m.name AS assembly_name,
+                    s.shift_name,
+                    COALESCE(p.prod_count, 0) AS production_count
+                FROM main_asm m
+                CROSS JOIN shifts s
+                LEFT JOIN production p 
+                       ON p.a_type = 'MAIN' 
+                      AND p.assembly_id = m.id 
+                      AND p.shift_name = s.shift_name
+
+                UNION ALL
+
+                ---------------------------------------------------------------------
+                -- 6. CROSS JOIN SUB ASSEMBLIES × SHIFTS
+                ---------------------------------------------------------------------
+                SELECT 
+                    'SUB' AS type,
+                    sasm.name AS assembly_name,
+                    s.shift_name,
+                    COALESCE(p.prod_count, 0) AS production_count
+                FROM sub_asm sasm
+                CROSS JOIN shifts s
+                LEFT JOIN production p 
+                       ON p.a_type = 'SUB'
+                      AND p.assembly_id = sasm.id
+                      AND p.shift_name = s.shift_name
+
+                ORDER BY type, assembly_name, shift_name;
+            """
+
+            with connection.cursor() as cursor:
+                cursor.execute(query, [plant_id, plant_id, plant_id, plant_id])
+                rows = cursor.fetchall()
+
+            # Graph-friendly output
+            main_output = []
+            sub_output = []
+
+            main_labels = set()
+            sub_labels = set()
+            shift_labels = set()
+
+            for row in rows:
+                a_type, assembly_name, shift_name, prod_count = row
+
+                shift_labels.add(shift_name)
+
+                item = {
+                    "assembly_name": assembly_name,
+                    "shift_name": shift_name,
+                    "production_count": prod_count
+                }
+
+                if a_type == "MAIN":
+                    main_labels.add(assembly_name)
+                    main_output.append(item)
+                else:
+                    sub_labels.add(assembly_name)
+                    sub_output.append(item)
+
+            return Response({
+                "status": "true",
+                "message": "Shift wise production fetched successfully",
+                "data": {
+                    "labels": {
+                        "main_assemblies": sorted(list(main_labels)),
+                        "sub_assemblies": sorted(list(sub_labels)),
+                        "shifts": sorted(list(shift_labels))
+                    },
+                    "counts": {
+                        "main_assembly": main_output,
+                        "sub_assembly": sub_output
+                    }
+                }
+            }, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            return Response({
+                "status": "false",
+                "message": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+
+
+from django.db import connection
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+class TargetActualProductionAPIView(APIView):
+
+    def post(self, request):
+        try:
+            plant_id = request.data.get("plant_id")
+
+            if not plant_id:
+                return Response({
+                    "status": "false",
+                    "message": "plant_id is required"
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            query = """
+                ---------------------------------------------------------------------
+                -- MAIN ASSEMBLY (Show all even if no production)
+                ---------------------------------------------------------------------
+                SELECT 
+                    'MAIN' AS type,
+                    mam.id AS assembly_id,
+                    mam.main_assembly AS assembly_name,
+                    COALESCE(COUNT(ap.id), 0) AS target_production,
+                    COALESCE(COUNT(CASE WHEN ap.status = 3 THEN 1 END), 0) AS actual_production
+                FROM main_assembly_mst mam
+                LEFT JOIN assembly_process ap
+                       ON ap.assembly_id = mam.id
+                      AND ap.assembly_type = 1
+                WHERE mam.plant = %s
+                GROUP BY mam.id, mam.main_assembly
+
+                UNION ALL
+
+                ---------------------------------------------------------------------
+                -- SUB ASSEMBLY (Show all even if no production)
+                ---------------------------------------------------------------------
+                SELECT 
+                    'SUB' AS type,
+                    sam.id AS assembly_id,
+                    sam.name AS assembly_name,
+                    COALESCE(COUNT(ap.id), 0) AS target_production,
+                    COALESCE(COUNT(CASE WHEN ap.status = 3 THEN 1 END), 0) AS actual_production
+                FROM sub_assembly_mst sam
+                JOIN station_mst sm ON sm.id = sam.station
+                JOIN main_assembly_mst mam ON mam.id = sm.assembly_id
+                LEFT JOIN assembly_process ap 
+                       ON ap.assembly_id = sam.id
+                      AND ap.assembly_type = 2
+                WHERE mam.plant = %s
+                GROUP BY sam.id, sam.name
+                ORDER BY type, assembly_name;
+            """
+
+            with connection.cursor() as cursor:
+                cursor.execute(query, [plant_id, plant_id])
+                rows = cursor.fetchall()
+
+            main_labels = []
+            sub_labels = []
+
+            main_data = []
+            sub_data = []
+
+            for row in rows:
+                a_type, assembly_id, assembly_name, target, actual = row
+
+                if a_type == "MAIN":
+                    main_labels.append(assembly_name)
+                    main_data.append({
+                        "assembly_id": assembly_id,
+                        "name": assembly_name,
+                        "target": target,
+                        "actual": actual
+                    })
+                else:
+                    sub_labels.append(assembly_name)
+                    sub_data.append({
+                        "assembly_id": assembly_id,
+                        "name": assembly_name,
+                        "target": target,
+                        "actual": actual
+                    })
+
+            return Response({
+                "status": "true",
+                "message": "All assemblies production fetched successfully",
+                "data": {
+                    "labels": {
+                        "main": main_labels,
+                        "sub": sub_labels
+                    },
+                    "counts": {
+                        "main": main_data,
+                        "sub": sub_data
+                    }
+                }
+            }, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            return Response({
+                "status": "false",
+                "message": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        
+
+
+from django.db import connection
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+
+class LossCountAPIView(APIView):
+
+    def post(self, request):
+        try:
+            plant_id = request.data.get("plant_id")
+
+            if not plant_id:
+                return Response({
+                    "status": "false",
+                    "message": "plant_id is required"
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            query = """
+                ---------------------------------------------------------------------
+                -- MAIN ASSEMBLY LOSS COUNTS (4M)
+                ---------------------------------------------------------------------
+                SELECT 
+                    'MAIN' AS type,
+                    mam.id AS assembly_id,
+                    mam.main_assembly AS assembly_name,
+                    lt.loss_name,
+                    COALESCE(COUNT(al.id), 0) AS loss_count
+                FROM main_assembly_mst mam
+                LEFT JOIN assembly_process ap
+                       ON ap.assembly_id = mam.id
+                      AND ap.assembly_type = 1
+                LEFT JOIN assembly_losses al 
+                       ON al.assembly_process_id = ap.id
+                LEFT JOIN loss_type lt 
+                       ON lt.id = al.loss_type_id
+                WHERE mam.plant = %s
+                GROUP BY mam.id, mam.main_assembly, lt.loss_name
+
+                UNION ALL
+
+                ---------------------------------------------------------------------
+                -- SUB ASSEMBLY LOSS COUNTS (4M)
+                ---------------------------------------------------------------------
+                SELECT 
+                    'SUB' AS type,
+                    sam.id AS assembly_id,
+                    sam.name AS assembly_name,
+                    lt.loss_name,
+                    COALESCE(COUNT(al.id), 0) AS loss_count
+                FROM sub_assembly_mst sam
+                JOIN station_mst sm ON sm.id = sam.station
+                JOIN main_assembly_mst mam ON mam.id = sm.assembly_id
+                LEFT JOIN assembly_process ap
+                       ON ap.assembly_id = sam.id
+                      AND ap.assembly_type = 2
+                LEFT JOIN assembly_losses al 
+                       ON al.assembly_process_id = ap.id
+                LEFT JOIN loss_type lt 
+                       ON lt.id = al.loss_type_id
+                WHERE mam.plant = %s
+                GROUP BY sam.id, sam.name, lt.loss_name
+
+                ORDER BY type, assembly_name, loss_name;
+            """
+
+            with connection.cursor() as cursor:
+                cursor.execute(query, [plant_id, plant_id])
+                rows = cursor.fetchall()
+
+            main_output = {}
+            sub_output = {}
+
+            for type_, assembly_id, name, loss_name, loss_count in rows:
+                loss_name = loss_name if loss_name else "No Loss"
+
+                entry = {
+                    "assembly_id": assembly_id,
+                    "assembly_name": name,
+                    "loss_name": loss_name,
+                    "loss_count": loss_count
+                }
+
+                if type_ == "MAIN":
+                    main_output.setdefault(name, []).append(entry)
+                else:
+                    sub_output.setdefault(name, []).append(entry)
+
+            return Response({
+                "status": "true",
+                "message": "4M loss count fetched successfully",
+                "data": {
+                    "main_assembly": main_output,
+                    "sub_assembly": sub_output
+                }
+            }, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            return Response({
+                "status": "false",
+                "message": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
