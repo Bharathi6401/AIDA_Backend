@@ -402,7 +402,7 @@ class SubAssemblyListingAPI(APIView):
         JOIN station_mst s ON s.assembly_id = ma.id
         -- Check if this station has NO linked sub-assembly
         LEFT JOIN sub_assembly_mst sa_check ON sa_check.station = s.id
-        LEFT JOIN main_assembly_station_mapping masm ON masm.station_id = s.id
+        LEFT JOIN main_assembly_station_mapping masm ON masm.station = s.id
         LEFT JOIN vehicle_mst v ON v.id = masm.vehicle_id
         LEFT JOIN sub_assembly_station_mapping_component sasmc 
             ON sasmc.sub_assembly_station_mapping = masm.id

@@ -52,11 +52,6 @@ urlpatterns=[
         path("main-assembly-update",MainAssemblyHierarchyUpdateAPI.as_view(),name="GetSubAssemblyView"),
         path("sub-assembly-update",SubAssemblyHierarchyUpdateAPI.as_view(),name="GetSubAssemblyView"),
 
-        path("sub-assembly-by-plant",PlantBasedSubAssemblyAPI.as_view(),name="sub-assembly-by-plant"),
-        path("sub-assembly-station",SubAssemblySubStationAPI.as_view(),name="sub-assembly-station"),
-        path("vehicle-by-sub-station",SubStationVehiclesAPI.as_view(),name="vehicle-by-sub-station"),
-        path("vehicle-by-sub-assembly",SubAssemblyVehiclesAPI.as_view(),name="vehicle-by-sub-assembly"),
-        path("vehicle-component-by-sub-assembly",SubAssemblyVehicleComponentsAPI.as_view(),name="vehicle-component-by-sub-assembly"),
         path("add-sop-component",MainAssemblySOPCreateAPI.as_view(),name="add-sop-component"),
         path("exist-sop-component",MainAssemblySOPEXistingAPI.as_view(),name="exist-sop-component"),
         # path("main-assembly-sop",MainAssemblyWithStationsVehiclesComponentsAPI.as_view(),name="main-assembly-sop"),
@@ -91,8 +86,12 @@ urlpatterns=[
         path("view-sop-file",SOPFileViewAPI.as_view(),name="view-sop-file"),
         path("guide-main-sop-component",MainAssemblySOPGuideAPI.as_view(),name="guide-main-sop-component"),
 
-        # path("main-assembly-by-plant",MainAssemblybyPlant.as_view(),name="main-assembly-by-plant"),
-        # path("main-assembly-mapping",MainAssemblyStationMappingAPI.as_view(),name="main-assembly-mapping"),
+        # SUb ASSEmbly SOP Dropdown
+        path("sub-assembly-by-plant",PlantBasedSubAssemblyAPI.as_view(),name="sub-assembly-by-plant"),
+        path("sub-assembly-station",SubAssemblySubStationAPI.as_view(),name="sub-assembly-station"),
+        path("vehicle-by-sub-station",SubStationVehiclesAPI.as_view(),name="vehicle-by-sub-station"),
+        path("vehicle-by-sub-assembly",SubAssemblyVehiclesAPI.as_view(),name="vehicle-by-sub-assembly"),
+        path("vehicle-component-by-sub-assembly",SubAssemblyForVehicleComponentsAPI.as_view(),name="vehicle-component-by-sub-assembly"),
         
         
         # Sub Assembly SOP INstructions

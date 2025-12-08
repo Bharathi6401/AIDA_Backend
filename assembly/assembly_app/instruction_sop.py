@@ -14,7 +14,6 @@ from django.db import connection, transaction
 from django.http import JsonResponse, FileResponse, Http404
 from rest_framework.parsers import MultiPartParser, JSONParser, FormParser
 
-
 # Main assembly Vehicle Components
 class MainAssemblyVehicleComponentsAPI(APIView):
     def post(self, request):
@@ -1552,15 +1551,7 @@ class MainASSemblySOPFileGuideViewAPI(APIView):
             return ApiResponse.exception_error('False', str(e))
 
 class PlantBasedSubAssemblyAPI(APIView):
-    """
-    POST /api/plant-sub-assemblies/
-    Input: { "plant_id": 170 }
-    Output: [
-        { "sub_assembly_id": 6, "sub_assembly_name": "Test Sub Assembly" },
-        ...
-    ]
-    """
-
+   
     def post(self, request):
         try:
             plant_id = request.data.get("plant_id")
@@ -1587,8 +1578,6 @@ class PlantBasedSubAssemblyAPI(APIView):
                 """
                 cursor.execute(query, [plant_id])
                 rows = cursor.fetchall()
-
-            # Convert to list of dicts
             result = [
                 {
                     "sub_assembly_id": row[0],
@@ -1596,28 +1585,13 @@ class PlantBasedSubAssemblyAPI(APIView):
                 }
                 for row in rows
             ]
-
             return Response({"status": "success", "data": result}, status=status.HTTP_200_OK)
 
         except Exception as e:
-            logger.exception("Error in PlantBasedSubAssemblyAPI")
-            return Response(
-                {"status": "error", "message": str(e)},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+            return ApiResponse.exception_error('False', str(e))
 
 class SubAssemblySubStationAPI(APIView):
-    """
-    POST /api/sub-assembly-sub-station/
-    Input: { "sub_assembly_id": 1 }
-
-    Returns:
-      - If sub_assembly.is_station = true:
-          { "sub_station_id": 2, "sub_station_name": "Welding Station" }
-      - Else:
-          { "sub_station": null }
-    """
-
+  
     def post(self, request):
         try:
             sub_assembly_id = request.data.get("sub_assembly_id")
@@ -1649,8 +1623,6 @@ class SubAssemblySubStationAPI(APIView):
                     )
 
                 is_station, sub_station_id, sub_station_name = row
-
-                # Only return sub-station if is_station = true AND station exists
                 if is_station and sub_station_id is not None:
                     return Response({
                         "sub_station": {
@@ -1788,15 +1760,8 @@ class SubAssemblyVehiclesAPI(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
-class SubAssemblyVehicleComponentsAPI(APIView):
-    """
-    POST /api/vehicle-components/
-    Input: { "vehicle_id": 1 }
-
-    Returns:
-      List of components used for this vehicle across all sub-assembly mappings.
-    """
-
+class SubAssemblyForVehicleComponentsAPI(APIView):
+   
     def post(self, request):
         try:
             vehicle_id = request.data.get("vehicle_id")
