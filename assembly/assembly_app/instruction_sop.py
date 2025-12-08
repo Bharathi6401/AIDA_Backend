@@ -1551,8 +1551,16 @@ class MainASSemblySOPFileGuideViewAPI(APIView):
         except Exception as e:
             return ApiResponse.exception_error('False', str(e))
 
-
 class PlantBasedSubAssemblyAPI(APIView):
+    """
+    POST /api/plant-sub-assemblies/
+    Input: { "plant_id": 170 }
+    Output: [
+        { "sub_assembly_id": 6, "sub_assembly_name": "Test Sub Assembly" },
+        ...
+    ]
+    """
+
     def post(self, request):
         try:
             plant_id = request.data.get("plant_id")
@@ -1598,6 +1606,241 @@ class PlantBasedSubAssemblyAPI(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
+class SubAssemblySubStationAPI(APIView):
+    """
+    POST /api/sub-assembly-sub-station/
+    Input: { "sub_assembly_id": 1 }
+
+    Returns:
+      - If sub_assembly.is_station = true:
+          { "sub_station_id": 2, "sub_station_name": "Welding Station" }
+      - Else:
+          { "sub_station": null }
+    """
+
+    def post(self, request):
+        try:
+            sub_assembly_id = request.data.get("sub_assembly_id")
+            if not sub_assembly_id:
+                return Response(
+                    {"error": "sub_assembly_id is required"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT 
+                        sa.is_station,
+                        s.id AS sub_station_id,
+                        s.station_name AS sub_station_name
+                    FROM sub_assembly_mst sa
+                    LEFT JOIN station_mst s ON s.id = sa.station
+                    WHERE sa.id = %s
+                    """,
+                    [sub_assembly_id]
+                )
+                row = cursor.fetchone()
+
+                if not row:
+                    return Response(
+                        {"error": "Sub-assembly not found"},
+                        status=status.HTTP_404_NOT_FOUND
+                    )
+
+                is_station, sub_station_id, sub_station_name = row
+
+                # Only return sub-station if is_station = true AND station exists
+                if is_station and sub_station_id is not None:
+                    return Response({
+                        "sub_station": {
+                            "sub_station_id": sub_station_id,
+                            "sub_station_name": sub_station_name
+                        }
+                    })
+                else:
+                    return Response({
+                        "sub_station": None
+                    })
+
+        except Exception as e:
+            logger.exception("Error in SubAssemblySubStationAPI")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+class SubStationVehiclesAPI(APIView):
+    """
+    POST /api/sub-station-vehicles/
+    Input: { "sub_station_id": 2 }
+
+    Returns:
+      List of vehicles that passed through this sub-station.
+    """
+
+    def post(self, request):
+        try:
+            sub_station_id = request.data.get("sub_station_id")
+            if not sub_station_id:
+                return Response(
+                    {"error": "sub_station_id is required"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT DISTINCT
+                        v.id AS vehicle_id,
+                        v.model_id AS vehicle_name
+                    FROM sub_assembly_station_mapping sasm
+                    JOIN vehicle_mst v ON v.id = sasm.vehicle_id
+                    WHERE sasm.station_id = %s
+                    ORDER BY v.model_id
+                    """,
+                    [sub_station_id]
+                )
+                rows = cursor.fetchall()
+
+            vehicles = [
+                {
+                    "vehicle_id": row[0],
+                    "vehicle_name": row[1]  # model_id from vehicle_mst
+                }
+                for row in rows
+            ]
+
+            return Response({"vehicles": vehicles}, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            logger.exception("Error in SubStationVehiclesAPI")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+class SubAssemblyVehiclesAPI(APIView):
+    """
+    POST /api/sub-assembly-vehicles/
+    Input: { "sub_assembly_id": 1 }
+
+    Returns:
+      - List of vehicles that went through the station linked to this sub-assembly
+      - Uses sub_assembly_station_mapping
+    """
+
+    def post(self, request):
+        try:
+            sub_assembly_id = request.data.get("sub_assembly_id")
+            if not sub_assembly_id:
+                return Response(
+                    {"error": "sub_assembly_id is required"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            with connection.cursor() as cursor:
+                # Step 1: Get the station_id linked to this sub-assembly
+                cursor.execute(
+                    "SELECT station FROM sub_assembly_mst WHERE id = %s",
+                    [sub_assembly_id]
+                )
+                station_row = cursor.fetchone()
+
+                if not station_row:
+                    return Response(
+                        {"error": "Sub-assembly not found"},
+                        status=status.HTTP_404_NOT_FOUND
+                    )
+
+                station_id = station_row[0]
+                if station_id is None:
+                    return Response({"vehicles": []})
+
+                # Step 2: Get all vehicles mapped to this station in sub-assembly context
+                cursor.execute(
+                    """
+                    SELECT DISTINCT
+                        v.id AS vehicle_id,
+                        v.model_id AS vehicle_name
+                    FROM sub_assembly_station_mapping sasm
+                    JOIN vehicle_mst v ON v.id = sasm.vehicle_id
+                    WHERE sasm.station_id = %s
+                    ORDER BY v.model_id
+                    """,
+                    [station_id]
+                )
+                vehicle_rows = cursor.fetchall()
+
+            vehicles = [
+                {
+                    "vehicle_id": row[0],
+                    "vehicle_name": row[1]  # model_id
+                }
+                for row in vehicle_rows
+            ]
+
+            return Response({"vehicles": vehicles}, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            logger.exception("Error in SubAssemblyVehiclesAPI")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+class SubAssemblyVehicleComponentsAPI(APIView):
+    """
+    POST /api/vehicle-components/
+    Input: { "vehicle_id": 1 }
+
+    Returns:
+      List of components used for this vehicle across all sub-assembly mappings.
+    """
+
+    def post(self, request):
+        try:
+            vehicle_id = request.data.get("vehicle_id")
+            if not vehicle_id:
+                return Response(
+                    {"error": "vehicle_id is required"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            with connection.cursor() as cursor:
+                # Get all components for this vehicle via sub-assembly mappings
+                cursor.execute(
+                    """
+                    SELECT DISTINCT
+                        c.id AS component_id,
+                        c.name AS component_name
+                    FROM sub_assembly_station_mapping sasm
+                    JOIN sub_assembly_station_mapping_component sasmc 
+                        ON sasmc.sub_assembly_station_mapping = sasm.id
+                    JOIN component_mst c 
+                        ON c.id = sasmc.component
+                    WHERE sasm.vehicle_id = %s
+                    ORDER BY c.name
+                    """,
+                    [vehicle_id]
+                )
+                rows = cursor.fetchall()
+
+            components = [
+                {
+                    "component_id": row[0],
+                    "component_name": row[1]
+                }
+                for row in rows
+            ]
+
+            return Response({"components": components}, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            logger.exception("Error in VehicleComponentsAPI")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
 ##############################################################################################################################
 
