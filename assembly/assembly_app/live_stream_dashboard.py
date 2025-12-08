@@ -514,6 +514,13 @@ class LiveStreamAPIView(APIView):
             with connection.cursor() as cursor:
 
                 print('1111------')
+
+                if plant_id:
+                    plant_filter = "WHERE pm.plant_id = %s"
+                    params = [plant_id]
+                else:
+                    plant_filter = ""   # No plant filter
+                    params = []
                
               
                 cursor.execute("""
@@ -526,7 +533,7 @@ class LiveStreamAPIView(APIView):
                 total_station, active_station = row
 
 
-                cursor.execute("""
+                cursor.execute(f"""
                     WITH latest_process AS (
                         SELECT DISTINCT ON (ap.station_id)
                             ap.id,
@@ -537,7 +544,8 @@ class LiveStreamAPIView(APIView):
                             ap.created_at,
                             ap.status
                         FROM assembly_process ap
-                        WHERE ap.status = 2 AND ap.assembly_type = 1
+                        WHERE ap.status = 2 
+                        AND ap.assembly_type = 1
                         AND DATE(ap.end_time) = CURRENT_DATE
                         ORDER BY ap.station_id, ap.created_at DESC
                     )
@@ -550,20 +558,27 @@ class LiveStreamAPIView(APIView):
                         lp.end_time,
                         lp.status,
                         lp.created_at,
-                        ROUND(EXTRACT(EPOCH FROM (lp.end_time - lp.start_time)) / 60, 2) AS actual_minutes
+                        ROUND(EXTRACT(EPOCH FROM (lp.end_time - lp.start_time)) / 60, 2)
+                        AS actual_minutes
                     FROM latest_process lp
-                    JOIN station_mst sm ON lp.station_id = sm.id
-                    JOIN main_assembly_mst mam ON  sm.assembly_id = mam.id   
-                    JOIN plant_mst pm ON main_assembly_mst.plant = pm.plant_id          
+                    JOIN station_mst sm 
+                        ON lp.station_id = sm.id
+                    JOIN main_assembly_mst mam 
+                        ON sm.assembly_id = mam.id
+                    JOIN plant_mst pm 
+                        ON mam.plant = pm.plant_id
                     LEFT JOIN main_assembly_station_mapping masm 
                         ON masm.station = lp.station_id 
                         AND masm.vehicle_id = lp.vehicle_id
+                    {plant_filter}
                     ORDER BY sm.id;
-                """)
+                """, params)
+
                 columns = [col[0] for col in cursor.description]
                 main_live_data = [dict(zip(columns, row)) for row in cursor.fetchall()]
                 
-                cursor.execute("""
+
+                cursor.execute(f"""
                     WITH latest_process AS (
                         SELECT DISTINCT ON (ap.station_id)
                             ap.id,
@@ -574,12 +589,14 @@ class LiveStreamAPIView(APIView):
                             ap.created_at,
                             ap.status
                         FROM assembly_process ap
-                        WHERE ap.status = 2 AND ap.assembly_type = 2
-                        AND DATE(ap.end_time) = CURRENT_DATE
+                        WHERE ap.status = 2 
+                          AND ap.assembly_type = 2
+                          AND DATE(ap.end_time) = CURRENT_DATE
                         ORDER BY ap.station_id, ap.created_at DESC
                     )
                     SELECT 
-                        sm.station_name,
+                        COALESCE(sas.name, sam.name) AS sub_assembly_or_station,       
+                        sm.station_name AS main_station_name,
                         sasm.time AS planned_time,
                         lp.station_id,
                         lp.vehicle_id,
@@ -587,18 +604,40 @@ class LiveStreamAPIView(APIView):
                         lp.end_time,
                         lp.status,
                         lp.created_at,
-                        ROUND(EXTRACT(EPOCH FROM (lp.end_time - lp.start_time)) / 60, 2) AS actual_minutes
+                        sas.id AS sub_station_id, sas.name AS sub_assembly_station_name,sas.sub_assembly_id,
+                        sam.id AS sub_assembly_id, sam.name AS sub_assembly_name,
+                        mam.main_assembly,       
+                        ROUND(EXTRACT(EPOCH FROM (lp.end_time - lp.start_time)) / 60, 2)
+                            AS actual_minutes
                     FROM latest_process lp
-                    JOIN station_mst sm ON lp.station_id = sm.id
+                               
+                    JOIN station_mst sm 
+                        ON lp.station_id = sm.id
+                    
+                    LEFT JOIN sub_assembly_mst sam 
+                        ON sm.id = sam.station
+                        AND sam.is_station = TRUE       
+                               
+                    LEFT JOIN sub_assembly_station sas 
+                        ON sam.id = sas.sub_assembly_id  
+                        AND sas.is_active = TRUE       
+                               
+                    JOIN main_assembly_mst mam 
+                        ON sm.assembly_id = mam.id
+                               
+                    JOIN plant_mst pm 
+                        ON mam.plant = pm.plant_id
                     LEFT JOIN sub_assembly_station_mapping sasm 
                         ON sasm.station_id = lp.station_id 
                         AND sasm.vehicle_id = lp.vehicle_id
+                    {plant_filter}
                     ORDER BY sm.id;
-                """)
+                """, params)
+
                 columns = [col[0] for col in cursor.description]
                 sub_live_data = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
-
+                
 
 
             # ------------------------------------------------------
