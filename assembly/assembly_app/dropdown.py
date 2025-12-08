@@ -79,20 +79,22 @@ class VehicleComponentsAPIView(APIView):
                     SELECT 
                         c.id, 
                         c.name,
-                        COALESCE(SUM(smc.count), 0) AS quantity
+                        COALESCE(SUM(smc.count), 0) AS quantity,
+                        MIN(smc.sequence) AS sequence
                     FROM vehicle_components vc
                     JOIN component_mst c ON vc.component_id = c.id
                     LEFT JOIN station_mapping_component smc 
                         ON smc.component = c.id
                     WHERE vc.vehicle_id = %s
                     GROUP BY c.id, c.name
-                    ORDER BY c.id ASC
+                    ORDER BY sequence ASC NULLS LAST, c.id ASC
                 """, [vehicle_id])
                 
                 rows = cursor.fetchall()
 
             components = [
-                {"id": r[0], "name": r[1], "quantity": r[2]} for r in rows
+                {"id": r[0], "name": r[1], "quantity": r[2], "sequence": r[3]} 
+                for r in rows
             ]
 
             return JsonResponse({
@@ -102,6 +104,7 @@ class VehicleComponentsAPIView(APIView):
 
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
+
 
 
 class Vehicletype(APIView):
