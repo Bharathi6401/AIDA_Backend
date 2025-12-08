@@ -765,7 +765,7 @@ class SubAssemblySOPEXistingAPI(APIView):
     def post(self, request):
 
         data = request.data
-        required_fields = ['plant','station','sub_assembly', 'sub_assembly_station', 'vehicle', 'components']
+        required_fields = ['plant','sub_assembly', 'sub_assembly_station', 'vehicle', 'components']
         for field in required_fields:
             if field not in data:
                 return JsonResponse({
@@ -775,7 +775,7 @@ class SubAssemblySOPEXistingAPI(APIView):
 
         try:
             plant = int(data['plant'])
-            station = int(data['station'])
+            # station = int(data['station'])
             sub_assembly = int(data['sub_assembly'])
             sub_assembly_station = int(data['sub_assembly_station'])
             vehicle = int(data['vehicle'])
@@ -784,7 +784,7 @@ class SubAssemblySOPEXistingAPI(APIView):
         except (ValueError, TypeError):
             return JsonResponse({
                 "status": "False",
-                "message": "plant, sub_assembly,sub_assembly_station, station, vehicle, components must be integers"
+                "message": "plant, sub_assembly,sub_assembly_station, vehicle, components must be integers"
             }, status=400)
 
         try:
@@ -794,16 +794,15 @@ class SubAssemblySOPEXistingAPI(APIView):
                     WHERE plant = %s
                       AND station = %s
                       AND sub_assembly = %s
-                      AND sub_assembly_station = %s
                       AND vehicle = %s
                       AND component = %s
-                """, [plant,station,sub_assembly,sub_assembly_station, vehicle, component])
+                """, [plant,sub_assembly_station,sub_assembly,vehicle, component])
 
                 row = cursor.fetchone()
                 response_data = {
                     "status": "True",
                     "plant": plant,
-                    "station": station,
+                    # "station": sub_assembly_station,
                     "sub_assembly": sub_assembly,
                     "sub_assembly_station": sub_assembly_station,
                     "vehicle": vehicle,
@@ -886,7 +885,7 @@ class SubAssemblySOPCreateAPI(APIView):
                 payload_str = payload_str[0]
             data = json.loads(payload_str)
 
-            required_fields = ["plant","station","sub_assembly","sub_assembly_station","vehicle", "components", "sub_assembly_stages"]
+            required_fields = ["plant","sub_assembly","sub_assembly_station","vehicle", "components", "sub_assembly_stages"]
             for field in required_fields:
                 if field not in data:
                     return JsonResponse({
@@ -895,7 +894,7 @@ class SubAssemblySOPCreateAPI(APIView):
                     }, status=400)
             try:
                 plant = int(data["plant"])
-                station = int(data["station"])
+                # station = int(data["station"])
                 sub_assembly = int(data["sub_assembly"])
                 sub_assembly_station = int(data["sub_assembly_station"])
                 vehicle = int(data["vehicle"])
@@ -904,7 +903,7 @@ class SubAssemblySOPCreateAPI(APIView):
             except (ValueError, TypeError):
                 return JsonResponse({
                     "status": "False",
-                    "message": "plant, sub_assembly,sub_assembly_station,station, vehicle, components must be integers"
+                    "message": "plant, sub_assembly,sub_assembly_station, vehicle, components must be integers"
                 }, status=400)
 
             stages_data = data.get("sub_assembly_stages", [])
@@ -916,15 +915,15 @@ class SubAssemblySOPCreateAPI(APIView):
 
             now = timezone.now()
             today = datetime.now().strftime("%d%m%Y")
-            
+            sub_assembly_station_value = None
             with transaction.atomic():
                 with connection.cursor() as cursor:
                     cursor.execute("""
                         INSERT INTO sub_assembly_sop_main (
-                            plant,station,sub_assembly,sub_assembly_station, vehicle, component, created_at, updated_at
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                            plant, station, sub_assembly, vehicle, component, created_at, updated_at, sub_assembly_station
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s,%s)
                         RETURNING id
-                    """, [plant, station, sub_assembly,sub_assembly_station,vehicle, component, now, now])
+                    """, [plant, sub_assembly_station, sub_assembly,vehicle, component, now, now,sub_assembly_station_value])
                     sop_sub_id = cursor.fetchone()[0]
 
                     file_inserts = []
@@ -1051,7 +1050,7 @@ class SubAssemblySOPUpdateAPI(APIView):
             except json.JSONDecodeError:
                 return JsonResponse({"status": "False", "message": "Invalid JSON in 'payload'"}, status=400)
            
-            required_fields = ['plant', 'station', 'sub_assembly', 'sub_assembly_station', 'vehicle', 'components']
+            required_fields = ['plant','sub_assembly', 'sub_assembly_station', 'vehicle', 'components']
             for field in required_fields:
                 if field not in data:
                     return JsonResponse({
@@ -1061,7 +1060,7 @@ class SubAssemblySOPUpdateAPI(APIView):
             
             try:
                 plant = int(data['plant'])
-                station = int(data['station'])
+                # station = int(data['station'])
                 sub_assembly = int(data['sub_assembly'])
                 sub_assembly_station = int(data['sub_assembly_station'])
                 vehicle = int(data['vehicle'])
@@ -1087,9 +1086,9 @@ class SubAssemblySOPUpdateAPI(APIView):
                     # --- Find existing SOP record ---
                     cursor.execute("""
                         SELECT id FROM sub_assembly_sop_main
-                        WHERE plant=%s AND sub_assembly=%s AND sub_assembly_station=%s 
+                        WHERE plant=%s AND sub_assembly=%s 
                         AND station=%s AND vehicle=%s AND component=%s
-                    """, [plant, sub_assembly, sub_assembly_station, station, vehicle, component])
+                    """, [plant, sub_assembly, sub_assembly_station, vehicle, component])
 
                     row = cursor.fetchone()
                     if not row:
