@@ -1145,6 +1145,7 @@ class PlantDashboardAPIView(APIView):
                     WHERE 
                         (mam.plant = %s OR mam2.plant = %s)
                 ),
+
                 total_produced AS (
                     SELECT COUNT(*) AS produced_count
                     FROM ap_all
@@ -1159,17 +1160,11 @@ class PlantDashboardAPIView(APIView):
                 loss_data AS (
                     SELECT COUNT(*) AS loss_count
                     FROM assembly_losses al
-                    JOIN assembly_process ap ON ap.id = al.assembly_process_id
-                    LEFT JOIN main_assembly_mst mam 
-                        ON mam.id = ap.assembly_id AND ap.assembly_type = 1
-                    LEFT JOIN sub_assembly_mst sam 
-                        ON sam.id = ap.assembly_id AND ap.assembly_type = 2
-                    LEFT JOIN station_mst sm 
-                        ON sm.id = sam.station
-                    LEFT JOIN main_assembly_mst mam2 
-                        ON mam2.id = sm.assembly_id
-                    WHERE (mam.plant = %s OR mam2.plant = %s)
+                    JOIN station_mst sm ON sm.id = al.station
+                    JOIN main_assembly_mst mam ON mam.id = sm.assembly_id
+                    WHERE mam.plant = %s
                 ),
+
                 high_loss AS (
                     SELECT 
                         lt.id AS loss_type_id,
@@ -1177,20 +1172,14 @@ class PlantDashboardAPIView(APIView):
                         COUNT(*) AS cnt
                     FROM assembly_losses al
                     JOIN loss_type lt ON lt.id = al.loss_type_id
-                    JOIN assembly_process ap ON ap.id = al.assembly_process_id
-                    LEFT JOIN main_assembly_mst mam 
-                        ON mam.id = ap.assembly_id AND ap.assembly_type = 1
-                    LEFT JOIN sub_assembly_mst sam 
-                        ON sam.id = ap.assembly_id AND ap.assembly_type = 2
-                    LEFT JOIN station_mst sm 
-                        ON sm.id = sam.station
-                    LEFT JOIN main_assembly_mst mam2 
-                        ON mam2.id = sm.assembly_id
-                    WHERE (mam.plant = %s OR mam2.plant = %s)
+                    JOIN station_mst sm ON sm.id = al.station
+                    JOIN main_assembly_mst mam ON mam.id = sm.assembly_id
+                    WHERE mam.plant = %s
                     GROUP BY lt.id, lt.loss_name
                     ORDER BY cnt DESC
                     LIMIT 1
                 )
+
                 SELECT 
                     tp.produced_count,
                     lp.loss_count,
@@ -1205,21 +1194,18 @@ class PlantDashboardAPIView(APIView):
             """
 
             with connection.cursor() as cursor:
-                cursor.execute(query, [
-                    plant_id, plant_id,   
-                    plant_id, plant_id,   
-                    plant_id, plant_id   
-                ])
+                cursor.execute(query, [plant_id, plant_id, plant_id, plant_id])
                 row = cursor.fetchone()
 
-            # Safety fallback
             if not row:
                 row = (0, 0, 0, None, None, 0)
 
             produced_count, loss_count, process_count, loss_type_id, loss_name, high_loss_count = row
 
-            # Avoid division by zero
-            completion_rate = round((produced_count / process_count) * 100, 2) if process_count else 0
+            completion_rate = (
+                round((produced_count / process_count) * 100, 2)
+                if process_count else 0
+            )
 
             return JsonResponse({
                 "status": "true",
