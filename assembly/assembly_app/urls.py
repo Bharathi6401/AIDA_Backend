@@ -25,6 +25,7 @@ urlpatterns=[
         path("production_dashboard", ShiftWiseProductionAPIView.as_view(), name="production_dashboard"),
         path("target",TargetActualProductionAPIView.as_view(),name="target"),
         path("loss",LossCountAPIView.as_view(),name="loss"),
+        path("dashboard_card_data",PlantDashboardAPIView.as_view(),name="dashboard_card_data"),
         path("get_vehicles", GetVehiclesView.as_view(), name="get_vehicles"),
         path("vehicle",Vehicle.as_view(),name="vehicle"),
         path("vehicle_type",Vehicletype.as_view(),name="vehicle_type"),
