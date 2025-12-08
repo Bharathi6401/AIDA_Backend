@@ -326,47 +326,15 @@ class SubAssemblyListingAPI(APIView):
 
     def get(self, request):
         try:
-            final_result = self.get_sub_assembly_hierarchy()
-            return JsonResponse(final_result, safe=False)
-            
-        except Exception as e:
-            return self.handle_exception(e)
-
-    def get_sub_assembly_hierarchy(self):
-        """Get complete sub-assembly hierarchy in optimized queries"""
-        
-        query = """
-            SELECT 
-                p.plant_id,
-                p.plant_name,
-                ma.id as main_assembly_id,
-                ma.main_assembly as main_assembly_name,
-                s.id as station_id,
-                s.station_name,
-                sa.id as sub_assembly_id,
-                sa.name as sub_assembly_name,
-                sa.is_station,
-                sas.id as sub_station_id,
-                sas.name as sub_station_name,
-                sasm.id as mapping_id,
-                v.id as vehicle_id,
-                v.name as vehicle_name,
-                sasm.time,
-                c.id as component_id,
-                c.name as component_name,
-                sasmc.count as component_count,
-                sasmc.sequence as component_sequence
-
-            FROM plant_mst p
-            JOIN main_assembly_mst ma ON ma.plant = p.plant_id
-            JOIN station_mst s ON s.assembly_id = ma.id
-            JOIN sub_assembly_mst sa ON sa.station = s.id
-            LEFT JOIN sub_assembly_station sas ON sas.sub_assembly_id = sa.id
-            LEFT JOIN sub_assembly_station_mapping sasm ON sasm.station_id = sas.id
-            LEFT JOIN vehicle_mst v ON v.id = sasm.vehicle_id
-            LEFT JOIN sub_assembly_station_mapping_component sasmc ON sasmc.sub_assembly_station_mapping = sasm.id
-            LEFT JOIN component_mst c ON c.id = sasmc.component
-            ORDER BY p.plant_name, ma.main_assembly, s.station_name, sa.name, sas.name, v.name,sasmc.sequence, c.name
+            rows = self._fetch_rows()
+            result = self._structure_sub_assembly_data(rows)
+            return JsonResponse(result, safe=False, status=status.HTTP_200_OK)
+        except Exception as exc:
+            logger.exception("Failed to build sub assembly hierarchy")
+            return JsonResponse(
+                {"status": "error", "message": str(exc)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
     def _fetch_rows(self):
         """
@@ -434,7 +402,7 @@ class SubAssemblyListingAPI(APIView):
         JOIN station_mst s ON s.assembly_id = ma.id
         -- Check if this station has NO linked sub-assembly
         LEFT JOIN sub_assembly_mst sa_check ON sa_check.station = s.id
-        LEFT JOIN main_assembly_station_mapping masm ON masm.station = s.id
+        LEFT JOIN main_assembly_station_mapping masm ON masm.station_id = s.id
         LEFT JOIN vehicle_mst v ON v.id = masm.vehicle_id
         LEFT JOIN sub_assembly_station_mapping_component sasmc 
             ON sasmc.sub_assembly_station_mapping = masm.id
@@ -462,11 +430,9 @@ class SubAssemblyListingAPI(APIView):
         for row in rows:
             station_id = row["station_id"]
 
-             sub_station_id, sub_station_name, mapping_id, vehicle_id,
-             vehicle_name, time, component_id, component_name, component_count, component_sequence) = row
-            
-            if not current_station or current_station["station_id"] != station_id:
-                current_station = {
+            # Initialize station if not seen before
+            if station_id not in station_map:
+                station_map[station_id] = {
                     "station_id": station_id,
                     "station_name": row["station_name"],
                     "plant_id": row["plant_id"],
@@ -478,30 +444,6 @@ class SubAssemblyListingAPI(APIView):
                     "sub_assemblies": {},
                     "vehicles": {}
                 }
-            
-            current_sub_station = current_sub_assembly["stations"][sub_station_key]
-            
-            vehicle_key = str(vehicle_id)
-            if vehicle_key not in current_sub_station["vehicles"]:
-                current_sub_station["vehicles"][vehicle_key] = {
-                    "vehicle_id": vehicle_id,
-                    "vehicle_name": vehicle_name,
-                    "time": time,
-                    "components": []
-                }
-                current_station["no_of_vehicles"] += 1
-            
-            vehicle = current_sub_station["vehicles"][vehicle_key]
-            
-            if component_id and component_name:
-                vehicle["components"].append({
-                    "component_id": component_id,
-                    "component_name": component_name,
-                    "count": component_count,
-                    "sequence": component_sequence
-                })
-        
-        return self.convert_sub_assembly_maps_to_lists(result)
 
             station_obj = station_map[station_id]
 
