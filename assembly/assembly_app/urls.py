@@ -63,8 +63,15 @@ urlpatterns=[
         path("subassembly-components",SubAssemblyVehicleComponentsAPI.as_view(),name="exist-sop-component"),
         path("report_get",StationCombinedReportAll.as_view(),name="report_get"),
         path("assembly-process",AssemblyProcessAPI.as_view(),name="report_get"),
-        path('component-status',ComponentStatusAPI.as_view(), name='component-status'),
+        # path('component-status',ComponentStatusAPI.as_view(), name='component-status'),
         path('component-status-by-id', ComponentStatusByIDAPI.as_view(), name='component-status-by-id'),
+        path('get-job-card-for-vehicle', GetJobCardForVehicleAPI.as_view(), name='component-status-by-id'),
+        path('assembly-losses', AssemblyLossAPI.as_view(), name='component-status-by-id'),
+        path('check-assembly-completion', CheckAssemblyCompletionAPI.as_view(), name='component-status-by-id'),
+        path('get-station-jobcard-info', GetStationJobCardInfoAPI.as_view(), name='get-station-jobcard-info'),
+        
+        
+        
 
         
         
