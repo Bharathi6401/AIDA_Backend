@@ -181,7 +181,7 @@ class VehiclesByStationAPI(APIView):
 class VehicleComponentsAPI(APIView):
     """
     API to get components for a specific vehicle at a specific station (Main Assembly)
-    Now returns components in sequence order
+    Now returns components in sequence order + station time
     """
     def post(self, request):
         try:
@@ -196,9 +196,9 @@ class VehicleComponentsAPI(APIView):
                 }, status=400)
             
             with connection.cursor() as cursor:
-                # Get station mapping ID
+                # Get station mapping ID + time
                 cursor.execute("""
-                    SELECT masm.id
+                    SELECT masm.id, masm.time
                     FROM main_assembly_station_mapping masm
                     WHERE masm.vehicle_id = %s 
                     AND masm.station = %s
@@ -208,11 +208,13 @@ class VehicleComponentsAPI(APIView):
                 if not mapping_result:
                     return JsonResponse({
                         'status': 'success',
-                        'data': []
+                        'data': [],
+                        'time': None
                     })
                 
                 station_mapping_id = mapping_result[0]
-                
+                station_time = mapping_result[1]  # <-- time fetched
+
                 # Get components for this mapping - ORDER BY sequence
                 cursor.execute("""
                     SELECT cm.id, cm.name, cm.torque, cm.part_number, 
@@ -240,11 +242,12 @@ class VehicleComponentsAPI(APIView):
                         'part_number': row[3],
                         'description': row[4],
                         'count': row[5],
-                        'sequence': row[6]  # Include sequence in response
+                        'sequence': row[6]
                     })
                 
                 return JsonResponse({
                     'status': 'success',
+                    'time': station_time,     # <-- Added here in response
                     'data': components_list
                 })
                 
@@ -253,6 +256,7 @@ class VehicleComponentsAPI(APIView):
                 'status': 'error',
                 'message': str(e)
             }, status=500)
+
 
 # ============================
 # SUB ASSEMBLY APIs
@@ -387,7 +391,7 @@ class SubAssemblyVehiclesAPI(APIView):
 class SubAssemblyVehicleComponentsAPI(APIView):
     """
     API to get components for a specific vehicle at a specific sub-assembly station
-    Now returns components in sequence order
+    Now returns components in sequence order + station time
     """
     def post(self, request):
         try:
@@ -402,9 +406,9 @@ class SubAssemblyVehicleComponentsAPI(APIView):
                 }, status=400)
             
             with connection.cursor() as cursor:
-                # Get sub-assembly station mapping ID
+                # Get sub-assembly station mapping ID + time
                 cursor.execute("""
-                    SELECT sasm.id
+                    SELECT sasm.id, sasm.time
                     FROM sub_assembly_station_mapping sasm
                     WHERE sasm.vehicle_id = %s 
                     AND sasm.station_id = %s
@@ -414,12 +418,14 @@ class SubAssemblyVehicleComponentsAPI(APIView):
                 if not mapping_result:
                     return JsonResponse({
                         'status': 'success',
-                        'data': []
+                        'data': [],
+                        'time': None
                     })
                 
                 station_mapping_id = mapping_result[0]
+                station_time = mapping_result[1]  # <-- fetched time value
                 
-                # Get components for this sub-assembly station mapping - ORDER BY sequence
+                # Get components for this mapping - ORDER BY sequence
                 cursor.execute("""
                     SELECT 
                         cm.id, 
@@ -449,11 +455,12 @@ class SubAssemblyVehicleComponentsAPI(APIView):
                         'part_number': row[3],
                         'description': row[4],
                         'count': row[5],
-                        'sequence': row[6]  # Include sequence in response
+                        'sequence': row[6]
                     })
                 
                 return JsonResponse({
                     'status': 'success',
+                    'time': station_time,      # <-- Added in response
                     'data': components_list
                 })
                 
@@ -462,6 +469,7 @@ class SubAssemblyVehicleComponentsAPI(APIView):
                 'status': 'error',
                 'message': str(e)
             }, status=500)
+
 
 # ============================
 # UNIFIED APIs
