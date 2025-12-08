@@ -17,7 +17,7 @@ from .assembly_process import *
 urlpatterns=[
         path("live_stream", LiveStreamAPIView.as_view(), name="live_stream"),    
         path("plant_list", plantDropDown.as_view(), name="plant_list"),    
-       
+        
         path("report", StationCombinedReportView.as_view(), name="report"),
         path("component",Component.as_view(), name="component"),
         path("vehicle_by_vehicletype",VehicleByVehicletype.as_view(), name="vehicle_by_vehicletype"),
