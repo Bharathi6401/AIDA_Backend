@@ -893,26 +893,21 @@ class SOPFileViewAPI(APIView):
             full_path = os.path.join(settings.MEDIA_ROOT, file_path)
 
             if not os.path.exists(full_path):
-                return ApiResponse.not_found_error("False", "File missing on disk")
+                raise Http404("File not found on disk")
 
-            # Extract file extension safely
-            _, ext = os.path.splitext(file_name)
-            ext = ext.lower().lstrip('.')  # e.g., ".TXT" → "txt"
+            # Extract file extension
+            ext = file_name.rsplit(".", 1)[-1].lower()
 
-            # ================
+             # ================
             # 🔹 TXT PREVIEW
             # ================
             if ext == "txt":
-                try:
-                    with open(full_path, "r", encoding="utf-8", errors="replace") as f:
-                        content = f.read()
-                except Exception as e:
-                    return ApiResponse.exception_error("False", f"Failed to read text file: {str(e)}")
-
+                with open(full_path, "r", encoding="utf-8", errors="replace") as f:
+                    content = f.read()
                 html = f"""
                 <html>
                 <body>
-                <pre style="white-space: pre-wrap; font-family: monospace; font-size:16px;">{escape(content)}</pre>
+                <pre style="white-space: pre-wrap; font-size:16px;">{content}</pre>
                 </body>
                 </html>
                 """
@@ -921,87 +916,80 @@ class SOPFileViewAPI(APIView):
             # ===================
             # 🔹 IMAGE PREVIEW
             # ===================
-            image_exts = {"jpg", "jpeg", "png", "gif", "bmp", "webp"}
-            if ext in image_exts:
-                mime = file_type or mimetypes.guess_type(file_name)[0] or "application/octet-stream"
-                try:
-                    return FileResponse(
-                        open(full_path, 'rb'),
-                        content_type=mime
-                    )
-                except OSError:
-                    return ApiResponse.exception_error("False", "Failed to read image file")
+            if ext in ["jpg", "jpeg", "png", "gif", "bmp", "webp"]:
+                with open(full_path, "rb") as f:
+                    content = f.read()
+                return HttpResponse(content, content_type=file_type)
 
             # ===================
             # 🔹 VIDEO PREVIEW
             # ===================
-            video_exts = {"mp4", "mov", "wmv", "avi", "mkv"}
-            if ext in video_exts:
-                mime = file_type or mimetypes.guess_type(file_name)[0] or "video/mp4"
-                try:
-                    response = FileResponse(
-                        open(full_path, 'rb'),
-                        content_type=mime
-                    )
-                    response["Content-Disposition"] = "inline"
-                    # Optional: improve streaming hint (actual range support depends on server)
-                    response["Accept-Ranges"] = "bytes"
-                    return response
-                except OSError:
-                    return ApiResponse.exception_error("False", "Failed to read video file")
+            if ext in ["mp4", "mov", "wmv", "avi", "mkv"]:
+                response = FileResponse(open(full_path, "rb"), content_type=file_type)
+                response["Content-Disposition"] = "inline"
+                return response
 
             # ===================
-            # 🔹 DOCX → HTML PREVIEW
+            # 🔹 DOCX → HTML PREVIEW (IMPROVED)
             # ===================
             if ext == "docx":
-                try:
-                    doc = Document(full_path)
-                    html_parts = ["<html><body>"]
-                    for para in doc.paragraphs:
-                        safe_text = escape(para.text)
-                        html_parts.append(f"<p style='font-size:16px;'>{safe_text}</p>")
-                    html_parts.append("</body></html>")
-                    html_content = "".join(html_parts)
-                    return HttpResponse(html_content, content_type="text/html")
-                except Exception as e:
-                    # Fallback to download on parse error
-                    try:
-                        response = FileResponse(
-                            open(full_path, 'rb'),
-                            content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                        )
-                        response["Content-Disposition"] = f'attachment; filename="{file_name}"'
-                        return response
-                    except OSError:
-                        return ApiResponse.exception_error("False", "File unavailable for download")
+                doc = Document(full_path)
+                html_content = "<html><body>"
+
+                # Helper: Extract text from paragraph safely
+                def extract_paragraph_text(paragraph):
+                    # Sometimes para.text is empty but runs have content
+                    full_text = ''.join(run.text for run in paragraph.runs)
+                    return full_text.strip()
+
+                # Process paragraphs in body
+                for para in doc.paragraphs:
+                    text = extract_paragraph_text(para)
+                    if text:  # Only include non-empty paragraphs
+                        html_content += f"<p style='font-size:16px;'>{text}</p>"
+
+                # Process tables (often where content is hidden!)
+                for table in doc.tables:
+                    for row in table.rows:
+                        for cell in row.cells:
+                            for para in cell.paragraphs:
+                                text = extract_paragraph_text(para)
+                                if text:
+                                    html_content += f"<p style='font-size:16px;'>{text}</p>"
+
+                html_content += "</body></html>"
+
+                # If absolutely nothing found, show message
+                if "<p style='font-size:16px;'>" not in html_content:
+                    html_content = "<html><body><p style='font-size:16px;'>No readable text found in document.</p></body></html>"
+
+                return HttpResponse(html_content, content_type="text/html")
 
             # ===================
-            # 🔹 DOC → DOWNLOAD (no reliable preview)
+            # 🔹 DOC (old Word format)
             # ===================
             if ext == "doc":
                 try:
-                    response = FileResponse(
-                        open(full_path, 'rb'),
-                        content_type="application/msword"
-                    )
+                    with open(full_path, "r", errors="ignore") as f:
+                        content = f.read()
+                    html = f"""
+                    <html><body>
+                    <pre style="white-space: pre-wrap; font-size:16px;">{content}</pre>
+                    </body></html>
+                    """
+                    return HttpResponse(html, content_type="text/html")
+                except Exception:
+                    response = FileResponse(open(full_path, "rb"))
                     response["Content-Disposition"] = f'attachment; filename="{file_name}"'
                     return response
-                except OSError:
-                    return ApiResponse.exception_error("False", "Failed to read .doc file")
 
             # ===================
-            # 🔹 OTHER FILE TYPES — inline attempt
+            # 🔹 OTHER FILE TYPES — fallback
             # ===================
             mime = file_type or mimetypes.guess_type(file_name)[0] or "application/octet-stream"
-            try:
-                response = FileResponse(
-                    open(full_path, 'rb'),
-                    content_type=mime
-                )
-                response["Content-Disposition"] = f'inline; filename="{file_name}"'
-                return response
-            except OSError:
-                return ApiResponse.exception_error("False", "Failed to read file")
+            response = FileResponse(open(full_path, "rb"), content_type=mime)
+            response["Content-Disposition"] = f'inline; filename="{file_name}"'
+            return response
 
         except Exception as e:
             return ApiResponse.exception_error("False", str(e))
@@ -2004,16 +1992,15 @@ class SubSOPFileViewAPI(APIView):
             if not os.path.exists(full_path):
                 raise Http404("File not found on disk")
 
-             # Extract file extension
+            # Extract file extension
             ext = file_name.rsplit(".", 1)[-1].lower()
 
-            # ================
+             # ================
             # 🔹 TXT PREVIEW
             # ================
             if ext == "txt":
                 with open(full_path, "r", encoding="utf-8", errors="replace") as f:
                     content = f.read()
-
                 html = f"""
                 <html>
                 <body>
@@ -2021,7 +2008,6 @@ class SubSOPFileViewAPI(APIView):
                 </body>
                 </html>
                 """
-
                 return HttpResponse(html, content_type="text/html")
 
             # ===================
@@ -2041,37 +2027,55 @@ class SubSOPFileViewAPI(APIView):
                 return response
 
             # ===================
-            # 🔹 DOCX → HTML PREVIEW
+            # 🔹 DOCX → HTML PREVIEW (IMPROVED)
             # ===================
             if ext == "docx":
                 doc = Document(full_path)
                 html_content = "<html><body>"
 
+                # Helper: Extract text from paragraph safely
+                def extract_paragraph_text(paragraph):
+                    # Sometimes para.text is empty but runs have content
+                    full_text = ''.join(run.text for run in paragraph.runs)
+                    return full_text.strip()
+
+                # Process paragraphs in body
                 for para in doc.paragraphs:
-                    html_content += f"<p style='font-size:16px;'>{para.text}</p>"
+                    text = extract_paragraph_text(para)
+                    if text:  # Only include non-empty paragraphs
+                        html_content += f"<p style='font-size:16px;'>{text}</p>"
+
+                # Process tables (often where content is hidden!)
+                for table in doc.tables:
+                    for row in table.rows:
+                        for cell in row.cells:
+                            for para in cell.paragraphs:
+                                text = extract_paragraph_text(para)
+                                if text:
+                                    html_content += f"<p style='font-size:16px;'>{text}</p>"
 
                 html_content += "</body></html>"
+
+                # If absolutely nothing found, show message
+                if "<p style='font-size:16px;'>" not in html_content:
+                    html_content = "<html><body><p style='font-size:16px;'>No readable text found in document.</p></body></html>"
 
                 return HttpResponse(html_content, content_type="text/html")
 
             # ===================
-            # 🔹 DOC (old Word format) — browsers CAN'T show
-            # ⮕ Try reading text, otherwise force download
+            # 🔹 DOC (old Word format)
             # ===================
             if ext == "doc":
                 try:
-                    # Try to open as plaintext fallback
                     with open(full_path, "r", errors="ignore") as f:
                         content = f.read()
-
                     html = f"""
                     <html><body>
                     <pre style="white-space: pre-wrap; font-size:16px;">{content}</pre>
                     </body></html>
                     """
                     return HttpResponse(html, content_type="text/html")
-                except:
-                    # Last fallback → browser will download
+                except Exception:
                     response = FileResponse(open(full_path, "rb"))
                     response["Content-Disposition"] = f'attachment; filename="{file_name}"'
                     return response
