@@ -1053,6 +1053,19 @@ class LossCountAPIView(APIView):
                     "message": "plant_id is required"
                 }, status=status.HTTP_400_BAD_REQUEST)
 
+            loss_query = "SELECT loss_name FROM loss_type ORDER BY id ASC"
+            with connection.cursor() as cursor:
+                cursor.execute(loss_query)
+                loss_rows = cursor.fetchall()
+
+            loss_name_map = {row[0].lower(): row[0] for row in loss_rows}
+
+            default_losses = {key: 0 for key in loss_name_map.keys()}
+
+            main = default_losses.copy()
+            sub = default_losses.copy()
+
+
             query = """
                 SELECT 
                     CASE 
@@ -1075,31 +1088,24 @@ class LossCountAPIView(APIView):
                 cursor.execute(query, [plant_id])
                 rows = cursor.fetchall()
 
-            # Default 4M categories with 0
-            default_losses = {
-                "man": 0,
-                "method": 0,
-                "material": 0,
-                "machine": 0
-            }
-
-            # Prepare main & sub dictionaries
-            main = default_losses.copy()
-            sub = default_losses.copy()
-
-            # Update counts only where DB has values
             for assembly_type, loss_name, loss_count in rows:
-                loss_name_lower = loss_name.lower()
+                key = loss_name.lower()
 
-                if assembly_type == "MAIN" and loss_name_lower in main:
-                    main[loss_name_lower] = loss_count
+                if assembly_type == "MAIN" and key in main:
+                    main[key] = loss_count
 
-                if assembly_type == "SUB" and loss_name_lower in sub:
-                    sub[loss_name_lower] = loss_count
+                if assembly_type == "SUB" and key in sub:
+                    sub[key] = loss_count
 
-            # Convert dicts to list format you want
-            main_output = [{"loss_name": k, "loss_count": v} for k, v in main.items()]
-            sub_output = [{"loss_name": k, "loss_count": v} for k, v in sub.items()]
+            main_output = [
+                {"loss_name": loss_name_map[k], "loss_count": v}
+                for k, v in main.items()
+            ]
+
+            sub_output = [
+                {"loss_name": loss_name_map[k], "loss_count": v}
+                for k, v in sub.items()
+            ]
 
             return Response({
                 "status": "true",
@@ -1115,6 +1121,8 @@ class LossCountAPIView(APIView):
                 "status": "false",
                 "message": str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
 
 
 class PlantDashboardAPIView(APIView):
