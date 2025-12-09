@@ -662,7 +662,6 @@ class SubAssemblyProductionAPIView(APIView):
 #             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 class MainAssemblyLossCountAPIView(APIView):
-
     def post(self, request):
         try:
             plant_id = request.data.get("plant_id")
@@ -673,40 +672,45 @@ class MainAssemblyLossCountAPIView(APIView):
                     "message": "plant_id is required"
                 }, status=status.HTTP_400_BAD_REQUEST)
 
+            # Get all loss types
             loss_query = "SELECT loss_name FROM loss_type ORDER BY id ASC"
             with connection.cursor() as cursor:
                 cursor.execute(loss_query)
                 loss_rows = cursor.fetchall()
 
             loss_name_map = {row[0].lower(): row[0] for row in loss_rows}
-            main = {key: 0 for key in loss_name_map.keys()}
+            main_assembly_losses = {key: 0 for key in loss_name_map.keys()}
 
-            query = """
+            # Query for MAIN assembly losses (assembly_type = 1)
+            # Uses: assembly_losses → station_mst → main_assembly_mst → plant
+            main_query = """
                 SELECT 
                     lt.loss_name,
                     COUNT(al.id) AS loss_count
                 FROM assembly_losses al
-                JOIN loss_type lt 
-                    ON lt.id = al.loss_type_id
-                JOIN main_assembly_mst am 
-                    ON am.id = al.station
-                WHERE am.plant = %s AND al.assembly_type = 1
+                JOIN loss_type lt ON lt.id = al.loss_type_id
+                JOIN station_mst sm ON sm.id = al.station
+                JOIN main_assembly_mst mam ON mam.id = sm.assembly_id
+                WHERE mam.plant = %s AND al.assembly_type = 1
                 GROUP BY lt.loss_name
                 ORDER BY lt.loss_name;
             """
 
             with connection.cursor() as cursor:
-                cursor.execute(query, [plant_id])
-                rows = cursor.fetchall()
+                # Get main assembly losses
+                cursor.execute(main_query, [plant_id])
+                main_rows = cursor.fetchall()
 
-            for loss_name, count in rows:
+            # Process main assembly results
+            for loss_name, count in main_rows:
                 key = loss_name.lower()
-                if key in main:
-                    main[key] = count
+                if key in main_assembly_losses:
+                    main_assembly_losses[key] = count
 
+            # Format output
             main_output = [
                 {"loss_name": loss_name_map[k], "loss_count": v}
-                for k, v in main.items()
+                for k, v in main_assembly_losses.items()
             ]
 
             return Response({
@@ -718,7 +722,7 @@ class MainAssemblyLossCountAPIView(APIView):
             }, status=status.HTTP_200_OK)
 
         except Exception as e:
-            return JsonResponse({
+            return Response({
                 "status": "false",
                 "message": str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
@@ -807,7 +811,6 @@ class MainAssemblyLossCountAPIView(APIView):
 
 
 class SubAssemblyLossCountAPIView(APIView):
-
     def post(self, request):
         try:
             plant_id = request.data.get("plant_id")
@@ -818,40 +821,47 @@ class SubAssemblyLossCountAPIView(APIView):
                     "message": "plant_id is required"
                 }, status=status.HTTP_400_BAD_REQUEST)
 
+            # Get all loss types
             loss_query = "SELECT loss_name FROM loss_type ORDER BY id ASC"
             with connection.cursor() as cursor:
                 cursor.execute(loss_query)
                 loss_rows = cursor.fetchall()
 
             loss_name_map = {row[0].lower(): row[0] for row in loss_rows}
-            sub = {key: 0 for key in loss_name_map.keys()}
+            sub_assembly_losses = {key: 0 for key in loss_name_map.keys()}
 
-            query = """
+            # Query for SUB assembly losses (assembly_type = 2)
+            # Uses: assembly_losses → sub_assembly_station → sub_assembly_mst → station_mst → main_assembly_mst → plant
+            sub_query = """
                 SELECT 
                     lt.loss_name,
                     COUNT(al.id) AS loss_count
                 FROM assembly_losses al
-                JOIN loss_type lt 
-                    ON lt.id = al.loss_type_id
-                JOIN main_assembly_mst am 
-                    ON am.id = al.station
-                WHERE am.plant = %s AND al.assembly_type = 2
+                JOIN loss_type lt ON lt.id = al.loss_type_id
+                JOIN sub_assembly_station sas ON sas.id = al.station
+                JOIN sub_assembly_mst sam ON sam.id = sas.sub_assembly_id
+                JOIN station_mst sm ON sm.id = sam.station  -- This links sub_assembly_mst to station_mst
+                JOIN main_assembly_mst mam ON mam.id = sm.assembly_id
+                WHERE mam.plant = %s AND al.assembly_type = 2
                 GROUP BY lt.loss_name
                 ORDER BY lt.loss_name;
             """
 
             with connection.cursor() as cursor:
-                cursor.execute(query, [plant_id])
-                rows = cursor.fetchall()
+                # Get sub assembly losses  
+                cursor.execute(sub_query, [plant_id])
+                sub_rows = cursor.fetchall()
 
-            for loss_name, count in rows:
+            # Process sub assembly results
+            for loss_name, count in sub_rows:
                 key = loss_name.lower()
-                if key in sub:
-                    sub[key] = count
+                if key in sub_assembly_losses:
+                    sub_assembly_losses[key] = count
 
+            # Format output
             sub_output = [
                 {"loss_name": loss_name_map[k], "loss_count": v}
-                for k, v in sub.items()
+                for k, v in sub_assembly_losses.items()
             ]
 
             return Response({
@@ -863,7 +873,7 @@ class SubAssemblyLossCountAPIView(APIView):
             }, status=status.HTTP_200_OK)
 
         except Exception as e:
-            return JsonResponse({
+            return Response({
                 "status": "false",
                 "message": str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
