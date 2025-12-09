@@ -513,6 +513,7 @@ class LiveStreamAPIView(APIView):
     def post(self, request):
         try:
             plant_id = request.data.get("plant_id")
+            print(plant_id,'plant_id------->')
 
             with connection.cursor() as cursor:
 
