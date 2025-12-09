@@ -8,6 +8,9 @@ from django.conf import settings
 from rest_framework import status
 from django.utils import timezone
 from django.http import JsonResponse
+import mimetypes
+from docx import Document   # pip install python-docx
+from django.http import FileResponse, HttpResponse, Http404
 
 logger = logging.getLogger(__name__)
 from rest_framework.views import APIView
@@ -785,21 +788,93 @@ class MainAssemblySOPEXistingAPI(APIView):
 
 
 # Main Assembly SOP FILES
+# class SOPFileViewAPI(APIView):
+#     def post(self, request):
+#         try:
+#             # 1️⃣ Validate file ID
+#             sop_files_id = request.data.get("sop_files_id")
+#             try:
+#                 sop_files_id = int(sop_files_id)
+#                 if sop_files_id <= 0:
+#                     raise ValueError
+#             except (ValueError, TypeError):
+#                 return ApiResponse.validation_error(
+#                     "False", "Invalid or missing file ID"
+#                 )
+
+#             # 2️⃣ Fetch file record from DB
+#             with connection.cursor() as cursor:
+#                 cursor.execute(
+#                     """
+#                     SELECT file_path, file_name, filetype
+#                     FROM main_assembly_sop_files
+#                     WHERE id = %s
+#                     """,
+#                     [sop_files_id],
+#                 )
+#                 row = cursor.fetchone()
+
+#             if not row:
+#                 return ApiResponse.not_found_error(
+#                     "False", "File not found in database"
+#                 )
+
+#             # Unpack values properly
+#             file_path, file_name, file_type = row
+
+#             # 3️⃣ Construct full file path
+#             full_path = os.path.join(settings.MEDIA_ROOT, file_path)
+
+#             if not os.path.exists(full_path):
+#                 raise Http404("File not found on disk")
+
+#             # 4️⃣ Serve file response
+#             file = open(full_path, "rb")
+
+#             content_type = file_type or "application/octet-stream"
+#             response = FileResponse(file, content_type=content_type)
+
+#             safe_filename = file_name.replace('"', "")
+
+#             response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
+#             response["X-Filename"] = safe_filename
+#             response["Access-Control-Expose-Headers"] = (
+#                 "Content-Disposition, X-Filename"
+#             )
+
+#             return response
+
+#         except Exception as e:
+#             return ApiResponse.exception_error("False", str(e))
+
+
+
+
+import os
+from django.http import HttpResponse, FileResponse, Http404
+from django.utils.html import escape
+from django.conf import settings
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from django.db import connection
+from docx import Document
+import mimetypes
+
 class SOPFileViewAPI(APIView):
     def post(self, request):
         try:
             # 1️⃣ Validate file ID
             sop_files_id = request.data.get("sop_files_id")
+            if not sop_files_id:
+                return ApiResponse.validation_error("False", "Missing file ID")
             try:
                 sop_files_id = int(sop_files_id)
                 if sop_files_id <= 0:
                     raise ValueError
             except (ValueError, TypeError):
-                return ApiResponse.validation_error(
-                    "False", "Invalid or missing file ID"
-                )
+                return ApiResponse.validation_error("False", "Invalid or missing file ID")
 
-            # 2️⃣ Fetch file record from DB
+            # 2️⃣ Fetch DB file record
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
@@ -812,37 +887,125 @@ class SOPFileViewAPI(APIView):
                 row = cursor.fetchone()
 
             if not row:
-                return ApiResponse.not_found_error(
-                    "False", "File not found in database"
-                )
+                return ApiResponse.not_found_error("False", "File not found")
 
-            # Unpack values properly
             file_path, file_name, file_type = row
-
-            # 3️⃣ Construct full file path
             full_path = os.path.join(settings.MEDIA_ROOT, file_path)
 
             if not os.path.exists(full_path):
-                raise Http404("File not found on disk")
+                return ApiResponse.not_found_error("False", "File missing on disk")
 
-            # 4️⃣ Serve file response
-            file = open(full_path, "rb")
+            # Extract file extension safely
+            _, ext = os.path.splitext(file_name)
+            ext = ext.lower().lstrip('.')  # e.g., ".TXT" → "txt"
 
-            content_type = file_type or "application/octet-stream"
-            response = FileResponse(file, content_type=content_type)
+            # ================
+            # 🔹 TXT PREVIEW
+            # ================
+            if ext == "txt":
+                try:
+                    with open(full_path, "r", encoding="utf-8", errors="replace") as f:
+                        content = f.read()
+                except Exception as e:
+                    return ApiResponse.exception_error("False", f"Failed to read text file: {str(e)}")
 
-            safe_filename = file_name.replace('"', "")
+                html = f"""
+                <html>
+                <body>
+                <pre style="white-space: pre-wrap; font-family: monospace; font-size:16px;">{escape(content)}</pre>
+                </body>
+                </html>
+                """
+                return HttpResponse(html, content_type="text/html")
 
-            response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
-            response["X-Filename"] = safe_filename
-            response["Access-Control-Expose-Headers"] = (
-                "Content-Disposition, X-Filename"
-            )
+            # ===================
+            # 🔹 IMAGE PREVIEW
+            # ===================
+            image_exts = {"jpg", "jpeg", "png", "gif", "bmp", "webp"}
+            if ext in image_exts:
+                mime = file_type or mimetypes.guess_type(file_name)[0] or "application/octet-stream"
+                try:
+                    return FileResponse(
+                        open(full_path, 'rb'),
+                        content_type=mime
+                    )
+                except OSError:
+                    return ApiResponse.exception_error("False", "Failed to read image file")
 
-            return response
+            # ===================
+            # 🔹 VIDEO PREVIEW
+            # ===================
+            video_exts = {"mp4", "mov", "wmv", "avi", "mkv"}
+            if ext in video_exts:
+                mime = file_type or mimetypes.guess_type(file_name)[0] or "video/mp4"
+                try:
+                    response = FileResponse(
+                        open(full_path, 'rb'),
+                        content_type=mime
+                    )
+                    response["Content-Disposition"] = "inline"
+                    # Optional: improve streaming hint (actual range support depends on server)
+                    response["Accept-Ranges"] = "bytes"
+                    return response
+                except OSError:
+                    return ApiResponse.exception_error("False", "Failed to read video file")
+
+            # ===================
+            # 🔹 DOCX → HTML PREVIEW
+            # ===================
+            if ext == "docx":
+                try:
+                    doc = Document(full_path)
+                    html_parts = ["<html><body>"]
+                    for para in doc.paragraphs:
+                        safe_text = escape(para.text)
+                        html_parts.append(f"<p style='font-size:16px;'>{safe_text}</p>")
+                    html_parts.append("</body></html>")
+                    html_content = "".join(html_parts)
+                    return HttpResponse(html_content, content_type="text/html")
+                except Exception as e:
+                    # Fallback to download on parse error
+                    try:
+                        response = FileResponse(
+                            open(full_path, 'rb'),
+                            content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        )
+                        response["Content-Disposition"] = f'attachment; filename="{file_name}"'
+                        return response
+                    except OSError:
+                        return ApiResponse.exception_error("False", "File unavailable for download")
+
+            # ===================
+            # 🔹 DOC → DOWNLOAD (no reliable preview)
+            # ===================
+            if ext == "doc":
+                try:
+                    response = FileResponse(
+                        open(full_path, 'rb'),
+                        content_type="application/msword"
+                    )
+                    response["Content-Disposition"] = f'attachment; filename="{file_name}"'
+                    return response
+                except OSError:
+                    return ApiResponse.exception_error("False", "Failed to read .doc file")
+
+            # ===================
+            # 🔹 OTHER FILE TYPES — inline attempt
+            # ===================
+            mime = file_type or mimetypes.guess_type(file_name)[0] or "application/octet-stream"
+            try:
+                response = FileResponse(
+                    open(full_path, 'rb'),
+                    content_type=mime
+                )
+                response["Content-Disposition"] = f'inline; filename="{file_name}"'
+                return response
+            except OSError:
+                return ApiResponse.exception_error("False", "Failed to read file")
 
         except Exception as e:
             return ApiResponse.exception_error("False", str(e))
+
 
 
 # Get Main Assembly SOP GUIDE Instructions ::
@@ -1739,6 +1902,67 @@ class SubAssemblySOPUpdateAPI(APIView):
 
 
 # Sub Assembly SOP FILES
+# class SubSOPFileViewAPI(APIView):
+#     def post(self, request):
+#         try:
+#             # 1️⃣ Validate file ID
+#             sub_sop_files_id = request.data.get("sub_sop_files_id")
+
+#             try:
+#                 sub_sop_files_id = int(sub_sop_files_id)
+#                 if sub_sop_files_id <= 0:
+#                     raise ValueError
+#             except (ValueError, TypeError):
+#                 return ApiResponse.validation_error(
+#                     "False", "Invalid or missing file ID"
+#                 )
+
+#             # 2️⃣ Fetch file record from DB
+#             with connection.cursor() as cursor:
+#                 cursor.execute(
+#                     """
+#                     SELECT file_path, file_name, filetype
+#                     FROM sub_assembly_sop_files
+#                     WHERE id = %s
+#                     """,
+#                     [sub_sop_files_id],
+#                 )
+#                 row = cursor.fetchone()
+
+#             if not row:
+#                 return ApiResponse.not_found_error(
+#                     "False", "File not found in database"
+#                 )
+
+#             # Unpack values properly
+#             file_path, file_name, file_type = row
+
+#             # 3️⃣ Construct full file path
+#             full_path = os.path.join(settings.MEDIA_ROOT, file_path)
+
+#             if not os.path.exists(full_path):
+#                 raise Http404("File not found on disk")
+
+#             # 4️⃣ Serve file response
+#             file = open(full_path, "rb")
+
+#             content_type = file_type or "application/octet-stream"
+#             response = FileResponse(file, content_type=content_type)
+
+#             safe_filename = file_name.replace('"', "")
+
+#             response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
+#             response["X-Filename"] = safe_filename
+#             response["Access-Control-Expose-Headers"] = (
+#                 "Content-Disposition, X-Filename"
+#             )
+
+#             return response
+
+#         except Exception as e:
+#             return ApiResponse.exception_error("False", str(e))
+        
+
 class SubSOPFileViewAPI(APIView):
     def post(self, request):
         try:
@@ -1780,20 +2004,84 @@ class SubSOPFileViewAPI(APIView):
             if not os.path.exists(full_path):
                 raise Http404("File not found on disk")
 
-            # 4️⃣ Serve file response
-            file = open(full_path, "rb")
+             # Extract file extension
+            ext = file_name.rsplit(".", 1)[-1].lower()
 
-            content_type = file_type or "application/octet-stream"
-            response = FileResponse(file, content_type=content_type)
+            # ================
+            # 🔹 TXT PREVIEW
+            # ================
+            if ext == "txt":
+                with open(full_path, "r", encoding="utf-8", errors="replace") as f:
+                    content = f.read()
 
-            safe_filename = file_name.replace('"', "")
+                html = f"""
+                <html>
+                <body>
+                <pre style="white-space: pre-wrap; font-size:16px;">{content}</pre>
+                </body>
+                </html>
+                """
 
-            response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
-            response["X-Filename"] = safe_filename
-            response["Access-Control-Expose-Headers"] = (
-                "Content-Disposition, X-Filename"
-            )
+                return HttpResponse(html, content_type="text/html")
 
+            # ===================
+            # 🔹 IMAGE PREVIEW
+            # ===================
+            if ext in ["jpg", "jpeg", "png", "gif", "bmp", "webp"]:
+                with open(full_path, "rb") as f:
+                    content = f.read()
+                return HttpResponse(content, content_type=file_type)
+
+            # ===================
+            # 🔹 VIDEO PREVIEW
+            # ===================
+            if ext in ["mp4", "mov", "wmv", "avi", "mkv"]:
+                response = FileResponse(open(full_path, "rb"), content_type=file_type)
+                response["Content-Disposition"] = "inline"
+                return response
+
+            # ===================
+            # 🔹 DOCX → HTML PREVIEW
+            # ===================
+            if ext == "docx":
+                doc = Document(full_path)
+                html_content = "<html><body>"
+
+                for para in doc.paragraphs:
+                    html_content += f"<p style='font-size:16px;'>{para.text}</p>"
+
+                html_content += "</body></html>"
+
+                return HttpResponse(html_content, content_type="text/html")
+
+            # ===================
+            # 🔹 DOC (old Word format) — browsers CAN'T show
+            # ⮕ Try reading text, otherwise force download
+            # ===================
+            if ext == "doc":
+                try:
+                    # Try to open as plaintext fallback
+                    with open(full_path, "r", errors="ignore") as f:
+                        content = f.read()
+
+                    html = f"""
+                    <html><body>
+                    <pre style="white-space: pre-wrap; font-size:16px;">{content}</pre>
+                    </body></html>
+                    """
+                    return HttpResponse(html, content_type="text/html")
+                except:
+                    # Last fallback → browser will download
+                    response = FileResponse(open(full_path, "rb"))
+                    response["Content-Disposition"] = f'attachment; filename="{file_name}"'
+                    return response
+
+            # ===================
+            # 🔹 OTHER FILE TYPES — fallback
+            # ===================
+            mime = file_type or mimetypes.guess_type(file_name)[0] or "application/octet-stream"
+            response = FileResponse(open(full_path, "rb"), content_type=mime)
+            response["Content-Disposition"] = f'inline; filename="{file_name}"'
             return response
 
         except Exception as e:
