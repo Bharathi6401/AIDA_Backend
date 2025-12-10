@@ -360,7 +360,8 @@ class SubAssemblyListingAPI(APIView):
             sasm.time AS vehicle_time,
             c.id AS component_id,
             c.name AS component_name,
-            sasmc.count AS component_count
+            sasmc.count AS component_count,
+            sasmc.sequence AS component_sequence
         FROM plant_mst p
         JOIN main_assembly_mst ma ON ma.plant = p.plant_id
         JOIN station_mst s ON s.assembly_id = ma.id
@@ -394,7 +395,8 @@ class SubAssemblyListingAPI(APIView):
             masm.time AS vehicle_time,
             c.id AS component_id,
             c.name AS component_name,
-            sasmc.count AS component_count
+            sasmc.count AS component_count,
+            sasmc.sequence AS component_sequence
         FROM plant_mst p
         JOIN main_assembly_mst ma ON ma.plant = p.plant_id
         JOIN station_mst s ON s.assembly_id = ma.id
@@ -459,7 +461,8 @@ class SubAssemblyListingAPI(APIView):
                     station_obj["vehicles"][vehicle_id]["components"].append({
                         "component_id": row["component_id"],
                         "component_name": row["component_name"],
-                        "count": row["component_count"]
+                        "count": row["component_count"],
+                        "sequence": row["component_sequence"]
                     })
 
             else:
@@ -504,7 +507,8 @@ class SubAssemblyListingAPI(APIView):
                     sub_station_obj["vehicles"][vehicle_id]["components"].append({
                         "component_id": row["component_id"],
                         "component_name": row["component_name"],
-                        "count": row["component_count"]
+                        "count": row["component_count"],
+                        "sequence": row["component_sequence"]
                     })
 
         return self._convert_maps_to_lists(list(station_map.values()))
