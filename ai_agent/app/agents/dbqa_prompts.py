@@ -328,7 +328,7 @@ If a master table mentioned in the domain knowledge does NOT appear in the dynam
     - model_master: canonical list of machines/assets.
     - Typical fields: id, model_id, machine_name, oem, oem_contact, status (BOOLEAN), model_plant, model_line,
         area_id, department, asset_category_id, amc_start_date, amc_end_date, warranty_renewal_date,
-        oem_visit_date, is_active, created_at, created_by.
+        oem_visit_date, created_at, created_by.
 
     CRITICAL STATUS (BOOLEAN):
     - "Available machines", "active machines", "running machines",
