@@ -2,22 +2,21 @@ import os
 import json
 import logging
 import traceback
+import mimetypes
+from docx import Document
 from datetime import datetime
 from assembly.response import *
 from django.conf import settings
 from rest_framework import status
 from django.utils import timezone
 from django.http import JsonResponse
-import mimetypes
-from docx import Document   # pip install python-docx
-from django.http import FileResponse, HttpResponse, Http404
-
 logger = logging.getLogger(__name__)
 from rest_framework.views import APIView
 from django.db import connection, transaction
-from django.http import JsonResponse, FileResponse, Http404
+from django.http import FileResponse, HttpResponse, Http404,JsonResponse, FileResponse
 from rest_framework.parsers import MultiPartParser, JSONParser, FormParser
 
+# Do not remove these comments — they will be reused for updates.
 
 # Main assembly Vehicle Components
 class MainAssemblyVehicleComponentsAPI(APIView):
@@ -27,7 +26,6 @@ class MainAssemblyVehicleComponentsAPI(APIView):
             vehicle_id = data.get("vehicle_id")
             station_id = data.get("station_id")
 
-            # Validate required fields
             if not vehicle_id or not station_id:
                 return JsonResponse(
                     {
@@ -38,8 +36,6 @@ class MainAssemblyVehicleComponentsAPI(APIView):
                 )
 
             with connection.cursor() as cursor:
-
-                # 1️⃣ Check Vehicle & Station Mapping
                 cursor.execute(
                     """
                     SELECT id 
@@ -56,7 +52,6 @@ class MainAssemblyVehicleComponentsAPI(APIView):
 
                 station_mapping_id = mapping[0]
 
-                # 2️⃣ Get Components for Mapping → Only id + name
                 cursor.execute(
                     """
                     SELECT cm.id, cm.name 
@@ -73,15 +68,12 @@ class MainAssemblyVehicleComponentsAPI(APIView):
                 )
 
                 rows = cursor.fetchall()
-
-                # Format response
                 components = [{"id": row[0], "name": row[1]} for row in rows]
 
                 return JsonResponse({"status": "success", "data": components})
 
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
-
 
 # Create Main Assembly Standard Operating Procedure
 class MainAssemblySOPCreateAPI(APIView):
@@ -163,9 +155,10 @@ class MainAssemblySOPCreateAPI(APIView):
                     for idx, stage in enumerate(stages_data):
                         try:
                             stage_id = int(stage.get("stage_id"))
+                            
                         except (ValueError, TypeError):
                             continue
-
+                        stage_title = stage.get("stage_title","").strip()
                         stage_description = str(
                             stage.get("stage_description", "")
                         ).strip()
@@ -174,8 +167,8 @@ class MainAssemblySOPCreateAPI(APIView):
                         cursor.execute(
                             """
                             INSERT INTO main_assembly_sop_stages (
-                                sop_main_id, stage_id, stage_description, is_active, created_at, updated_at
-                            ) VALUES (%s, %s, %s, %s, %s, %s)
+                                sop_main_id, stage_id, stage_description, is_active, created_at, updated_at,stage_title
+                            ) VALUES (%s, %s, %s, %s, %s, %s, %s)
                             RETURNING id
                         """,
                             [
@@ -185,6 +178,7 @@ class MainAssemblySOPCreateAPI(APIView):
                                 is_active,
                                 now,
                                 now,
+                                stage_title
                             ],
                         )
 
@@ -247,55 +241,55 @@ class MainAssemblySOPCreateAPI(APIView):
                             )
 
                         # --- DOCUMENT FILES ---
-                        doc_files = request.FILES.getlist(f"stages[{idx}].documents")
-                        for uploaded_file in doc_files:
+                        # doc_files = request.FILES.getlist(f"stages[{idx}].documents")
+                        # for uploaded_file in doc_files:
 
-                            # Assign Folder Path
-                            folder_name = "documents"
-                            main_assembly_folder = "main_assembly"
-                            component_folder = f"component_{component}"
-                            sop_folder = f"sop_{sop_main_id}"
-                            stage_folder = f"stage_{sop_stage_id}"
+                        #     # Assign Folder Path
+                        #     folder_name = "documents"
+                        #     main_assembly_folder = "main_assembly"
+                        #     component_folder = f"component_{component}"
+                        #     sop_folder = f"sop_{sop_main_id}"
+                        #     stage_folder = f"stage_{sop_stage_id}"
 
-                            upload_dir = os.path.join(
-                                settings.MEDIA_ROOT,
-                                folder_name,
-                                today,
-                                main_assembly_folder,
-                                component_folder,
-                                sop_folder,
-                                stage_folder,
-                            )
-                            os.makedirs(upload_dir, exist_ok=True)
+                        #     upload_dir = os.path.join(
+                        #         settings.MEDIA_ROOT,
+                        #         folder_name,
+                        #         today,
+                        #         main_assembly_folder,
+                        #         component_folder,
+                        #         sop_folder,
+                        #         stage_folder,
+                        #     )
+                        #     os.makedirs(upload_dir, exist_ok=True)
 
-                            file_path_on_disk = os.path.join(
-                                upload_dir, uploaded_file.name
-                            )
-                            with open(file_path_on_disk, "wb+") as f:
-                                for chunk in uploaded_file.chunks():
-                                    f.write(chunk)
+                        #     file_path_on_disk = os.path.join(
+                        #         upload_dir, uploaded_file.name
+                        #     )
+                        #     with open(file_path_on_disk, "wb+") as f:
+                        #         for chunk in uploaded_file.chunks():
+                        #             f.write(chunk)
 
-                            relative_path = os.path.join(
-                                folder_name,
-                                today,
-                                main_assembly_folder,
-                                component_folder,
-                                sop_folder,
-                                stage_folder,
-                                uploaded_file.name,
-                            )
-                            file_inserts.append(
-                                (
-                                    sop_main_id,
-                                    sop_stage_id,
-                                    relative_path,
-                                    uploaded_file.content_type,
-                                    uploaded_file.name,
-                                    uploaded_file.size,
-                                    is_active,
-                                    False,  # is_media = False for documents
-                                )
-                            )
+                        #     relative_path = os.path.join(
+                        #         folder_name,
+                        #         today,
+                        #         main_assembly_folder,
+                        #         component_folder,
+                        #         sop_folder,
+                        #         stage_folder,
+                        #         uploaded_file.name,
+                        #     )
+                        #     file_inserts.append(
+                        #         (
+                        #             sop_main_id,
+                        #             sop_stage_id,
+                        #             relative_path,
+                        #             uploaded_file.content_type,
+                        #             uploaded_file.name,
+                        #             uploaded_file.size,
+                        #             is_active,
+                        #             False,  # is_media = False for documents
+                        #         )
+                        #     )
                     if file_inserts:
                         file_sql = """
                             INSERT INTO public.main_assembly_sop_files 
@@ -321,7 +315,6 @@ class MainAssemblySOPCreateAPI(APIView):
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
 
-
 # Update Main Assembly Standard Operating Procedure
 class MainAssemblySOPUpdateAPI(APIView):
     parser_classes = [MultiPartParser, FormParser]
@@ -333,10 +326,8 @@ class MainAssemblySOPUpdateAPI(APIView):
                 return JsonResponse(
                     {"status": "False", "message": "Missing 'payload'"}, status=400
                 )
-
             if isinstance(payload_str, list):
                 payload_str = payload_str[0]
-
             try:
                 data = json.loads(payload_str)
             except json.JSONDecodeError:
@@ -362,7 +353,6 @@ class MainAssemblySOPUpdateAPI(APIView):
                         },
                         status=400,
                     )
-
             try:
                 plant = int(data["plant"])
                 main_assembly = int(data["main_assembly"])
@@ -430,6 +420,7 @@ class MainAssemblySOPUpdateAPI(APIView):
                         except (ValueError, TypeError):
                             continue
 
+                        stage_title = stage.get("stage_title","").strip()
                         stage_description = str(
                             stage.get("stage_description", "")
                         ).strip()
@@ -461,8 +452,8 @@ class MainAssemblySOPUpdateAPI(APIView):
                             cursor.execute(
                                 """
                                 INSERT INTO main_assembly_sop_stages (
-                                    sop_main_id, stage_id, stage_description, is_active, created_at, updated_at
-                                ) VALUES (%s, %s, %s, %s, %s, %s)
+                                    sop_main_id, stage_id, stage_description, is_active, created_at, updated_at,stage_title
+                                ) VALUES (%s, %s, %s, %s, %s, %s, %s)
                                 RETURNING id
                             """,
                                 [
@@ -472,10 +463,34 @@ class MainAssemblySOPUpdateAPI(APIView):
                                     is_active,
                                     now,
                                     now,
+                                    stage_title
                                 ],
                             )
                             sop_stage_id = cursor.fetchone()[0]
 
+                        # ===============================
+                        # DEACTIVATE SPECIFIED MEDIA FILES
+                        # ===============================
+                        updated_media_file_ids = stage.get("updated_media_file_ids", [])
+                        if updated_media_file_ids:
+                            # Ensure all values are integers to prevent injection
+                            try:
+                                updated_media_file_ids = [int(fid) for fid in updated_media_file_ids]
+                            except (ValueError, TypeError):
+                                updated_media_file_ids = []
+
+                            if updated_media_file_ids:
+                                # Create placeholders like %s, %s, %s
+                                placeholders = ','.join(['%s'] * len(updated_media_file_ids))
+                                cursor.execute(
+                                    f"""
+                                    UPDATE main_assembly_sop_files
+                                    SET is_active = FALSE, updated_at = %s
+                                    WHERE id IN ({placeholders})
+                                    """,
+                                    [now] + updated_media_file_ids  # now + list of IDs
+                                )
+                       
                         # ========================
                         # PROCESS MEDIA FILES
                         # ========================
@@ -503,7 +518,6 @@ class MainAssemblySOPUpdateAPI(APIView):
                                     "DELETE FROM main_assembly_sop_files WHERE id = %s",
                                     [existing[0]],
                                 )
-
                             # Save new file
                             def get_folder_name(uploaded_file):
                                 content_type = uploaded_file.content_type
@@ -575,82 +589,81 @@ class MainAssemblySOPUpdateAPI(APIView):
                                     True,
                                 ],
                             )
-
                         # ========================
                         # PROCESS DOCUMENT FILES
                         # ========================
-                        doc_files = request.FILES.getlist(f"stages[{idx}].documents")
-                        for uploaded_file in doc_files:
-                            if uploaded_file.size <= 1:
-                                continue
+                        # doc_files = request.FILES.getlist(f"stages[{idx}].documents")
+                        # for uploaded_file in doc_files:
+                        #     if uploaded_file.size <= 1:
+                        #         continue
 
-                            cursor.execute(
-                                """
-                                SELECT id, file_path FROM main_assembly_sop_files
-                                WHERE stage_id = %s AND file_name = %s AND is_media = FALSE
-                            """,
-                                [sop_stage_id, uploaded_file.name],
-                            )
-                            existing = cursor.fetchone()
+                        #     cursor.execute(
+                        #         """
+                        #         SELECT id, file_path FROM main_assembly_sop_files
+                        #         WHERE stage_id = %s AND file_name = %s AND is_media = FALSE
+                        #     """,
+                        #         [sop_stage_id, uploaded_file.name],
+                        #     )
+                        #     existing = cursor.fetchone()
 
-                            if existing:
-                                safe_remove_file(existing[1])
-                                cursor.execute(
-                                    "DELETE FROM main_assembly_sop_files WHERE id = %s",
-                                    [existing[0]],
-                                )
+                        #     if existing:
+                        #         safe_remove_file(existing[1])
+                        #         cursor.execute(
+                        #             "DELETE FROM main_assembly_sop_files WHERE id = %s",
+                        #             [existing[0]],
+                        #         )
 
-                            folder_name = "documents"
-                            main_assembly_folder = "main_assembly"
-                            component_folder = f"component_{component}"
-                            sop_folder = f"sop_{sop_main_id}"
-                            stage_folder = f"stage_{sop_stage_id}"
+                        #     folder_name = "documents"
+                        #     main_assembly_folder = "main_assembly"
+                        #     component_folder = f"component_{component}"
+                        #     sop_folder = f"sop_{sop_main_id}"
+                        #     stage_folder = f"stage_{sop_stage_id}"
 
-                            upload_dir = os.path.join(
-                                settings.MEDIA_ROOT,
-                                folder_name,
-                                today,
-                                main_assembly_folder,
-                                component_folder,
-                                sop_folder,
-                                stage_folder,
-                            )
-                            os.makedirs(upload_dir, exist_ok=True)
+                        #     upload_dir = os.path.join(
+                        #         settings.MEDIA_ROOT,
+                        #         folder_name,
+                        #         today,
+                        #         main_assembly_folder,
+                        #         component_folder,
+                        #         sop_folder,
+                        #         stage_folder,
+                        #     )
+                        #     os.makedirs(upload_dir, exist_ok=True)
 
-                            file_path_on_disk = os.path.join(
-                                upload_dir, uploaded_file.name
-                            )
-                            with open(file_path_on_disk, "wb+") as f:
-                                for chunk in uploaded_file.chunks():
-                                    f.write(chunk)
+                        #     file_path_on_disk = os.path.join(
+                        #         upload_dir, uploaded_file.name
+                        #     )
+                        #     with open(file_path_on_disk, "wb+") as f:
+                        #         for chunk in uploaded_file.chunks():
+                        #             f.write(chunk)
 
-                            relative_path = os.path.join(
-                                folder_name,
-                                today,
-                                main_assembly_folder,
-                                component_folder,
-                                sop_folder,
-                                stage_folder,
-                                uploaded_file.name,
-                            )
+                        #     relative_path = os.path.join(
+                        #         folder_name,
+                        #         today,
+                        #         main_assembly_folder,
+                        #         component_folder,
+                        #         sop_folder,
+                        #         stage_folder,
+                        #         uploaded_file.name,
+                        #     )
 
-                            cursor.execute(
-                                """
-                                INSERT INTO main_assembly_sop_files 
-                                (sop_main_id, stage_id, file_path, filetype, file_name, file_size, is_active, is_media)
-                                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                            """,
-                                [
-                                    sop_main_id,
-                                    sop_stage_id,
-                                    relative_path,
-                                    uploaded_file.content_type,
-                                    uploaded_file.name,
-                                    uploaded_file.size,
-                                    is_active,
-                                    False,
-                                ],
-                            )
+                        #     cursor.execute(
+                        #         """
+                        #         INSERT INTO main_assembly_sop_files 
+                        #         (sop_main_id, stage_id, file_path, filetype, file_name, file_size, is_active, is_media)
+                        #         VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        #     """,
+                        #         [
+                        #             sop_main_id,
+                        #             sop_stage_id,
+                        #             relative_path,
+                        #             uploaded_file.content_type,
+                        #             uploaded_file.name,
+                        #             uploaded_file.size,
+                        #             is_active,
+                        #             False,
+                        #         ],
+                        #     )
 
             return JsonResponse(
                 {
@@ -660,10 +673,8 @@ class MainAssemblySOPUpdateAPI(APIView):
                 },
                 status=200,
             )
-
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
-
 
 # Get Main Assembly SOP Data
 class MainAssemblySOPEXistingAPI(APIView):
@@ -677,7 +688,6 @@ class MainAssemblySOPEXistingAPI(APIView):
                     {"status": "False", "message": f"Missing required field: {field}"},
                     status=400,
                 )
-
         try:
             plant = int(data["plant"])
             main_assembly = int(data["main_assembly"])
@@ -725,14 +735,13 @@ class MainAssemblySOPEXistingAPI(APIView):
                 sop_main_id = row[0]
                 cursor.execute(
                     """
-                    SELECT id, sop_main_id, stage_id, stage_description, is_active
+                    SELECT id, sop_main_id, stage_id, stage_description, is_active,stage_title
                     FROM main_assembly_sop_stages
                     WHERE sop_main_id = %s
                     ORDER BY stage_id
                 """,
                     [sop_main_id],
                 )
-
                 stages = []
                 for record in cursor.fetchall():
                     sop_stages_id = record[0]
@@ -741,6 +750,7 @@ class MainAssemblySOPEXistingAPI(APIView):
                         "stage_id": stage_id,
                         "stage_description": record[3],
                         "is_active": record[4],
+                        "stage_title": record[5],
                         "sop_main_id": record[1],
                         "sop_stages_id": sop_stages_id,
                         "is_existing_stage": True,
@@ -751,7 +761,7 @@ class MainAssemblySOPEXistingAPI(APIView):
                         """
                         SELECT id, file_path, file_name, filetype, is_active, is_media
                         FROM main_assembly_sop_files
-                        WHERE sop_main_id = %s AND stage_id = %s
+                        WHERE sop_main_id = %s AND stage_id = %s AND is_active = True
                         ORDER BY id
                     """,
                         [sop_main_id, sop_stages_id],
@@ -769,7 +779,7 @@ class MainAssemblySOPEXistingAPI(APIView):
                             "is_media": f[5],
                         }
 
-                        if f[4] is True:
+                        if f[5] is True:
                             files.append(file_obj)
                         else:
                             documents.append(file_obj)
@@ -785,80 +795,6 @@ class MainAssemblySOPEXistingAPI(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
-
-
-# Main Assembly SOP FILES
-# class SOPFileViewAPI(APIView):
-#     def post(self, request):
-#         try:
-#             # 1️⃣ Validate file ID
-#             sop_files_id = request.data.get("sop_files_id")
-#             try:
-#                 sop_files_id = int(sop_files_id)
-#                 if sop_files_id <= 0:
-#                     raise ValueError
-#             except (ValueError, TypeError):
-#                 return ApiResponse.validation_error(
-#                     "False", "Invalid or missing file ID"
-#                 )
-
-#             # 2️⃣ Fetch file record from DB
-#             with connection.cursor() as cursor:
-#                 cursor.execute(
-#                     """
-#                     SELECT file_path, file_name, filetype
-#                     FROM main_assembly_sop_files
-#                     WHERE id = %s
-#                     """,
-#                     [sop_files_id],
-#                 )
-#                 row = cursor.fetchone()
-
-#             if not row:
-#                 return ApiResponse.not_found_error(
-#                     "False", "File not found in database"
-#                 )
-
-#             # Unpack values properly
-#             file_path, file_name, file_type = row
-
-#             # 3️⃣ Construct full file path
-#             full_path = os.path.join(settings.MEDIA_ROOT, file_path)
-
-#             if not os.path.exists(full_path):
-#                 raise Http404("File not found on disk")
-
-#             # 4️⃣ Serve file response
-#             file = open(full_path, "rb")
-
-#             content_type = file_type or "application/octet-stream"
-#             response = FileResponse(file, content_type=content_type)
-
-#             safe_filename = file_name.replace('"', "")
-
-#             response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
-#             response["X-Filename"] = safe_filename
-#             response["Access-Control-Expose-Headers"] = (
-#                 "Content-Disposition, X-Filename"
-#             )
-
-#             return response
-
-#         except Exception as e:
-#             return ApiResponse.exception_error("False", str(e))
-
-
-
-
-import os
-from django.http import HttpResponse, FileResponse, Http404
-from django.utils.html import escape
-from django.conf import settings
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from django.db import connection
-from docx import Document
-import mimetypes
 
 class SOPFileViewAPI(APIView):
     def post(self, request):
@@ -994,8 +930,6 @@ class SOPFileViewAPI(APIView):
         except Exception as e:
             return ApiResponse.exception_error("False", str(e))
 
-
-
 # Get Main Assembly SOP GUIDE Instructions ::
 class MainAssemblySOPGuideAPI(APIView):
     def post(self, request):
@@ -1008,7 +942,6 @@ class MainAssemblySOPGuideAPI(APIView):
                     {"status": "False", "message": f"Missing required field: {field}"},
                     status=400,
                 )
-
         try:
             plant = int(data["plant"])
             main_assembly = int(data["main_assembly"])
@@ -1024,7 +957,6 @@ class MainAssemblySOPGuideAPI(APIView):
                 },
                 status=400,
             )
-
         try:
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -1056,7 +988,7 @@ class MainAssemblySOPGuideAPI(APIView):
                 sop_main_id = row[0]
                 cursor.execute(
                     """
-                    SELECT id, sop_main_id, stage_id, stage_description, is_active
+                    SELECT id, sop_main_id, stage_id, stage_description, is_active,stage_title
                     FROM main_assembly_sop_stages
                     WHERE sop_main_id = %s
                     ORDER BY stage_id
@@ -1070,6 +1002,7 @@ class MainAssemblySOPGuideAPI(APIView):
                     stage_id = record[2]
                     stage_entry = {
                         "stage_id": stage_id,
+                        "stage_title":record[5],
                         "stage_description": record[3],
                         "is_active": record[4],
                         "sop_main_id": record[1],
@@ -1082,7 +1015,7 @@ class MainAssemblySOPGuideAPI(APIView):
                         """
                         SELECT id, file_path, file_name, filetype, is_active, is_media
                         FROM main_assembly_sop_files
-                        WHERE sop_main_id = %s AND stage_id = %s
+                        WHERE sop_main_id = %s AND stage_id = %s AND is_active = True
                         ORDER BY id
                     """,
                         [sop_main_id, sop_stages_id],
@@ -1100,7 +1033,7 @@ class MainAssemblySOPGuideAPI(APIView):
                             "is_media": f[5],
                         }
 
-                        if f[4] is True:
+                        if f[5] is True:
                             files.append(file_obj)
                         else:
                             documents.append(file_obj)
@@ -1116,7 +1049,6 @@ class MainAssemblySOPGuideAPI(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
-
 
 # Default Station For Sub Assemblies ::
 class StationForSubAssembliesAPI(APIView):
@@ -1149,7 +1081,6 @@ class StationForSubAssembliesAPI(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error("False", str(e))
-
 
 # Get Sub Assembly SOP
 class SubAssemblySOPEXistingAPI(APIView):
@@ -1888,68 +1819,6 @@ class SubAssemblySOPUpdateAPI(APIView):
         except Exception as e:
             return JsonResponse({"status": "False", "message": str(e)}, status=500)
 
-
-# Sub Assembly SOP FILES
-# class SubSOPFileViewAPI(APIView):
-#     def post(self, request):
-#         try:
-#             # 1️⃣ Validate file ID
-#             sub_sop_files_id = request.data.get("sub_sop_files_id")
-
-#             try:
-#                 sub_sop_files_id = int(sub_sop_files_id)
-#                 if sub_sop_files_id <= 0:
-#                     raise ValueError
-#             except (ValueError, TypeError):
-#                 return ApiResponse.validation_error(
-#                     "False", "Invalid or missing file ID"
-#                 )
-
-#             # 2️⃣ Fetch file record from DB
-#             with connection.cursor() as cursor:
-#                 cursor.execute(
-#                     """
-#                     SELECT file_path, file_name, filetype
-#                     FROM sub_assembly_sop_files
-#                     WHERE id = %s
-#                     """,
-#                     [sub_sop_files_id],
-#                 )
-#                 row = cursor.fetchone()
-
-#             if not row:
-#                 return ApiResponse.not_found_error(
-#                     "False", "File not found in database"
-#                 )
-
-#             # Unpack values properly
-#             file_path, file_name, file_type = row
-
-#             # 3️⃣ Construct full file path
-#             full_path = os.path.join(settings.MEDIA_ROOT, file_path)
-
-#             if not os.path.exists(full_path):
-#                 raise Http404("File not found on disk")
-
-#             # 4️⃣ Serve file response
-#             file = open(full_path, "rb")
-
-#             content_type = file_type or "application/octet-stream"
-#             response = FileResponse(file, content_type=content_type)
-
-#             safe_filename = file_name.replace('"', "")
-
-#             response["Content-Disposition"] = f'inline; filename="{safe_filename}"'
-#             response["X-Filename"] = safe_filename
-#             response["Access-Control-Expose-Headers"] = (
-#                 "Content-Disposition, X-Filename"
-#             )
-
-#             return response
-
-#         except Exception as e:
-#             return ApiResponse.exception_error("False", str(e))
-        
 
 class SubSOPFileViewAPI(APIView):
     def post(self, request):
