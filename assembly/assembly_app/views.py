@@ -338,7 +338,7 @@ class SubAssemblyStationsAPI(APIView):
                 'message': str(e)
             }, status=500)
 
-class SubAssemblyVehiclesAPI(APIView):
+class SubAssembliesVehiclesAPI(APIView):
     """
     API to get vehicles by sub-assembly station (POST method)
     """
@@ -688,3 +688,48 @@ class SubAssemblyVehicleComponentsAPI(APIView):
 #                 'status': 'error',
 #                 'message': str(e)
 #             }, status=500)
+
+
+class SubAssembliesByPlantAPI(APIView):
+    """
+    API to get sub-assemblies by plant (POST method)
+    """
+    def post(self, request):
+        try:
+            data = json.loads(request.body)
+            plant_id = data.get('plant_id')
+            
+            if not plant_id:
+                return JsonResponse({
+                    'status': 'error',
+                    'message': 'plant_id is required'
+                }, status=400)
+            
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                SELECT DISTINCT 
+                    sam.id, 
+                    sam.name, 
+                    sam.is_station
+                FROM sub_assembly_mst sam
+                LEFT JOIN station_mst sm ON sam.station = sm.id
+                LEFT JOIN main_assembly_mst mam ON sm.assembly_id = mam.id
+                WHERE mam.plant = %s
+                AND sam.is_active = true
+                ORDER BY sam.name
+            """, [plant_id])
+
+                
+                sub_assemblies = cursor.fetchall()
+                sub_assemblies_list = [{'id': row[0], 'name': row[1], 'is_station': row[2]} for row in sub_assemblies]
+                
+                return JsonResponse({
+                    'status': 'success',
+                    'data': sub_assemblies_list
+                })
+                
+        except Exception as e:
+            return JsonResponse({
+                'status': 'error',
+                'message': str(e)
+            }, status=500)
