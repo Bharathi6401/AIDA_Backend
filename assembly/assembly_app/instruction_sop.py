@@ -1569,7 +1569,7 @@ class SubAssemblySOPUpdateAPI(APIView):
                                 """
                                 INSERT INTO sub_assembly_sop_stages (
                                     sop_sub_id, stage_id, stage_description, is_active, created_at, updated_at,stage_title
-                                ) VALUES (%s, %s, %s, %s, %s, %s)
+                                ) VALUES (%s, %s, %s, %s, %s, %s, %s)
                                 RETURNING id
                             """,
                                 [
