@@ -520,9 +520,11 @@ class LiveStreamAPIView(APIView):
 
                 if plant_id:
                     plant_filter = "WHERE pm.plant_id = %s"
+                    plant_condition = "WHERE m.plant = %s"
                     params = [plant_id]
                 else:
                     plant_filter = ""
+                    plant_condition = "" 
                     params = []
 
 
@@ -536,6 +538,57 @@ class LiveStreamAPIView(APIView):
                 )
                 row = cursor.fetchone()
                 total_station, active_station = row
+
+
+
+
+                cursor.execute(f"""
+                    WITH main_stations AS (
+                        SELECT m.id AS main_assembly_id, s.id AS station_id
+                        FROM main_assembly_mst m
+                        JOIN station_mst s ON s.assembly_id = m.id
+                        {plant_condition}
+                    ),
+
+                    station_subassembly AS (
+                        SELECT ms.main_assembly_id, ms.station_id, sa.id AS sub_assembly_id
+                        FROM main_stations ms
+                        JOIN sub_assembly_mst sa ON sa.station = ms.station_id
+                        WHERE sa.is_station = TRUE
+                    ),
+
+                    subassembly_stations AS (
+                        SELECT ss.main_assembly_id, ss.station_id, ss.sub_assembly_id, sas.id AS sub_station_id
+                        FROM station_subassembly ss
+                        JOIN sub_assembly_station sas ON sas.sub_assembly_id = ss.sub_assembly_id
+                    ),
+
+                    vehicle_completion AS (
+                        SELECT ap.vehicle_id, COUNT(DISTINCT ap.component_id) AS completed_components
+                        FROM assembly_process ap
+                        JOIN subassembly_stations ss ON ap.station_id = ss.station_id
+                        WHERE ap.status = 2
+                        GROUP BY ap.vehicle_id
+                    ),
+
+                    required_components AS (
+                        SELECT COUNT(*) AS total_required FROM subassembly_stations
+                    )
+
+                    SELECT vc.vehicle_id,
+                        CASE WHEN vc.completed_components = rc.total_required THEN 'Completed'
+                                ELSE 'In Progress'
+                        END AS status
+                    FROM vehicle_completion vc
+                    CROSS JOIN required_components rc
+                    WHERE vc.completed_components = rc.total_required;
+                """, params)
+
+
+                completed_vehicles = cursor.fetchall()
+                total_count = len(completed_vehicles)
+
+
 
                 cursor.execute(
                     """
@@ -803,7 +856,9 @@ class LiveStreamAPIView(APIView):
 
             return JsonResponse(
                 {
+                    "completed_count": total_count,
                     "total_station": total_station,
+                    
                     "active_station": active_station,
                     "main_progress": main_progress,
                     "sub_progress": sub_progress,
@@ -816,3 +871,6 @@ class LiveStreamAPIView(APIView):
 
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
+
+
+

@@ -65,7 +65,7 @@ urlpatterns=[
         path("components-by-vehicle",VehicleComponentsAPI.as_view(),name="exist-sop-component"),
         path("subassemblies-by-station",SubAssembliesByStationAPI.as_view(),name="exist-sop-component"),
         path("subassembly-stations",SubAssemblyStationsAPI.as_view(),name="exist-sop-component"),
-        path("subassembly-vehicles",SubAssemblyVehiclesAPI.as_view(),name="exist-sop-component"),
+        path("subassembly-vehicles",SubAssembliesVehiclesAPI.as_view(),name="exist-sop-component"),
         path("subassembly-components",SubAssemblyVehicleComponentsAPI.as_view(),name="exist-sop-component"),
         path("report_get",StationCombinedReportAll.as_view(),name="report_get"),
         path("assembly-process",AssemblyProcessAPI.as_view(),name="report_get"),
@@ -75,7 +75,7 @@ urlpatterns=[
         path('assembly-losses', AssemblyLossAPI.as_view(), name='component-status-by-id'),
         path('check-assembly-completion', CheckAssemblyCompletionAPI.as_view(), name='component-status-by-id'),
         path('get-station-jobcard-info', GetStationJobCardInfoAPI.as_view(), name='get-station-jobcard-info'),
-        
+        path('subassembly-by-plant', SubAssembliesByPlantAPI.as_view(), name='get-station-jobcard-info'),
         
         
 
