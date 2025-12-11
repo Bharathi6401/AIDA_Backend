@@ -520,12 +520,15 @@ class LiveStreamAPIView(APIView):
 
                 if plant_id:
                     plant_filter = "WHERE pm.plant_id = %s"
-                    plant_condition = "WHERE m.plant = %s"
+                    main_filter = "AND m.plant = %s"
                     params = [plant_id]
+                    Plant_params = [plant_id,plant_id]
                 else:
                     plant_filter = ""
-                    plant_condition = "" 
+                    main_filter = ""    # no filter
                     params = []
+                    Plant_params = [None, None]
+
 
 
                 cursor.execute(
@@ -541,52 +544,105 @@ class LiveStreamAPIView(APIView):
 
 
 
+                cursor.execute("""
+                    WITH
 
-                cursor.execute(f"""
-                    WITH main_stations AS (
-                        SELECT m.id AS main_assembly_id, s.id AS station_id
-                        FROM main_assembly_mst m
-                        JOIN station_mst s ON s.assembly_id = m.id
-                        {plant_condition}
+                    -- 1️⃣ Get TRUE main assemblies (assembly_type = 1)
+                    vehicle_main AS (
+                        SELECT DISTINCT vehicle_id, assembly_id AS main_assembly_id
+                        FROM assembly_process
+                        WHERE assembly_type = 1
                     ),
 
-                    station_subassembly AS (
-                        SELECT ms.main_assembly_id, ms.station_id, sa.id AS sub_assembly_id
-                        FROM main_stations ms
-                        JOIN sub_assembly_mst sa ON sa.station = ms.station_id
-                        WHERE sa.is_station = TRUE
+                    -- 2️⃣ Apply plant filter
+                    vehicle_main_filtered AS (
+                        SELECT vm.vehicle_id, vm.main_assembly_id
+                        FROM vehicle_main vm
+                        JOIN main_assembly_mst m ON m.id = vm.main_assembly_id
+                        WHERE (m.plant = %s)
                     ),
 
-                    subassembly_stations AS (
-                        SELECT ss.main_assembly_id, ss.station_id, ss.sub_assembly_id, sas.id AS sub_station_id
-                        FROM station_subassembly ss
-                        JOIN sub_assembly_station sas ON sas.sub_assembly_id = ss.sub_assembly_id
+                    -- 3️⃣ Required main stations
+                    req_main AS (
+                        SELECT vm.vehicle_id, s.id AS req_node
+                        FROM vehicle_main_filtered vm
+                        JOIN station_mst s ON s.assembly_id = vm.main_assembly_id
                     ),
 
-                    vehicle_completion AS (
-                        SELECT ap.vehicle_id, COUNT(DISTINCT ap.component_id) AS completed_components
-                        FROM assembly_process ap
-                        JOIN subassembly_stations ss ON ap.station_id = ss.station_id
-                        WHERE ap.status = 2
-                        GROUP BY ap.vehicle_id
+                    --cheked           
+
+                    -- 4️⃣ Required sub assemblies
+                    req_sub AS (
+                        SELECT vm.vehicle_id, sa.id AS req_node
+                        FROM vehicle_main_filtered vm
+                        JOIN station_mst s ON s.assembly_id = vm.main_assembly_id
+                        LEFT JOIN sub_assembly_mst sa ON sa.station = s.id
+                        WHERE sa.id IS NOT NULL
+                    ),
+                    --cheked
+                                  
+                    -- 5️⃣ Required sub stations
+                    req_sub_station AS (
+                        SELECT vm.vehicle_id, vm.main_assembly_id,s.id AS station_mst_id, sa.id AS sub_as_id,
+                        CASE 
+                            WHEN sa.is_station = TRUE THEN sas.id          -- if station → use station id
+                            ELSE 0                                          -- if not station → set to 0
+                        END AS req_node
+                        FROM vehicle_main_filtered vm
+                        JOIN station_mst s ON s.assembly_id = vm.main_assembly_id
+                        JOIN sub_assembly_mst sa ON sa.station = s.id
+                        JOIN sub_assembly_station sas ON sas.sub_assembly_id = sa.id AND sa.is_station = TRUE 
+                    ),
+                               
+                              
+
+                    -- 6️⃣ Combine all required nodes
+                    required AS (
+                        # SELECT vehicle_id, req_node FROM req_main
+                        # UNION ALL
+                        # SELECT vehicle_id, req_node FROM req_sub
+                        # UNION ALL
+                        SELECT vehicle_id, req_node FROM req_sub_station
                     ),
 
-                    required_components AS (
-                        SELECT COUNT(*) AS total_required FROM subassembly_stations
+                    required_count AS (
+                        SELECT vehicle_id, COUNT(*) AS total_required
+                        FROM required
+                        GROUP BY vehicle_id
+                    ),
+
+                    -- 7️⃣ Completed nodes
+                    completed AS (
+                        SELECT 
+                            vehicle_id,
+                            CASE
+                                WHEN assembly_type = 1 THEN station_id
+                                WHEN assembly_type = 2 AND station_id IN (SELECT id FROM sub_assembly_station)
+                                    THEN station_id
+                                WHEN assembly_type = 2 THEN assembly_id
+                            END AS done_node
+                        FROM assembly_process
+                        WHERE status = 2
+                    ),
+
+                    completed_count AS (
+                        SELECT vehicle_id, COUNT(DISTINCT done_node) AS total_done
+                        FROM completed
+                        WHERE done_node IS NOT NULL
+                        GROUP BY vehicle_id
                     )
 
-                    SELECT vc.vehicle_id,
-                        CASE WHEN vc.completed_components = rc.total_required THEN 'Completed'
-                                ELSE 'In Progress'
-                        END AS status
-                    FROM vehicle_completion vc
-                    CROSS JOIN required_components rc
-                    WHERE vc.completed_components = rc.total_required;
-                """, params)
+                    SELECT COUNT(*)
+                    FROM required_count r
+                    JOIN completed_count c ON r.vehicle_id = c.vehicle_id
+                    WHERE r.total_required = c.total_done;
+                    """, [plant_id, plant_id])
+
+                row = cursor.fetchone()
+                completed_count = row[0] if row else 0
 
 
-                completed_vehicles = cursor.fetchall()
-                total_count = len(completed_vehicles)
+
 
 
 
@@ -856,7 +912,7 @@ class LiveStreamAPIView(APIView):
 
             return JsonResponse(
                 {
-                    "completed_count": total_count,
+                    "completed_count": completed_count,
                     "total_station": total_station,
                     
                     "active_station": active_station,
