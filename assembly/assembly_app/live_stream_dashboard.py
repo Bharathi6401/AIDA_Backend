@@ -520,9 +520,11 @@ class LiveStreamAPIView(APIView):
 
                 if plant_id:
                     plant_filter = "WHERE pm.plant_id = %s"
+                    plant_condition = "WHERE m.plant = %s"
                     params = [plant_id]
                 else:
                     plant_filter = ""
+                    plant_condition = "" 
                     params = []
 
 
@@ -537,97 +539,30 @@ class LiveStreamAPIView(APIView):
                 row = cursor.fetchone()
                 total_station, active_station = row
 
-                # cursor.execute(
-                #     """
-                #         WITH main_required AS (
-                #             -- 1️⃣ Required: Main assembly stations
-                #             SELECT vehicle_id, station AS station_id
-                #             FROM main_assembly_station_mapping
-                #         ),
-
-                #         sub_required AS (
-                #             -- 2️⃣ Required: Each sub-assembly itself (treated like a station)
-                #             SELECT vehicle_id, station AS station_id
-                #             FROM sub_assembly_mst
-                #         ),
-
-                #         sub_station_required AS (
-                #             -- 3️⃣ Required: Sub-assembly → sub-station
-                #             SELECT sam.vehicle_id, sas.id AS station_id
-                #             FROM sub_assembly_mst sam
-                #             JOIN sub_assembly_station sas ON sas.sub_assembly_id = sam.id
-                #         ),
-
-                #         all_required AS (
-                #             -- UNION all required nodes
-                #             SELECT * FROM main_required
-                #             UNION
-                #             SELECT * FROM sub_required
-                #             UNION
-                #             SELECT * FROM sub_station_required
-                #         ),
-
-                #         completed_today AS (
-                #             SELECT DISTINCT vehicle_id, station_id
-                #             FROM assembly_process
-                #             WHERE status = 2
-                #             AND DATE(end_time) = CURRENT_DATE
-                #         ),
-
-                #         incomplete_or_rejected AS (
-                #             SELECT DISTINCT vehicle_id
-                #             FROM assembly_process
-                #             WHERE DATE(start_time) = CURRENT_DATE
-                #             AND status IN (1,3)
-                #         ),
-
-                #         vehicles_with_main AS (
-                #             -- ❗ Important Rule:
-                #             -- A vehicle must have MAIN assembly rows; otherwise reject.
-                #             SELECT DISTINCT vehicle_id
-                #             FROM main_required
-                #         ),
-
-                #         vehicles_fully_completed AS (
-                #             SELECT ar.vehicle_id
-                #             FROM all_required ar
-                #             WHERE ar.vehicle_id IN (SELECT vehicle_id FROM vehicles_with_main)
-                #             GROUP BY ar.vehicle_id
-                #             HAVING COUNT(*) = (
-                #                 SELECT COUNT(*) FROM completed_today ct
-                #                 WHERE ct.vehicle_id = ar.vehicle_id
-                #             )
-                #             AND ar.vehicle_id NOT IN (SELECT vehicle_id FROM incomplete_or_rejected)
-                #         )
-
-                #         SELECT COUNT(*) AS fully_completed_vehicle_count
-                #         FROM vehicles_fully_completed;
 
 
 
-                #     """
-                # )
-                # total_count = cursor.fetchone()[0]
-
-
-                cursor.execute("""
+                cursor.execute(f"""
                     WITH main_stations AS (
                         SELECT m.id AS main_assembly_id, s.id AS station_id
                         FROM main_assembly_mst m
                         JOIN station_mst s ON s.assembly_id = m.id
-                        WHERE m.plant = %s
+                        {plant_condition}
                     ),
+
                     station_subassembly AS (
                         SELECT ms.main_assembly_id, ms.station_id, sa.id AS sub_assembly_id
                         FROM main_stations ms
                         JOIN sub_assembly_mst sa ON sa.station = ms.station_id
                         WHERE sa.is_station = TRUE
                     ),
+
                     subassembly_stations AS (
                         SELECT ss.main_assembly_id, ss.station_id, ss.sub_assembly_id, sas.id AS sub_station_id
                         FROM station_subassembly ss
                         JOIN sub_assembly_station sas ON sas.sub_assembly_id = ss.sub_assembly_id
                     ),
+
                     vehicle_completion AS (
                         SELECT ap.vehicle_id, COUNT(DISTINCT ap.component_id) AS completed_components
                         FROM assembly_process ap
@@ -635,9 +570,11 @@ class LiveStreamAPIView(APIView):
                         WHERE ap.status = 2
                         GROUP BY ap.vehicle_id
                     ),
+
                     required_components AS (
                         SELECT COUNT(*) AS total_required FROM subassembly_stations
                     )
+
                     SELECT vc.vehicle_id,
                         CASE WHEN vc.completed_components = rc.total_required THEN 'Completed'
                                 ELSE 'In Progress'
@@ -645,7 +582,8 @@ class LiveStreamAPIView(APIView):
                     FROM vehicle_completion vc
                     CROSS JOIN required_components rc
                     WHERE vc.completed_components = rc.total_required;
-                """, [plant_id])
+                """, params)
+
 
                 completed_vehicles = cursor.fetchall()
                 total_count = len(completed_vehicles)
@@ -918,8 +856,9 @@ class LiveStreamAPIView(APIView):
 
             return JsonResponse(
                 {
+                    "completed_count": total_count,
                     "total_station": total_station,
-                    "total_count": total_count,
+                    
                     "active_station": active_station,
                     "main_progress": main_progress,
                     "sub_progress": sub_progress,
