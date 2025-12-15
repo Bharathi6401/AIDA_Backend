@@ -544,105 +544,212 @@ class LiveStreamAPIView(APIView):
 
 
 
-                cursor.execute("""
-                    WITH
+                # cursor.execute("""
+                #     WITH
 
-                    -- 1️⃣ Get TRUE main assemblies (assembly_type = 1)
-                    vehicle_main AS (
-                        SELECT DISTINCT vehicle_id, assembly_id AS main_assembly_id
-                        FROM assembly_process
-                        WHERE assembly_type = 1
-                    ),
+                #     -- 1️⃣ Get TRUE main assemblies (assembly_type = 1)
+                #     vehicle_main AS (
+                #         SELECT DISTINCT vehicle_id, assembly_id AS main_assembly_id
+                #         FROM assembly_process
+                #         WHERE assembly_type = 1
+                #     ),
 
-                    -- 2️⃣ Apply plant filter
-                    vehicle_main_filtered AS (
-                        SELECT vm.vehicle_id, vm.main_assembly_id
-                        FROM vehicle_main vm
-                        JOIN main_assembly_mst m ON m.id = vm.main_assembly_id
-                        WHERE (m.plant = %s)
-                    ),
+                #     -- 2️⃣ Apply plant filter
+                #     vehicle_main_filtered AS (
+                #         SELECT vm.vehicle_id, vm.main_assembly_id
+                #         FROM vehicle_main vm
+                #         JOIN main_assembly_mst m ON m.id = vm.main_assembly_id
+                #         WHERE (m.plant = %s)
+                #     ),
 
-                    -- 3️⃣ Required main stations
-                    req_main AS (
-                        SELECT vm.vehicle_id, s.id AS req_node
-                        FROM vehicle_main_filtered vm
-                        JOIN station_mst s ON s.assembly_id = vm.main_assembly_id
-                    ),
+                #     -- 3️⃣ Required main stations
+                #     req_main AS (
+                #         SELECT vm.vehicle_id, s.id AS req_node
+                #         FROM vehicle_main_filtered vm
+                #         JOIN station_mst s ON s.assembly_id = vm.main_assembly_id
+                #     ),
 
-                    --cheked           
+                #     --cheked           
 
-                    -- 4️⃣ Required sub assemblies
-                    req_sub AS (
-                        SELECT vm.vehicle_id, sa.id AS req_node
-                        FROM vehicle_main_filtered vm
-                        JOIN station_mst s ON s.assembly_id = vm.main_assembly_id
-                        LEFT JOIN sub_assembly_mst sa ON sa.station = s.id
-                        WHERE sa.id IS NOT NULL
-                    ),
-                    --cheked
+                #     -- 4️⃣ Required sub assemblies
+                #     req_sub AS (
+                #         SELECT vm.vehicle_id, sa.id AS req_node
+                #         FROM vehicle_main_filtered vm
+                #         JOIN station_mst s ON s.assembly_id = vm.main_assembly_id
+                #         LEFT JOIN sub_assembly_mst sa ON sa.station = s.id
+                #         WHERE sa.id IS NOT NULL
+                #     ),
+                #     --cheked
                                   
-                    -- 5️⃣ Required sub stations
-                    req_sub_station AS (
-                        SELECT vm.vehicle_id, vm.main_assembly_id,s.id AS station_mst_id, sa.id AS sub_as_id,
-                        CASE 
-                            WHEN sa.is_station = TRUE THEN sas.id          -- if station → use station id
-                            ELSE 0                                          -- if not station → set to 0
-                        END AS req_node
-                        FROM vehicle_main_filtered vm
-                        JOIN station_mst s ON s.assembly_id = vm.main_assembly_id
-                        JOIN sub_assembly_mst sa ON sa.station = s.id
-                        JOIN sub_assembly_station sas ON sas.sub_assembly_id = sa.id AND sa.is_station = TRUE 
-                    ),
+                #     -- 5️⃣ Required sub stations
+                #     req_sub_station AS (
+                #         SELECT vm.vehicle_id, vm.main_assembly_id,s.id AS station_mst_id, sa.id AS sub_as_id,
+                #         CASE 
+                #             WHEN sa.is_station = TRUE THEN sas.id          -- if station → use station id
+                #             ELSE 0                                          -- if not station → set to 0
+                #         END AS req_node
+                #         FROM vehicle_main_filtered vm
+                #         JOIN station_mst s ON s.assembly_id = vm.main_assembly_id
+                #         JOIN sub_assembly_mst sa ON sa.station = s.id
+                #         JOIN sub_assembly_station sas ON sas.sub_assembly_id = sa.id AND sa.is_station = TRUE 
+                #     ),
                                
                               
 
-                    -- 6️⃣ Combine all required nodes
-                    required AS (
-                        # SELECT vehicle_id, req_node FROM req_main
-                        # UNION ALL
-                        # SELECT vehicle_id, req_node FROM req_sub
-                        # UNION ALL
-                        SELECT vehicle_id, req_node FROM req_sub_station
+                #     -- 6️⃣ Combine all required nodes
+                #     required AS (
+                #         # SELECT vehicle_id, req_node FROM req_main
+                #         # UNION ALL
+                #         # SELECT vehicle_id, req_node FROM req_sub
+                #         # UNION ALL
+                #         SELECT vehicle_id, req_node FROM req_sub_station
+                #     ),
+
+                #     required_count AS (
+                #         SELECT vehicle_id, COUNT(*) AS total_required
+                #         FROM required
+                #         GROUP BY vehicle_id
+                #     ),
+
+                #     -- 7️⃣ Completed nodes
+                #     completed AS (
+                #         SELECT 
+                #             vehicle_id,
+                #             CASE
+                #                 WHEN assembly_type = 1 AND station_id IN (SELECT id FROM station_mst) THEN station_id
+                #                 WHEN assembly_type = 2 AND station_id IN (SELECT id FROM sub_assembly_station)
+                #                     THEN station_id
+                #                 WHEN assembly_type = 2 THEN assembly_id
+                #             END AS done_node
+                #         FROM assembly_process
+                #         WHERE status = 2
+                #     ),
+
+                #     completed_count AS (
+                #         SELECT vehicle_id, COUNT(DISTINCT done_node) AS total_done
+                #         FROM completed
+                #         WHERE done_node IS NOT NULL
+                #         GROUP BY vehicle_id
+                #     )
+
+                #     SELECT COUNT(*)
+                #     FROM required_count r
+                #     JOIN completed_count c ON r.vehicle_id = c.vehicle_id
+                #     WHERE r.total_required = c.total_done;
+                #     """, [plant_id, plant_id])
+
+                # row = cursor.fetchone()
+                # completed_count = row[0] if row else 0
+
+
+                cursor.execute("""
+                   
+
+                    WITH vehicle_main AS (
+                        SELECT DISTINCT
+                            vehicle_id,
+                            assembly_id AS main_assembly_id
+                        FROM assembly_process
+
+                    ),
+
+                    vehicle_main_filtered AS (
+                        SELECT
+                            vm.vehicle_id,
+                            vm.main_assembly_id
+                        FROM vehicle_main vm
+                        JOIN main_assembly_mst m
+                            ON m.id = vm.main_assembly_id
+                        WHERE (%s IS NULL OR m.plant = %s)
+                    ),
+
+                    /* =========================
+                    REQUIRED NODES
+                    ========================= */
+
+                    required_nodes AS (
+                        SELECT DISTINCT
+                            vm.vehicle_id,
+                            CASE
+                                -- if sub-assembly is a station, use station id
+                                WHEN sa.is_station = TRUE THEN sas.id
+                                -- otherwise use sub-assembly id
+                                ELSE sa.id
+                            END AS node_id
+                        FROM vehicle_main_filtered vm
+                        JOIN station_mst s
+                            ON s.assembly_id = vm.main_assembly_id
+                        JOIN sub_assembly_mst sa
+                            ON sa.station = s.id
+                        LEFT JOIN sub_assembly_station sas
+                            ON sas.sub_assembly_id = sa.id
                     ),
 
                     required_count AS (
-                        SELECT vehicle_id, COUNT(*) AS total_required
-                        FROM required
+                        SELECT
+                            vehicle_id,
+                            COUNT(node_id) AS total_required
+                        FROM required_nodes
                         GROUP BY vehicle_id
                     ),
 
-                    -- 7️⃣ Completed nodes
-                    completed AS (
-                        SELECT 
-                            vehicle_id,
+                    /* =========================
+                    COMPLETED NODES
+                    ========================= */
+
+                    completed_nodes AS (
+                        SELECT DISTINCT
+                            ap.vehicle_id,
                             CASE
-                                WHEN assembly_type = 1 THEN station_id IN (SELECT id FROM station_mst) THEN station_id
-                                WHEN assembly_type = 2 AND station_id IN (SELECT id FROM sub_assembly_station)
-                                    THEN station_id
-                                WHEN assembly_type = 2 THEN assembly_id
-                            END AS done_node
-                        FROM assembly_process
-                        WHERE status = 2
+                                -- main assembly → station
+                                WHEN ap.assembly_type = 1
+                                    AND ap.station_id IN (SELECT id FROM station_mst)
+                                    THEN ap.station_id
+
+                                -- sub assembly → station
+                                WHEN ap.assembly_type = 2
+                                    AND ap.station_id IN (SELECT id FROM sub_assembly_station)
+                                    THEN ap.station_id
+
+                                -- sub assembly → sub-assembly id
+                                WHEN ap.assembly_type = 2
+                                    THEN ap.assembly_id
+                            END AS node_id
+                        FROM assembly_process ap
+                        WHERE ap.status = 2
                     ),
+
+                    /* =========================
+                    COUNT ONLY COMPLETED THAT
+                    ARE ACTUALLY REQUIRED
+                    ========================= */
 
                     completed_count AS (
-                        SELECT vehicle_id, COUNT(DISTINCT done_node) AS total_done
-                        FROM completed
-                        WHERE done_node IS NOT NULL
-                        GROUP BY vehicle_id
+                        SELECT
+                            r.vehicle_id,
+                            COUNT(c.node_id) AS total_completed
+                        FROM required_nodes r
+                        LEFT JOIN completed_nodes c
+                            ON c.vehicle_id = r.vehicle_id
+                        AND c.node_id   = r.node_id
+                        GROUP BY r.vehicle_id
                     )
 
+                    /* =========================
+                    FINAL RESULT
+                    ========================= */
+
+
+
                     SELECT COUNT(*)
-                    FROM required_count r
-                    JOIN completed_count c ON r.vehicle_id = c.vehicle_id
-                    WHERE r.total_required = c.total_done;
-                    """, [plant_id, plant_id])
+                        FROM required_count r
+                        JOIN completed_count c ON r.vehicle_id = c.vehicle_id
+                        WHERE r.total_required = c.total_completed;
+
+                    """, [plant_id,plant_id])
 
                 row = cursor.fetchone()
                 completed_count = row[0] if row else 0
-
-
-
 
 
 
@@ -774,86 +881,181 @@ class LiveStreamAPIView(APIView):
                 sub_progress = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
                 cursor.execute(
-                    f"""
+                    """
                     WITH latest_process AS (
                         SELECT DISTINCT ON (ap.station_id)
-                            ap.id, ap.vehicle_id, ap.station_id,
-                            ap.start_time, ap.end_time, ap.created_at, ap.status
+                            ap.id,ap.vehicle_id,ap.station_id,
+                            ap.assembly_id,ap.start_time,
+                            ap.end_time,ap.created_at,ap.status
                         FROM assembly_process ap
                         WHERE ap.status = 2
-                          AND ap.assembly_type = 1
-                          AND DATE(ap.end_time) = CURRENT_DATE
-                        ORDER BY ap.station_id, ap.created_at DESC
+                        AND ap.assembly_type = 1
+                        AND DATE(ap.end_time) = CURRENT_DATE
+                        ORDER BY ap.station_id, ap.end_time DESC
                     )
                     SELECT 
                         sm.station_name,
                         masm.time AS planned_time,
-                        lp.station_id, lp.vehicle_id,
-                        lp.start_time, lp.end_time, lp.status, lp.created_at,
-                        ROUND(EXTRACT(EPOCH FROM (lp.end_time - lp.start_time)) / 60, 2)
-                            AS actual_minutes
+                        lp.station_id,
+                        lp.vehicle_id,
+                        lp.start_time,
+                        lp.end_time,
+                        lp.status,
+                        lp.created_at,
+                        ROUND(
+                            EXTRACT(EPOCH FROM (lp.end_time - lp.start_time)) / 60,
+                            2
+                        ) AS actual_minutes
                     FROM latest_process lp
-                    JOIN station_mst sm ON lp.station_id = sm.id
-                    JOIN main_assembly_mst mam ON sm.assembly_id = mam.id
-                    JOIN plant_mst pm ON mam.plant = pm.plant_id
-                    LEFT JOIN main_assembly_station_mapping masm 
-                        ON masm.station = lp.station_id 
-                        AND masm.vehicle_id = lp.vehicle_id
-                    {plant_filter}
+                    JOIN main_assembly_mst mam
+                        ON lp.assembly_id = mam.id
+                    JOIN station_mst sm
+                        ON sm.id = lp.station_id
+                    JOIN plant_mst pm
+                        ON mam.plant = pm.plant_id
+                    LEFT JOIN main_assembly_station_mapping masm
+                        ON masm.station = lp.station_id
+                    AND masm.vehicle_id = lp.vehicle_id
+                    WHERE (%s IS NULL OR mam.plant = %s)
                     ORDER BY sm.id;
-                """,
-                    params,
+                    """,
+                    [plant_id, plant_id],
                 )
 
                 columns = [col[0] for col in cursor.description]
                 live_stations = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
+                # cursor.execute(
+                #     f"""
+                #     WITH latest_process AS (
+                #         SELECT 
+                #             ap.id, ap.vehicle_id, ap.station_id,ap.assembly_id,
+                #             ap.start_time, ap.end_time, ap.created_at, ap.status
+                #         FROM assembly_process ap
+                #         WHERE ap.status = 2
+                #           AND ap.assembly_type = 2
+                #           AND DATE(ap.end_time) = CURRENT_DATE
+                #         ORDER BY ap.station_id, ap.end_time DESC
+                #     )
+                #     SELECT 
+                #         COALESCE(sas.name, sam.name) AS sub_assembly_or_station,
+                #         sm.station_name AS main_station_name,
+                #         sasm.time AS planned_time,
+                #         lp.station_id, lp.vehicle_id,
+                #         lp.start_time, lp.end_time, lp.status, lp.created_at,
+                #         sas.id AS sub_station_id,
+                #         sas.name AS sub_assembly_station_name,
+                #         sam.id AS sub_assembly_id,
+                #         sam.name AS sub_assembly_name,
+                #         mam.main_assembly,
+                #         ROUND(EXTRACT(EPOCH FROM (lp.end_time - lp.start_time)) / 60, 2)
+                #             AS actual_minutes
+                #     FROM latest_process lp
+                #     JOIN sub_assembly_mst sam
+                #         ON lp.assembly_id = sam.id AND sam.is_station = TRUE
+                #     JOIN sub_assembly_station sas 
+                #         ON lp.station_id = sas.id
+                #     LEFT JOIN sub_assembly_station sas 
+                #         ON sam.id = sas.sub_assembly_id AND sas.is_active = TRUE
+                #     JOIN plant_mst pm 
+                #         ON mam.plant = pm.plant_id
+                #     LEFT JOIN sub_assembly_station_mapping sasm 
+                #         ON sasm.station_id = lp.station_id 
+                #         AND sasm.vehicle_id = lp.vehicle_id
+                #     {plant_filter}
+                #     ORDER BY sm.id;
+                # """,
+                #     params,
+                # )
+
+                # columns = [col[0] for col in cursor.description]
+                # sub_live_data = [dict(zip(columns, row)) for row in cursor.fetchall()]
+
                 cursor.execute(
-                    f"""
+                    """
                     WITH latest_process AS (
-                        SELECT DISTINCT ON (ap.station_id)
-                            ap.id, ap.vehicle_id, ap.station_id,
-                            ap.start_time, ap.end_time, ap.created_at, ap.status
+                        SELECT DISTINCT ON (ap.station_id, ap.vehicle_id)
+                            ap.id,
+                            ap.vehicle_id,
+                            ap.station_id,
+                            ap.assembly_id,
+                            ap.start_time,
+                            ap.end_time,
+                            ap.created_at,
+                            ap.status
                         FROM assembly_process ap
                         WHERE ap.status = 2
-                          AND ap.assembly_type = 2
-                          AND DATE(ap.end_time) = CURRENT_DATE
-                        ORDER BY ap.station_id, ap.created_at DESC
+                        AND ap.assembly_type = 2
+                        AND DATE(ap.end_time) = CURRENT_DATE
+                        ORDER BY
+                            ap.station_id,
+                            ap.vehicle_id,
+                            ap.end_time DESC
                     )
-                    SELECT 
+
+                    SELECT
                         COALESCE(sas.name, sam.name) AS sub_assembly_or_station,
-                        sm.station_name AS main_station_name,
-                        sasm.time AS planned_time,
-                        lp.station_id, lp.vehicle_id,
-                        lp.start_time, lp.end_time, lp.status, lp.created_at,
-                        sas.id AS sub_station_id,
+                        sm.station_name              AS main_station_name,
+                        sasm.time                    AS planned_time,
+
+                        lp.station_id,
+                        lp.vehicle_id,
+                        lp.start_time,
+                        lp.end_time,
+                        lp.status,
+                        lp.created_at,
+
+                        sas.id   AS sub_station_id,
                         sas.name AS sub_assembly_station_name,
-                        sam.id AS sub_assembly_id,
+                        sam.id   AS sub_assembly_id,
                         sam.name AS sub_assembly_name,
+
                         mam.main_assembly,
-                        ROUND(EXTRACT(EPOCH FROM (lp.end_time - lp.start_time)) / 60, 2)
-                            AS actual_minutes
+
+                        ROUND(
+                            EXTRACT(EPOCH FROM (lp.end_time - lp.start_time)) / 60,
+                            2
+                        ) AS actual_minutes
+
                     FROM latest_process lp
-                    JOIN station_mst sm ON lp.station_id = sm.id
-                    LEFT JOIN sub_assembly_mst sam 
-                        ON sm.id = sam.station AND sam.is_station = TRUE
-                    LEFT JOIN sub_assembly_station sas 
-                        ON sam.id = sas.sub_assembly_id AND sas.is_active = TRUE
-                    JOIN main_assembly_mst mam 
-                        ON sm.assembly_id = mam.id
-                    JOIN plant_mst pm 
-                        ON mam.plant = pm.plant_id
-                    LEFT JOIN sub_assembly_station_mapping sasm 
-                        ON sasm.station_id = lp.station_id 
-                        AND sasm.vehicle_id = lp.vehicle_id
-                    {plant_filter}
+
+                    /* Sub-assembly */
+                    JOIN sub_assembly_mst sam
+                        ON lp.assembly_id = sam.id
+
+                    /* Sub-assembly station */
+                    LEFT JOIN sub_assembly_station sas
+                        ON sas.id = lp.station_id
+                    AND sas.is_active = TRUE
+
+                    /* Main station */
+                    JOIN station_mst sm
+                        ON sm.id = sam.station
+
+                    /* Main assembly */
+                    JOIN main_assembly_mst mam
+                        ON mam.id = sm.assembly_id
+
+                    /* Plant */
+                    JOIN plant_mst pm
+                        ON pm.plant_id = mam.plant
+
+                    /* Planned time */
+                    LEFT JOIN sub_assembly_station_mapping sasm
+                        ON sasm.station_id = lp.station_id
+                    AND sasm.vehicle_id = lp.vehicle_id
+
+                    WHERE (%s IS NULL OR mam.plant = %s)
+
                     ORDER BY sm.id;
-                """,
-                    params,
+                    """,
+                    [plant_id, plant_id],
                 )
 
                 columns = [col[0] for col in cursor.description]
                 sub_live_data = [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+
 
                 cursor.execute(
                     """
@@ -914,12 +1116,12 @@ class LiveStreamAPIView(APIView):
                 {
                     "completed_count": completed_count,
                     "total_station": total_station,
-                    
                     "active_station": active_station,
-                    "main_progress": main_progress,
-                    "sub_progress": sub_progress,
                     "live_stations": live_stations,
                     "sub_live_data": sub_live_data,
+                    "main_progress": main_progress,
+                    "sub_progress": sub_progress,
+                   
                     "hot_losses": hot_losses,
                     "latest_losses": latest_losses,
                 }
