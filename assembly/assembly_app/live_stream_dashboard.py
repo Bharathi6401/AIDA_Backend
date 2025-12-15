@@ -616,7 +616,7 @@ class LiveStreamAPIView(APIView):
                         SELECT 
                             vehicle_id,
                             CASE
-                                WHEN assembly_type = 1 THEN station_id
+                                WHEN assembly_type = 1 THEN station_id IN (SELECT id FROM station_mst) THEN station_id
                                 WHEN assembly_type = 2 AND station_id IN (SELECT id FROM sub_assembly_station)
                                     THEN station_id
                                 WHEN assembly_type = 2 THEN assembly_id
