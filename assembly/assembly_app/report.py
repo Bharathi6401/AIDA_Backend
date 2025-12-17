@@ -125,4 +125,173 @@ class StationCombinedReportAll(APIView):
 
 #         except Exception as e:
 #             return ApiResponse.exception_error("false", str(e))
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from django.db import connection
 
+
+class ReportMap(APIView):
+
+
+    def post(self, request):
+        try:
+            vehicle_id = request.data.get("vehicle_id")
+            if not vehicle_id:
+                return Response({"error": "vehicle_id is required"}, status=400)
+
+            final_output = []
+
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT id, main_assembly 
+                    FROM main_assembly_mst 
+                    WHERE is_active = TRUE
+                    ORDER BY id
+                """)
+                main_assemblies = cursor.fetchall()
+
+            for main in main_assemblies:
+                main_id, main_name = main
+
+                main_block = {
+                    "assembly_id": main_id,
+                    "assembly_name": main_name,
+                    "assembly_type": "Main Assembly",
+                    "stations": []
+                }
+
+                with connection.cursor() as cursor:
+                    cursor.execute("""
+                        SELECT id, station_name, is_sub_assembly
+                        FROM station_mst
+                        WHERE assembly_id = %s AND is_active = TRUE
+                        ORDER BY id
+                    """, [main_id])
+                    stations = cursor.fetchall()
+
+                for st in stations:
+  
+                    with connection.cursor() as cursor:
+                        cursor.execute("""
+                            SELECT COUNT(*) 
+                            FROM sub_assembly_mst 
+                            WHERE station = %s AND is_active = TRUE
+                        """, [station_id])
+                        sub_count = cursor.fetchone()[0]
+
+                    if sub_count == 0:
+                        station_block = {
+                            "station_id": station_id,
+                            "station_name": station_name,
+                            "node_type": "component",
+                            "components": []
+                        }
+
+                        with connection.cursor() as cursor:
+                            cursor.execute("""
+                                SELECT ap.component_id, cm.name, cm.part_number,
+                                       ap.torque_spec, ap.start_time, ap.end_time, ap.status
+                                FROM assembly_process ap
+                                LEFT JOIN component_mst cm 
+                                ON ap.component_id = cm.id
+                                WHERE ap.station_id = %s AND ap.vehicle_id = %s
+                            """, [station_id, vehicle_id])
+                            components = cursor.fetchall()
+
+                        for c in components:
+                            comp_id, cname, part, tq, start, end, status = c
+                            station_block["components"].append({
+                                "component_id": comp_id,
+                                "component_name": cname,
+                                "part_number": part,
+                                "torque_spec": tq,
+                                "start_time": start,
+                                "end_time": end,
+                                "status": status
+                            })
+
+                        main_block["stations"].append(station_block)
+                        continue
+
+                    station_block = {
+                        "station_id": station_id,
+                        "station_name": station_name,
+                        "node_type": "sub_assembly",
+                        "sub_assemblies": []
+                    }
+
+
+                    with connection.cursor() as cursor:
+                        cursor.execute("""
+                            SELECT id, name
+                            FROM sub_assembly_mst
+                            WHERE station = %s AND is_active = TRUE
+                            ORDER BY id
+                        """, [station_id])
+                        subassemblies = cursor.fetchall()
+
+                    for sub in subassemblies:
+                        sub_id, sub_name = sub
+
+                        sub_block = {
+                            "assembly_id": sub_id,
+                            "assembly_name": sub_name,
+                            "assembly_type": "Sub Assembly",
+                            "stations": []
+                        }
+
+                        with connection.cursor() as cursor:
+                            cursor.execute("""
+                                SELECT id, name
+                                FROM sub_assembly_station
+                                WHERE sub_assembly_id = %s AND is_active = TRUE
+                                ORDER BY id
+                            """, [sub_id])
+                            sub_stations = cursor.fetchall()
+
+                        for ss in sub_stations:
+                            ss_id, ss_name = ss
+
+                            ss_block = {
+                                "station_id": ss_id,
+                                "station_name": ss_name,
+                                "node_type": "component",
+                                "components": []
+                            }
+
+
+                            with connection.cursor() as cursor:
+                                cursor.execute("""
+                                    SELECT ap.component_id, cm.name, cm.part_number,
+                                           ap.torque_spec, ap.start_time, ap.end_time, ap.status
+                                    FROM assembly_process ap
+                                    LEFT JOIN component_mst cm 
+                                    ON ap.component_id = cm.id
+                                    WHERE ap.station_id = %s AND ap.vehicle_id = %s
+                                """, [ss_id, vehicle_id])
+                                components = cursor.fetchall()
+
+                            for c in components:
+                                comp_id, cname, part, tq, start, end, status = c
+                                ss_block["components"].append({
+                                    "component_id": comp_id,
+                                    "component_name": cname,
+                                    "part_number": part,
+                                    "torque_spec": tq,
+                                    "start_time": start,
+                                    "end_time": end,
+                                    "status": status
+                                })
+
+                            sub_block["stations"].append(ss_block)
+
+                        station_block["sub_assemblies"].append(sub_block)
+
+                    main_block["stations"].append(station_block)
+
+                final_output.append(main_block)
+
+            return Response(final_output)
+
+        except Exception as e:
+            return Response({"error": str(e)}, status=500)

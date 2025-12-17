@@ -105,6 +105,7 @@ urlpatterns=[
         path("view-sub-sop-file",SubSOPFileViewAPI.as_view(),name="view-sub-sop-file"),
         path("sub-assembly-vehicle-component",SubAssemblyVehicleComponentsForSOPAPI.as_view(),name="sub-assembly-vehicle-component"),
         path("guide-sub-sop-component",SubAssemblySOPGuideAPI.as_view(),name="guide-sub-sop-component"),
+        path("report-map",ReportMap.as_view(),name="report-map")
         
         
 ]
