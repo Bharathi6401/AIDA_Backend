@@ -141,6 +141,9 @@ class ReportMap(APIView):
 
             final_output = []
 
+            # --------------------------------------------------------
+            # 1. GET MAIN ASSEMBLIES
+            # --------------------------------------------------------
             with connection.cursor() as cursor:
                 cursor.execute("""
                     SELECT id, main_assembly 
@@ -160,6 +163,9 @@ class ReportMap(APIView):
                     "stations": []
                 }
 
+                # --------------------------------------------------------
+                # 2. GET STATIONS FOR MAIN ASSEMBLY
+                # --------------------------------------------------------
                 with connection.cursor() as cursor:
                     cursor.execute("""
                         SELECT id, station_name, is_sub_assembly
@@ -170,7 +176,11 @@ class ReportMap(APIView):
                     stations = cursor.fetchall()
 
                 for st in stations:
-  
+                    station_id, station_name, is_sub_flag = st
+
+                    # --------------------------------------------------------
+                    # CHECK IF SUB-ASSEMBLIES EXIST FOR THIS STATION
+                    # --------------------------------------------------------
                     with connection.cursor() as cursor:
                         cursor.execute("""
                             SELECT COUNT(*) 
@@ -179,6 +189,9 @@ class ReportMap(APIView):
                         """, [station_id])
                         sub_count = cursor.fetchone()[0]
 
+                    # --------------------------------------------------------
+                    # CASE 1: NO SUB-ASSEMBLY → DIRECT COMPONENT MODE
+                    # --------------------------------------------------------
                     if sub_count == 0:
                         station_block = {
                             "station_id": station_id,
@@ -213,6 +226,9 @@ class ReportMap(APIView):
                         main_block["stations"].append(station_block)
                         continue
 
+                    # --------------------------------------------------------
+                    # CASE 2: SUB-ASSEMBLIES EXIST → SUB-ASSEMBLY MODE
+                    # --------------------------------------------------------
                     station_block = {
                         "station_id": station_id,
                         "station_name": station_name,
@@ -220,7 +236,9 @@ class ReportMap(APIView):
                         "sub_assemblies": []
                     }
 
-
+                    # --------------------------------------------------------
+                    # 2A. FETCH SUB-ASSEMBLIES
+                    # --------------------------------------------------------
                     with connection.cursor() as cursor:
                         cursor.execute("""
                             SELECT id, name
@@ -240,6 +258,9 @@ class ReportMap(APIView):
                             "stations": []
                         }
 
+                        # --------------------------------------------------------
+                        # 2B. FETCH SUB-ASSEMBLY STATIONS
+                        # --------------------------------------------------------
                         with connection.cursor() as cursor:
                             cursor.execute("""
                                 SELECT id, name
@@ -259,7 +280,9 @@ class ReportMap(APIView):
                                 "components": []
                             }
 
-
+                            # --------------------------------------------------------
+                            # 2C. FETCH COMPONENTS FOR SUB-ASSEMBLY STATION
+                            # --------------------------------------------------------
                             with connection.cursor() as cursor:
                                 cursor.execute("""
                                     SELECT ap.component_id, cm.name, cm.part_number,
@@ -294,4 +317,4 @@ class ReportMap(APIView):
             return Response(final_output)
 
         except Exception as e:
-            return Response({"error": str(e)}, status=500)
+            return Response({"error": str(e)}, status=500) 
