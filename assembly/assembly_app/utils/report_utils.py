@@ -91,6 +91,123 @@ def get_all_assembly_process(search_list):
     return [dict(zip(columns, row)) for row in rows]
 
 
+from collections import defaultdict
+from datetime import datetime
+
+def build_station_combined_report(rows):
+    vehicles = {}
+
+    for row in rows:
+        vehicle_id = row["vehicle_id"]
+
+        # ---------------- Vehicle Level ----------------
+        if vehicle_id not in vehicles:
+            vehicles[vehicle_id] = {
+                "vehicle_id": vehicle_id,
+                "vehicle_name": row["vehicle_name"],
+                "model_id": row["model_id"],
+                "job_card_id": row["job_card_id"],
+                "year": datetime.now().year,
+                "assemblies": []
+            }
+
+        vehicle = vehicles[vehicle_id]
+
+        # ---------------- Assembly Level ----------------
+        assembly_key = (row["assembly_id"], row["assembly_type_id"])
+        assembly = next(
+            (a for a in vehicle["assemblies"]
+             if (a["assembly_id"], a["assembly_type_id"]) == assembly_key),
+            None
+        )
+
+        if not assembly:
+            assembly = {
+                "assembly_id": row["assembly_id"],
+                "assembly_name": row["assembly_name"],
+                "assembly_type": row["assembly_type"],
+                "assembly_type_id": row["assembly_type_id"],
+                "stations": []
+            }
+            vehicle["assemblies"].append(assembly)
+
+        # ---------------- Station Level ----------------
+        station = next(
+            (s for s in assembly["stations"]
+             if s["station_id"] == row["station_id"]),
+            None
+        )
+
+        if not station:
+            station = {
+                "station_id": row["station_id"],
+                "station_name": row["station_name"],
+            }
+            assembly["stations"].append(station)
+
+        # ---------------- Node Logic ----------------
+        # If assembly_type = 2 → sub assembly node
+        if row["assembly_type_id"] == 2:
+            station["node_type"] = "sub_assembly"
+
+            if "sub_assembly" not in station:
+                station["sub_assembly"] = {
+                    "assembly_id": row["assembly_id"],
+                    "assembly_name": row["assembly_name"],
+                    "assembly_type": row["assembly_type"],
+                    "stations": []
+                }
+
+            sub_station = next(
+                (ss for ss in station["sub_assembly"]["stations"]
+                 if ss["station_id"] == row["station_id"]),
+                None
+            )
+
+            if not sub_station:
+                sub_station = {
+                    "station_id": row["station_id"],
+                    "station_name": row["station_name"],
+                    "node_type": "component",
+                    "component": None
+                }
+                station["sub_assembly"]["stations"].append(sub_station)
+
+            # Component inside sub-assembly station
+            sub_station["component"] = {
+                "component_id": row["component_id"],
+                "component_name": row["component_name"],
+                "part_number": row["part_number"],
+                "torque_spec": row["torque_spec"],
+                "start_time": row["start_time"],
+                "end_time": row["end_time"],
+                "status": row["status"]
+            }
+
+        # ---------------- Direct Component ----------------
+        else:
+            station["node_type"] = "component"
+
+            station["component"] = {
+                "component_id": row["component_id"],
+                "component_name": row["component_name"],
+                "part_number": row["part_number"],
+                "torque_spec": row["torque_spec"],
+                "tools_used": [],
+                "start_time": row["start_time"],
+                "end_time": row["end_time"],
+                "status": row["status"]
+            }
+
+            if row["tool_id"]:
+                station["component"]["tools_used"].append({
+                    "tool_id": row["tool_id"],
+                    "tool_name": row["tool_name"]
+                })
+
+    return list(vehicles.values())
+
+
 def get_all_assembly_process_all():
     query = """
         SELECT  

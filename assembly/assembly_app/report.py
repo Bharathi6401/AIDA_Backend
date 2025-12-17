@@ -39,7 +39,8 @@ class StationCombinedReportView(APIView):
                     status.HTTP_400_BAD_REQUEST
                 )
 
-            report_data = get_all_assembly_process(search_list)
+            flat_rows = get_all_assembly_process(search_list)
+            report_data = build_station_combined_report(flat_rows)
 
             return ApiResponse.success(
                 "true",
