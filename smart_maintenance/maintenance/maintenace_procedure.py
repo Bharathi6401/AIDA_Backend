@@ -305,7 +305,6 @@ class MaintenanceProcedureView(APIView):
                     mp.updated_at
                 FROM maintenance_procedures mp
                 JOIN model_master mm ON mp.machine_id = mm.id
-                LEFT JOIN task_board tb ON mp.description = tb.description
                 WHERE mp.machine_id = %s
             """
             params = [machine_id]
