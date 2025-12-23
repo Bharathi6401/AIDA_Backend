@@ -780,13 +780,17 @@ class LiveStreamAPIView(APIView):
                         SELECT
                             ap.station_id,
                             ap.vehicle_id,
-                            COUNT(DISTINCT ap.component_id) AS total_assembled
+                            COUNT(
+                                DISTINCT CASE
+                                    WHEN ap.status = 2 THEN ap.vehicle_id
+                                END
+                            ) AS total_assembled
                         FROM assembly_process ap
                         JOIN latest_time lt
                         ON ap.station_id = lt.station_id
                         AND ap.vehicle_id = lt.vehicle_id
                         AND ap.end_time <= lt.last_completed_time   -- 🔥 only count up to last completed
-                        WHERE ap.status = 2 AND ap.assembly_type = 1
+                        WHERE ap.assembly_type = 1
                         GROUP BY ap.station_id, ap.vehicle_id
                     )
 
@@ -811,6 +815,8 @@ class LiveStreamAPIView(APIView):
                 columns = [col[0] for col in cursor.description]
                 main_progress = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
+               
+               
                 cursor.execute(
                     """
                     WITH latest_time AS (
@@ -1026,7 +1032,8 @@ class LiveStreamAPIView(APIView):
                     /* Sub-assembly station */
                     LEFT JOIN sub_assembly_station sas
                         ON sas.id = lp.station_id
-                    AND sas.is_active = TRUE
+                        AND sas.sub_assembly_id = sam.id
+                        AND sas.is_active = TRUE
 
                     /* Main station */
                     JOIN station_mst sm
@@ -1047,7 +1054,7 @@ class LiveStreamAPIView(APIView):
 
                     WHERE (%s IS NULL OR mam.plant = %s)
 
-                    ORDER BY sm.id;
+                    ORDER BY sas.id;
                     """,
                     [plant_id, plant_id],
                 )
