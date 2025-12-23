@@ -191,7 +191,7 @@ class MainAssemblyShiftWiseProductionAPIView(APIView):
                         COUNT(DISTINCT ap.assembly_id) FILTER (WHERE ap.status = 2) AS completed_stations,
                         MIN(ap.start_time) AS first_start_time
                     FROM assembly_process ap
-                    JOIN main_stations ms ON ms.station_id = ap.assembly_id
+                    JOIN main_stations ms ON ms.assembly_id = ap.assembly_id
                     WHERE ap.assembly_type = 1
                     GROUP BY ap.vehicle_id, ms.assembly_id
                 ),
