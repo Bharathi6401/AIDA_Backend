@@ -314,7 +314,7 @@ class SubAssemblyShiftWiseProductionAPIView(APIView):
                         COUNT(DISTINCT ap.assembly_id) FILTER (WHERE ap.status = 2) AS completed_stations,
                         MIN(ap.start_time) AS first_start_time
                     FROM assembly_process ap
-                    JOIN sub_stations ss ON ss.station_id = ap.assembly_id
+                    JOIN sub_stations ss ON ss.sub_assembly_id = ap.assembly_id
                     WHERE ap.assembly_type = 2
                     GROUP BY ap.vehicle_id, ss.sub_assembly_id
                 ),
@@ -324,7 +324,7 @@ class SubAssemblyShiftWiseProductionAPIView(APIView):
                     SELECT vss.sub_assembly_id AS assembly_id, vss.vehicle_id, vss.first_start_time
                     FROM vehicle_station_status vss
                     JOIN station_count sc ON sc.sub_assembly_id = vss.sub_assembly_id
-                    WHERE vss.completed_stations = sc.total_stations
+                   
                 ),
 
                 -- map each completed vehicle to the shift using first_start_time
