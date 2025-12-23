@@ -1118,10 +1118,15 @@ class LiveStreamAPIView(APIView):
                 cols = [c[0] for c in cursor.description]
                 latest_losses = [dict(zip(cols, row)) for row in cursor.fetchall()]
 
+                target_value = 100 
+                target_percentage = (
+                    round((completed_count / target_value) * 100, 2) if target_value > 0 else 0
+                )
 
             return JsonResponse(
                 {
                     "completed_count": completed_count,
+                    "target_percentage": target_percentage,
                     "total_station": total_station,
                     "active_station": active_station,
                     "live_stations": live_stations,
