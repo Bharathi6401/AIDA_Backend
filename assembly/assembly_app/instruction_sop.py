@@ -87,7 +87,7 @@ class MainAssemblySOPCreateAPI(APIView):
                 "main_assembly",
                 "station",
                 "vehicle",
-                "components",
+                # "components",
                 "main_assembly_stages",
             ]
             for field in required_fields:
@@ -104,13 +104,13 @@ class MainAssemblySOPCreateAPI(APIView):
                 main_assembly = int(data["main_assembly"])
                 station = int(data["station"])
                 vehicle = int(data["vehicle"])
-                component = int(data["components"])
+                # component = int(data["components"])
 
             except (ValueError, TypeError):
                 return JsonResponse(
                     {
                         "status": "False",
-                        "message": "plant, main_assembly, station, vehicle, components must be integers",
+                        "message": "plant, main_assembly, station, vehicle must be integers",
                     },
                     status=400,
                 )
@@ -131,11 +131,11 @@ class MainAssemblySOPCreateAPI(APIView):
                     cursor.execute(
                         """
                         INSERT INTO main_assembly_sop_main (
-                            plant, main_assembly, station, vehicle, component, created_at, updated_at
+                            plant, main_assembly, station, vehicle, created_at, updated_at
                         ) VALUES (%s, %s, %s, %s, %s, %s, %s)
                         RETURNING id
                     """,
-                        [plant, main_assembly, station, vehicle, component, now, now],
+                        [plant, main_assembly, station, vehicle, now, now],
                     )
                     sop_main_id = cursor.fetchone()[0]
                     file_inserts = []
@@ -182,7 +182,8 @@ class MainAssemblySOPCreateAPI(APIView):
 
                             # Assign Folder Path
                             main_assembly_folder = "main_assembly"
-                            component_folder = f"component_{component}"
+                            # component_folder = f"component_{component}"
+                            vehicle_folder = f"vehicle_{vehicle}"
                             sop_folder = f"sop_{sop_main_id}"
                             stage_folder = f"stage_{sop_stage_id}"
 
@@ -191,7 +192,8 @@ class MainAssemblySOPCreateAPI(APIView):
                                 folder_name,
                                 today,
                                 main_assembly_folder,
-                                component_folder,
+                                # component_folder,
+                                vehicle_folder,
                                 sop_folder,
                                 stage_folder,
                             )
@@ -208,7 +210,8 @@ class MainAssemblySOPCreateAPI(APIView):
                                 folder_name,
                                 today,
                                 main_assembly_folder,
-                                component_folder,
+                                # component_folder,
+                                vehicle_folder,
                                 sop_folder,
                                 stage_folder,
                                 uploaded_file.name,
@@ -326,7 +329,7 @@ class MainAssemblySOPUpdateAPI(APIView):
                 "main_assembly",
                 "station",
                 "vehicle",
-                "components",
+                # "components",
                 "main_assembly_stages",
             ]
             for field in required_fields:
@@ -343,12 +346,12 @@ class MainAssemblySOPUpdateAPI(APIView):
                 main_assembly = int(data["main_assembly"])
                 station = int(data["station"])
                 vehicle = int(data["vehicle"])
-                component = int(data["components"])
+                # component = int(data["components"])
             except (ValueError, TypeError):
                 return JsonResponse(
                     {
                         "status": "False",
-                        "message": "plant, main_assembly, station, vehicle, components must be integers",
+                        "message": "plant, main_assembly, station, vehicle must be integers",
                     },
                     status=400,
                 )
@@ -370,9 +373,9 @@ class MainAssemblySOPUpdateAPI(APIView):
                         """
                         SELECT id FROM main_assembly_sop_main
                         WHERE plant=%s AND main_assembly=%s AND station=%s 
-                        AND vehicle=%s AND component=%s
+                        AND vehicle=%s
                     """,
-                        [plant, main_assembly, station, vehicle, component],
+                        [plant, main_assembly, station, vehicle],
                     )
                     row = cursor.fetchone()
                     if not row:
@@ -519,7 +522,8 @@ class MainAssemblySOPUpdateAPI(APIView):
 
                             folder_name = get_folder_name(uploaded_file)
                             main_assembly_folder = "main_assembly"
-                            component_folder = f"component_{component}"
+                            # component_folder = f"component_{component}"
+                            vehicle_folder = f"vehicle_{vehicle}"
                             sop_folder = f"sop_{sop_main_id}"
                             stage_folder = f"stage_{sop_stage_id}"
 
@@ -528,7 +532,9 @@ class MainAssemblySOPUpdateAPI(APIView):
                                 folder_name,
                                 today,
                                 main_assembly_folder,
-                                component_folder,
+                                # component_folder,
+                                vehicle_folder,
+                                vehicle,
                                 sop_folder,
                                 stage_folder,
                             )
@@ -545,7 +551,9 @@ class MainAssemblySOPUpdateAPI(APIView):
                                 folder_name,
                                 today,
                                 main_assembly_folder,
-                                component_folder,
+                                # component_folder,
+                                vehicle_folder,
+                                vehicle,
                                 sop_folder,
                                 stage_folder,
                                 uploaded_file.name,
@@ -661,7 +669,7 @@ class MainAssemblySOPEXistingAPI(APIView):
     def post(self, request):
 
         data = request.data
-        required_fields = ["plant", "main_assembly", "station", "vehicle", "components"]
+        required_fields = ["plant", "main_assembly", "station", "vehicle"]
         for field in required_fields:
             if field not in data:
                 return JsonResponse(
@@ -673,13 +681,13 @@ class MainAssemblySOPEXistingAPI(APIView):
             main_assembly = int(data["main_assembly"])
             station = int(data["station"])
             vehicle = int(data["vehicle"])
-            component = int(data["components"])
+            # component = int(data["components"])
 
         except (ValueError, TypeError):
             return JsonResponse(
                 {
                     "status": "False",
-                    "message": "plant, main_assembly, station, vehicle, components must be integers",
+                    "message": "plant, main_assembly, station, vehicle must be integers",
                 },
                 status=400,
             )
@@ -692,9 +700,8 @@ class MainAssemblySOPEXistingAPI(APIView):
                       AND main_assembly = %s
                       AND station = %s
                       AND vehicle = %s
-                      AND component = %s
                 """,
-                    [plant, main_assembly, station, vehicle, component],
+                    [plant, main_assembly, station, vehicle],
                 )
                 row = cursor.fetchone()
                 response_data = {
@@ -703,7 +710,7 @@ class MainAssemblySOPEXistingAPI(APIView):
                     "main_assembly": main_assembly,
                     "station": station,
                     "vehicle": vehicle,
-                    "component": component,
+                    # "component": component,
                     "is_exist_sop": False,
                     "sop_stages": [],
                 }
@@ -912,7 +919,7 @@ class MainAssemblySOPGuideAPI(APIView):
     def post(self, request):
 
         data = request.data
-        required_fields = ["plant", "main_assembly", "station", "vehicle", "components"]
+        required_fields = ["plant", "main_assembly", "station", "vehicle"]
         for field in required_fields:
             if field not in data:
                 return JsonResponse(
@@ -924,13 +931,13 @@ class MainAssemblySOPGuideAPI(APIView):
             main_assembly = int(data["main_assembly"])
             station = int(data["station"])
             vehicle = int(data["vehicle"])
-            component = int(data["components"])
+            # component = int(data["components"])
 
         except (ValueError, TypeError):
             return JsonResponse(
                 {
                     "status": "False",
-                    "message": "plant, main_assembly, station, vehicle, components must be integers",
+                    "message": "plant, main_assembly, station, vehicle must be integers",
                 },
                 status=400,
             )
@@ -943,9 +950,8 @@ class MainAssemblySOPGuideAPI(APIView):
                       AND main_assembly = %s
                       AND station = %s
                       AND vehicle = %s
-                      AND component = %s
                 """,
-                    [plant, main_assembly, station, vehicle, component],
+                    [plant, main_assembly, station, vehicle],
                 )
 
                 row = cursor.fetchone()
@@ -955,7 +961,7 @@ class MainAssemblySOPGuideAPI(APIView):
                     "main_assembly": main_assembly,
                     "station": station,
                     "vehicle": vehicle,
-                    "component": component,
+                    # "component": component,
                     "is_exist_sop": False,
                     "sop_stages": [],
                 }
@@ -1064,8 +1070,7 @@ class SubAssemblySOPEXistingAPI(APIView):
             "plant",
             "sub_assembly",
             "sub_assembly_station",
-            "vehicle",
-            "components",
+            "vehicle"
         ]
         for field in required_fields:
             if field not in data:
@@ -1079,13 +1084,13 @@ class SubAssemblySOPEXistingAPI(APIView):
             sub_assembly = int(data["sub_assembly"])
             sub_assembly_station = int(data["sub_assembly_station"])
             vehicle = int(data["vehicle"])
-            component = int(data["components"])
+            # component = int(data["components"])
 
         except (ValueError, TypeError):
             return JsonResponse(
                 {
                     "status": "False",
-                    "message": "plant, sub_assembly, sub_assembly_station, vehicle, components must be integers",
+                    "message": "plant, sub_assembly, sub_assembly_station, vehicle must be integers",
                 },
                 status=400,
             )
@@ -1098,9 +1103,8 @@ class SubAssemblySOPEXistingAPI(APIView):
                       AND station = %s
                       AND sub_assembly = %s
                       AND vehicle = %s
-                      AND component = %s
                 """,
-                    [plant, sub_assembly_station, sub_assembly, vehicle, component],
+                    [plant, sub_assembly_station, sub_assembly, vehicle],
                 )
 
                 row = cursor.fetchone()
@@ -1111,7 +1115,7 @@ class SubAssemblySOPEXistingAPI(APIView):
                     "sub_assembly": sub_assembly,
                     "sub_assembly_station": sub_assembly_station,
                     "vehicle": vehicle,
-                    "component": component,
+                    # "component": component,
                     "is_exist_sop": False,
                     "sop_stages": [],
                 }
@@ -1203,7 +1207,6 @@ class SubAssemblySOPCreateAPI(APIView):
                 "sub_assembly",
                 "sub_assembly_station",
                 "vehicle",
-                "components",
                 "sub_assembly_stages",
             ]
             for field in required_fields:
@@ -1221,7 +1224,7 @@ class SubAssemblySOPCreateAPI(APIView):
                 sub_assembly = int(data["sub_assembly"])
                 sub_assembly_station = int(data["sub_assembly_station"])
                 vehicle = int(data["vehicle"])
-                component = int(data["components"])
+                # component = int(data["components"])
 
             except (ValueError, TypeError):
                 return JsonResponse(
@@ -1250,8 +1253,8 @@ class SubAssemblySOPCreateAPI(APIView):
                     cursor.execute(
                         """
                         INSERT INTO sub_assembly_sop_main (
-                            plant, station, sub_assembly, vehicle, component, created_at, updated_at, sub_assembly_station
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s,%s)
+                            plant, station, sub_assembly, vehicle, created_at, updated_at, sub_assembly_station
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s)
                         RETURNING id
                     """,
                         [
@@ -1259,7 +1262,6 @@ class SubAssemblySOPCreateAPI(APIView):
                             sub_assembly_station,
                             sub_assembly,
                             vehicle,
-                            component,
                             now,
                             now,
                             sub_assembly_station,
@@ -1312,7 +1314,8 @@ class SubAssemblySOPCreateAPI(APIView):
 
                             # Assign Folder Path
                             sub_assembly_folder = "sub_assembly"
-                            component_folder = f"component_{component}"
+                            # component_folder = f"component_{component}"
+                            vehicle_folder = f"vehicle_{vehicle}"
                             sop_folder = f"sop_{sop_sub_id}"
                             stage_folder = f"stage_{sop_stage_id}"
 
@@ -1321,7 +1324,8 @@ class SubAssemblySOPCreateAPI(APIView):
                                 folder_name,
                                 today,
                                 sub_assembly_folder,
-                                component_folder,
+                                # component_folder,
+                                vehicle_folder,
                                 sop_folder,
                                 stage_folder,
                             )
@@ -1338,7 +1342,8 @@ class SubAssemblySOPCreateAPI(APIView):
                                 folder_name,
                                 today,
                                 sub_assembly_folder,
-                                component_folder,
+                                # component_folder,
+                                vehicle_folder,
                                 sop_folder,
                                 stage_folder,
                                 uploaded_file.name,
@@ -1458,8 +1463,7 @@ class SubAssemblySOPUpdateAPI(APIView):
                 "plant",
                 "sub_assembly",
                 "sub_assembly_station",
-                "vehicle",
-                "components",
+                "vehicle"
             ]
             for field in required_fields:
                 if field not in data:
@@ -1477,7 +1481,7 @@ class SubAssemblySOPUpdateAPI(APIView):
                 sub_assembly = int(data["sub_assembly"])
                 sub_assembly_station = int(data["sub_assembly_station"])
                 vehicle = int(data["vehicle"])
-                component = int(data["components"])
+                # component = int(data["components"])
             except (ValueError, TypeError):
                 return JsonResponse(
                     {"status": "False", "message": "All ID fields must be integers"},
@@ -1504,9 +1508,9 @@ class SubAssemblySOPUpdateAPI(APIView):
                         """
                         SELECT id FROM sub_assembly_sop_main
                         WHERE plant=%s AND sub_assembly=%s 
-                        AND station=%s AND vehicle=%s AND component=%s
+                        AND station=%s AND vehicle=%s
                     """,
-                        [plant, sub_assembly, sub_assembly_station, vehicle, component],
+                        [plant, sub_assembly, sub_assembly_station, vehicle],
                     )
 
                     row = cursor.fetchone()
@@ -1668,7 +1672,8 @@ class SubAssemblySOPUpdateAPI(APIView):
 
                             # Save new file
                             sub_assembly_folder = "sub_assembly"
-                            component_folder = f"component_{component}"
+                            # component_folder = f"component_{component}"
+                            vehicle_folder = f"vehicle_{vehicle}"
                             sop_folder = f"sop_{sop_sub_id}"
                             stage_folder = f"stage_{sop_stage_id}"
 
@@ -1677,7 +1682,8 @@ class SubAssemblySOPUpdateAPI(APIView):
                                 folder_name,
                                 today,
                                 sub_assembly_folder,
-                                component_folder,
+                                # component_folder,
+                                vehicle_folder,
                                 sop_folder,
                                 stage_folder,
                             )
@@ -1694,7 +1700,8 @@ class SubAssemblySOPUpdateAPI(APIView):
                                 folder_name,
                                 today,
                                 sub_assembly_folder,
-                                component_folder,
+                                # component_folder,
+                                vehicle_folder,
                                 sop_folder,
                                 stage_folder,
                                 uploaded_file.name,
@@ -2028,8 +2035,7 @@ class SubAssemblySOPGuideAPI(APIView):
             "station",
             "sub_assembly",
             "sub_assembly_station",
-            "vehicle",
-            "components",
+            "vehicle"
         ]
         for field in required_fields:
             if field not in data:
@@ -2044,7 +2050,7 @@ class SubAssemblySOPGuideAPI(APIView):
             sub_assembly = int(data["sub_assembly"])
             sub_assembly_station = int(data["sub_assembly_station"])
             vehicle = int(data["vehicle"])
-            component = int(data["components"])
+            # component = int(data["components"])
 
         except (ValueError, TypeError):
             return JsonResponse(
@@ -2065,15 +2071,13 @@ class SubAssemblySOPGuideAPI(APIView):
                       AND sub_assembly = %s
                       AND sub_assembly_station = %s
                       AND vehicle = %s
-                      AND component = %s
                 """,
                     [
                         plant,
                         station,
                         sub_assembly,
                         sub_assembly_station,
-                        vehicle,
-                        component,
+                        vehicle
                     ],
                 )
 
@@ -2085,7 +2089,7 @@ class SubAssemblySOPGuideAPI(APIView):
                     "sub_assembly": sub_assembly,
                     "sub_assembly_station": sub_assembly_station,
                     "vehicle": vehicle,
-                    "component": component,
+                    # "component": component,
                     "is_exist_sop": False,
                     "sop_stages": [],
                 }
