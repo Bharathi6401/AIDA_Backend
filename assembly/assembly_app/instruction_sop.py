@@ -132,7 +132,7 @@ class MainAssemblySOPCreateAPI(APIView):
                         """
                         INSERT INTO main_assembly_sop_main (
                             plant, main_assembly, station, vehicle, created_at, updated_at
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        ) VALUES (%s, %s, %s, %s, %s, %s)
                         RETURNING id
                     """,
                         [plant, main_assembly, station, vehicle, now, now],
@@ -534,7 +534,6 @@ class MainAssemblySOPUpdateAPI(APIView):
                                 main_assembly_folder,
                                 # component_folder,
                                 vehicle_folder,
-                                vehicle,
                                 sop_folder,
                                 stage_folder,
                             )
@@ -553,7 +552,6 @@ class MainAssemblySOPUpdateAPI(APIView):
                                 main_assembly_folder,
                                 # component_folder,
                                 vehicle_folder,
-                                vehicle,
                                 sop_folder,
                                 stage_folder,
                                 uploaded_file.name,
