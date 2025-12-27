@@ -1,6 +1,5 @@
 # docker-compose.yml
 
-
 services:
   redis:
     image: redis:7-alpine
@@ -115,7 +114,6 @@ services:
       - postgres
     restart: always
 
-
   # celery:
   #   build: ./user_service
   #   image: skyrichganapathy/assembly-module-service-celery:latest
@@ -188,7 +186,6 @@ services:
   #   #         devices:
   #   #         - capabilities: [gpu]
 
-
   # ai-chat:
   #   build: ./ai
   #   image: skyrichganapathy/assembly-module-service-ai-chat:latest
@@ -213,7 +210,6 @@ services:
   #   #         devices:
   #   #         - capabilities: [gpu]
 
-
   # ai-agent:
   #   build: ./ai_agent
   #   image: skyrichganapathy/assembly-module-service-ai-agent:latest
@@ -224,7 +220,7 @@ services:
   #   environment:
   #     - AI_MODEL_PATH=/models/Phi-3-mini-4k-instruct-q4.gguf
   #     - N_THREADS=4
-     
+
   #   volumes:
   #     - ./ai_agent:/app
   #     - ./model:/models
@@ -238,9 +234,6 @@ services:
   #   #     reservations:
   #   #         devices:
   #   #         - capabilities: [gpu]
-
-
-
 
   ai-agent:
     build: ./ai_agent
@@ -257,12 +250,5 @@ services:
       - postgres
     restart: always
 
-
-
-
 volumes:
   postgres_data:
-
-
-
-  
