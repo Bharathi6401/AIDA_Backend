@@ -246,8 +246,7 @@ class Station(APIView):
                         s.station_name,
                         s.assembly_id,
                         sa.main_assembly,
-                        s.is_active,
-                        s.is_sub_assembly
+                        s.is_active
                     FROM 
                         station_mst s
                     LEFT JOIN 

@@ -1923,7 +1923,6 @@ class StationView(APIView):
                         SET station_name = %s,
                             assembly_id = %s,
                             is_active = %s,
-                            is_sub_assembly = %s,
                             updated_at = %s
                         WHERE id = %s
                         """,
@@ -1931,7 +1930,6 @@ class StationView(APIView):
                             station_name,
                             assembly_id,
                             is_active,
-                            is_sub_assembly,
                             updated_at,
                             station_id,
                         ],
@@ -1970,15 +1968,14 @@ class StationView(APIView):
                     cursor.execute(
                         """
                         INSERT INTO station_mst 
-                        (station_name, assembly_id, is_active, is_sub_assembly, created_at, updated_at)
-                        VALUES (%s, %s, %s, %s, %s, %s)
+                        (station_name, assembly_id, is_active, created_at, updated_at)
+                        VALUES (%s, %s, %s, %s, %s)
                         RETURNING id
                         """,
                         [
                             station_name,
                             assembly_id,
                             is_active,
-                            is_sub_assembly,
                             created_at,
                             updated_at,
                         ],
