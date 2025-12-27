@@ -911,290 +911,268 @@ class MainAssemblyHierarchyUpdateAPI(APIView):
     
 
 class SubAssemblyHierarchyUpdateAPI(APIView):
+
     def post(self, request):
         try:
             if not request.body:
-                return JsonResponse(
-                    {"status": False, "error": "Request body is empty"}, 
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-            
+                return JsonResponse({"status": False, "error": "Request body is empty"}, status=400)
+
             try:
                 data = json.loads(request.body)
-            except json.JSONDecodeError as e:
-                return JsonResponse(
-                    {"status": False, "error": "Invalid JSON format"}, 
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-            
+            except json.JSONDecodeError:
+                return JsonResponse({"status": False, "error": "Invalid JSON format"}, status=400)
+
             if not isinstance(data, list):
-                return JsonResponse(
-                    {"status": False, "error": "Expected list of stations"}, 
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-            
+                return JsonResponse({"status": False, "error": "Expected list"}, status=400)
+
             with transaction.atomic():
                 updated_data = self.process_sub_assembly_updates(data)
                 complete_updated_data = self.get_updated_sub_assembly_hierarchy(data)
-            
+
             return JsonResponse({
                 "status": True,
-                "message": "Sub-assembly hierarchy updated successfully",
+                "message": "Updated successfully",
                 "updated_data": updated_data,
                 "complete_data": complete_updated_data
-            }, status=status.HTTP_200_OK)
-            
+            }, status=200)
+
         except Exception as e:
-            logger.error(f"Error in SubAssemblyHierarchyUpdateAPI: {str(e)}")
-            return JsonResponse(
-                {"status": False, "error": str(e)}, 
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+            logger.exception("SubAssemblyHierarchyUpdateAPI failed")
+            return JsonResponse({"status": False, "error": str(e)}, status=500)
+
+    # ------------------------------------------------------------------
+    # UPDATE LOGIC
+    # ------------------------------------------------------------------
 
     def process_sub_assembly_updates(self, data):
-        """Process the sub-assembly hierarchical data and update database"""
-        updated_records = {
-            "vehicles_updated": 0,
-            "components_updated": 0,
-            "components_added": 0,
-            "details": []
-        }
-        
-        for station_data in data:
-            station_id = station_data.get('station_id')
-            station_name = station_data.get('station_name')
-            
-            for sub_assembly_data in station_data.get('sub_assemblies', []):
-                sub_assembly_id = sub_assembly_data.get('sub_assembly_id')
-                sub_assembly_name = sub_assembly_data.get('sub_assembly_name')
-                
-                for sub_station_data in sub_assembly_data.get('stations', []):
-                    sub_station_id = sub_station_data.get('sub_station_id')
-                    sub_station_name = sub_station_data.get('sub_station_name')
-                    
-                    for vehicle_data in sub_station_data.get('vehicles', []):
-                        vehicle_id = vehicle_data.get('vehicle_id')
-                        vehicle_name = vehicle_data.get('vehicle_name')
-                        time = vehicle_data.get('time')
-                        
-                        if time is not None:
-                            mapping_id = self.update_vehicle_time(sub_station_id, vehicle_id, time)
-                            updated_records["vehicles_updated"] += 1
-                            
-                            updated_records["details"].append({
-                                "type": "vehicle_time_updated",
-                                "station_id": station_id,
-                                "sub_assembly_id": sub_assembly_id,
-                                "sub_station_id": sub_station_id,
-                                "vehicle_id": vehicle_id,
-                                "mapping_id": mapping_id,
-                                "time": time
-                            })
-                        
-                        components_result = self.process_sub_assembly_components(
-                            sub_station_id, vehicle_id, vehicle_data.get('components', [])
+
+        result = {"vehicles_updated": 0, "components_updated": 0, "components_added": 0}
+
+        for station in data:
+            for sa in station.get("sub_assemblies", []):
+
+                sub_assembly_id = sa["sub_assembly_id"]
+                is_station = sa.get("is_station", True)
+
+                # if is_station false → create virtual station
+                stations = sa.get("stations", [])
+                if not is_station:
+                    stations = [{
+                        "sub_station_id": sub_assembly_id,
+                        "vehicles": sa.get("vehicles", [])
+                    }]
+
+                for st in stations:
+                    station_fk_id = st["sub_station_id"]
+
+                    for v in st.get("vehicles", []):
+                        vehicle_id = v["vehicle_id"]
+                        time = v.get("time", 0)
+
+                        mapping_id = self.upsert_vehicle_time(station_fk_id, vehicle_id, time)
+                        result["vehicles_updated"] += 1
+
+                        comp_res = self.upsert_components(
+                            station_fk_id,
+                            vehicle_id,
+                            v.get("components", [])
                         )
-                        
-                        updated_records["components_updated"] += components_result["updated"]
-                        updated_records["components_added"] += components_result["added"]
-        
-        return updated_records
 
-    def update_vehicle_time(self, sub_station_id, vehicle_id, time):
-        """Update time for a vehicle in sub_assembly_station_mapping and return mapping_id"""
-        with connection.cursor() as cursor:
-            cursor.execute("""
-                SELECT id FROM sub_assembly_station_mapping 
-                WHERE station_id = %s AND vehicle_id = %s
-            """, [sub_station_id, vehicle_id])
-            
-            mapping = cursor.fetchone()
-            
-            if mapping:
-                cursor.execute("""
-                    UPDATE sub_assembly_station_mapping 
-                    SET time = %s 
-                    WHERE station_id = %s AND vehicle_id = %s
-                """, [time, sub_station_id, vehicle_id])
-                return mapping[0]
-            else:
-                cursor.execute("""
-                    INSERT INTO sub_assembly_station_mapping (station_id, vehicle_id, time)
-                    VALUES (%s, %s, %s) RETURNING id
-                """, [sub_station_id, vehicle_id, time])
-                return cursor.fetchone()[0]
+                        result["components_updated"] += comp_res["updated"]
+                        result["components_added"] += comp_res["added"]
 
-    def process_sub_assembly_components(self, sub_station_id, vehicle_id, components):
-        """Process component updates for existing components only"""
-        result = {
-            "updated": 0, 
-            "added": 0
-        }
-        
-        with connection.cursor() as cursor:
-            cursor.execute("""
-                SELECT id FROM sub_assembly_station_mapping 
-                WHERE station_id = %s AND vehicle_id = %s
-            """, [sub_station_id, vehicle_id])
-            
-            mapping_result = cursor.fetchone()
-            
-            if not mapping_result:
-                cursor.execute("""
-                    INSERT INTO sub_assembly_station_mapping (station_id, vehicle_id, time)
-                    VALUES (%s, %s, %s) RETURNING id
-                """, [sub_station_id, vehicle_id, 0])
-                mapping_id = cursor.fetchone()[0]
-            else:
-                mapping_id = mapping_result[0]
-            
-            for component_data in components:
-                component_id = component_data.get('component_id')
-                count = component_data.get('count')
-                sequence = component_data.get('sequence', 0)
-                
-                if component_id is not None and count is not None:
-                    self.handle_sub_assembly_component_mapping(mapping_id, component_id, count,sequence, result)
-        
         return result
 
-    def handle_sub_assembly_component_mapping(self, mapping_id, component_id, count, sequence, result):
-        """Handle component mapping - update existing or insert new"""
+    # ------------------------------------------------------------------
+
+    def upsert_vehicle_time(self, station_fk_id, vehicle_id, time):
         with connection.cursor() as cursor:
             cursor.execute("""
-                SELECT id FROM sub_assembly_station_mapping_component 
-                WHERE sub_assembly_station_mapping = %s AND component = %s
-            """, [mapping_id, component_id])
-            
-            existing_mapping = cursor.fetchone()
-            
-            if existing_mapping:
+                SELECT id FROM sub_assembly_station_mapping
+                WHERE station_id=%s AND vehicle_id=%s
+            """, [station_fk_id, vehicle_id])
+
+            row = cursor.fetchone()
+            if row:
                 cursor.execute("""
-                    UPDATE sub_assembly_station_mapping_component 
-                    SET count = %s, sequence = %s 
-                    WHERE sub_assembly_station_mapping = %s AND component = %s
-                """, [count, sequence, mapping_id, component_id])
-                result["updated"] += 1
-            else:
+                    UPDATE sub_assembly_station_mapping
+                    SET time=%s
+                    WHERE id=%s
+                """, [time, row[0]])
+                return row[0]
+
+            cursor.execute("""
+                INSERT INTO sub_assembly_station_mapping (station_id, vehicle_id, time)
+                VALUES (%s,%s,%s) RETURNING id
+            """, [station_fk_id, vehicle_id, time])
+            return cursor.fetchone()[0]
+
+    # ------------------------------------------------------------------
+
+    def upsert_components(self, station_fk_id, vehicle_id, components):
+        res = {"updated": 0, "added": 0}
+
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT id FROM sub_assembly_station_mapping
+                WHERE station_id=%s AND vehicle_id=%s
+            """, [station_fk_id, vehicle_id])
+            mapping_id = cursor.fetchone()[0]
+
+            for c in components:
                 cursor.execute("""
-                    INSERT INTO sub_assembly_station_mapping_component 
+                    SELECT id FROM sub_assembly_station_mapping_component
+                    WHERE sub_assembly_station_mapping=%s AND component=%s
+                """, [mapping_id, c["component_id"]])
+
+                exists = cursor.fetchone()
+                if exists:
+                    cursor.execute("""
+                        UPDATE sub_assembly_station_mapping_component
+                        SET count=%s, sequence=%s
+                        WHERE id=%s
+                    """, [c["count"], c.get("sequence", 0), exists[0]])
+                    res["updated"] += 1
+                else:
+                    cursor.execute("""
+                        INSERT INTO sub_assembly_station_mapping_component
                         (sub_assembly_station_mapping, component, count, sequence)
-                    VALUES (%s, %s, %s, %s)
-                """, [mapping_id, component_id, count, sequence])
-                result["added"] += 1
+                        VALUES (%s,%s,%s,%s)
+                    """, [mapping_id, c["component_id"], c["count"], c.get("sequence", 0)])
+                    res["added"] += 1
 
+        return res
 
-    def get_updated_sub_assembly_hierarchy(self, updated_stations):
-        """Get complete updated sub-assembly hierarchy after all changes"""
-        station_ids = [station['station_id'] for station in updated_stations if station.get('station_id')]
-        
-        if not station_ids:
-            return []
-        
+    # ------------------------------------------------------------------
+    # FETCH UPDATED DATA
+    # ------------------------------------------------------------------
+
+    def get_updated_sub_assembly_hierarchy(self, data):
+        station_ids = [s["station_id"] for s in data if "station_id" in s]
+
         query = """
-            SELECT 
-                s.id as station_id,
-                s.station_name,
-                sa.id as sub_assembly_id,
-                sa.name as sub_assembly_name,
-                sas.id as sub_station_id,
-                sas.name as sub_station_name,
-                sasm.id as mapping_id,
-                v.id as vehicle_id,
-                v.name as vehicle_name,
-                sasm.time,
-                c.id as component_id,
-                c.name as component_name,
-                sasmc.count as component_count,
-                sasmc.sequence as component_sequence
-                
-            FROM station_mst s
-            JOIN sub_assembly_mst sa ON sa.station = s.id
-            JOIN sub_assembly_station sas ON sas.sub_assembly_id = sa.id
-            JOIN sub_assembly_station_mapping sasm ON sasm.station_id = sas.id
-            JOIN vehicle_mst v ON v.id = sasm.vehicle_id
-            LEFT JOIN sub_assembly_station_mapping_component sasmc ON sasmc.sub_assembly_station_mapping = sasm.id
-            LEFT JOIN component_mst c ON c.id = sasmc.component
-            WHERE s.id IN %s
-            ORDER BY s.station_name, sa.name, sas.name, v.name,sasmc.sequence,  c.name
+            SELECT
+    s.id AS station_id,
+    s.station_name,
+
+    sa.id AS sub_assembly_id,
+    sa.name AS sub_assembly_name,
+
+    sas.id AS sub_station_id,
+    sas.name AS sub_station_name,
+
+    sasm.id AS mapping_id,
+
+    v.id AS vehicle_id,
+    v.model_id AS vehicle_name,
+
+    sasm.time,
+
+    c.id AS component_id,
+    c.name AS component_name,
+
+    sasmc.count AS component_count,
+    sasmc.sequence AS component_sequence,
+
+    0 AS extra_col   -- ✅ FIX: 15th value (integer)
+
+FROM station_mst s
+
+JOIN sub_assembly_mst sa
+    ON sa.station = s.id
+
+LEFT JOIN sub_assembly_station sas
+    ON sas.sub_assembly_id = sa.id
+   AND sa.is_station = true
+
+JOIN sub_assembly_station_mapping sasm
+    ON sasm.station_id =
+       CASE
+           WHEN sa.is_station = true THEN sas.id
+           ELSE sa.id
+       END
+
+JOIN vehicle_mst v
+    ON v.id = sasm.vehicle_id
+
+LEFT JOIN sub_assembly_station_mapping_component sasmc
+    ON sasmc.sub_assembly_station_mapping = sasm.id
+
+LEFT JOIN component_mst c
+    ON c.id = sasmc.component
+
+WHERE s.id IN %s
+
+ORDER BY
+    s.station_name,
+    sa.name,
+    sas.name NULLS LAST,
+    v.model_id,
+    sasmc.sequence,
+    c.name;
+
         """
-        
+
         with connection.cursor() as cursor:
             cursor.execute(query, [tuple(station_ids)])
             rows = cursor.fetchall()
 
-        return self.structure_sub_assembly_data(rows)
+        return self.structure(rows)
 
-    def structure_sub_assembly_data(self, rows):
-        """Structure the flat SQL result into hierarchical format"""
-        
-        result = []
-        stations_map = {}
-        
-        for row in rows:
-            (station_id, station_name, sub_assembly_id, sub_assembly_name,
-             sub_station_id, sub_station_name, mapping_id, vehicle_id,
-             vehicle_name, time, component_id, component_name, component_count,component_sequence) = row
-            
-            if station_id not in stations_map:
-                stations_map[station_id] = {
-                    "station_id": station_id,
-                    "station_name": station_name,
-                    "has_sub_assembly": True,
-                    "no_of_vehicles": 0,
-                    "sub_assemblies": {}
-                }
-            
-            station = stations_map[station_id]
-            
-            if sub_assembly_id not in station["sub_assemblies"]:
-                station["sub_assemblies"][sub_assembly_id] = {
-                    "sub_assembly_id": sub_assembly_id,
-                    "sub_assembly_name": sub_assembly_name,
-                    "stations": {}
-                }
-            
-            sub_assembly = station["sub_assemblies"][sub_assembly_id]
-            
-            if sub_station_id not in sub_assembly["stations"]:
-                sub_assembly["stations"][sub_station_id] = {
-                    "sub_station_id": sub_station_id,
-                    "sub_station_name": sub_station_name,
-                    "vehicles": {}
-                }
-            
-            sub_station = sub_assembly["stations"][sub_station_id]
-            
-            if vehicle_id not in sub_station["vehicles"]:
-                sub_station["vehicles"][vehicle_id] = {
-                    "vehicle_id": vehicle_id,
-                    "vehicle_name": vehicle_name,
-                    "mapping_id": mapping_id,
-                    "time": time,
-                    "components": []
-                }
-                station["no_of_vehicles"] += 1
-            
-            vehicle = sub_station["vehicles"][vehicle_id]
-            
-            if component_id and component_name:
-                vehicle["components"].append({
-                    "component_id": component_id,
-                    "component_name": component_name,
-                    "count": component_count or 0,
-                    "sequence": component_sequence
+    # ------------------------------------------------------------------
+
+    def structure(self, rows):
+        stations = {}
+
+        for r in rows:
+            (sid, sname, said, saname, is_station,
+             ssid, ssname, mid, vid, vname, time,
+             cid, cname, cnt, seq) = r
+
+            stations.setdefault(sid, {
+                "station_id": sid,
+                "station_name": sname,
+                "sub_assemblies": {}
+            })
+
+            sa = stations[sid]["sub_assemblies"].setdefault(said, {
+                "sub_assembly_id": said,
+                "sub_assembly_name": saname,
+                "is_station": is_station,
+                "stations": {}
+            })
+
+            key = ssid if is_station else said
+            sa["stations"].setdefault(key, {
+                "sub_station_id": key,
+                "sub_station_name": ssname,
+                "vehicles": {}
+            })
+
+            st = sa["stations"][key]
+            st["vehicles"].setdefault(vid, {
+                "vehicle_id": vid,
+                "vehicle_name": vname,
+                "time": time,
+                "components": []
+            })
+
+            if cid:
+                st["vehicles"][vid]["components"].append({
+                    "component_id": cid,
+                    "component_name": cname,
+                    "count": cnt,
+                    "sequence": seq
                 })
-        
-        return self.convert_sub_assembly_maps_to_lists(stations_map)
 
-    def convert_sub_assembly_maps_to_lists(self, stations_map):
-        """Convert nested dictionaries to lists for final response"""
-        result = []
-        for station in stations_map.values():
-            station["sub_assemblies"] = list(station["sub_assemblies"].values())
-            for sub_assembly in station["sub_assemblies"]:
-                sub_assembly["stations"] = list(sub_assembly["stations"].values())
-                for sub_station in sub_assembly["stations"]:
-                    sub_station["vehicles"] = list(sub_station["vehicles"].values())
-            result.append(station)
-        return result
+        # convert dict → list
+        output = []
+        for s in stations.values():
+            for sa in s["sub_assemblies"].values():
+                for st in sa["stations"].values():
+                    st["vehicles"] = list(st["vehicles"].values())
+                sa["stations"] = list(sa["stations"].values())
+            s["sub_assemblies"] = list(s["sub_assemblies"].values())
+            output.append(s)
+
+        return output
