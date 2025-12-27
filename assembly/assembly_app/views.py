@@ -106,9 +106,7 @@ class StationsByMainAssemblyAPI(APIView):
                 cursor.execute("""
                     SELECT DISTINCT sm.id, sm.station_name
                     FROM station_mst sm
-                    INNER JOIN main_assembly_station_mapping masm ON sm.id = masm.station
-                    INNER JOIN vehicle_mst vm ON masm.vehicle_id = vm.id
-                    WHERE vm.assembly_id = %s
+                    WHERE sm.assembly_id = %s
                     ORDER BY sm.station_name
                 """, [main_assembly_id])
                 
