@@ -158,8 +158,10 @@ class MainAssemblyShiftWiseProductionAPIView(APIView):
             plant_id = request.data.get("plant_id")
 
             if not plant_id:
-                return Response({"status": "false", "message": "plant_id is required"},
-                                status=status.HTTP_400_BAD_REQUEST)
+                return Response(
+                    {"status": "false", "message": "plant_id is required"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
 
             query = """
                 WITH
@@ -183,28 +185,33 @@ class MainAssemblyShiftWiseProductionAPIView(APIView):
                     GROUP BY assembly_id
                 ),
 
-                -- for each vehicle & assembly: how many distinct station records are completed (status = 2)
+                -- for each vehicle & assembly: completed stations and latest end_time
                 vehicle_station_status AS (
                     SELECT 
                         ap.vehicle_id,
                         ms.assembly_id,
                         COUNT(DISTINCT ap.assembly_id) FILTER (WHERE ap.status = 2) AS completed_stations,
-                        MIN(ap.start_time) AS first_start_time
+                        MAX(ap.end_time) AS last_end_time
                     FROM assembly_process ap
-                    JOIN main_stations ms ON ms.assembly_id = ap.assembly_id
+                    JOIN main_stations ms 
+                        ON ms.assembly_id = ap.assembly_id
                     WHERE ap.assembly_type = 1
                     GROUP BY ap.vehicle_id, ms.assembly_id
                 ),
 
                 -- vehicles that completed all stations for that assembly
                 completed_vehicles AS (
-                    SELECT vss.assembly_id, vss.vehicle_id, vss.first_start_time
+                    SELECT 
+                        vss.assembly_id,
+                        vss.vehicle_id,
+                        vss.last_end_time
                     FROM vehicle_station_status vss
-                    JOIN station_count sc ON sc.assembly_id = vss.assembly_id
+                    JOIN station_count sc 
+                        ON sc.assembly_id = vss.assembly_id
                     WHERE vss.completed_stations = sc.total_stations
                 ),
 
-                -- map each completed vehicle to the shift using the vehicle's earliest start_time for that assembly
+                -- map each completed vehicle to shift using end_time
                 vehicle_shifts AS (
                     SELECT 
                         cv.assembly_id,
@@ -215,15 +222,15 @@ class MainAssemblyShiftWiseProductionAPIView(APIView):
                       ON sh.plant = %s
                      AND (
                           (sh.start_time < sh.end_time
-                            AND cv.first_start_time::time BETWEEN sh.start_time AND sh.end_time)
+                            AND cv.last_end_time::time BETWEEN sh.start_time AND sh.end_time)
                           OR
                           (sh.start_time > sh.end_time
-                            AND (cv.first_start_time::time >= sh.start_time
-                                 OR cv.first_start_time::time <= sh.end_time))
+                            AND (cv.last_end_time::time >= sh.start_time
+                                 OR cv.last_end_time::time <= sh.end_time))
                       )
                 )
 
-                -- final: for each assembly and each shift, count distinct vehicles
+                -- final output
                 SELECT 
                     mam.id AS assembly_id,
                     mam.main_assembly AS assembly_name,
@@ -240,8 +247,6 @@ class MainAssemblyShiftWiseProductionAPIView(APIView):
                 ORDER BY mam.main_assembly, s.shift_name;
             """
 
-            # placeholders: [plant_id for main_stations, plant_id for vehicle_shifts.shift_mst,
-            #                plant_id for final WHERE s.plant, plant_id for final mam.plant]
             with connection.cursor() as cursor:
                 cursor.execute(query, [plant_id, plant_id, plant_id, plant_id])
                 rows = cursor.fetchall()
@@ -265,8 +270,11 @@ class MainAssemblyShiftWiseProductionAPIView(APIView):
             })
 
         except Exception as e:
-            return Response({"status": "false", "message": str(e)},
-                            status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response(
+                {"status": "false", "message": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
 
 
 
@@ -278,13 +286,15 @@ class SubAssemblyShiftWiseProductionAPIView(APIView):
             plant_id = request.data.get("plant_id")
 
             if not plant_id:
-                return Response({"status": "false", "message": "plant_id is required"},
-                                status=status.HTTP_400_BAD_REQUEST)
+                return Response(
+                    {"status": "false", "message": "plant_id is required"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
 
             query = """
                 WITH
 
-                -- all sub-assembly stations that belong to sub assemblies under main assemblies in the plant
+                -- all sub-assembly stations under main assemblies in the plant
                 sub_stations AS (
                     SELECT 
                         sas.id AS station_id,
@@ -293,9 +303,10 @@ class SubAssemblyShiftWiseProductionAPIView(APIView):
                     FROM sub_assembly_station sas
                     JOIN sub_assembly_mst sam 
                         ON sam.id = sas.sub_assembly_id
-                    -- join up to station_mst -> main_assembly_mst to filter by plant
-                    JOIN station_mst sm ON sm.id = sam.station
-                    JOIN main_assembly_mst mam ON mam.id = sm.assembly_id
+                    JOIN station_mst sm 
+                        ON sm.id = sam.station
+                    JOIN main_assembly_mst mam 
+                        ON mam.id = sm.assembly_id
                     WHERE mam.plant = %s
                 ),
 
@@ -306,27 +317,33 @@ class SubAssemblyShiftWiseProductionAPIView(APIView):
                     GROUP BY sub_assembly_id
                 ),
 
-                -- for each vehicle & sub-assembly: how many distinct station records are completed (status = 2)
+                -- completed stations + latest end_time per vehicle & sub-assembly
                 vehicle_station_status AS (
                     SELECT 
                         ap.vehicle_id,
                         ss.sub_assembly_id,
                         COUNT(DISTINCT ss.station_id) FILTER (WHERE ap.status = 2) AS completed_stations,
-                        MIN(ap.start_time) AS first_start_time
+                        MAX(ap.end_time) AS last_end_time
                     FROM assembly_process ap
-                    JOIN sub_stations ss ON ss.station_id = ap.assembly_id
+                    JOIN sub_stations ss 
+                        ON ss.station_id = ap.assembly_id
                     WHERE ap.assembly_type = 2
                     GROUP BY ap.vehicle_id, ss.sub_assembly_id
                 ),
 
-                -- vehicles that completed all stations for that sub-assembly
+                -- vehicles that completed all stations for the sub-assembly
                 completed_vehicles AS (
-                    SELECT vss.sub_assembly_id AS assembly_id, vss.vehicle_id, vss.first_start_time
+                    SELECT 
+                        vss.sub_assembly_id AS assembly_id,
+                        vss.vehicle_id,
+                        vss.last_end_time
                     FROM vehicle_station_status vss
-                    JOIN station_count sc ON sc.sub_assembly_id = vss.sub_assembly_id
+                    JOIN station_count sc 
+                        ON sc.sub_assembly_id = vss.sub_assembly_id
+                    WHERE vss.completed_stations = sc.total_stations
                 ),
 
-                -- map each completed vehicle to the shift using first_start_time
+                -- map completed vehicle to shift using end_time
                 vehicle_shifts AS (
                     SELECT 
                         cv.assembly_id,
@@ -337,23 +354,25 @@ class SubAssemblyShiftWiseProductionAPIView(APIView):
                       ON sh.plant = %s
                      AND (
                           (sh.start_time < sh.end_time
-                            AND cv.first_start_time::time BETWEEN sh.start_time AND sh.end_time)
+                            AND cv.last_end_time::time BETWEEN sh.start_time AND sh.end_time)
                           OR
                           (sh.start_time > sh.end_time
-                            AND (cv.first_start_time::time >= sh.start_time
-                                 OR cv.first_start_time::time <= sh.end_time))
+                            AND (cv.last_end_time::time >= sh.start_time
+                                 OR cv.last_end_time::time <= sh.end_time))
                       )
                 )
 
-                -- final: for each sub-assembly and each shift, count distinct vehicles
+                -- final output
                 SELECT 
                     sa.id AS sub_assembly_id,
                     sa.name AS sub_assembly_name,
                     s.shift_name,
                     COALESCE(COUNT(DISTINCT vs.vehicle_id), 0) AS prod_count
                 FROM sub_assembly_mst sa
-                JOIN station_mst sm ON sm.id = sa.station
-                JOIN main_assembly_mst mam ON mam.id = sm.assembly_id
+                JOIN station_mst sm 
+                    ON sm.id = sa.station
+                JOIN main_assembly_mst mam 
+                    ON mam.id = sm.assembly_id
                 CROSS JOIN shift_mst s
                 LEFT JOIN vehicle_shifts vs
                        ON vs.assembly_id = sa.id
@@ -364,10 +383,6 @@ class SubAssemblyShiftWiseProductionAPIView(APIView):
                 ORDER BY sa.name, s.shift_name;
             """
 
-            # placeholders order: [plant_id for sub_stations mam.plant,
-            #                      plant_id for vehicle_shifts.shift_mst,
-            #                      plant_id for final mam.plant,
-            #                      plant_id for final s.plant]
             with connection.cursor() as cursor:
                 cursor.execute(query, [plant_id, plant_id, plant_id, plant_id])
                 rows = cursor.fetchall()
@@ -391,8 +406,10 @@ class SubAssemblyShiftWiseProductionAPIView(APIView):
             })
 
         except Exception as e:
-            return Response({"status": "false", "message": str(e)},
-                            status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response(
+                {"status": "false", "message": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
 
 
