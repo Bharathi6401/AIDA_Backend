@@ -50,7 +50,7 @@ class Vehicle(APIView):
         name = data.get("name")
         model_id = data.get("model_id")
         vehicle_type = data.get("vehicle_type")
-        department = data.get("department")
+        department = 5
         main_assembly = data.get("main_assembly")
         is_active = data.get("is_active", True)
         
