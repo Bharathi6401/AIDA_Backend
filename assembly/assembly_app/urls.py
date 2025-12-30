@@ -107,6 +107,8 @@ urlpatterns=[
         path("report-map",ReportMap.as_view(),name="report-map"),
         path("user-station-management", UserStationManagementAPI.as_view(), name="UserStationManagementAPI"),
         path("station-dropdown", StationDropdownAPI.as_view(), name="StationDropdownAPI"),
+        path("user-station-upsert", UserStationAssignmentUpsertAPI.as_view(), name="StationDropdownAPI"),
+        
         
         
         
