@@ -13,7 +13,7 @@ from .station_mapping  import *
 from .instruction_sop  import *
 from .dropdown import *
 from .assembly_process import *
-
+from .user_station_management import *
 urlpatterns=[
         path("live_stream", LiveStreamAPIView.as_view(), name="live_stream"),    
         path("plant_list", plantDropDown.as_view(), name="plant_list"),    
@@ -105,7 +105,12 @@ urlpatterns=[
         path("view-sub-sop-file",SubSOPFileViewAPI.as_view(),name="view-sub-sop-file"),
         path("sub-assembly-vehicle-component",SubAssemblyVehicleComponentsForSOPAPI.as_view(),name="sub-assembly-vehicle-component"),
         path("guide-sub-sop-component",SubAssemblySOPGuideAPI.as_view(),name="guide-sub-sop-component"),
-        path("report-map",ReportMap.as_view(),name="report-map")
+        path("report-map",ReportMap.as_view(),name="report-map"),
+        path("user-station-management", UserStationManagementAPI.as_view(), name="UserStationManagementAPI"),
+        path("station-dropdown", StationDropdownAPI.as_view(), name="StationDropdownAPI"),
+        path("user-station-upsert", UserStationAssignmentUpsertAPI.as_view(), name="StationDropdownAPI"),
+        
+        
         
         
 ]
