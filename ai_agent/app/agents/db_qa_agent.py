@@ -45,8 +45,8 @@ def schema_node(state: DBQAState) -> DBQAState:
         tables_result = conn.execute(
             text(
                 """
-                SELECT table_name
-                FROM information_schema.tables
+    return data.transform()
+                    FROM information_schema.tables
                 WHERE table_schema = 'public'
                   AND table_type = 'BASE TABLE'
                 ORDER BY table_name;
@@ -217,31 +217,41 @@ def executor_node(state: DBQAState) -> DBQAState:
     """
     Agent 3: Executor
     Validates SQL and executes it against PostgreSQL.
+
+    On error:
+    - Do NOT return raw SQL or DB error message to the user.
+    - Return a friendly, high-level message instead.
     """
     sql = (state.get("sql") or "").strip()
     if not sql:
         return {
             **state,
             "rows": [],
-            "answer": "No SQL was generated.",
+            "answer": "I could not generate a query for your question. Please try rephrasing it.",
         }
 
     if not is_safe_sql(sql):
         return {
             **state,
             "rows": [],
-            "answer": f"Generated SQL was considered unsafe and was not executed.\nSQL: {sql}",
+            "answer": "For safety reasons I could not run the generated query. Please try asking the question in a simpler way.",
         }
 
     with engine.connect() as conn:
         try:
             result = conn.execute(text(sql))
             rows = [dict(row._mapping) for row in result.fetchall()]
-        except Exception as e:
+        except Exception:
+            # IMPORTANT: no raw DB error or SQL is exposed to the user here.
+            # We keep rows empty and provide a friendly explanation.
             return {
                 **state,
                 "rows": [],
-                "answer": f"Error executing SQL: {e}",
+                "answer": (
+                    "I tried to fetch data for your question, but the query did not match the current "
+                    "database structure. Please try asking the question in a different way, or check "
+                    "with the administrator if the database schema has changed."
+                ),
             }
 
     return {
@@ -329,6 +339,349 @@ def run_db_qa(question: str) -> DBQAState:
     """
     initial_state: DBQAState = {"question": question}
     return db_qa_app.invoke(initial_state)
+
+
+
+
+
+
+
+
+
+
+# working code backup
+
+# # app/agents/db_qa_agent.py
+
+# from typing import TypedDict, Optional, List
+# import json
+# import re
+
+# from langgraph.graph import StateGraph, END
+# from sqlalchemy import text
+
+# from app.core.config import settings
+# from app.core.db import engine
+# from app.core.openai_client import get_openai_client
+# from app.agents.dbqa_prompts import DBQA_SYSTEM_PROMPT_TEMPLATE
+
+
+# class DBQAState(TypedDict, total=False):
+#     question: str
+#     schema: Optional[str]          # Compact schema (mainly table list)
+#     sql: Optional[str]
+#     rows: Optional[List[dict]]
+#     answer: Optional[str]
+
+#     # Optional: token usage (for debugging/monitoring)
+#     planner_prompt_tokens: Optional[int]
+#     planner_completion_tokens: Optional[int]
+#     planner_total_tokens: Optional[int]
+
+#     answer_prompt_tokens: Optional[int]
+#     answer_completion_tokens: Optional[int]
+#     answer_total_tokens: Optional[int]
+
+
+# # ----------------- 1) SCHEMA NODE (DYNAMIC TABLE LIST) ----------------- #
+# def schema_node(state: DBQAState) -> DBQAState:
+#     """
+#     Agent 1: Schema Discovery (DYNAMIC, NO HARDCODED TABLES)
+
+#     - Reads ALL table names from information_schema.tables (public schema).
+#     - Builds a short text with just the table names.
+#     - Additionally (optional), if there is a 'blood_group' table, we add
+#       its columns + sample values because it's used frequently.
+#     """
+#     with engine.connect() as conn:
+#         # 1) Get all table names dynamically from PostgreSQL
+#         tables_result = conn.execute(
+#             text(
+#                 """
+#                 SELECT table_name
+#                 FROM information_schema.tables
+#                 WHERE table_schema = 'public'
+#                   AND table_type = 'BASE TABLE'
+#                 ORDER BY table_name;
+#                 """
+#             )
+#         )
+#         table_rows = tables_result.fetchall()
+#         table_names = [row[0] for row in table_rows]
+
+#         # 2) Optionally get details for blood_group (small, but useful)
+#         blood_group_columns: List[str] = []
+#         blood_group_values: List[str] = []
+
+#         if "blood_group" in table_names:
+#             try:
+#                 # Columns of blood_group table (dynamic)
+#                 bg_cols_result = conn.execute(
+#                     text(
+#                         """
+#                         SELECT column_name
+#                         FROM information_schema.columns
+#                         WHERE table_schema = 'public'
+#                           AND table_name = 'blood_group'
+#                         ORDER BY ordinal_position;
+#                         """
+#                     )
+#                 )
+#                 blood_group_columns = [r[0] for r in bg_cols_result.fetchall()]
+
+#                 # Sample values for blood_group_name
+#                 bg_val_result = conn.execute(
+#                     text(
+#                         """
+#                         SELECT blood_group_name
+#                         FROM blood_group
+#                         ORDER BY id
+#                         LIMIT 20;
+#                         """
+#                     )
+#                 )
+#                 blood_group_values = [r[0] for r in bg_val_result.fetchall()]
+#             except Exception:
+#                 # If anything fails, just skip extra info
+#                 blood_group_columns = []
+#                 blood_group_values = []
+
+#     # Build compact schema text sent to planner
+#     lines: List[str] = []
+
+#     if table_names:
+#         lines.append("Tables in this database (public schema):")
+#         for t in table_names:
+#             lines.append(f"- {t}")
+#     else:
+#         lines.append("No tables found in the public schema.")
+
+#     # Small extra info for blood_group ONLY
+#     if blood_group_columns:
+#         lines.append("\nColumns in blood_group table:")
+#         for c in blood_group_columns:
+#             lines.append(f"- {c}")
+
+#     if blood_group_values:
+#         lines.append("\nSample values for blood_group.blood_group_name:")
+#         for v in blood_group_values:
+#             lines.append(f"- {v}")
+
+#     schema_text = "\n".join(lines)
+
+#     return {
+#         "question": state["question"],
+#         "schema": schema_text,
+#         "sql": state.get("sql"),
+#         "rows": state.get("rows"),
+#         "answer": state.get("answer"),
+#     }
+
+
+# # ----------------- 2) HELPER: CLEAN SQL ----------------- #
+# def clean_sql(raw: str) -> str:
+#     """
+#     Remove ```sql code fences and return only the SQL text.
+#     """
+#     sql = raw.strip()
+
+#     if sql.startswith("```"):
+#         lines = sql.splitlines()
+#         cleaned_lines = []
+#         for line in lines:
+#             if line.strip().startswith("```"):
+#                 continue
+#             cleaned_lines.append(line)
+#         sql = "\n".join(cleaned_lines).strip()
+
+#     return sql
+
+
+# # ----------------- 3) PLANNER NODE (USES DYNAMIC TABLE LIST) ----------------- #
+# def planner_node(state: DBQAState) -> DBQAState:
+#     """
+#     Agent 2: SQL Planner
+#     Uses OpenAI to generate a SAFE SELECT-only SQL query based on:
+#     - user question
+#     - dynamic schema text (mainly table list, plus some hints)
+#     """
+#     client = get_openai_client()
+
+#     # System prompt now comes from a shared template
+#     system_prompt = DBQA_SYSTEM_PROMPT_TEMPLATE.format(
+#         schema=state["schema"]
+#     )
+
+#     response = client.chat.completions.create(
+#         model=settings.gai_model,
+#         messages=[
+#             {"role": "system", "content": system_prompt},
+#             {"role": "user", "content": state["question"]},
+#         ],
+#     )
+
+#     raw_sql = response.choices[0].message.content.strip()
+#     sql = clean_sql(raw_sql)
+
+#     # Token usage for planner (optional)
+#     if hasattr(response, "usage") and response.usage is not None:
+#         state["planner_prompt_tokens"] = getattr(response.usage, "prompt_tokens", None)
+#         state["planner_completion_tokens"] = getattr(response.usage, "completion_tokens", None)
+#         state["planner_total_tokens"] = getattr(response.usage, "total_tokens", None)
+
+#     return {
+#         **state,
+#         "sql": sql,
+#     }
+
+
+# # ----------------- 3b) SQL SAFETY CHECK ----------------- #
+
+# DANGEROUS_KEYWORDS = ["INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "TRUNCATE"]
+
+
+# def is_safe_sql(query: str) -> bool:
+#     """
+#     Allow only SELECT queries and block DML/DDL keywords as separate words.
+#     Column names like updated_at / created_at should NOT be blocked.
+#     """
+#     upper = query.upper().strip()
+
+#     # Must start with SELECT
+#     if not upper.startswith("SELECT"):
+#         return False
+
+#     # Block dangerous keywords only when they appear as whole words
+#     for kw in DANGEROUS_KEYWORDS:
+#         # \bUPDATE\b will NOT match UPDATED_AT
+#         if re.search(rf"\b{kw}\b", upper):
+#             return False
+
+#     # Prevent multiple statements separated by ';'
+#     # Allow at most one final semicolon
+#     if upper.count(";") > 1:
+#         return False
+
+#     return True
+
+
+# # ----------------- 4) EXECUTOR NODE ----------------- #
+# def executor_node(state: DBQAState) -> DBQAState:
+#     """
+#     Agent 3: Executor
+#     Validates SQL and executes it against PostgreSQL.
+#     """
+#     sql = (state.get("sql") or "").strip()
+#     if not sql:
+#         return {
+#             **state,
+#             "rows": [],
+#             "answer": "No SQL was generated.",
+#         }
+
+#     if not is_safe_sql(sql):
+#         return {
+#             **state,
+#             "rows": [],
+#             "answer": f"Generated SQL was considered unsafe and was not executed.\nSQL: {sql}",
+#         }
+
+#     with engine.connect() as conn:
+#         try:
+#             result = conn.execute(text(sql))
+#             rows = [dict(row._mapping) for row in result.fetchall()]
+#         except Exception as e:
+#             return {
+#                 **state,
+#                 "rows": [],
+#                 "answer": f"Error executing SQL: {e}",
+#             }
+
+#     return {
+#         **state,
+#         "rows": rows,
+#     }
+
+
+# # ----------------- 5) ANSWER NODE ----------------- #
+# def answer_node(state: DBQAState) -> DBQAState:
+#     """
+#     Agent 4: Answer Generator
+#     Uses LLM to explain the result rows in simple language.
+#     """
+#     # If previous step already gave an answer (error/unsafe)
+#     if state.get("answer") and state.get("rows") in (None, [],):
+#         return state
+
+#     client = get_openai_client()
+
+#     rows_json = json.dumps(state.get("rows", []), default=str)
+
+#     system_prompt = """
+# You are a senior data analyst.
+
+# You will receive:
+# - The original user question
+# - The SQL query that was executed
+# - The resulting rows as JSON
+
+# Your job:
+# - Explain the answer in simple, clear English.
+# - If there are many rows, summarize instead of listing every detail.
+# - If there are zero rows, clearly say that no matching data was found.
+# """
+
+#     user_content = (
+#         f"Question: {state['question']}\n\n"
+#         f"SQL executed:\n{state.get('sql', '')}\n\n"
+#         f"Result rows (JSON):\n{rows_json}"
+#     )
+
+#     response = client.chat.completions.create(
+#         model=settings.gai_model,
+#         messages=[
+#             {"role": "system", "content": system_prompt},
+#             {"role": "user", "content": user_content},
+#         ],
+#     )
+
+#     answer = response.choices[0].message.content.strip()
+
+#     # Token usage for answer generation (optional)
+#     if hasattr(response, "usage") and response.usage is not None:
+#         state["answer_prompt_tokens"] = getattr(response.usage, "prompt_tokens", None)
+#         state["answer_completion_tokens"] = getattr(response.usage, "completion_tokens", None)
+#         state["answer_total_tokens"] = getattr(response.usage, "total_tokens", None)
+
+#     return {
+#         **state,
+#         "answer": answer,
+#     }
+
+
+# # ----------------- 6) BUILD LANGGRAPH ----------------- #
+# graph = StateGraph(DBQAState)
+# graph.add_node("schema", schema_node)
+# graph.add_node("planner", planner_node)
+# graph.add_node("executor", executor_node)
+# graph.add_node("answer", answer_node)
+
+# graph.set_entry_point("schema")
+# graph.add_edge("schema", "planner")
+# graph.add_edge("planner", "executor")
+# graph.add_edge("executor", "answer")
+# graph.add_edge("answer", END)
+
+# db_qa_app = graph.compile()
+
+
+# # Optional: simple helper to run the graph in code
+# def run_db_qa(question: str) -> DBQAState:
+#     """
+#     Convenience function to run the DB QA graph for a single question.
+#     """
+#     initial_state: DBQAState = {"question": question}
+#     return db_qa_app.invoke(initial_state)
 
 
 

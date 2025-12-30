@@ -10,13 +10,15 @@ from django.conf import settings
 from rest_framework import status
 from django.utils import timezone
 from django.http import JsonResponse
+
 logger = logging.getLogger(__name__)
 from rest_framework.views import APIView
 from django.db import connection, transaction
-from django.http import FileResponse, HttpResponse, Http404,JsonResponse, FileResponse
+from django.http import FileResponse, HttpResponse, Http404, JsonResponse, FileResponse
 from rest_framework.parsers import MultiPartParser, JSONParser, FormParser
 
 # Do not remove these comments — they will be reused for updates.
+
 
 # Main assembly Vehicle Components
 class MainAssemblyVehicleComponentsAPI(APIView):
@@ -66,6 +68,7 @@ class MainAssemblyVehicleComponentsAPI(APIView):
                 return JsonResponse({"status": "success", "data": components})
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
+
 
 # Create Main Assembly Standard Operating Procedure
 class MainAssemblySOPCreateAPI(APIView):
@@ -142,10 +145,10 @@ class MainAssemblySOPCreateAPI(APIView):
                     for idx, stage in enumerate(stages_data):
                         try:
                             stage_id = int(stage.get("stage_id"))
-                            
+
                         except (ValueError, TypeError):
                             continue
-                        stage_title = stage.get("stage_title","").strip()
+                        stage_title = stage.get("stage_title", "").strip()
                         stage_description = str(
                             stage.get("stage_description", "")
                         ).strip()
@@ -165,7 +168,7 @@ class MainAssemblySOPCreateAPI(APIView):
                                 is_active,
                                 now,
                                 now,
-                                stage_title
+                                stage_title,
                             ],
                         )
                         sop_stage_id = cursor.fetchone()[0]
@@ -303,6 +306,7 @@ class MainAssemblySOPCreateAPI(APIView):
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
 
+
 # Update Main Assembly Standard Operating Procedure
 class MainAssemblySOPUpdateAPI(APIView):
     parser_classes = [MultiPartParser, FormParser]
@@ -404,7 +408,7 @@ class MainAssemblySOPUpdateAPI(APIView):
                         except (ValueError, TypeError):
                             continue
 
-                        stage_title = stage.get("stage_title","").strip()
+                        stage_title = stage.get("stage_title", "").strip()
                         stage_description = str(
                             stage.get("stage_description", "")
                         ).strip()
@@ -446,7 +450,7 @@ class MainAssemblySOPUpdateAPI(APIView):
                                     is_active,
                                     now,
                                     now,
-                                    stage_title
+                                    stage_title,
                                 ],
                             )
                             sop_stage_id = cursor.fetchone()[0]
@@ -458,22 +462,26 @@ class MainAssemblySOPUpdateAPI(APIView):
                         if updated_media_file_ids:
                             # Ensure all values are integers to prevent injection
                             try:
-                                updated_media_file_ids = [int(fid) for fid in updated_media_file_ids]
+                                updated_media_file_ids = [
+                                    int(fid) for fid in updated_media_file_ids
+                                ]
                             except (ValueError, TypeError):
                                 updated_media_file_ids = []
 
                             if updated_media_file_ids:
                                 # Create placeholders like %s, %s, %s
-                                placeholders = ','.join(['%s'] * len(updated_media_file_ids))
+                                placeholders = ",".join(
+                                    ["%s"] * len(updated_media_file_ids)
+                                )
                                 cursor.execute(
                                     f"""
                                     UPDATE main_assembly_sop_files
                                     SET is_active = FALSE, updated_at = %s
                                     WHERE id IN ({placeholders})
                                     """,
-                                    [now] + updated_media_file_ids
+                                    [now] + updated_media_file_ids,
                                 )
-                       
+
                         # ========================
                         # PROCESS MEDIA FILES
                         # ========================
@@ -501,6 +509,7 @@ class MainAssemblySOPUpdateAPI(APIView):
                                     "DELETE FROM main_assembly_sop_files WHERE id = %s",
                                     [existing[0]],
                                 )
+
                             # Save new file
                             def get_folder_name(uploaded_file):
                                 content_type = uploaded_file.content_type
@@ -635,7 +644,7 @@ class MainAssemblySOPUpdateAPI(APIView):
 
                         #     cursor.execute(
                         #         """
-                        #         INSERT INTO main_assembly_sop_files 
+                        #         INSERT INTO main_assembly_sop_files
                         #         (sop_main_id, stage_id, file_path, filetype, file_name, file_size, is_active, is_media)
                         #         VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                         #     """,
@@ -661,6 +670,7 @@ class MainAssemblySOPUpdateAPI(APIView):
             )
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
+
 
 # Get Main Assembly SOP Data
 class MainAssemblySOPEXistingAPI(APIView):
@@ -778,6 +788,7 @@ class MainAssemblySOPEXistingAPI(APIView):
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
 
+
 class SOPFileViewAPI(APIView):
     def post(self, request):
         try:
@@ -790,7 +801,9 @@ class SOPFileViewAPI(APIView):
                 if sop_files_id <= 0:
                     raise ValueError
             except (ValueError, TypeError):
-                return ApiResponse.validation_error("False", "Invalid or missing file ID")
+                return ApiResponse.validation_error(
+                    "False", "Invalid or missing file ID"
+                )
 
             # 2️⃣ Fetch DB file record
             with connection.cursor() as cursor:
@@ -816,7 +829,7 @@ class SOPFileViewAPI(APIView):
             # Extract file extension
             ext = file_name.rsplit(".", 1)[-1].lower()
 
-             # ================
+            # ================
             # 🔹 TXT PREVIEW
             # ================
             if ext == "txt":
@@ -857,7 +870,7 @@ class SOPFileViewAPI(APIView):
                 # Helper: Extract text from paragraph safely
                 def extract_paragraph_text(paragraph):
                     # Sometimes para.text is empty but runs have content
-                    full_text = ''.join(run.text for run in paragraph.runs)
+                    full_text = "".join(run.text for run in paragraph.runs)
                     return full_text.strip()
 
                 # Process paragraphs in body
@@ -873,7 +886,9 @@ class SOPFileViewAPI(APIView):
                             for para in cell.paragraphs:
                                 text = extract_paragraph_text(para)
                                 if text:
-                                    html_content += f"<p style='font-size:16px;'>{text}</p>"
+                                    html_content += (
+                                        f"<p style='font-size:16px;'>{text}</p>"
+                                    )
 
                 html_content += "</body></html>"
 
@@ -898,19 +913,26 @@ class SOPFileViewAPI(APIView):
                     return HttpResponse(html, content_type="text/html")
                 except Exception:
                     response = FileResponse(open(full_path, "rb"))
-                    response["Content-Disposition"] = f'attachment; filename="{file_name}"'
+                    response["Content-Disposition"] = (
+                        f'attachment; filename="{file_name}"'
+                    )
                     return response
 
             # ===================
             # 🔹 OTHER FILE TYPES — fallback
             # ===================
-            mime = file_type or mimetypes.guess_type(file_name)[0] or "application/octet-stream"
+            mime = (
+                file_type
+                or mimetypes.guess_type(file_name)[0]
+                or "application/octet-stream"
+            )
             response = FileResponse(open(full_path, "rb"), content_type=mime)
             response["Content-Disposition"] = f'inline; filename="{file_name}"'
             return response
 
         except Exception as e:
             return ApiResponse.exception_error("False", str(e))
+
 
 # Get Main Assembly SOP GUIDE Instructions ::
 class MainAssemblySOPGuideAPI(APIView):
@@ -983,7 +1005,7 @@ class MainAssemblySOPGuideAPI(APIView):
                     stage_id = record[2]
                     stage_entry = {
                         "stage_id": stage_id,
-                        "stage_title":record[5],
+                        "stage_title": record[5],
                         "stage_description": record[3],
                         "is_active": record[4],
                         "sop_main_id": record[1],
@@ -1031,6 +1053,7 @@ class MainAssemblySOPGuideAPI(APIView):
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
 
+
 # Default Station For Sub Assemblies ::
 class StationForSubAssembliesAPI(APIView):
     def get(self, request):
@@ -1059,17 +1082,13 @@ class StationForSubAssembliesAPI(APIView):
         except Exception as e:
             return ApiResponse.exception_error("False", str(e))
 
+
 # Get Sub Assembly SOP
 class SubAssemblySOPEXistingAPI(APIView):
     def post(self, request):
 
         data = request.data
-        required_fields = [
-            "plant",
-            "sub_assembly",
-            "sub_assembly_station",
-            "vehicle"
-        ]
+        required_fields = ["plant", "sub_assembly", "vehicle"]
         for field in required_fields:
             if field not in data:
                 return JsonResponse(
@@ -1080,7 +1099,11 @@ class SubAssemblySOPEXistingAPI(APIView):
             plant = int(data["plant"])
             # station = int(data['station'])
             sub_assembly = int(data["sub_assembly"])
-            sub_assembly_station = int(data["sub_assembly_station"])
+            sub_assembly_station = (
+                int(data["sub_assembly_station"])
+                if data.get("sub_assembly_station")
+                else None
+            )
             vehicle = int(data["vehicle"])
             # component = int(data["components"])
 
@@ -1093,19 +1116,24 @@ class SubAssemblySOPEXistingAPI(APIView):
                 status=400,
             )
         try:
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    """
-                    SELECT id FROM sub_assembly_sop_main
+             with connection.cursor() as cursor:
+                query = """
+                    SELECT id
+                    FROM sub_assembly_sop_main
                     WHERE plant = %s
-                      AND station = %s
-                      AND sub_assembly = %s
-                      AND vehicle = %s
-                """,
-                    [plant, sub_assembly_station, sub_assembly, vehicle],
-                )
+                    AND sub_assembly = %s
+                    AND vehicle = %s
+                """
+                params = [plant, sub_assembly, vehicle]
 
+                # add station condition only if present
+                if sub_assembly_station is not None:
+                    query += " AND station = %s"
+                    params.append(sub_assembly_station)
+
+                cursor.execute(query, params)
                 row = cursor.fetchone()
+
                 response_data = {
                     "status": "True",
                     "plant": plant,
@@ -1184,6 +1212,7 @@ class SubAssemblySOPEXistingAPI(APIView):
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
 
+
 # Create Sub Assembly Standard Operating Procedure
 class SubAssemblySOPCreateAPI(APIView):
     parser_classes = [MultiPartParser, FormParser]
@@ -1203,7 +1232,6 @@ class SubAssemblySOPCreateAPI(APIView):
             required_fields = [
                 "plant",
                 "sub_assembly",
-                "sub_assembly_station",
                 "vehicle",
                 "sub_assembly_stages",
             ]
@@ -1220,7 +1248,11 @@ class SubAssemblySOPCreateAPI(APIView):
                 plant = int(data["plant"])
                 # station = int(data["station"])
                 sub_assembly = int(data["sub_assembly"])
-                sub_assembly_station = int(data["sub_assembly_station"])
+                sub_assembly_station = (
+                    int(data["sub_assembly_station"])
+                    if data.get("sub_assembly_station")
+                    else None
+                )
                 vehicle = int(data["vehicle"])
                 # component = int(data["components"])
 
@@ -1245,7 +1277,7 @@ class SubAssemblySOPCreateAPI(APIView):
 
             now = timezone.now()
             today = datetime.now().strftime("%d%m%Y")
-          
+
             with transaction.atomic():
                 with connection.cursor() as cursor:
                     cursor.execute(
@@ -1274,7 +1306,7 @@ class SubAssemblySOPCreateAPI(APIView):
                             stage_id = int(stage.get("stage_id"))
                         except (ValueError, TypeError):
                             continue
-                        stage_title = stage.get("stage_title","").strip()
+                        stage_title = stage.get("stage_title", "").strip()
                         stage_description = str(
                             stage.get("stage_description", "")
                         ).strip()
@@ -1294,7 +1326,7 @@ class SubAssemblySOPCreateAPI(APIView):
                                 is_active,
                                 now,
                                 now,
-                                stage_title
+                                stage_title,
                             ],
                         )
 
@@ -1434,6 +1466,7 @@ class SubAssemblySOPCreateAPI(APIView):
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
 
+
 # Update Sub Assembly Standard Operating Procedure
 class SubAssemblySOPUpdateAPI(APIView):
     parser_classes = [MultiPartParser, FormParser]
@@ -1460,8 +1493,7 @@ class SubAssemblySOPUpdateAPI(APIView):
             required_fields = [
                 "plant",
                 "sub_assembly",
-                "sub_assembly_station",
-                "vehicle"
+                "vehicle",
             ]
             for field in required_fields:
                 if field not in data:
@@ -1477,7 +1509,11 @@ class SubAssemblySOPUpdateAPI(APIView):
                 plant = int(data["plant"])
                 # station = int(data['station'])
                 sub_assembly = int(data["sub_assembly"])
-                sub_assembly_station = int(data["sub_assembly_station"])
+                sub_assembly_station = (
+                    int(data["sub_assembly_station"])
+                    if data.get("sub_assembly_station") not in (None, "", "null")
+                    else None
+                )
                 vehicle = int(data["vehicle"])
                 # component = int(data["components"])
             except (ValueError, TypeError):
@@ -1501,16 +1537,21 @@ class SubAssemblySOPUpdateAPI(APIView):
 
             with transaction.atomic():
                 with connection.cursor() as cursor:
-                    # --- Find existing SOP record ---
-                    cursor.execute(
-                        """
-                        SELECT id FROM sub_assembly_sop_main
-                        WHERE plant=%s AND sub_assembly=%s 
-                        AND station=%s AND vehicle=%s
-                    """,
-                        [plant, sub_assembly, sub_assembly_station, vehicle],
-                    )
+                    query = """
+                        SELECT id
+                        FROM sub_assembly_sop_main
+                        WHERE plant = %s
+                        AND sub_assembly = %s
+                        AND vehicle = %s
+                    """
+                    params = [plant, sub_assembly, vehicle]
 
+                    # add station condition only if value exists
+                    if sub_assembly_station is not None:
+                        query += " AND station = %s"
+                        params.append(sub_assembly_station)
+
+                    cursor.execute(query, params)
                     row = cursor.fetchone()
                     if not row:
                         return JsonResponse(
@@ -1537,8 +1578,8 @@ class SubAssemblySOPUpdateAPI(APIView):
                             stage_id = int(stage.get("stage_id"))
                         except (ValueError, TypeError):
                             continue
-                        
-                        stage_title = stage.get("stage_title","").strip()
+
+                        stage_title = stage.get("stage_title", "").strip()
                         stage_description = str(
                             stage.get("stage_description", "")
                         ).strip()
@@ -1581,7 +1622,7 @@ class SubAssemblySOPUpdateAPI(APIView):
                                     is_active,
                                     now,
                                     now,
-                                    stage_title
+                                    stage_title,
                                 ],
                             )
                             sop_stage_id = cursor.fetchone()[0]
@@ -1593,20 +1634,24 @@ class SubAssemblySOPUpdateAPI(APIView):
                         if updated_media_file_ids:
                             # Ensure all values are integers to prevent injection
                             try:
-                                updated_media_file_ids = [int(fid) for fid in updated_media_file_ids]
+                                updated_media_file_ids = [
+                                    int(fid) for fid in updated_media_file_ids
+                                ]
                             except (ValueError, TypeError):
                                 updated_media_file_ids = []
 
                             if updated_media_file_ids:
                                 # Create placeholders like %s, %s, %s
-                                placeholders = ','.join(['%s'] * len(updated_media_file_ids))
+                                placeholders = ",".join(
+                                    ["%s"] * len(updated_media_file_ids)
+                                )
                                 cursor.execute(
                                     f"""
                                     UPDATE sub_assembly_sop_files
                                     SET is_active = FALSE, updated_at = %s
                                     WHERE id IN ({placeholders})
                                     """,
-                                    [now] + updated_media_file_ids  # now + list of IDs
+                                    [now] + updated_media_file_ids,  # now + list of IDs
                                 )
 
                         # ========================
@@ -1791,7 +1836,7 @@ class SubAssemblySOPUpdateAPI(APIView):
 
                         #     cursor.execute(
                         #         """
-                        #         INSERT INTO sub_assembly_sop_files 
+                        #         INSERT INTO sub_assembly_sop_files
                         #         (sop_sub_id, stage_id, file_path, filetype, file_name, file_size, is_active, is_media)
                         #         VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                         #     """,
@@ -1818,6 +1863,7 @@ class SubAssemblySOPUpdateAPI(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
+
 
 class SubSOPFileViewAPI(APIView):
     def post(self, request):
@@ -1863,7 +1909,7 @@ class SubSOPFileViewAPI(APIView):
             # Extract file extension
             ext = file_name.rsplit(".", 1)[-1].lower()
 
-             # ================
+            # ================
             # 🔹 TXT PREVIEW
             # ================
             if ext == "txt":
@@ -1904,7 +1950,7 @@ class SubSOPFileViewAPI(APIView):
                 # Helper: Extract text from paragraph safely
                 def extract_paragraph_text(paragraph):
                     # Sometimes para.text is empty but runs have content
-                    full_text = ''.join(run.text for run in paragraph.runs)
+                    full_text = "".join(run.text for run in paragraph.runs)
                     return full_text.strip()
 
                 # Process paragraphs in body
@@ -1920,7 +1966,9 @@ class SubSOPFileViewAPI(APIView):
                             for para in cell.paragraphs:
                                 text = extract_paragraph_text(para)
                                 if text:
-                                    html_content += f"<p style='font-size:16px;'>{text}</p>"
+                                    html_content += (
+                                        f"<p style='font-size:16px;'>{text}</p>"
+                                    )
 
                 html_content += "</body></html>"
 
@@ -1945,19 +1993,26 @@ class SubSOPFileViewAPI(APIView):
                     return HttpResponse(html, content_type="text/html")
                 except Exception:
                     response = FileResponse(open(full_path, "rb"))
-                    response["Content-Disposition"] = f'attachment; filename="{file_name}"'
+                    response["Content-Disposition"] = (
+                        f'attachment; filename="{file_name}"'
+                    )
                     return response
 
             # ===================
             # 🔹 OTHER FILE TYPES — fallback
             # ===================
-            mime = file_type or mimetypes.guess_type(file_name)[0] or "application/octet-stream"
+            mime = (
+                file_type
+                or mimetypes.guess_type(file_name)[0]
+                or "application/octet-stream"
+            )
             response = FileResponse(open(full_path, "rb"), content_type=mime)
             response["Content-Disposition"] = f'inline; filename="{file_name}"'
             return response
 
         except Exception as e:
             return ApiResponse.exception_error("False", str(e))
+
 
 # Sub assembly Vehicle Components
 class SubAssemblyVehicleComponentsForSOPAPI(APIView):
@@ -2023,6 +2078,7 @@ class SubAssemblyVehicleComponentsForSOPAPI(APIView):
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
 
+
 # Get Sub Assembly SOP
 class SubAssemblySOPGuideAPI(APIView):
     def post(self, request):
@@ -2033,7 +2089,7 @@ class SubAssemblySOPGuideAPI(APIView):
             "station",
             "sub_assembly",
             "sub_assembly_station",
-            "vehicle"
+            "vehicle",
         ]
         for field in required_fields:
             if field not in data:
@@ -2044,9 +2100,9 @@ class SubAssemblySOPGuideAPI(APIView):
 
         try:
             plant = int(data["plant"])
-            station = int(data["station"])
+            station = data["station"]
             sub_assembly = int(data["sub_assembly"])
-            sub_assembly_station = int(data["sub_assembly_station"])
+            sub_assembly_station = data["sub_assembly_station"]
             vehicle = int(data["vehicle"])
             # component = int(data["components"])
 
@@ -2054,31 +2110,31 @@ class SubAssemblySOPGuideAPI(APIView):
             return JsonResponse(
                 {
                     "status": "False",
-                    "message": "plant, sub_assembly,sub_assembly_station, station, vehicle, components must be integers",
+                    "message": "plant, sub_assembly, vehicle, components must be integers",
                 },
                 status=400,
             )
 
         try:
             with connection.cursor() as cursor:
-                cursor.execute(
-                    """
-                    SELECT id FROM sub_assembly_sop_main
+                query = """
+                    SELECT id
+                    FROM sub_assembly_sop_main
                     WHERE plant = %s
-                      AND station = %s
-                      AND sub_assembly = %s
-                      AND sub_assembly_station = %s
-                      AND vehicle = %s
-                """,
-                    [
-                        plant,
-                        station,
-                        sub_assembly,
-                        sub_assembly_station,
-                        vehicle
-                    ],
-                )
+                    AND sub_assembly = %s
+                    AND vehicle = %s
+                """
+                params = [plant, sub_assembly, vehicle]
 
+                if station is not None:
+                    query += " AND station = %s"
+                    params.append(station)
+
+                if sub_assembly_station is not None:
+                    query += " AND sub_assembly_station = %s"
+                    params.append(sub_assembly_station)
+
+                cursor.execute(query, params)
                 row = cursor.fetchone()
                 response_data = {
                     "status": "True",
@@ -2159,6 +2215,7 @@ class SubAssemblySOPGuideAPI(APIView):
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
 
+
 # Main Assembly SOP FILES
 class MainASSemblySOPFileGuideViewAPI(APIView):
     def post(self, request):
@@ -2221,6 +2278,7 @@ class MainASSemblySOPFileGuideViewAPI(APIView):
         except Exception as e:
             return ApiResponse.exception_error("False", str(e))
 
+
 class PlantBasedSubAssemblyAPI(APIView):
 
     def post(self, request):
@@ -2258,6 +2316,7 @@ class PlantBasedSubAssemblyAPI(APIView):
         except Exception as e:
             return ApiResponse.exception_error("False", str(e))
 
+
 class SubAssemblySubStationAPI(APIView):
     def post(self, request):
         try:
@@ -2275,8 +2334,8 @@ class SubAssemblySubStationAPI(APIView):
                         s.id AS sub_station_id,
                         s.name AS sub_station_name
                     FROM sub_assembly_mst sa
-                    LEFT JOIN sub_assembly_station s ON s.id = sa.station
-                    WHERE sa.id = %s
+                    inner JOIN sub_assembly_station s ON s.sub_assembly_id = sa.id
+                    WHERE s.sub_assembly_id = %s
                     """,
                     [sub_assembly_id],
                 )
@@ -2302,8 +2361,9 @@ class SubAssemblySubStationAPI(APIView):
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
 
+
 class SubStationVehiclesAPI(APIView):
-    
+
     def post(self, request):
         try:
             sub_station_id = request.data.get("sub_station_id")
@@ -2353,9 +2413,13 @@ class SubAssemblyVehiclesAPI(APIView):
                 )
 
             with connection.cursor() as cursor:
-                # Step 1: Get the station_id linked to this sub-assembly
+                # Step 1: Get station_id and is_station flag
                 cursor.execute(
-                    "SELECT station FROM sub_assembly_mst WHERE id = %s",
+                    """
+                    SELECT station, is_station
+                    FROM sub_assembly_mst
+                    WHERE id = %s
+                    """,
                     [sub_assembly_id],
                 )
                 station_row = cursor.fetchone()
@@ -2366,23 +2430,30 @@ class SubAssemblyVehiclesAPI(APIView):
                         status=status.HTTP_404_NOT_FOUND,
                     )
 
-                station_id = station_row[0]
-                if station_id is None:
-                    return Response({"vehicles": []})
+                station_id, is_station = station_row
 
-                # Step 2: Get all vehicles mapped to this station in sub-assembly context
+                # Step 2: Decide filter condition
+                if is_station:
+                    filter_condition = "sasm.station_id = %s"
+                    filter_value = station_id
+                else:
+                    filter_condition = "sasm.station_id = %s"
+                    filter_value = sub_assembly_id
+
+                # Step 3: Fetch vehicles
                 cursor.execute(
-                    """
+                    f"""
                     SELECT DISTINCT
                         v.id AS vehicle_id,
                         v.model_id AS vehicle_name
                     FROM sub_assembly_station_mapping sasm
                     JOIN vehicle_mst v ON v.id = sasm.vehicle_id
-                    WHERE sasm.station_id = %s
+                    WHERE {filter_condition}
                     ORDER BY v.model_id
                     """,
-                    [station_id],
+                    [filter_value],
                 )
+
                 vehicle_rows = cursor.fetchall()
 
             vehicles = [
@@ -2434,6 +2505,3 @@ class SubAssemblyForVehicleComponentsAPI(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
-
-
-
