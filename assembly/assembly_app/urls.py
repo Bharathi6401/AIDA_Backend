@@ -110,6 +110,7 @@ urlpatterns=[
         path("station-dropdown", StationDropdownAPI.as_view(), name="StationDropdownAPI"),
         path("user-station-upsert", UserStationAssignmentUpsertAPI.as_view(), name="StationDropdownAPI"),
         path("user-by-vehicle", UserVehiclesCombinedAPI.as_view(), name="StationDropdownAPI"),
+        path("user-by-vehicle-guidence", UserGuidedAssemblyVehiclesAPI.as_view(), name="StationDropdownAPI"),
         
         
         
