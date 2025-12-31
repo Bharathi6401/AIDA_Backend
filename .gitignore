@@ -81,4 +81,6 @@ ai/vector_cache/
 *.pkl
 
 ai/output/
+
 *.json
+credentials/google-tts.json

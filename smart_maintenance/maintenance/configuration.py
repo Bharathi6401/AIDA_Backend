@@ -398,3 +398,15 @@ class SubAssemblystation(APIView):
         except Exception as e:
             return ApiResponse.exception_error('false',str(e))
         
+class VehicleModel(APIView):
+    def get(self,request):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("""SELECT id,name,is_active
+                               FROM vehicle_model """)
+                columns=[col[0]for col in cursor.description]
+                rows=cursor.fetchall()
+            data=[dict(zip(columns,row)) for row in rows]
+            return ApiResponse.success('true','type_2',data)
+        except Exception as e:
+            return ApiResponse.exception_error('false',str(e))

@@ -2728,3 +2728,113 @@ class Subassemblystation(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
+
+class VehicleModelView(APIView):
+    def post(self,request):
+        data=request.data
+
+        vehicle_model_id=data.get("vehicle_model_id")
+        name=data.get("name")
+        is_active=data.get("is_active")
+
+        username = request.META.get("HTTP_X_USERNAME", "unknown")
+        user_id = request.META.get("HTTP_X_USER_ID")
+
+        # Handle is_active conversion
+        if isinstance(is_active, str):
+            if is_active.strip() == "":
+                is_active = True
+            else:
+                is_active = is_active.lower() in ["true", "1", "t", "yes"]
+        elif is_active in [None]:
+            is_active = True
+
+        if not name:
+            return ApiResponse.response_data("Missing required field: name", status.HTTP_400_BAD_REQUEST)
+        
+        updated_at=timezone.now()
+
+        try:
+            with connection.cursor()as cursor:
+                if vehicle_model_id:
+                    cursor.execute(
+                        """
+                        SELECT id FROM vehicle_model
+                        WHERE LOWER(name)=LOWER(%s)
+                        AND id!=%s
+                        """,
+                        [name,vehicle_model_id])
+                    duplicate=cursor.fetchone()
+                    if duplicate:
+                        message=f"vehicle model '{name}' already exists"
+                        return ApiResponse.response_data(message,status.HTTP_409_CONFLICT)
+                    cursor.execute("SELECT name FROM vehicle_model WHERE id=%s",
+                                   [vehicle_model_id],)
+                    result=cursor.fetchone()
+                    if result:
+                        old_name=result[0]
+                        cursor.execute(
+                            """
+                            UPDATE vehicle_model SET name=%s,
+                            is_active=%s,
+                            updated_at=%s
+                            WHERE id=%s
+                            """,
+                            [
+                                name,
+                                is_active,
+                                updated_at,
+                                vehicle_model_id,
+                            ]
+                        )
+                        log_msg = f"{username} updated vehicle model from '{old_name}' to '{name}'"
+                        user_activity_log(user_id, log_msg)
+                        response_data = {
+                            "status": "success",
+                            "message": "Vehicle model updated successfully",
+                        }
+                        return ApiResponse.success("True", "type_2", response_data)
+                    else:
+                        return ApiResponse.response_data("Vehicle model ID not found", status.HTTP_404_NOT_FOUND)
+                else:
+                    created_at=timezone.now()
+                    cursor.execute(
+                        """
+                         SELECT id FROM vehicle_model
+                         WHERE LOWER(name)=LOWER(%s)
+                         """,
+                         [name],
+                    )
+                    duplicate = cursor.fetchone()
+                    if duplicate:
+                        message = f"Vehicle model '{name}' already exists"
+                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+
+                    cursor.execute(
+                        """INSERT INTO vehicle_model(name,is_active,created_at,updated_at)
+                           VALUES(%s,%s,%s,%s)
+                           RETURNING id
+                           """,
+                           [name,
+                            is_active,
+                            created_at,
+                            updated_at,
+                            ],
+                    )
+                    new_id = cursor.fetchone()[0]
+                    log_msg = f"{username} created new vehicle type '{name}'"
+                    user_activity_log(user_id, log_msg)
+                    response_data = {
+                        "status": "success",
+                        "message": "Vehicle model created successfully",
+                        "id": new_id
+                    }
+                    return ApiResponse.created("True", "type_2", response_data)
+
+        except DatabaseError as e:
+            return ApiResponse.exception_error("false", str(e))
+
+
+        except Exception as e:
+            return ApiResponse.exception_error("false", str(e))
+
