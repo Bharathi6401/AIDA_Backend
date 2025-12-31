@@ -212,8 +212,6 @@ class VehicleComponentsAPI(APIView):
                 
                 station_mapping_id = mapping_result[0]
                 station_time = mapping_result[1]  # <-- time fetched
-
-                # Get components for this mapping - ORDER BY sequence
                 cursor.execute("""
                     SELECT cm.id, cm.name, cm.torque, cm.part_number, 
                            cm.description, smc.count, smc.sequence
@@ -730,4 +728,170 @@ class SubAssembliesByPlantAPI(APIView):
             return JsonResponse({
                 'status': 'error',
                 'message': str(e)
+            }, status=500)
+            
+            
+            
+            
+            
+from django.http import JsonResponse
+from django.db import connection
+from rest_framework.views import APIView
+import json
+
+
+class UserVehiclesCombinedAPI(APIView):
+    """
+    API to get vehicles for a logged-in user using a single combined query
+    - user_id taken from HTTP header: X-User-ID
+    - user_id = 1 → ADMIN → fetch ALL stations & vehicles
+    - other users → fetch ONLY assigned stations
+    """
+
+    def post(self, request):
+        try:
+            # 1️⃣ Get user_id from header
+            user_id = request.META.get("HTTP_X_USER_ID")
+
+            if not user_id:
+                return JsonResponse({
+                    "status": "error",
+                    "message": "X-User-ID header is required"
+                }, status=400)
+
+            try:
+                user_id = int(user_id)
+            except (ValueError, TypeError):
+                return JsonResponse({
+                    "status": "error",
+                    "message": "Invalid X-User-ID"
+                }, status=400)
+
+            vehicles_list = []
+            stations_by_type = {}
+            total_stations = 0
+
+            with connection.cursor() as cursor:
+
+                # ======================================================
+                # 2️⃣ VEHICLE QUERY
+                # ======================================================
+                if user_id == 1:
+                    # 🔥 ADMIN → ALL stations
+                    cursor.execute("""
+                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
+                               vm.department, masm.time AS assembly_time,
+                               1 AS station_type,
+                               masm.station AS station_id,
+                               'main_assembly' AS station_category
+                        FROM main_assembly_station_mapping masm
+                        INNER JOIN vehicle_mst vm ON masm.vehicle_id = vm.id
+                        WHERE vm.is_active = true
+
+                        UNION ALL
+
+                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
+                               vm.department, sasm.time AS assembly_time,
+                               2 AS station_type,
+                               sasm.station_id AS station_id,
+                               'sub_assembly' AS station_category
+                        FROM sub_assembly_station_mapping sasm
+                        INNER JOIN vehicle_mst vm ON sasm.vehicle_id = vm.id
+                        WHERE vm.is_active = true
+
+                        ORDER BY station_type, station_id, name
+                    """)
+
+                else:
+                    # 👤 NORMAL USER → assigned stations only
+                    cursor.execute("""
+                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
+                               vm.department, masm.time AS assembly_time,
+                               usa.station_type,
+                               usa.station_id,
+                               'main_assembly' AS station_category
+                        FROM user_station_assignment usa
+                        INNER JOIN main_assembly_station_mapping masm
+                            ON usa.station_id = masm.station
+                        INNER JOIN vehicle_mst vm
+                            ON masm.vehicle_id = vm.id
+                        WHERE usa.user_id = %s
+                          AND usa.station_type = 1
+                          AND vm.is_active = true
+
+                        UNION ALL
+
+                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
+                               vm.department, sasm.time AS assembly_time,
+                               usa.station_type,
+                               usa.station_id,
+                               'sub_assembly' AS station_category
+                        FROM user_station_assignment usa
+                        INNER JOIN sub_assembly_station_mapping sasm
+                            ON usa.station_id = sasm.station_id
+                        INNER JOIN vehicle_mst vm
+                            ON sasm.vehicle_id = vm.id
+                        WHERE usa.user_id = %s
+                          AND usa.station_type = 2
+                          AND vm.is_active = true
+
+                        ORDER BY station_type, station_id, name
+                    """, [user_id, user_id])
+
+                vehicles = cursor.fetchall()
+
+                for row in vehicles:
+                    vehicles_list.append({
+                        "id": row[0],
+                        "name": row[1],
+                        "model_id": row[2],
+                        "vehicle_type": row[3],
+                        "department": row[4],
+                        "assembly_time": row[5],
+                        "station_type": row[6],
+                        "station_id": row[7],
+                        "station_category": row[8]
+                    })
+
+                # ======================================================
+                # 3️⃣ STATION SUMMARY
+                # ======================================================
+                if user_id == 1:
+                    # ADMIN summary
+                    cursor.execute("""
+                        SELECT 1 AS station_type, COUNT(*) FROM main_assembly_station_mapping
+                        UNION ALL
+                        SELECT 2 AS station_type, COUNT(*) FROM sub_assembly_station_mapping
+                    """)
+                else:
+                    cursor.execute("""
+                        SELECT station_type, COUNT(*)
+                        FROM user_station_assignment
+                        WHERE user_id = %s
+                        GROUP BY station_type
+                    """, [user_id])
+
+                station_counts = cursor.fetchall()
+
+                for station_type, count in station_counts:
+                    stations_by_type[str(station_type)] = count
+                    total_stations += count
+
+            # ======================================================
+            # 4️⃣ RESPONSE
+            # ======================================================
+            return JsonResponse({
+                "status": "success",
+                "data": vehicles_list,
+                "summary": {
+                    "total_vehicles": len(vehicles_list),
+                    "total_stations": total_stations,
+                    "stations_by_type": stations_by_type
+                }
+            })
+
+        except Exception as e:
+            return JsonResponse({
+                "status": "error",
+                "message": str(e)
             }, status=500)

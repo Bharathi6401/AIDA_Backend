@@ -232,9 +232,9 @@ from datetime import datetime
 
 class UserStationAssignmentUpsertAPI(APIView):
     """
-    Bulk Insert / Update / Delete user_station_assignment
+    Insert / Update / Delete user_station_assignment (single station per user)
     - user_id from request body
-    - supports multiple station assignments with insert, update, delete functionality
+    - only one station assignment allowed per user
     """
 
     def post(self, request):
@@ -255,13 +255,11 @@ class UserStationAssignmentUpsertAPI(APIView):
                     status=400
                 )
 
-            stations = data.get("stations", [])
-            
-            if not isinstance(stations, list):
-                return JsonResponse(
-                    {"status": False, "message": "stations must be an array"},
-                    status=400
-                )
+            # Get station data directly from request body
+            assignment_id = data.get("id")  # Optional: for updates
+            station_id = data.get("station_id")
+            station_type = data.get("station_type")
+            action = data.get("action", "assign")  # assign or unassign
 
             # Validate user exists
             with connection.cursor() as cursor:
@@ -275,118 +273,139 @@ class UserStationAssignmentUpsertAPI(APIView):
                         status=404
                     )
 
-            inserted_ids = []
-            updated_ids = []
-            deleted_ids = []
-
             with transaction.atomic():
                 with connection.cursor() as cursor:
-                    # Process each station from request
-                    for item in stations:
-                        assignment_id = item.get("id")
-                        station_id = item.get("station_id")
-                        station_type = item.get("station_type")
-                        action = item.get("action", "assign")  # assign or unassign
-
-                        # Validate station_id and station_type for assign action
-                        if action == "assign" and (not station_id or station_type not in [1, 2, 3]):
-                            continue  # Skip invalid entries for assign
+                    # UNASSIGN action - remove user's station assignment
+                    if action == "unassign":
+                        cursor.execute("""
+                            DELETE FROM public.user_station_assignment 
+                            WHERE user_id = %s
+                            RETURNING id
+                        """, [user_id])
                         
-                        # For unassign with assignment_id, station_id and station_type are optional
-                        if action == "unassign" and not assignment_id and (not station_id or station_type not in [1, 2, 3]):
-                            continue  # Skip invalid entries for unassign
-
-                        # UNASSIGN action
-                        if action == "unassign":
-                            if assignment_id:
-                                # Delete by specific assignment ID
-                                cursor.execute("""
-                                    DELETE FROM public.user_station_assignment 
-                                    WHERE id = %s AND user_id = %s
-                                    RETURNING id
-                                """, [assignment_id, user_id])
-                                
-                                result = cursor.fetchone()
-                                if result:
-                                    deleted_ids.append(result[0])
-                            else:
-                                # Delete by station_id and station_type
-                                cursor.execute("""
-                                    DELETE FROM public.user_station_assignment 
-                                    WHERE user_id = %s AND station_id = %s AND station_type = %s
-                                    RETURNING id
-                                """, [user_id, station_id, station_type])
-                                
-                                result = cursor.fetchone()
-                                if result:
-                                    deleted_ids.append(result[0])
-                        
-                        # ASSIGN action (default) - includes INSERT and UPDATE
+                        result = cursor.fetchone()
+                        if result:
+                            deleted_id = result[0]
+                            return JsonResponse({
+                                "status": True,
+                                "message": "Station assignment removed successfully",
+                                "deleted_id": deleted_id
+                            })
                         else:
-                            # If assignment_id is provided, try UPDATE
-                            if assignment_id:
-                                # Check if assignment belongs to this user
-                                cursor.execute("""
-                                    SELECT id FROM public.user_station_assignment 
-                                    WHERE id = %s AND user_id = %s
-                                """, [assignment_id, user_id])
-                                
-                                if cursor.fetchone():
-                                    # UPDATE existing assignment
-                                    cursor.execute("""
-                                        UPDATE public.user_station_assignment 
-                                        SET station_id = %s, 
-                                            station_type = %s, 
-                                            updated_at = %s
-                                        WHERE id = %s AND user_id = %s
-                                        RETURNING id
-                                    """, [
-                                        station_id,
-                                        station_type,
-                                        datetime.now(),
-                                        assignment_id,
-                                        user_id
-                                    ])
-                                    
-                                    result = cursor.fetchone()
-                                    if result:
-                                        updated_ids.append(result[0])
-                            else:
-                                # INSERT new assignment (only if it doesn't exist)
-                                cursor.execute("""
-                                    SELECT id FROM public.user_station_assignment 
-                                    WHERE user_id = %s AND station_id = %s AND station_type = %s
-                                """, [user_id, station_id, station_type])
-                                
-                                existing = cursor.fetchone()
-                                
-                                if not existing:
-                                    # INSERT new assignment
-                                    cursor.execute("""
-                                        INSERT INTO public.user_station_assignment
-                                        (user_id, station_id, station_type, created_at, updated_at)
-                                        VALUES (%s, %s, %s, %s, %s)
-                                        RETURNING id
-                                    """, [
-                                        user_id,
-                                        station_id,
-                                        station_type,
-                                        datetime.now(),
-                                        datetime.now()
-                                    ])
-                                    
-                                    inserted_ids.append(cursor.fetchone()[0])
+                            return JsonResponse({
+                                "status": True,
+                                "message": "No station assignment found for this user",
+                                "deleted_id": None
+                            })
+                    
+                    # ASSIGN action (default) - assign station to user
+                    else:
+                        # Validate required fields for assign action
+                        if not station_id:
+                            return JsonResponse(
+                                {"status": False, "message": "station_id is required for assign action"},
+                                status=400
+                            )
+                        
+                        if station_type not in [1, 2, 3]:
+                            return JsonResponse(
+                                {"status": False, "message": "station_type must be 1, 2, or 3"},
+                                status=400
+                            )
 
-            return JsonResponse({
-                "status": True,
-                "message": "Station assignments processed successfully",
-                "inserted": len(inserted_ids),
-                "updated": len(updated_ids),
-                "deleted": len(deleted_ids),
-                "inserted_ids": inserted_ids,
-                "updated_ids": updated_ids,
-                "deleted_ids": deleted_ids
-            })
+                        # If assignment_id is provided, try UPDATE
+                        if assignment_id:
+                            # Check if assignment belongs to this user
+                            cursor.execute("""
+                                SELECT id FROM public.user_station_assignment 
+                                WHERE id = %s AND user_id = %s
+                            """, [assignment_id, user_id])
+                            
+                            if cursor.fetchone():
+                                # UPDATE existing assignment
+                                cursor.execute("""
+                                    UPDATE public.user_station_assignment 
+                                    SET station_id = %s, 
+                                        station_type = %s, 
+                                        updated_at = %s
+                                    WHERE id = %s AND user_id = %s
+                                    RETURNING id
+                                """, [
+                                    station_id,
+                                    station_type,
+                                    datetime.now(),
+                                    assignment_id,
+                                    user_id
+                                ])
+                                
+                                result = cursor.fetchone()
+                                if result:
+                                    updated_id = result[0]
+                                    return JsonResponse({
+                                        "status": True,
+                                        "message": "Station assignment updated successfully",
+                                        "updated_id": updated_id
+                                    })
+                            else:
+                                return JsonResponse({
+                                    "status": False,
+                                    "message": "Assignment ID not found for this user"
+                                }, status=404)
+                        
+                        # INSERT new assignment (only one per user)
+                        else:
+                            # First, check if user already has an assignment
+                            cursor.execute("""
+                                SELECT id FROM public.user_station_assignment 
+                                WHERE user_id = %s
+                            """, [user_id])
+                            
+                            existing = cursor.fetchone()
+                            
+                            if existing:
+                                # User already has an assignment, update it
+                                cursor.execute("""
+                                    UPDATE public.user_station_assignment 
+                                    SET station_id = %s, 
+                                        station_type = %s, 
+                                        updated_at = %s
+                                    WHERE user_id = %s
+                                    RETURNING id
+                                """, [
+                                    station_id,
+                                    station_type,
+                                    datetime.now(),
+                                    user_id
+                                ])
+                                
+                                result = cursor.fetchone()
+                                updated_id = result[0] if result else None
+                                return JsonResponse({
+                                    "status": True,
+                                    "message": "Station assignment updated successfully",
+                                    "updated_id": updated_id
+                                })
+                            else:
+                                # INSERT new assignment
+                                cursor.execute("""
+                                    INSERT INTO public.user_station_assignment
+                                    (user_id, station_id, station_type, created_at, updated_at)
+                                    VALUES (%s, %s, %s, %s, %s)
+                                    RETURNING id
+                                """, [
+                                    user_id,
+                                    station_id,
+                                    station_type,
+                                    datetime.now(),
+                                    datetime.now()
+                                ])
+                                
+                                inserted_id = cursor.fetchone()[0]
+                                return JsonResponse({
+                                    "status": True,
+                                    "message": "Station assignment created successfully",
+                                    "inserted_id": inserted_id
+                                })
 
         except json.JSONDecodeError:
             return JsonResponse(
