@@ -101,12 +101,15 @@ services:
     volumes:
       - ./assembly:/app
       - ~/AIDA_Documents/uploads:/home/uploads
+      - ./credentials/google-tts.json:/app/google-tts.json:ro
     working_dir: /app
     command: python manage.py runserver 0.0.0.0:8000
     ports:
       - "8007:8000"
     env_file:
       - .env
+    environment:
+      - GOOGLE_APPLICATION_CREDENTIALS=/app/google-tts.json
     expose:
       - "8000"
     depends_on:

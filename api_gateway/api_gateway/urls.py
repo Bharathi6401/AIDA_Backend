@@ -69,7 +69,13 @@ def forward_request(service_name: str, path: str, request):
         # hop_by_hop = {"host", "x-auth-token", "content-length", "transfer-encoding", "connection"}
         # headers = {k: v for k, v in request.headers.items() if k.lower() not in hop_by_hop}
 
-        hop_by_hop = {"host", "x-auth-token", "connection"}
+        hop_by_hop = {
+            "host",
+            "connection",
+            "content-length",
+            "transfer-encoding",
+            "x-auth-token",
+        }
 
         headers = {
             k: v for k, v in request.headers.items() if k.lower() not in hop_by_hop
@@ -173,6 +179,7 @@ def forward_request(service_name: str, path: str, request):
                 "application/vnd.ms-excel",  # <-- old Excel
                 "text/csv",  # <-- CSV exports
                 "image/",
+                "audio/",
                 "application/zip",
             ]
         ):

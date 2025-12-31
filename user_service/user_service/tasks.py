@@ -66,7 +66,7 @@ def move_extract_maintenance_procedures():
                         'High'
                     FROM maintenance_procedures mp
                     CROSS JOIN user_info u
-                    WHERE mp.is_active = TRUE
+                    WHERE mp.is_active IS NOT FALSE
                     AND mp.last_schedule IS NOT NULL
                     AND mp.next_schedule <= CURRENT_DATE
                     AND NOT EXISTS (
