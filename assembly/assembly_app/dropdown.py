@@ -115,6 +115,16 @@ class Vehicletype(APIView):
             rows=cursor.fetchall()
         data=[dict(zip(columns,row))for row in rows]
         return JsonResponse(data,safe=False)
+    
+
+class VehicleModel(APIView):
+    def get(self,request):
+        with connection.cursor() as cursor:
+            cursor.execute("""SELECT id,name FROM vehicle_model WHERE is_active=true """)
+            columns=[col[0] for col in cursor.description]
+            rows=cursor.fetchall()
+        data=[dict(zip(columns,row))for row in rows]
+        return JsonResponse(data,safe=False)
 
 
 class VehicleStationTimeAPIView(APIView):
