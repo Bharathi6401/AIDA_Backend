@@ -165,53 +165,54 @@ services:
   #     - .env
   #   restart: always
 
-  # ai-extractor:
-  #   build: ./ai
-  #   image: skyrichganapathy/assembly-module-service-ai-extractor:latest
-  #   container_name: ai-extractor
-  #   command: python main.py
-  #   env_file:
-  #     - .env
-  #   environment:
-  #     - LLM_MODEL_PATH=/models/Phi-3-mini-4k-instruct-q4.gguf
-  #   volumes:
-  #     - ./ai:/app
-  #     - ~/AIDA_Documents/uploads:/home/uploads
-  #     - ./model:/models
-  #   ports:
-  #     - "8005:8000"
-  #   depends_on:
-  #     - postgres
-  #   restart: always
-  #   # deploy:
-  #   #   resources:
-  #   #     reservations:
-  #   #         devices:
-  #   #         - capabilities: [gpu]
+  ai-extractor:
+    build: ./ai
+    image: skyrichganapathy/assembly-module-service-ai-extractor:latest
+    container_name: ai-extractor
+    command: python main.py
+    env_file:
+      - .env
+    environment:
+      - LLM_MODEL_PATH=/models/Phi-3-mini-4k-instruct-q4.gguf
+    volumes:
+      - ./ai:/app
+      - ~/AIDA_Documents/uploads:/home/uploads
+      - ./model:/models
+    ports:
+      - "8005:8000"
+    depends_on:
+      - postgres
+    restart: always
+    # deploy:
+    #   resources:
+    #     reservations:
+    #         devices:
+    #         - capabilities: [gpu]
 
-  # ai-chat:
-  #   build: ./ai
-  #   image: skyrichganapathy/assembly-module-service-ai-chat:latest
-  #   container_name: ai-chat
-  #   command: python chat.py
-  #   env_file:
-  #     - .env
-  #   environment:
-  #     - LLM_MODEL_PATH=/models/Phi-3-mini-4k-instruct-q4.gguf
-  #   volumes:
-  #     - ./ai:/app
-  #     - ./model:/models
-  #   ports:
-  #     - "8004:8000"
-  #   depends_on:
-  #     - ai-extractor
-  #     - postgres
-  #   restart: always
-  #   # deploy:
-  #   #   resources:
-  #   #     reservations:
-  #   #         devices:
-  #   #         - capabilities: [gpu]
+
+  ai-chat:
+    build: ./ai
+    image: skyrichganapathy/assembly-module-service-ai-chat:latest
+    container_name: ai-chat
+    command: python chat.py
+    env_file:
+      - .env
+    environment:
+      - LLM_MODEL_PATH=/models/Phi-3-mini-4k-instruct-q4.gguf
+    volumes:
+      - ./ai:/app
+      - ./model:/models
+    ports:
+      - "8004:8000"
+    depends_on:
+      - ai-extractor
+      - postgres
+    restart: always
+    # deploy:
+    #   resources:
+    #     reservations:
+    #         devices:
+    #         - capabilities: [gpu]
 
   # ai-agent:
   #   build: ./ai_agent
