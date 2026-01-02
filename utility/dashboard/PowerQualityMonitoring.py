@@ -914,12 +914,12 @@ class NewPowerQualityDashboardAPIView(APIView):
                             ap.id AS parameter_id,
                             ap.name,
                             ap.unit,
-                            ar.value,
+                            ar.raw_value as value,
                             ar.timestamp
                         FROM device_parameter_mst dpm
                         JOIN asset_parameter ap ON ap.id = dpm.parameter_id
                         LEFT JOIN LATERAL (
-                            SELECT value, timestamp
+                            SELECT raw_value, timestamp
                             FROM asset_reading ar
                             WHERE ar.parameter_id = ap.id
                             AND ar.device_parameter_id = dpm.id
@@ -952,8 +952,8 @@ class NewPowerQualityDashboardAPIView(APIView):
                     cursor.execute(f"""
                     SELECT 
                         dpm.device_id,
-                        AVG(CASE WHEN LOWER(ap.code) = 'curr' THEN ar.value END) AS avg_current,
-                        AVG(CASE WHEN LOWER(ap.code) = 'volt' THEN ar.value END) AS avg_voltage
+                        AVG(CASE WHEN LOWER(ap.code) = 'i' THEN ar.raw_value END) AS avg_current,
+                        AVG(CASE WHEN LOWER(ap.code) = 'v' THEN ar.raw_value END) AS avg_voltage
                     FROM device_parameter_mst dpm
                     JOIN asset_parameter ap 
                         ON ap.id = dpm.parameter_id
@@ -984,8 +984,8 @@ class NewPowerQualityDashboardAPIView(APIView):
                     SELECT 
                         
                         ph.name,
-                        SUM(CASE WHEN LOWER(ap.code) = 'curr' THEN ar.value END) AS total_current,
-                        SUM(CASE WHEN LOWER(ap.code) = 'volt' THEN ar.value END) AS total_voltage
+                        SUM(CASE WHEN LOWER(ap.code) = 'i' THEN ar.raw_value END) AS total_current,
+                        SUM(CASE WHEN LOWER(ap.code) = 'v' THEN ar.raw_value END) AS total_voltage
                     FROM asset_reading ar
                     JOIN device_parameter_mst dpm 
                         ON ar.device_parameter_id = dpm.id        
@@ -1009,9 +1009,6 @@ class NewPowerQualityDashboardAPIView(APIView):
                         params.append(phase_id)
 
                 query += " GROUP BY ph.name ORDER BY ph.name"
-
-
-            
                 cursor.execute(query, params)
                 rows = cursor.fetchall()
 
@@ -1023,6 +1020,7 @@ class NewPowerQualityDashboardAPIView(APIView):
                     }
                     for r in rows
                 ]  
+
 
                 current_trend=[] 
 
@@ -1036,15 +1034,12 @@ class NewPowerQualityDashboardAPIView(APIView):
                     JOIN asset_parameter ap ON dpm.parameter_id = ap.id
                     LEFT JOIN phase_mst ph ON dpm.phase_id = ph.id
                     WHERE dpm.device_id IN ({format_device_ids})
-                    AND (LOWER(ap.code) = 'curr' OR LOWER(ap.name) = 'current')
+                    AND (LOWER(ap.code) = 'i' OR LOWER(ap.name) = 'current')
                     AND ar.timestamp BETWEEN %s AND %s
                 """
                 params = [*device_ids, start_date, end_date]
 
-
-
                 if phase_id:
-                    print("AAAAAAAAAAAAAAAAAAA", phase_id)
                     if isinstance(phase_id, list):   # ✅ multiple phases
                         phase_placeholders = ",".join(["%s"] * len(phase_id))
                         query += f" AND dpm.phase_id IN ({phase_placeholders})"
@@ -1059,8 +1054,6 @@ class NewPowerQualityDashboardAPIView(APIView):
                 cursor.execute(query, params)
                 rows = cursor.fetchall()
 
-
-
                 current_trend = [
                     {
                         "device_id": r[0],
@@ -1071,6 +1064,8 @@ class NewPowerQualityDashboardAPIView(APIView):
                     }
                     for r in rows
                 ] 
+
+
 
                 voltage_trend=[]
                 if device_ids:
@@ -1083,7 +1078,7 @@ class NewPowerQualityDashboardAPIView(APIView):
                         JOIN asset_parameter ap ON ar.parameter_id = ap.id
                         LEFT JOIN phase_mst ph ON dpm.phase_id = ph.id
                         WHERE dpm.device_id IN ({format_device_ids})
-                        AND (LOWER(ap.code) = 'volt' OR LOWER(ap.name) = 'voltage')
+                        AND (LOWER(ap.code) = 'v' OR LOWER(ap.name) = 'voltage')
                         AND ar.timestamp BETWEEN %s AND %s
                     """
                     params = [*device_ids, start_date, end_date]
@@ -1111,6 +1106,7 @@ class NewPowerQualityDashboardAPIView(APIView):
                         }
                         for r in rows
                     ]
+
 
                 kvah_history=[]
                 if device_ids:
@@ -1146,27 +1142,7 @@ class NewPowerQualityDashboardAPIView(APIView):
                     kvah_history = readings
 
                 
-                # if not kvah_history:
-                #     print("No KVAH data found, providing sample data")
-                #     # Generate sample KVAH data for testing
-                #     sample_timestamps = [
-                #         (datetime.now(pytz.UTC) - timedelta(hours=i)).astimezone(ist).strftime("%Y-%m-%d %H:%M:%S")
-                #         for i in range(15, 0, -1)
-                #     ]
-                    
-                #     kvah_history = [
-                #         {
-                #             "device_id": device_ids[0] if device_ids else 1,
-                #             "reading_id": 1000 + i,
-                #             "value": round(1500 + random.uniform(-200, 200), 2),
-                #             "raw_value": 150000 + random.randint(-20000, 20000),
-                #             "timestamp": sample_timestamps[i],
-                #             "parameter_code": "kvah",
-                #             "parameter_name": "KVAH",
-                #             "unit": "kvah"
-                #         }
-                #         for i in range(min(10, len(sample_timestamps)))
-                #     ]
+               
                 power_factor = []
 
                 if device_ids:
