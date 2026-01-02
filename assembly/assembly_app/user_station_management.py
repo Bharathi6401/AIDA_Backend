@@ -30,7 +30,8 @@ class UserStationManagementAPI(APIView):
                     FROM public.users_mst um
                     LEFT JOIN public.users_plants up ON um.id = up.user_id
                     LEFT JOIN public.plant_mst p ON up.plant_id = p.plant_id
-                    WHERE um.isactive = true 
+                    WHERE um.isactive = true
+                      AND um.usertype = 5 
                       AND um.usertype != 1  -- Exclude users with usertype = 1
                     GROUP BY um.id, um.username, um.usertype
                 ),
@@ -232,9 +233,9 @@ from datetime import datetime
 
 class UserStationAssignmentUpsertAPI(APIView):
     """
-    Bulk Insert / Update / Delete user_station_assignment
+    Insert / Update / Delete user_station_assignment (single station per user)
     - user_id from request body
-    - supports multiple station assignments with insert, update, delete functionality
+    - only one station assignment allowed per user
     """
 
     def post(self, request):
@@ -255,13 +256,11 @@ class UserStationAssignmentUpsertAPI(APIView):
                     status=400
                 )
 
-            stations = data.get("stations", [])
-            
-            if not isinstance(stations, list):
-                return JsonResponse(
-                    {"status": False, "message": "stations must be an array"},
-                    status=400
-                )
+            # Get station data directly from request body
+            assignment_id = data.get("id")  # Optional: for updates
+            station_id = data.get("station_id")
+            station_type = data.get("station_type")
+            action = data.get("action", "assign")  # assign or unassign
 
             # Validate user exists
             with connection.cursor() as cursor:
@@ -275,118 +274,139 @@ class UserStationAssignmentUpsertAPI(APIView):
                         status=404
                     )
 
-            inserted_ids = []
-            updated_ids = []
-            deleted_ids = []
-
             with transaction.atomic():
                 with connection.cursor() as cursor:
-                    # Process each station from request
-                    for item in stations:
-                        assignment_id = item.get("id")
-                        station_id = item.get("station_id")
-                        station_type = item.get("station_type")
-                        action = item.get("action", "assign")  # assign or unassign
-
-                        # Validate station_id and station_type for assign action
-                        if action == "assign" and (not station_id or station_type not in [1, 2, 3]):
-                            continue  # Skip invalid entries for assign
+                    # UNASSIGN action - remove user's station assignment
+                    if action == "unassign":
+                        cursor.execute("""
+                            DELETE FROM public.user_station_assignment 
+                            WHERE user_id = %s
+                            RETURNING id
+                        """, [user_id])
                         
-                        # For unassign with assignment_id, station_id and station_type are optional
-                        if action == "unassign" and not assignment_id and (not station_id or station_type not in [1, 2, 3]):
-                            continue  # Skip invalid entries for unassign
-
-                        # UNASSIGN action
-                        if action == "unassign":
-                            if assignment_id:
-                                # Delete by specific assignment ID
-                                cursor.execute("""
-                                    DELETE FROM public.user_station_assignment 
-                                    WHERE id = %s AND user_id = %s
-                                    RETURNING id
-                                """, [assignment_id, user_id])
-                                
-                                result = cursor.fetchone()
-                                if result:
-                                    deleted_ids.append(result[0])
-                            else:
-                                # Delete by station_id and station_type
-                                cursor.execute("""
-                                    DELETE FROM public.user_station_assignment 
-                                    WHERE user_id = %s AND station_id = %s AND station_type = %s
-                                    RETURNING id
-                                """, [user_id, station_id, station_type])
-                                
-                                result = cursor.fetchone()
-                                if result:
-                                    deleted_ids.append(result[0])
-                        
-                        # ASSIGN action (default) - includes INSERT and UPDATE
+                        result = cursor.fetchone()
+                        if result:
+                            deleted_id = result[0]
+                            return JsonResponse({
+                                "status": True,
+                                "message": "Station assignment removed successfully",
+                                "deleted_id": deleted_id
+                            })
                         else:
-                            # If assignment_id is provided, try UPDATE
-                            if assignment_id:
-                                # Check if assignment belongs to this user
-                                cursor.execute("""
-                                    SELECT id FROM public.user_station_assignment 
-                                    WHERE id = %s AND user_id = %s
-                                """, [assignment_id, user_id])
-                                
-                                if cursor.fetchone():
-                                    # UPDATE existing assignment
-                                    cursor.execute("""
-                                        UPDATE public.user_station_assignment 
-                                        SET station_id = %s, 
-                                            station_type = %s, 
-                                            updated_at = %s
-                                        WHERE id = %s AND user_id = %s
-                                        RETURNING id
-                                    """, [
-                                        station_id,
-                                        station_type,
-                                        datetime.now(),
-                                        assignment_id,
-                                        user_id
-                                    ])
-                                    
-                                    result = cursor.fetchone()
-                                    if result:
-                                        updated_ids.append(result[0])
-                            else:
-                                # INSERT new assignment (only if it doesn't exist)
-                                cursor.execute("""
-                                    SELECT id FROM public.user_station_assignment 
-                                    WHERE user_id = %s AND station_id = %s AND station_type = %s
-                                """, [user_id, station_id, station_type])
-                                
-                                existing = cursor.fetchone()
-                                
-                                if not existing:
-                                    # INSERT new assignment
-                                    cursor.execute("""
-                                        INSERT INTO public.user_station_assignment
-                                        (user_id, station_id, station_type, created_at, updated_at)
-                                        VALUES (%s, %s, %s, %s, %s)
-                                        RETURNING id
-                                    """, [
-                                        user_id,
-                                        station_id,
-                                        station_type,
-                                        datetime.now(),
-                                        datetime.now()
-                                    ])
-                                    
-                                    inserted_ids.append(cursor.fetchone()[0])
+                            return JsonResponse({
+                                "status": True,
+                                "message": "No station assignment found for this user",
+                                "deleted_id": None
+                            })
+                    
+                    # ASSIGN action (default) - assign station to user
+                    else:
+                        # Validate required fields for assign action
+                        if not station_id:
+                            return JsonResponse(
+                                {"status": False, "message": "station_id is required for assign action"},
+                                status=400
+                            )
+                        
+                        if station_type not in [1, 2, 3]:
+                            return JsonResponse(
+                                {"status": False, "message": "station_type must be 1, 2, or 3"},
+                                status=400
+                            )
 
-            return JsonResponse({
-                "status": True,
-                "message": "Station assignments processed successfully",
-                "inserted": len(inserted_ids),
-                "updated": len(updated_ids),
-                "deleted": len(deleted_ids),
-                "inserted_ids": inserted_ids,
-                "updated_ids": updated_ids,
-                "deleted_ids": deleted_ids
-            })
+                        # If assignment_id is provided, try UPDATE
+                        if assignment_id:
+                            # Check if assignment belongs to this user
+                            cursor.execute("""
+                                SELECT id FROM public.user_station_assignment 
+                                WHERE id = %s AND user_id = %s
+                            """, [assignment_id, user_id])
+                            
+                            if cursor.fetchone():
+                                # UPDATE existing assignment
+                                cursor.execute("""
+                                    UPDATE public.user_station_assignment 
+                                    SET station_id = %s, 
+                                        station_type = %s, 
+                                        updated_at = %s
+                                    WHERE id = %s AND user_id = %s
+                                    RETURNING id
+                                """, [
+                                    station_id,
+                                    station_type,
+                                    datetime.now(),
+                                    assignment_id,
+                                    user_id
+                                ])
+                                
+                                result = cursor.fetchone()
+                                if result:
+                                    updated_id = result[0]
+                                    return JsonResponse({
+                                        "status": True,
+                                        "message": "Station assignment updated successfully",
+                                        "updated_id": updated_id
+                                    })
+                            else:
+                                return JsonResponse({
+                                    "status": False,
+                                    "message": "Assignment ID not found for this user"
+                                }, status=404)
+                        
+                        # INSERT new assignment (only one per user)
+                        else:
+                            # First, check if user already has an assignment
+                            cursor.execute("""
+                                SELECT id FROM public.user_station_assignment 
+                                WHERE user_id = %s
+                            """, [user_id])
+                            
+                            existing = cursor.fetchone()
+                            
+                            if existing:
+                                # User already has an assignment, update it
+                                cursor.execute("""
+                                    UPDATE public.user_station_assignment 
+                                    SET station_id = %s, 
+                                        station_type = %s, 
+                                        updated_at = %s
+                                    WHERE user_id = %s
+                                    RETURNING id
+                                """, [
+                                    station_id,
+                                    station_type,
+                                    datetime.now(),
+                                    user_id
+                                ])
+                                
+                                result = cursor.fetchone()
+                                updated_id = result[0] if result else None
+                                return JsonResponse({
+                                    "status": True,
+                                    "message": "Station assignment updated successfully",
+                                    "updated_id": updated_id
+                                })
+                            else:
+                                # INSERT new assignment
+                                cursor.execute("""
+                                    INSERT INTO public.user_station_assignment
+                                    (user_id, station_id, station_type, created_at, updated_at)
+                                    VALUES (%s, %s, %s, %s, %s)
+                                    RETURNING id
+                                """, [
+                                    user_id,
+                                    station_id,
+                                    station_type,
+                                    datetime.now(),
+                                    datetime.now()
+                                ])
+                                
+                                inserted_id = cursor.fetchone()[0]
+                                return JsonResponse({
+                                    "status": True,
+                                    "message": "Station assignment created successfully",
+                                    "inserted_id": inserted_id
+                                })
 
         except json.JSONDecodeError:
             return JsonResponse(
@@ -398,3 +418,695 @@ class UserStationAssignmentUpsertAPI(APIView):
                 {"status": False, "message": str(e)},
                 status=500
             )
+  
+class UserVehiclesCombinedAPI(APIView):
+    """
+    API to get vehicles for a logged-in user using a single combined query
+    - user_id taken from HTTP header: X-User-ID
+    - user_id = 1 → ADMIN → fetch ALL stations & vehicles
+    - other users → fetch ONLY assigned stations
+    """
+    def post(self, request):
+        try:
+            # 1️⃣ Get user_id from header
+            user_id = request.META.get("HTTP_X_USER_ID")
+
+            if not user_id:
+                return JsonResponse({
+                    "status": "error",
+                    "message": "X-User-ID header is required"
+                }, status=400)
+
+            try:
+                user_id = int(user_id)
+            except (ValueError, TypeError):
+                return JsonResponse({
+                    "status": "error",
+                    "message": "Invalid X-User-ID"
+                }, status=400)
+
+            vehicles_list = []
+            stations_by_type = {}
+            total_stations = 0
+
+            with connection.cursor() as cursor:
+
+                if user_id == 1:
+                    # ADMIN: Get all stations and vehicles
+                    cursor.execute("""
+                        -- Main assembly stations (type 1)
+                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
+                               vm.department, masm.time AS assembly_time,
+                               1 AS station_type,
+                               masm.station AS station_id,
+                               sm.station_name AS station_name,
+                               'main_assembly' AS station_category
+                        FROM main_assembly_station_mapping masm
+                        INNER JOIN vehicle_mst vm ON masm.vehicle_id = vm.id
+                        INNER JOIN station_mst sm ON masm.station = sm.id
+                        WHERE vm.is_active = true
+                          AND sm.is_active = true
+
+                        UNION ALL
+
+                        -- Sub assemblies that ARE stations themselves (is_station = false)
+                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
+                               vm.department, sasm.time AS assembly_time,
+                               2 AS station_type,
+                               sasm.station_id AS station_id,
+                               sam.name AS station_name,
+                               'sub_assembly' AS station_category
+                        FROM sub_assembly_station_mapping sasm
+                        INNER JOIN vehicle_mst vm ON sasm.vehicle_id = vm.id
+                        INNER JOIN sub_assembly_mst sam ON sasm.station_id = sam.id
+                        WHERE vm.is_active = true
+                          AND sam.is_active = true
+                          AND sam.is_station = false
+
+                        UNION ALL
+
+                        -- Sub assemblies that HAVE stations (is_station = true)
+                        -- Check if station_id exists in sub_assembly_station
+                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
+                               vm.department, sasm.time AS assembly_time,
+                               3 AS station_type,
+                               sasm.station_id AS station_id,
+                               COALESCE(sas.name, sam.name) AS station_name,
+                               'sub_assembly' AS station_category
+                        FROM sub_assembly_station_mapping sasm
+                        INNER JOIN vehicle_mst vm ON sasm.vehicle_id = vm.id
+                        LEFT JOIN sub_assembly_station sas ON sasm.station_id = sas.id
+                        LEFT JOIN sub_assembly_mst sam ON 
+                            CASE 
+                                WHEN sas.id IS NOT NULL THEN sas.sub_assembly_id
+                                ELSE sasm.station_id
+                            END = sam.id
+                        WHERE vm.is_active = true
+                          AND (sas.id IS NOT NULL OR sam.id IS NOT NULL)
+                          AND (sam.is_active = true OR sam.id IS NULL)
+
+                        ORDER BY station_type, station_id, name
+                    """)
+
+                else:
+                    # Regular user: Get only assigned stations
+                    cursor.execute("""
+                        -- Main assembly stations (type 1)
+                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
+                               vm.department, masm.time AS assembly_time,
+                               usa.station_type,
+                               usa.station_id,
+                               sm.station_name AS station_name,
+                               'main_assembly' AS station_category
+                        FROM user_station_assignment usa
+                        INNER JOIN main_assembly_station_mapping masm
+                            ON usa.station_id = masm.station
+                        INNER JOIN vehicle_mst vm
+                            ON masm.vehicle_id = vm.id
+                        INNER JOIN station_mst sm
+                            ON usa.station_id = sm.id
+                        WHERE usa.user_id = %s
+                          AND usa.station_type = 1
+                          AND vm.is_active = true
+                          AND sm.is_active = true
+
+                        UNION ALL
+
+                        -- Sub assemblies that ARE stations themselves (is_station = false)
+                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
+                               vm.department, sasm.time AS assembly_time,
+                               usa.station_type,
+                               usa.station_id,
+                               sam.name AS station_name,
+                               'sub_assembly' AS station_category
+                        FROM user_station_assignment usa
+                        INNER JOIN sub_assembly_station_mapping sasm
+                            ON usa.station_id = sasm.station_id
+                        INNER JOIN vehicle_mst vm
+                            ON sasm.vehicle_id = vm.id
+                        INNER JOIN sub_assembly_mst sam
+                            ON usa.station_id = sam.id
+                        WHERE usa.user_id = %s
+                          AND usa.station_type = 2
+                          AND vm.is_active = true
+                          AND sam.is_active = true
+                          AND sam.is_station = false
+
+                        UNION ALL
+
+                        -- Sub assemblies that HAVE stations (is_station = true)
+                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
+                               vm.department, sasm.time AS assembly_time,
+                               usa.station_type,
+                               usa.station_id,
+                               sas.name AS station_name,
+                               'sub_assembly' AS station_category
+                        FROM user_station_assignment usa
+                        INNER JOIN sub_assembly_station_mapping sasm
+                            ON usa.station_id = sasm.station_id
+                        INNER JOIN vehicle_mst vm
+                            ON sasm.vehicle_id = vm.id
+                        INNER JOIN sub_assembly_station sas
+                            ON usa.station_id = sas.id
+                        WHERE usa.user_id = %s
+                          AND usa.station_type = 3
+                          AND vm.is_active = true
+
+                        ORDER BY station_type, station_id, name
+                    """, [user_id, user_id, user_id])
+
+                vehicles = cursor.fetchall()
+
+                for row in vehicles:
+                    vehicles_list.append({
+                        "id": row[0],
+                        "name": row[1],
+                        "model_id": row[2],
+                        "vehicle_type": row[3],
+                        "department": row[4],
+                        "assembly_time": row[5],
+                        "station_type": row[6],
+                        "station_id": row[7],
+                        "station_name": row[8],
+                        "station_category": row[9]
+                    })
+
+                if user_id == 1:
+                    # ADMIN: Count all stations
+                    cursor.execute("""
+                        -- Count main assembly stations (type 1)
+                        SELECT 1 AS station_type, COUNT(DISTINCT sm.id)
+                        FROM station_mst sm
+                        WHERE sm.is_active = true
+                        
+                        UNION ALL
+                        
+                        -- Count sub assemblies that ARE stations (type 2)
+                        SELECT 2 AS station_type, COUNT(DISTINCT sam.id)
+                        FROM sub_assembly_mst sam
+                        WHERE sam.is_active = true 
+                          AND sam.is_station = false
+                        
+                        UNION ALL
+                        
+                        -- Count sub assembly stations (type 3)
+                        SELECT 3 AS station_type, COUNT(DISTINCT sas.id)
+                        FROM sub_assembly_station sas
+                        INNER JOIN sub_assembly_mst sam ON sas.sub_assembly_id = sam.id
+                        WHERE sam.is_active = true 
+                          AND sam.is_station = true
+                    """)
+                else:
+                    # Regular user: Count assigned stations
+                    cursor.execute("""
+                        SELECT station_type, COUNT(DISTINCT station_id)
+                        FROM user_station_assignment
+                        WHERE user_id = %s
+                        GROUP BY station_type
+                    """, [user_id])
+
+                station_counts = cursor.fetchall()
+
+                for station_type, count in station_counts:
+                    stations_by_type[str(station_type)] = count
+                    total_stations += count
+
+            return JsonResponse({
+                "status": "success",
+                "data": vehicles_list,
+                "summary": {
+                    "total_vehicles": len(vehicles_list),
+                    "total_stations": total_stations,
+                    "stations_by_type": stations_by_type
+                }
+            })
+
+        except Exception as e:
+            return JsonResponse({
+                "status": "error",
+                "message": str(e)
+            }, status=500)
+          
+class UserGuidedAssemblyVehiclesAPI(APIView):
+    """
+    API to get vehicles for guided assembly for a logged-in user
+    - user_id taken from HTTP header: X-User-ID
+    - Returns vehicles with all station info needed for guidance API
+    """
+    def post(self, request):
+        try:
+            # 1️⃣ Get user_id from header
+            user_id = request.META.get("HTTP_X_USER_ID")
+
+            if not user_id:
+                return JsonResponse({
+                    "status": "error",
+                    "message": "X-User-ID header is required"
+                }, status=400)
+
+            try:
+                user_id = int(user_id)
+            except (ValueError, TypeError):
+                return JsonResponse({
+                    "status": "error",
+                    "message": "Invalid X-User-ID"
+                }, status=400)
+
+            vehicles_list = []
+            stations_by_type = {}
+            total_stations = 0
+
+            with connection.cursor() as cursor:
+
+                if user_id == 1:
+                    # ADMIN: Get all stations and vehicles
+                    cursor.execute("""
+                        -- Main assembly vehicles (type 1)
+                        SELECT 
+                            vm.id AS vehicle_id, 
+                            vm.name AS vehicle_name,
+                            vm.model_id,
+                            vm.vehicle_type,
+                            vm.department,
+                            masm.time AS assembly_time,
+                            masm.station AS station_id,
+                            sm.station_name AS station_name,
+                            mas.id AS main_assembly_id,
+                            mas.main_assembly AS main_assembly_name,
+                            sm.assembly_id AS station_assembly_id,
+                            1 AS station_type,  -- Main assembly station type
+                            1 AS assembly_type, -- Main assembly = 1
+                            'main_assembly' AS station_category,
+                            p.plant_id,
+                            p.plant_name
+                        FROM main_assembly_station_mapping masm
+                        INNER JOIN vehicle_mst vm ON masm.vehicle_id = vm.id
+                        INNER JOIN station_mst sm ON masm.station = sm.id
+                        INNER JOIN main_assembly_mst mas ON sm.assembly_id = mas.id
+                        INNER JOIN plant_mst p ON mas.plant = p.plant_id
+                        WHERE vm.is_active = true
+                          AND sm.is_active = true
+                          AND mas.is_active = true
+
+                        UNION ALL
+
+                        -- Sub assembly vehicles with stations (is_station = true OR has stations in sub_assembly_station)
+                        -- These are from sub_assembly_station_mapping joining with sub_assembly_station
+                        SELECT 
+                            vm.id AS vehicle_id,
+                            vm.name AS vehicle_name,
+                            vm.model_id,
+                            vm.vehicle_type,
+                            vm.department,
+                            sasm.time AS assembly_time,
+                            sasm.station_id AS station_id,
+                            sas.name AS station_name,
+                            sam.id AS sub_assembly_id,
+                            sam.name AS sub_assembly_name,
+                            sas.sub_assembly_id AS station_assembly_id,
+                            CASE 
+                                -- If it's from sub_assembly_station table, it's ALWAYS type 3
+                                WHEN sas.id IS NOT NULL THEN 3
+                                -- If from sub_assembly_mst with is_station = false and no stations, it's type 2
+                                WHEN sam.is_station = false AND 
+                                    NOT EXISTS (SELECT 1 FROM sub_assembly_station WHERE sub_assembly_id = sam.id) 
+                                    THEN 2
+                                ELSE 1
+                            END AS station_type,
+                            2 AS assembly_type, -- Sub assembly = 2
+                            'sub_assembly' AS station_category,
+                            p.plant_id,
+                            p.plant_name
+                        FROM sub_assembly_station_mapping sasm
+                        INNER JOIN vehicle_mst vm ON sasm.vehicle_id = vm.id
+                        INNER JOIN sub_assembly_station sas ON sasm.station_id = sas.id
+                        INNER JOIN sub_assembly_mst sam ON sas.sub_assembly_id = sam.id
+                        INNER JOIN station_mst sm ON sam.station = sm.id
+                        INNER JOIN main_assembly_mst mas ON sm.assembly_id = mas.id
+                        INNER JOIN plant_mst p ON mas.plant = p.plant_id
+                        WHERE vm.is_active = true
+                          AND sam.is_active = true
+                          -- Include ALL sub assemblies that have stations, regardless of is_station flag
+                          AND EXISTS (SELECT 1 FROM sub_assembly_station WHERE sub_assembly_id = sam.id)
+
+                        UNION ALL
+
+                        -- Sub assembly vehicles without stations (is_station = false AND no stations)
+                        -- These are direct sub_assembly_mst entries
+                        SELECT 
+                            vm.id AS vehicle_id,
+                            vm.name AS vehicle_name,
+                            vm.model_id,
+                            vm.vehicle_type,
+                            vm.department,
+                            sasm.time AS assembly_time,
+                            sam.id AS station_id,
+                            sam.name AS station_name,
+                            sam.id AS sub_assembly_id,
+                            sam.name AS sub_assembly_name,
+                            sam.id AS station_assembly_id,
+                            2 AS station_type,  -- Sub assembly as station type
+                            2 AS assembly_type, -- Sub assembly = 2
+                            'sub_assembly' AS station_category,
+                            p.plant_id,
+                            p.plant_name
+                        FROM sub_assembly_station_mapping sasm
+                        INNER JOIN vehicle_mst vm ON sasm.vehicle_id = vm.id
+                        INNER JOIN sub_assembly_mst sam ON sasm.station_id = sam.id
+                        INNER JOIN station_mst sm ON sam.station = sm.id
+                        INNER JOIN main_assembly_mst mas ON sm.assembly_id = mas.id
+                        INNER JOIN plant_mst p ON mas.plant = p.plant_id
+                        WHERE vm.is_active = true
+                          AND sam.is_active = true
+                          AND sam.is_station = false
+                          -- Exclude those that have stations in sub_assembly_station
+                          AND NOT EXISTS (SELECT 1 FROM sub_assembly_station WHERE sub_assembly_id = sam.id)
+
+                        ORDER BY assembly_type, station_category, vehicle_name
+                    """)
+
+                else:
+                    # Regular user: Get only assigned stations
+                    cursor.execute("""
+                        -- Main assembly vehicles (type 1)
+                        SELECT 
+                            vm.id AS vehicle_id, 
+                            vm.name AS vehicle_name,
+                            vm.model_id,
+                            vm.vehicle_type,
+                            vm.department,
+                            masm.time AS assembly_time,
+                            usa.station_id AS station_id,
+                            sm.station_name AS station_name,
+                            mas.id AS main_assembly_id,
+                            mas.main_assembly AS main_assembly_name,
+                            sm.assembly_id AS station_assembly_id,
+                            usa.station_type AS station_type,
+                            1 AS assembly_type, -- Main assembly = 1
+                            'main_assembly' AS station_category,
+                            p.plant_id,
+                            p.plant_name
+                        FROM user_station_assignment usa
+                        INNER JOIN main_assembly_station_mapping masm
+                            ON usa.station_id = masm.station
+                        INNER JOIN vehicle_mst vm
+                            ON masm.vehicle_id = vm.id
+                        INNER JOIN station_mst sm
+                            ON usa.station_id = sm.id
+                        INNER JOIN main_assembly_mst mas
+                            ON sm.assembly_id = mas.id
+                        INNER JOIN plant_mst p
+                            ON mas.plant = p.plant_id
+                        WHERE usa.user_id = %s
+                          AND usa.station_type = 1
+                          AND vm.is_active = true
+                          AND sm.is_active = true
+                          AND mas.is_active = true
+
+                        UNION ALL
+
+                        -- Sub assembly vehicles with stations (type 3, from sub_assembly_station table)
+                        -- OR type 2 but has stations
+                        SELECT 
+                            vm.id AS vehicle_id,
+                            vm.name AS vehicle_name,
+                            vm.model_id,
+                            vm.vehicle_type,
+                            vm.department,
+                            sasm.time AS assembly_time,
+                            usa.station_id AS station_id,
+                            COALESCE(sas.name, sam.name) AS station_name,
+                            COALESCE(sam.id, sam2.id) AS sub_assembly_id,
+                            COALESCE(sam.name, sam2.name) AS sub_assembly_name,
+                            COALESCE(sas.sub_assembly_id, sam.id) AS station_assembly_id,
+                            usa.station_type AS station_type,
+                            2 AS assembly_type, -- Sub assembly = 2
+                            'sub_assembly' AS station_category,
+                            p.plant_id,
+                            p.plant_name
+                        FROM user_station_assignment usa
+                        INNER JOIN sub_assembly_station_mapping sasm
+                            ON usa.station_id = sasm.station_id
+                        INNER JOIN vehicle_mst vm
+                            ON sasm.vehicle_id = vm.id
+                        -- Try to join with sub_assembly_station first
+                        LEFT JOIN sub_assembly_station sas
+                            ON usa.station_id = sas.id
+                        LEFT JOIN sub_assembly_mst sam
+                            ON sas.sub_assembly_id = sam.id
+                        -- If not found in sub_assembly_station, try sub_assembly_mst
+                        LEFT JOIN sub_assembly_mst sam2
+                            ON usa.station_id = sam2.id
+                        INNER JOIN station_mst sm 
+                            ON COALESCE(sam.station, sam2.station) = sm.id
+                        INNER JOIN main_assembly_mst mas 
+                            ON sm.assembly_id = mas.id
+                        INNER JOIN plant_mst p 
+                            ON mas.plant = p.plant_id
+                        WHERE usa.user_id = %s
+                          AND usa.station_type IN (2, 3)
+                          AND vm.is_active = true
+                          AND (sam.is_active = true OR sam2.is_active = true)
+
+                        ORDER BY station_type, station_category, vehicle_name
+                    """, [user_id, user_id])
+
+                vehicles = cursor.fetchall()
+
+                # Debug: Print first few rows to see structure
+                print(f"Total vehicles fetched: {len(vehicles)}")
+                if vehicles:
+                    print(f"First row structure: {vehicles[0]}")
+                
+                # Group vehicles by plant, assembly type, and station
+                vehicle_map = {}
+                for row in vehicles:
+                    # Correct column indexes based on debug output:
+                    plant_id = row[14]  # Index 14: plant_id
+                    plant_name = row[15]  # Index 15: plant_name
+                    assembly_type = row[12]  # Index 12: assembly_type
+                    station_type = row[11]  # Index 11: station_type
+                    station_category = row[13]  # Index 13: station_category
+                    
+                    # Create plant key if not exists
+                    plant_key = f"plant_{plant_id}"
+                    if plant_key not in vehicle_map:
+                        vehicle_map[plant_key] = {
+                            "plant_id": plant_id,
+                            "plant_name": plant_name,
+                            "main_assemblies": {},  # For assembly_type=1
+                            "sub_assemblies": {}    # For assembly_type=2
+                        }
+                    
+                    plant_data = vehicle_map[plant_key]
+                    
+                    if assembly_type == 1:
+                        # Main assembly vehicle
+                        main_assembly_id = row[8]
+                        main_assembly_name = row[9]
+                        station_id = row[6]
+                        station_name = row[7]
+                        
+                        # Create main assembly key
+                        ma_key = f"ma_{main_assembly_id}"
+                        if ma_key not in plant_data["main_assemblies"]:
+                            plant_data["main_assemblies"][ma_key] = {
+                                "main_assembly_id": main_assembly_id,
+                                "main_assembly_name": main_assembly_name,
+                                "stations": {}
+                            }
+                        
+                        ma_data = plant_data["main_assemblies"][ma_key]
+                        
+                        # Create station key
+                        station_key = f"station_{station_id}"
+                        if station_key not in ma_data["stations"]:
+                            ma_data["stations"][station_key] = {
+                                "station_id": station_id,
+                                "station_name": station_name,
+                                "vehicles": []
+                            }
+                        
+                        # Add vehicle to station
+                        ma_data["stations"][station_key]["vehicles"].append({
+                            "vehicle_id": row[0],
+                            "vehicle_name": row[1],
+                            "model_id": row[2],
+                            "vehicle_type": row[3],
+                            "department": row[4],
+                            "assembly_time": row[5],
+                            "station_category": station_category,  # Should be "main_assembly"
+                            "station_type": station_type,  # Should be 1
+                            "assembly_type": assembly_type  # Should be 1
+                        })
+                    
+                    else:
+                        # Sub assembly vehicle
+                        sub_assembly_id = row[8]
+                        sub_assembly_name = row[9]
+                        station_id = row[6]
+                        station_name = row[7]
+                        
+                        # Create sub assembly key
+                        sa_key = f"sa_{sub_assembly_id}"
+                        if sa_key not in plant_data["sub_assemblies"]:
+                            plant_data["sub_assemblies"][sa_key] = {
+                                "sub_assembly_id": sub_assembly_id,
+                                "sub_assembly_name": sub_assembly_name,
+                                "stations": {}
+                            }
+                        
+                        sa_data = plant_data["sub_assemblies"][sa_key]
+                        
+                        # Create station key
+                        station_key = f"station_{station_id}"
+                        if station_key not in sa_data["stations"]:
+                            sa_data["stations"][station_key] = {
+                                "station_id": station_id,
+                                "station_name": station_name,
+                                "vehicles": []
+                            }
+                        
+                        # Add vehicle to station
+                        sa_data["stations"][station_key]["vehicles"].append({
+                            "vehicle_id": row[0],
+                            "vehicle_name": row[1],
+                            "model_id": row[2],
+                            "vehicle_type": row[3],
+                            "department": row[4],
+                            "assembly_time": row[5],
+                            "station_category": station_category,  # Should be "sub_assembly"
+                            "station_type": station_type,  # Should be 2 or 3
+                            "assembly_type": assembly_type  # Should be 2
+                        })
+
+                # Format the response structure
+                formatted_response = {
+                    "plants": []
+                }
+                
+                for plant_key, plant_data in vehicle_map.items():
+                    plant_obj = {
+                        "plant_id": plant_data["plant_id"],
+                        "plant_name": plant_data["plant_name"],
+                        "main_assemblies": [],
+                        "sub_assemblies": []
+                    }
+                    
+                    # Add main assemblies
+                    for ma_key, ma_data in plant_data["main_assemblies"].items():
+                        ma_obj = {
+                            "main_assembly_id": ma_data["main_assembly_id"],
+                            "main_assembly_name": ma_data["main_assembly_name"],
+                            "stations": []
+                        }
+                        
+                        for station_key, station_data in ma_data["stations"].items():
+                            station_obj = {
+                                "station_id": station_data["station_id"],
+                                "station_name": station_data["station_name"],
+                                "vehicles": station_data["vehicles"]
+                            }
+                            ma_obj["stations"].append(station_obj)
+                        
+                        plant_obj["main_assemblies"].append(ma_obj)
+                    
+                    # Add sub assemblies
+                    for sa_key, sa_data in plant_data["sub_assemblies"].items():
+                        sa_obj = {
+                            "sub_assembly_id": sa_data["sub_assembly_id"],
+                            "sub_assembly_name": sa_data["sub_assembly_name"],
+                            "stations": []
+                        }
+                        
+                        for station_key, station_data in sa_data["stations"].items():
+                            station_obj = {
+                                "station_id": station_data["station_id"],
+                                "station_name": station_data["station_name"],
+                                "vehicles": station_data["vehicles"]
+                            }
+                            sa_obj["stations"].append(station_obj)
+                        
+                        plant_obj["sub_assemblies"].append(sa_obj)
+                    
+                    formatted_response["plants"].append(plant_obj)
+
+                # Count stations
+                if user_id == 1:
+                    # In the station count section for user_id == 1:
+                    # Correct station count query:
+                    cursor.execute("""
+                        -- Count main assembly stations (type 1)
+                        SELECT 1 AS station_type, COUNT(DISTINCT sm.id)
+                        FROM station_mst sm
+                        WHERE sm.is_active = true
+                        
+                        UNION ALL
+                        
+                        -- Count sub assemblies as stations (type 2)
+                        -- ONLY count those with is_station = false AND NO stations
+                        SELECT 2 AS station_type, COUNT(DISTINCT sam.id)
+                        FROM sub_assembly_mst sam
+                        WHERE sam.is_active = true 
+                        AND sam.is_station = false
+                        AND NOT EXISTS (
+                            SELECT 1 FROM sub_assembly_station sas 
+                            WHERE sas.sub_assembly_id = sam.id 
+                            AND sas.is_active = true
+                        )
+                        
+                        UNION ALL
+                        
+                        -- Count sub assembly stations (type 3)
+                        SELECT 3 AS station_type, COUNT(DISTINCT sas.id)
+                        FROM sub_assembly_station sas
+                        INNER JOIN sub_assembly_mst sam ON sas.sub_assembly_id = sam.id
+                        WHERE sam.is_active = true
+                        AND sas.is_active = true
+                    """)
+                else:
+                    # Regular user: Count assigned stations
+                    cursor.execute("""
+                        SELECT station_type, COUNT(DISTINCT station_id)
+                        FROM user_station_assignment
+                        WHERE user_id = %s
+                        GROUP BY station_type
+                    """, [user_id])
+
+                station_counts = cursor.fetchall()
+                
+                # Initialize all station types to 0
+                stations_by_type = {"1": 0, "2": 0, "3": 0}
+                total_stations = 0
+                
+                for station_type, count in station_counts:
+                    station_type_str = str(station_type)
+                    stations_by_type[station_type_str] = count
+                    total_stations += count
+
+            return JsonResponse({
+                "status": "success",
+                "data": formatted_response,
+                "summary": {
+                    "total_vehicles": sum(
+                        sum(len(station["vehicles"]) for station in ma["stations"]) 
+                        for plant in formatted_response["plants"] 
+                        for ma in plant["main_assemblies"]
+                    ) + sum(
+                        sum(len(station["vehicles"]) for station in sa["stations"]) 
+                        for plant in formatted_response["plants"] 
+                        for sa in plant["sub_assemblies"]
+                    ),
+                    "total_stations": total_stations,
+                    "stations_by_type": stations_by_type
+                }
+            })
+
+        except Exception as e:
+            return JsonResponse({
+                "status": "error",
+                "message": str(e)
+            }, status=500)
+            
+            
+            

@@ -1,5 +1,4 @@
-
-# chat.py
+# chat.py - Interactive Step-by-Step Procedure Guide with OpenAI
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,13 +15,16 @@ from typing import List, Dict, Optional
 import hashlib
 import pickle
 import traceback
-from googletrans import Translator
+import re
+from openai import OpenAI
+from datetime import datetime
+import uuid
 
 # Set up logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Multi-Language Chat API Service", version="1.0.0")
+app = FastAPI(title="Interactive Procedure Guide API", version="2.0.0")
 
 # Configure CORS
 app.add_middleware(
@@ -33,8 +35,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Initialize Google Translator
-translator = Translator()
+# Initialize OpenAI client
+OPENAI_API_KEY = os.getenv("GAI_API_KEY", "none")
+openai_client = OpenAI(api_key=OPENAI_API_KEY)
 
 class AdvancedSemanticSearch:
     def __init__(self, input_data: Dict, model_name: str = 'all-MiniLM-L6-v2', 
@@ -264,6 +267,9 @@ class AdvancedSemanticSearch:
 # Global search system variable
 search_system = None
 
+# Conversation state storage (in production, use Redis or database)
+conversation_states: Dict[str, Dict] = {}
+
 def _get_search_directories() -> List[str]:
     """Return list of directories to search for extracted_procedures_*.json.
     Can be configured via env var PROCEDURES_DIRS (comma-separated).
@@ -316,18 +322,6 @@ def initialize_search_system():
         else:
             logger.info("No existing JSON files found. Search system remains uninitialized.")
             logger.info(f"Searched in directories: {search_directories}")
-            # List files in current directory for debugging
-            try:
-                current_files = os.listdir('.')
-                relevant_files = [f for f in current_files if 'extracted' in f.lower() or f.endswith('.json')]
-                logger.info(f"Files in current directory that might be relevant: {relevant_files}")
-                
-                if os.path.exists('output'):
-                    output_files = os.listdir('output')
-                    logger.info(f"Files in output directory: {output_files}")
-            except Exception as debug_e:
-                logger.error(f"Error listing files for debug: {debug_e}")
-            
             search_system = None
             
     except Exception as e:
@@ -335,188 +329,158 @@ def initialize_search_system():
         logger.error(f"Exception details: {traceback.format_exc()}")
         search_system = None
 
-# Translation functions
-def detect_language(text: str) -> str:
-    """Detect the language of input text"""
-    try:
-        detected = translator.detect(text)
-        return detected.lang
-    except Exception as e:
-        logger.error(f"Language detection failed: {str(e)}")
-        return 'en'  # Default to English
-
-def translate_text(text: str, target_lang: str, source_lang: str = 'auto') -> str:
-    """Translate text to target language with retry mechanism"""
-    try:
-        if not text or not text.strip():
-            return text
-        
-        # If target language is English and source is already English, no translation needed
-        if target_lang == 'en' and source_lang == 'en':
-            return text
-        
-        # First attempt with specified source language
-        try:
-            result = translator.translate(text, dest=target_lang, src=source_lang)
-            if result and result.text:
-                return result.text
-        except Exception as e:
-            logger.warning(f"First translation attempt failed: {str(e)}")
-        
-        # Retry with auto-detection
-        try:
-            result = translator.translate(text, dest=target_lang, src='auto')
-            if result and result.text:
-                return result.text
-        except Exception as e:
-            logger.warning(f"Second translation attempt failed: {str(e)}")
-            
-        # If all attempts fail, return original text
-        return text
-        
-    except Exception as e:
-        logger.error(f"Translation failed for text '{text}': {str(e)}")
-        return text  # Return original text if translation fails
-
-def translate_with_fallback(text: str, target_lang: str, source_lang: str = 'auto') -> tuple:
-    """Translate text with multiple fallback strategies"""
-    original_text = text
-    translated_text = text
-    translation_success = False
-    
-    try:
-        # Strategy 1: Direct translation
-        result = translator.translate(text, dest=target_lang, src=source_lang)
-        if result and result.text and result.text.strip():
-            translated_text = result.text
-            translation_success = True
-            logger.info(f"Translation successful: '{original_text}' -> '{translated_text}'")
-            return translated_text, translation_success
-    except Exception as e:
-        logger.warning(f"Direct translation failed: {str(e)}")
-    
-    # Strategy 2: Try with auto-detection
-    try:
-        result = translator.translate(text, dest=target_lang, src='auto')
-        if result and result.text and result.text.strip():
-            translated_text = result.text
-            translation_success = True
-            logger.info(f"Auto-detect translation successful: '{original_text}' -> '{translated_text}'")
-            return translated_text, translation_success
-    except Exception as e:
-        logger.warning(f"Auto-detect translation failed: {str(e)}")
-    
-    # Strategy 3: Break text into smaller parts for complex queries
-    if len(text.split()) > 3:
-        try:
-            words = text.split()
-            translated_words = []
-            for word in words:
-                try:
-                    word_result = translator.translate(word, dest=target_lang, src=source_lang)
-                    if word_result and word_result.text:
-                        translated_words.append(word_result.text)
-                    else:
-                        translated_words.append(word)
-                except:
-                    translated_words.append(word)
-            
-            if translated_words:
-                translated_text = ' '.join(translated_words)
-                translation_success = True
-                logger.info(f"Word-by-word translation successful: '{original_text}' -> '{translated_text}'")
-                return translated_text, translation_success
-        except Exception as e:
-            logger.warning(f"Word-by-word translation failed: {str(e)}")
-    
-    logger.error(f"All translation strategies failed for: '{original_text}'")
-    return original_text, False
-
-def translate_list(text_list: List[str], target_lang: str, source_lang: str = 'auto') -> List[str]:
-    """Translate a list of strings"""
-    translated_list = []
-    for text in text_list:
-        translated_list.append(translate_text(text, target_lang, source_lang))
-    return translated_list
-
-def get_language_code(language_name: str) -> str:
-    """Convert language name to language code"""
-    language_codes = {
-        'english': 'en',
-        'hindi': 'hi',
-        'tamil': 'ta',
-        'spanish': 'es',
-        'french': 'fr',
-        'german': 'de',
-        'italian': 'it',
-        'portuguese': 'pt',
-        'russian': 'ru',
-        'chinese': 'zh',
-        'japanese': 'ja',
-        'korean': 'ko',
-        'arabic': 'ar',
-        'bengali': 'bn',
-        'gujarati': 'gu',
-        'kannada': 'kn',
-        'malayalam': 'ml',
-        'marathi': 'mr',
-        'punjabi': 'pa',
-        'telugu': 'te',
-        'urdu': 'ur'
-    }
-    
-    return language_codes.get(language_name.lower(), 'en')
-
-def get_language_name(language_code: str) -> str:
-    """Convert language code to language name"""
-    code_to_language = {
-        'en': 'English',
-        'hi': 'Hindi',
-        'ta': 'Tamil',
-        'es': 'Spanish',
-        'fr': 'French',
-        'de': 'German',
-        'it': 'Italian',
-        'pt': 'Portuguese',
-        'ru': 'Russian',
-        'zh': 'Chinese',
-        'ja': 'Japanese',
-        'ko': 'Korean',
-        'ar': 'Arabic',
-        'bn': 'Bengali',
-        'gu': 'Gujarati',
-        'kn': 'Kannada',
-        'ml': 'Malayalam',
-        'mr': 'Marathi',
-        'pa': 'Punjabi',
-        'te': 'Telugu',
-        'ur': 'Urdu'
-    }
-    
-    return code_to_language.get(language_code, 'English')
-
 # Run initialization on startup
 initialize_search_system()
 
-
-# class ChatRequest(BaseModel):
-#     message: str
-#     user_id: int = 3
-#     task_message: str = "Check the Engine Oil Level"
-
-# Updated ChatRequest model - message is required, user_id and task_message are optional
+# Request/Response Models
 class ChatRequest(BaseModel):
     message: str
     user_id: Optional[int] = None
     task_message: Optional[str] = None
 
+def get_or_create_session_id(user_id: Optional[int]) -> str:
+    """Generate or retrieve session ID for conversation tracking based on user_id.
+    If user_id is provided, finds existing active session for that user.
+    Otherwise, creates a new session.
+    """
+    # If user_id is provided, check for existing active session
+    if user_id:
+        # Look for existing active session for this user
+        current_time = time.time()
+        for session_id, state in conversation_states.items():
+            if state.get('user_id') == user_id:
+                # Check if session is still active (not expired - 1 hour)
+                if current_time - state.get('created_at', 0) < 3600:
+                    logger.info(f"Found existing session {session_id} for user {user_id}")
+                    return session_id
+        
+        # No active session found, create new one
+        new_session_id = f"user_{user_id}_{int(time.time())}"
+        logger.info(f"Created new session {new_session_id} for user {user_id}")
+        return new_session_id
+    
+    # No user_id, create anonymous session
+    new_session_id = f"session_{uuid.uuid4().hex[:8]}"
+    logger.info(f"Created anonymous session {new_session_id}")
+    return new_session_id
+
+def get_conversation_state(session_id: str) -> Optional[Dict]:
+    """Get conversation state for a session"""
+    return conversation_states.get(session_id)
+
+def save_conversation_state(session_id: str, state: Dict):
+    """Save conversation state for a session"""
+    conversation_states[session_id] = state
+    # Clean up old sessions (older than 1 hour)
+    current_time = time.time()
+    to_remove = [sid for sid, s in conversation_states.items() 
+                 if current_time - s.get('created_at', 0) > 3600]
+    for sid in to_remove:
+        del conversation_states[sid]
+
+def clear_conversation_state(session_id: str):
+    """Clear conversation state"""
+    if session_id in conversation_states:
+        del conversation_states[session_id]
+
+def extract_step_number(message: str) -> Optional[int]:
+    """Extract step number from user message if they're asking for a specific step"""
+    message_lower = message.lower()
+    
+    # Patterns to match: "step 3", "step3", "show step 3", "return step 3", "step 3 i need", etc.
+    patterns = [
+        r'step\s*(\d+)',
+        r'step\s*number\s*(\d+)',
+        r'step\s*#\s*(\d+)',
+        r'(\d+)\s*step',
+    ]
+    
+    for pattern in patterns:
+        match = re.search(pattern, message_lower)
+        if match:
+            try:
+                step_num = int(match.group(1))
+                return step_num
+            except (ValueError, IndexError):
+                continue
+    
+    return None
+
+def generate_openai_response(user_message: str, procedure: Dict, current_step: int, 
+                            completed_steps: List[int], context: str, is_step_presentation: bool = True) -> str:
+    """Generate AI response using OpenAI API"""
+    try:
+        steps = procedure.get('steps', [])
+        total_steps = len(steps)
+        
+        # Build system prompt
+        system_prompt = f"""You are a helpful assistant guiding users through maintenance procedures step-by-step.
+        
+Procedure: {procedure.get('title', 'Unknown')}
+Description: {procedure.get('description', '')}
+Total Steps: {total_steps}
+
+Your role:
+1. Guide users through each step one at a time
+2. After presenting each step, ask "Is this step completed or not? Please respond with: done, completed, or finished"
+3. Wait for user confirmation (only accept: done, completed, or finished) before proceeding
+4. Be encouraging and clear
+5. When all steps are completed, congratulate them and ask for feedback
+
+Current context: {context}
+Completed steps: {completed_steps}
+Current step number: {current_step}
+"""
+        
+        if is_step_presentation:
+            # Build user message for presenting a step
+            user_prompt = f"""Present Step {current_step + 1}: {steps[current_step] if current_step < total_steps else 'All steps completed'}
+
+Instructions:
+- Present the step clearly
+- After the step, ask: "Is this step completed or not? Please respond with: done, completed, or finished"
+- Keep response concise and friendly
+- Format: "Step {current_step + 1} - [step text]\n\nIs this step completed or not? Please respond with: done, completed, or finished"
+"""
+        else:
+            # Build user message for handling user response
+            user_prompt = f"""User said: "{user_message}"
+
+Current step: Step {current_step + 1} - {steps[current_step] if current_step < total_steps else 'All steps completed'}
+
+Instructions:
+- If user said "done", "completed", or "finished", acknowledge and move to next step
+- If user said anything else, remind them: "Please confirm if this step is completed. Respond with: done, completed, or finished"
+- If all steps are done, congratulate and ask for feedback
+- Keep responses concise
+"""
+        
+        response = openai_client.chat.completions.create(
+            model="gpt-3.5-turbo",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt}
+            ],
+            temperature=0.7,
+            max_tokens=200
+        )
+        
+        return response.choices[0].message.content.strip()
+        
+    except Exception as e:
+        logger.error(f"OpenAI API error: {str(e)}")
+        # Fallback response
+        if current_step < len(procedure.get('steps', [])):
+            step_text = procedure['steps'][current_step]
+            return f"Step {current_step + 1} - {step_text}\n\nIs this step completed or not? Please respond with: done, completed, or finished"
+        else:
+            return "✅ Task completed! Would you like to provide feedback?"
 
 @app.post("/v1/chat/ask")
 async def chat(query: ChatRequest):
     global search_system
     try:
         if search_system is None:
-            # Try to lazily initialize from any available JSON files
             initialize_search_system()
             if search_system is None:
                 raise HTTPException(
@@ -528,273 +492,282 @@ async def chat(query: ChatRequest):
                     ),
                 )
         
-        message = query.message.strip()
+        message = query.message.strip()  # Keep original case for better context
         user_id = query.user_id
         task_message = query.task_message.strip() if query.task_message else None
         
         if not message:
             raise HTTPException(status_code=400, detail="Query message cannot be empty.")
         
-        # Step 1: Auto-detect the language from the message
-        detected_lang_code = detect_language(message)
-        logger.info(f"Detected language code: {detected_lang_code}")
+        # Auto-generate session_id internally (users don't need to provide it)
+        # This will find existing active session for user_id or create a new one
+        session_id = get_or_create_session_id(user_id)
         
-        # Get the language name from detected code, default to English if not found
-        detected_language = get_language_name(detected_lang_code)
-        target_lang_code = detected_lang_code
+        # Get or initialize conversation state
+        state = get_conversation_state(session_id)
         
-        logger.info(f"Auto-detected language: {detected_language} (code: {target_lang_code})")
-        logger.info(f"Original message: {message}")
-        logger.info(f"User ID: {user_id}, Task Message: {task_message}")
+        # Check if user wants to start a new conversation
+        message_lower = message.lower()
+        if state and message_lower in ['new', 'reset', 'start over', 'restart']:
+            clear_conversation_state(session_id)
+            state = None
         
-        # Step 2: Translate the incoming query to English if it's not already English
-        english_query = message
-        translation_success = True
-        
-        if target_lang_code != 'en':
-            english_query, translation_success = translate_with_fallback(message, 'en', target_lang_code)
-            logger.info(f"Translated query to English: {english_query} (Success: {translation_success})")
-        
-        # Handle task_message restriction (for now, apply if task_message is provided and user_id == 1; extend for other users as needed)
-        if task_message:
-            # Translate task_message to English
-            task_english = task_message
-            if target_lang_code != 'en':
-                task_english, task_translation_success = translate_with_fallback(task_message, 'en', target_lang_code)
-                logger.info(f"Translated task_message to English: {task_english} (Success: {task_translation_success})")
-            else:
-                task_english = task_message
+        # If we have an active procedure session
+        if state and state.get('procedure'):
+            procedure = state['procedure']
+            current_step = state.get('current_step', 0)
+            completed_steps = state.get('completed_steps', [])
+            steps = procedure.get('steps', [])
             
-            # Search for task-relevant procedures (use higher top_k to capture more)
-            task_results = search_system.search(task_english, top_k=10)
-            task_titles = {result["title"] for result in task_results}
-            task_codes = {result["full_procedure"].get("code", "") for result in task_results}
-            logger.info(f"Task-relevant titles: {task_titles}, codes: {task_codes}")
+            # Check if user is asking for a specific step number
+            requested_step = extract_step_number(message)
             
-            # Create multiple search variations for the query
-            search_queries = [english_query]
+            if requested_step is not None:
+                # User is asking for a specific step
+                requested_step_index = requested_step - 1  # Convert to 0-based index
+                
+                if requested_step_index < 0 or requested_step_index >= len(steps):
+                    # Step number out of range
+                    error_message = f"Step {requested_step} does not exist. This procedure has {len(steps)} steps. Please request a step between 1 and {len(steps)}."
+                    
+                    return {
+                        "reply": error_message,
+                        "current_step": current_step + 1,
+                        "total_steps": len(steps),
+                        "step_text": steps[current_step] if current_step < len(steps) else None,
+                        "completed_steps": completed_steps,
+                        "status": "error",
+                        "session_id": session_id,
+                        "procedure_code": procedure.get('code', ''),
+                        "procedure_title": procedure.get('title', ''),
+                        "requested_step": requested_step,
+                        "error": "step_out_of_range"
+                    }
+                
+                # Check if step is completed
+                if requested_step_index in completed_steps:
+                    # Step is completed - show it
+                    step_text = steps[requested_step_index]
+                    reply_message = f"Step {requested_step} (Completed):\n{step_text}\n\nThis step has been completed."
+                    
+                    return {
+                        "reply": reply_message,
+                        "current_step": current_step + 1,
+                        "total_steps": len(steps),
+                        "step_text": steps[current_step] if current_step < len(steps) else None,
+                        "completed_steps": completed_steps,
+                        "status": "viewing_completed_step",
+                        "session_id": session_id,
+                        "procedure_code": procedure.get('code', ''),
+                        "procedure_title": procedure.get('title', ''),
+                        "requested_step": requested_step,
+                        "requested_step_text": step_text,
+                        "is_completed": True
+                    }
+                
+                # Check if step is current step
+                elif requested_step_index == current_step:
+                    # Step is current - show it
+                    step_text = steps[requested_step_index]
+                    reply_message = f"Step {requested_step} (Current Step):\n{step_text}\n\nIs this step completed or not? Please respond with: done, completed, or finished"
+                    
+                    return {
+                        "reply": reply_message,
+                        "current_step": current_step + 1,
+                        "total_steps": len(steps),
+                        "step_text": step_text,
+                        "completed_steps": completed_steps,
+                        "status": "viewing_current_step",
+                        "session_id": session_id,
+                        "procedure_code": procedure.get('code', ''),
+                        "procedure_title": procedure.get('title', ''),
+                        "requested_step": requested_step,
+                        "is_current": True
+                    }
+                
+                else:
+                    # Step is not yet reached - show error
+                    completed_steps_list = [str(s+1) for s in sorted(completed_steps)] if completed_steps else []
+                    if completed_steps_list:
+                        completed_text = f"Completed steps: {', '.join(completed_steps_list)}"
+                    else:
+                        completed_text = "No steps completed yet"
+                    
+                    error_message = f"Step {requested_step} is not accessible yet. You are currently on Step {current_step + 1}. Please complete the steps in order. {completed_text}."
+                    
+                    return {
+                        "reply": error_message,
+                        "current_step": current_step + 1,
+                        "total_steps": len(steps),
+                        "step_text": steps[current_step] if current_step < len(steps) else None,
+                        "completed_steps": completed_steps,
+                        "status": "error",
+                        "session_id": session_id,
+                        "procedure_code": procedure.get('code', ''),
+                        "procedure_title": procedure.get('title', ''),
+                        "requested_step": requested_step,
+                        "error": "step_not_accessible"
+                    }
             
-            # Add keyword-based fallbacks for common terms
-            oil_keywords = {
-                'tamil': ['எண்ணெய்', 'மாற்று', 'மாற்றுவது'],
-                'hindi': ['तेल', 'बदल', 'बदलना', 'बदलें'],
-                'english': ['oil', 'change', 'replace']
-            }
+            # Check if user is confirming completion of current step
+            # Only accept exact matches: 'done', 'completed', or 'finished'
+            confirmation_keywords = ['done', 'completed', 'finished']
+            is_confirmation = message_lower.strip() in confirmation_keywords
             
-            # If translation failed or we suspect it's an oil-related query, add fallbacks
-            if not translation_success or any(keyword in message.lower() for lang_keywords in oil_keywords.values() for keyword in lang_keywords):
-                search_queries.extend([
-                    "change oil",
-                    "oil change",
-                    "engine oil",
-                    "check oil level",
-                    "oil maintenance"
-                ])
+            # Check if user says step is NOT completed
+            not_completed_keywords = ['not done', 'not completed', 'not finished', 'no', 'cannot', 'can\'t', 'unable', 'issue', 'problem', 'error']
+            is_not_completed = any(keyword in message_lower for keyword in not_completed_keywords)
             
-            # Perform semantic search using multiple query variations
-            all_results = []
-            for q in search_queries:
-                try:
-                    query_results = search_system.search(q, top_k=5)
-                    all_results.extend(query_results)
-                except Exception as e:
-                    logger.warning(f"Search failed for query '{q}': {str(e)}")
-            
-            # Remove duplicates based on procedure code and title
-            seen = set()
-            unique_results = []
-            for result in all_results:
-                key = (result["full_procedure"].get("code", ""), result["full_procedure"].get("title", ""))
-                if key not in seen:
-                    seen.add(key)
-                    unique_results.append(result)
-            
-            # Filter to only task-relevant procedures
-            filtered_results = []
-            for result in unique_results:
-                proc_title = result["title"]
-                proc_code = result["full_procedure"].get("code", "")
-                if proc_title in task_titles or proc_code in task_codes:
-                    filtered_results.append(result)
-            
-            # Sort by score and take top 5
-            if filtered_results:
-                filtered_results.sort(key=lambda x: x.get("cross_encoder_score", x.get("bi_encoder_score", 0.0)), reverse=True)
-                results = filtered_results[:5]
-            else:
-                results = []
-                no_access_message = "You don't have access to this part."
-                if target_lang_code != 'en':
-                    no_access_message = translate_text(no_access_message, target_lang_code, 'en')
+            if is_not_completed and current_step < len(steps):
+                # Step not completed - ask to contact admin
+                admin_message = f"I understand that Step {current_step + 1} ({steps[current_step]}) could not be completed. Please contact your administrator for assistance with this issue."
+                
                 return {
-                    "reply": no_access_message,
-                    "results": [],
-                    "language": detected_language,
-                    "detected_language_code": target_lang_code,
-                    "original_query": message,
-                    "english_query": english_query if target_lang_code != 'en' else None,
-                    "user_id": user_id,
-                    "task_message": task_message
+                    "reply": admin_message,
+                    "current_step": current_step + 1,
+                    "total_steps": len(steps),
+                    "step_text": steps[current_step],
+                    "completed_steps": completed_steps,
+                    "status": "issue_reported",
+                    "session_id": session_id,
+                    "procedure_code": procedure.get('code', ''),
+                    "procedure_title": procedure.get('title', ''),
+                    "contact_admin": True
                 }
-        else:
-            # Full access if no task_message
-            # Create multiple search variations for better results
-            search_queries = [english_query]
             
-            # Add keyword-based fallbacks for common terms
-            oil_keywords = {
-                'tamil': ['எண்ணெய்', 'மாற்று', 'மாற்றுவது'],
-                'hindi': ['तेल', 'बदल', 'बदलना', 'बदलें'],
-                'english': ['oil', 'change', 'replace']
-            }
-            
-            # If translation failed or we suspect it's an oil-related query, add fallbacks
-            if not translation_success or any(keyword in message.lower() for lang_keywords in oil_keywords.values() for keyword in lang_keywords):
-                search_queries.extend([
-                    "change oil",
-                    "oil change",
-                    "engine oil",
-                    "check oil level",
-                    "oil maintenance"
-                ])
-            
-            # Step 4: Perform semantic search using multiple query variations
-            all_results = []
-            for query in search_queries:
-                try:
-                    query_results = search_system.search(query, top_k=5)
-                    all_results.extend(query_results)
-                except Exception as e:
-                    logger.warning(f"Search failed for query '{query}': {str(e)}")
-            
-            # Remove duplicates based on procedure code and title
-            seen = set()
-            unique_results = []
-            for result in all_results:
-                key = (result["full_procedure"].get("code", ""), result["full_procedure"].get("title", ""))
-                if key not in seen:
-                    seen.add(key)
-                    unique_results.append(result)
-            
-            # Sort by score and take top 5
-            if unique_results:
-                unique_results.sort(key=lambda x: x.get("cross_encoder_score", x.get("bi_encoder_score", 0.0)), reverse=True)
-                results = unique_results[:5]
+            elif is_confirmation and current_step < len(steps):
+                # Mark current step as completed
+                if current_step not in completed_steps:
+                    completed_steps.append(current_step)
+                
+                # Move to next step
+                current_step += 1
+                
+                if current_step < len(steps):
+                    # More steps remaining
+                    state['current_step'] = current_step
+                    state['completed_steps'] = completed_steps
+                    save_conversation_state(session_id, state)
+                    
+                    # Generate AI response for next step
+                    context = f"User completed step {current_step}. Moving to step {current_step + 1}."
+                    ai_response = generate_openai_response(
+                        message, procedure, current_step, completed_steps, context, is_step_presentation=True
+                    )
+                    
+                    return {
+                        "reply": ai_response,
+                        "current_step": current_step + 1,
+                        "total_steps": len(steps),
+                        "step_text": steps[current_step],
+                        "completed_steps": completed_steps,
+                        "status": "in_progress",
+                        "session_id": session_id,
+                        "procedure_code": procedure.get('code', ''),
+                        "procedure_title": procedure.get('title', '')
+                    }
+                else:
+                    # All steps completed
+                    clear_conversation_state(session_id)
+                    
+                    ai_response = generate_openai_response(
+                        "all done", procedure, current_step, completed_steps, "All steps completed", is_step_presentation=False
+                    )
+                    
+                    return {
+                        "reply": ai_response,
+                        "current_step": len(steps),
+                        "total_steps": len(steps),
+                        "completed_steps": list(range(len(steps))),
+                        "status": "completed",
+                        "session_id": session_id,
+                        "procedure_code": procedure.get('code', ''),
+                        "procedure_title": procedure.get('title', ''),
+                        "feedback_requested": True
+                    }
             else:
-                results = []
+                # User typed something else - remind them to use confirmation keywords
+                if current_step < len(steps):
+                    reminder_message = f"Please confirm if Step {current_step + 1} ({steps[current_step]}) is completed or not. Respond with: done, completed, or finished"
+                    
+                    return {
+                        "reply": reminder_message,
+                        "current_step": current_step + 1,
+                        "total_steps": len(steps),
+                        "step_text": steps[current_step],
+                        "completed_steps": completed_steps,
+                        "status": "waiting_confirmation",
+                        "session_id": session_id,
+                        "procedure_code": procedure.get('code', ''),
+                        "procedure_title": procedure.get('title', '')
+                    }
+                else:
+                    # Task completed, might be feedback
+                    return {
+                        "reply": "Thank you for your feedback! Is there anything else you'd like help with?",
+                        "status": "completed",
+                        "session_id": session_id,
+                        "feedback_received": True
+                    }
         
-        if not results:
-            no_results_message = "No relevant procedures found."
-            if target_lang_code != 'en':
-                no_results_message = translate_text(no_results_message, target_lang_code, 'en')
-            
+        # New query - search for procedure
+        search_query = task_message if task_message else message
+        
+        # Perform semantic search
+        search_results = search_system.search(search_query, top_k=1)
+        
+        if not search_results:
             return {
-                "reply": no_results_message,
-                "results": [],
-                "language": detected_language,  # Return auto-detected language
-                "detected_language_code": target_lang_code,
-                "original_query": message,
-                "english_query": english_query if target_lang_code != 'en' else None,
-                "user_id": user_id,
-                "task_message": task_message
+                "reply": "I couldn't find a relevant procedure for your query. Please try rephrasing your question.",
+                "status": "no_results",
+                "session_id": session_id
             }
         
-        # Step 5: Format and translate results to target language
-        formatted_results = []
-        for result in results:
-            procedure = result["full_procedure"]
-            
-            # Get original English content
-            original_title = procedure.get("title", "")
-            original_description = procedure.get("description", "")
-            original_steps = procedure.get("steps", [])
-            original_notes = procedure.get("notes", "")
-            
-            # Translate content if target language is not English
-            if target_lang_code != 'en':
-                translated_title = translate_text(original_title, target_lang_code, 'en')
-                translated_description = translate_text(original_description, target_lang_code, 'en')
-                translated_steps = translate_list(original_steps, target_lang_code, 'en')
-                translated_notes = translate_text(original_notes, target_lang_code, 'en')
-            else:
-                translated_title = original_title
-                translated_description = original_description
-                translated_steps = original_steps
-                translated_notes = original_notes
-            
-            formatted_results.append({
-                "code": procedure.get("code", ""),
-                "title": translated_title,
-                "description": translated_description,
-                "steps": translated_steps,
-                "notes": translated_notes,
-                "time_interval": procedure.get("time_interval", 0),
-                "day_interval": procedure.get("day_interval", 0),
-                "score": result.get("cross_encoder_score", result.get("bi_encoder_score", 0.0))
-            })
+        # Get the best matching procedure
+        best_result = search_results[0]
+        procedure = best_result['full_procedure']
+        steps = procedure.get('steps', [])
         
-        # Step 6: Create reply message in target language
-        reply_message = f"I found {len(formatted_results)} relevant procedures. Displaying step-by-step:"
-        if target_lang_code != 'en':
-            reply_message = translate_text(reply_message, target_lang_code, 'en')
+        if not steps:
+            return {
+                "reply": "I found a procedure but it doesn't have any steps defined.",
+                "status": "error",
+                "session_id": session_id
+            }
         
-        logger.info(f"Final reply in {detected_language}: {reply_message}")
+        # Initialize new conversation state
+        new_state = {
+            'procedure': procedure,
+            'current_step': 0,
+            'completed_steps': [],
+            'created_at': time.time(),
+            'user_id': user_id
+        }
+        save_conversation_state(session_id, new_state)
+        
+        # Generate AI response for first step
+        context = f"Starting new procedure: {procedure.get('title')}"
+        ai_response = generate_openai_response(
+            message, procedure, 0, [], context, is_step_presentation=True
+        )
         
         return {
-            "reply": reply_message,
-            "results": formatted_results,
-            "language": detected_language,  # Return auto-detected language name
-            "detected_language_code": target_lang_code,  # Return auto-detected language code
-            "original_query": message,
-            "english_query": english_query if target_lang_code != 'en' else None,
-            "user_id": user_id,
-            "task_message": task_message
+            "reply": ai_response,
+            "current_step": 1,
+            "total_steps": len(steps),
+            "step_text": steps[0],
+            "completed_steps": [],
+            "status": "started",
+            "session_id": session_id,
+            "procedure_code": procedure.get('code', ''),
+            "procedure_title": procedure.get('title', ''),
+            "procedure_description": procedure.get('description', '')
         }
 
     except Exception as e:
         logger.error(f"Error in chat endpoint: {str(e)}")
-        error_message = f"Error processing query: {str(e)}"
-        
-        # Try to translate error message to target language
-        try:
-            if 'target_lang_code' in locals() and target_lang_code != 'en':
-                error_message = translate_text(error_message, target_lang_code, 'en')
-        except:
-            pass  # If translation fails, use English error message
-            
-        raise HTTPException(status_code=500, detail=error_message)
-
-@app.get("/api/v1/supported_languages")
-async def get_supported_languages():
-    """Get list of supported languages"""
-    languages = {
-        "English": "en",
-        "Hindi": "hi", 
-        "Tamil": "ta",
-        "Spanish": "es",
-        "French": "fr",
-        "German": "de",
-        "Italian": "it",
-        "Portuguese": "pt",
-        "Russian": "ru",
-        "Chinese": "zh",
-        "Japanese": "ja",
-        "Korean": "ko",
-        "Arabic": "ar",
-        "Bengali": "bn",
-        "Gujarati": "gu",
-        "Kannada": "kn",
-        "Malayalam": "ml",
-        "Marathi": "mr",
-        "Punjabi": "pa",
-        "Telugu": "te",
-        "Urdu": "ur"
-    }
-    
-    return {
-        "supported_languages": languages,
-        "total_count": len(languages)
-    }
+        logger.error(traceback.format_exc())
+        raise HTTPException(status_code=500, detail=f"Error processing query: {str(e)}")
 
 @app.get("/api/v1/reload_search")
 async def reload_search_system():
@@ -830,33 +803,42 @@ async def get_search_status():
         logger.error(f"Error getting search status: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Error getting search status: {str(e)}")
 
-@app.get("/api/v1/detect_language")
-async def detect_text_language(text: str):
-    """Detect language of given text"""
+@app.post("/api/v1/clear_session")
+async def clear_session(session_id: str):
+    """Clear a conversation session"""
     try:
-        detected_lang_code = detect_language(text)
-        detected_language = get_language_name(detected_lang_code)
-        
-        return {
-            "text": text,
-            "detected_language": detected_language,
-            "detected_language_code": detected_lang_code
-        }
+        clear_conversation_state(session_id)
+        return {"status": "success", "message": f"Session {session_id} cleared"}
     except Exception as e:
-        logger.error(f"Error detecting language: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Error detecting language: {str(e)}")
+        logger.error(f"Error clearing session: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error clearing session: {str(e)}")
+
+@app.get("/api/v1/session_status")
+async def get_session_status(session_id: str):
+    """Get status of a conversation session"""
+    try:
+        state = get_conversation_state(session_id)
+        if state:
+            return {
+                "status": "active",
+                "session_id": session_id,
+                "procedure_title": state.get('procedure', {}).get('title', ''),
+                "current_step": state.get('current_step', 0),
+                "total_steps": len(state.get('procedure', {}).get('steps', [])),
+                "completed_steps": state.get('completed_steps', [])
+            }
+        else:
+            return {
+                "status": "inactive",
+                "session_id": session_id,
+                "message": "No active session found"
+            }
+    except Exception as e:
+        logger.error(f"Error getting session status: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error getting session status: {str(e)}")
 
 if __name__ == "__main__":
     import uvicorn
-    # Get host and port from environment variables
-
     host = os.getenv("CHAT_HOST", "0.0.0.0")
     port = int(os.getenv("CHAT_PORT", 8000))
     uvicorn.run(app, host=host, port=port)
-
-
-
-    # host = os.getenv("CHAT_HOST", "0.0.0.0")
-    # port = int(os.getenv("CHAT_PORT", 8004))
-    
-    # uvicorn.run(app, host=host, port=port)
