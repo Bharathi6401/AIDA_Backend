@@ -1028,7 +1028,7 @@ class NewPowerQualityDashboardAPIView(APIView):
                     format_device_ids = ','.join(['%s'] * len(device_ids)) 
 
                     query = f"""
-                    SELECT dpm.device_id, ar.timestamp, ar.value, dpm.phase_id, ph.name
+                    SELECT dpm.device_id, ar.timestamp, ar.raw_value as value, dpm.phase_id, ph.name
                     FROM asset_reading ar
                     JOIN device_parameter_mst dpm ON ar.device_parameter_id = dpm.id
                     JOIN asset_parameter ap ON dpm.parameter_id = ap.id
@@ -1054,6 +1054,7 @@ class NewPowerQualityDashboardAPIView(APIView):
                 cursor.execute(query, params)
                 rows = cursor.fetchall()
 
+
                 current_trend = [
                     {
                         "device_id": r[0],
@@ -1072,7 +1073,7 @@ class NewPowerQualityDashboardAPIView(APIView):
                     format_device_ids = ','.join(['%s'] * len(device_ids)) 
 
                     query = f"""
-                        SELECT dpm.device_id, ar.timestamp, ar.value, dpm.phase_id, ph.name
+                        SELECT dpm.device_id, ar.timestamp, ar.raw_value as value, dpm.phase_id, ph.name
                         FROM asset_reading ar
                         JOIN device_parameter_mst dpm ON ar.device_parameter_id = dpm.id
                         JOIN asset_parameter ap ON ar.parameter_id = ap.id
@@ -1113,7 +1114,7 @@ class NewPowerQualityDashboardAPIView(APIView):
                     format_device_ids = ','.join(['%s'] * len(device_ids))
 
                     cursor.execute(f"""
-                    SELECT dpm.device_id, ar.id, ar.value, ar.raw_value, ar.timestamp, ap.code, ap.name
+                    SELECT dpm.device_id, ar.id, ar.raw_value as value, ar.raw_value, ar.timestamp, ap.code, ap.name
                     FROM asset_reading ar
                     JOIN device_parameter_mst dpm ON dpm.parameter_id = ar.parameter_id
                     JOIN asset_parameter ap ON ar.parameter_id = ap.id
@@ -1152,7 +1153,7 @@ class NewPowerQualityDashboardAPIView(APIView):
                         SELECT DISTINCT ON (ar.id)
                             dpm.device_id,
                             ar.id,
-                            ar.value,
+                            ar.raw_value as value,
                             ar.raw_value,
                             ar.timestamp,
                             ap.code,
