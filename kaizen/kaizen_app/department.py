@@ -42,4 +42,3 @@ class DepartmentListView(APIView):
             })
 
         return Response(data)
-
