@@ -1800,57 +1800,60 @@ def get_last_shift_data(today, now_time, shift_clause="", shift_params=None):
 
 
 # get shiftwise energy for a date range
-def get_shiftwise(start_dt, end_dt, shift_clause="", shift_params=None):
-    """Return shiftwise energy table for given date range."""
+# def get_shiftwise(start_dt, end_dt, shift_clause="", shift_params=None):
+#     """Return shiftwise energy table for given date range."""
     
-    try:
-        sql_shift = f"""
-            WITH shift_energy AS (
-                SELECT
-                    sm.id,
-                    DATE(sm.created_at) AS shift_date,
-                    sm.shift_name,
-                    sm.start_time,
-                    sm.end_time,
-                    COALESCE(SUM(ar.value), 0) AS energy
-                FROM shift_mst sm
-                LEFT JOIN asset_reading ar
-                    ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
-                AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
-                WHERE sm.created_at BETWEEN %s AND %s {shift_clause}
-                AND parameter_id IN (
-                SELECT id FROM asset_parameter
-                WHERE unit = 'kWh' AND is_active = TRUE
-            )
-                GROUP BY sm.id, DATE(sm.created_at), sm.shift_name, sm.start_time, sm.end_time
-            )
-            SELECT
-                id,
-                shift_date AS date,
-                shift_name,
-                start_time,
-                end_time,
-                energy,
-                SUM(energy) OVER (ORDER BY shift_date, start_time, id) AS cumulative
-            FROM shift_energy
-            ORDER BY shift_date, start_time, id;
-        """
-        rows, colnames = fetch_all(sql_shift, [start_dt, end_dt] + (shift_params or []))
-        return [
-            {
-                "shift_id": row[0],
-                "date": row[1].isoformat(),
-                "shift": row[2],
-                "start_time": str(row[3]),
-                "end_time": str(row[4]),
-                "energy_kwh": round(row[5], 2),
-                "cumulative_kwh": round(row[6], 2),
-            }
-            for row in rows
-        ]
+#     try:
+#         sql_shift = f"""
+#             WITH shift_energy AS (
+#                 SELECT
+#                     sm.id,
+#                     DATE(sm.created_at) AS shift_date,
+#                     sm.shift_name,
+#                     sm.start_time,
+#                     sm.end_time,
+#                     COALESCE(SUM(ar.value), 0) AS energy
+#                 FROM shift_mst sm
+#                 LEFT JOIN asset_reading ar
+#                     ON ar.timestamp >= (DATE(sm.created_at) + sm.start_time)
+#                 AND ar.timestamp <  (DATE(sm.created_at) + sm.end_time)
+#                 WHERE sm.created_at BETWEEN %s AND %s {shift_clause}
+#                 AND parameter_id IN (
+#                 SELECT id FROM asset_parameter
+#                 WHERE unit = 'kWh' AND is_active = TRUE
+#             )
+#                 GROUP BY sm.id, DATE(sm.created_at), sm.shift_name, sm.start_time, sm.end_time
+#             )
+#             SELECT
+#                 id,
+#                 shift_date AS date,
+#                 shift_name,
+#                 start_time,
+#                 end_time,
+#                 energy,
+#                 SUM(energy) OVER (ORDER BY shift_date, start_time, id) AS cumulative
+#             FROM shift_energy
+#             ORDER BY shift_date, start_time, id;
+#         """
+#         rows, colnames = fetch_all(sql_shift, [start_dt, end_dt] + (shift_params or []))
+#         return [
+#             {
+#                 "shift_id": row[0],
+#                 "date": row[1].isoformat(),
+#                 "shift": row[2],
+#                 "start_time": str(row[3]),
+#                 "end_time": str(row[4]),
+#                 "energy_kwh": round(row[5], 2),
+#                 "cumulative_kwh": round(row[6], 2),
+#             }
+#             for row in rows
+#         ]
         
-    except Exception as e:
-        return ApiResponse.exception_error('false',str(e))
+#     except Exception as e:
+#         return ApiResponse.exception_error('false',str(e))
+
+
+
 
 
 # get shiftwise energy table
