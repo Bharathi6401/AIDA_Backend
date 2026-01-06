@@ -5,82 +5,109 @@ from rest_framework.response import Response
 from rest_framework.decorators import api_view, permission_classes
 
 class KaizenRequestListView(generics.GenericAPIView):
-    permission_classes = [IsAuthenticated]
-
+    
     def get(self, request, *args, **kwargs):
-        user = request.user
+       
+        # designation = request.data.get("designation")
+        # user_id = request.data.get("user_id")
+        # department_id = request.data.get("department_id")
         params = []
         base_query = """
-            SELECT 
-                kr.id, kr.request_id, kr.title, kr.station_name, kr.assembly_line,
-                kr.issue_description, kr.poka_yoke_description, kr.reason_for_implementation,
-                kr.program, kr.customer_part_number, kr.date_of_origination,
-                kr.department_id, d.display_name AS department_name,
-                kr.initiator_id, CONCAT(u.first_name, ' ', u.last_name) AS initiator_name,
-                kr.feasibility_status, kr.feasibility_reason,
-                kr.expected_benefits, kr.effect_of_changes,
-                kr.cost_estimate, kr.cost_currency, kr.cost_justification,
-                kr.spare_cost_included, kr.requires_process_addition, kr.requires_manpower_addition,
-                kr.status, kr.current_stage, kr.rejection_reason,
-                kr.rejected_by, kr.rejected_by_department,
-                kr.created_at, kr.updated_at
-            FROM kaizen_requests_kaizenrequest kr
-            LEFT JOIN departments_department d ON d.id = kr.department_id
-            LEFT JOIN auth_user u ON u.id = kr.initiator_id
+            SELECT
+                kr.id,
+                kr.request_id,
+                kr.title,
+                kr.station_name,
+                kr.assembly_line,
+                kr.issue_description,
+                kr.poka_yoke_description,
+                kr.reason_for_implementation,
+                kr.program,
+                kr.customer_part_number,
+                kr.date_of_origination,
+                kr.department AS department,
+                d.department_name AS department_name,
+                kr.initiator AS initiator,
+                u.username AS initiator_name,
+                kr.feasibility_status,
+                kr.feasibility_reason,
+                kr.cost_estimate,
+                kr.cost_currency,
+                kr.cost_justification,
+                kr.spare_cost_included,
+                kr.requires_process_addition,
+                kr.requires_manpower_addition,
+                kr.status,
+                kr.current_stage,
+                kr.rejection_reason,
+                kr.rejected_by,
+                kr.rejected_by_department,
+                kr.created_at,
+                kr.updated_at
+            FROM kaizen_request kr
+            LEFT JOIN department_mst d ON d.department_id = kr.department
+            LEFT JOIN users_mst u ON u.id = kr.initiator
             WHERE 1=1
         """
 
         role_filter = ""
-        if user.role == 'INITIATOR':
-            role_filter = "AND kr.initiator_id = %s"
-            params.append(user.id)
-        elif user.role == 'MANAGER':
-            role_filter = """
-            AND (
-                (kr.status = 'PENDING_OWN_MANAGER' AND kr.department_id = %s) OR
-                kr.status = 'PENDING_CROSS_MANAGER' OR
-                kr.status = 'APPROVED' OR
-                kr.status = 'REJECTED' OR
-                kr.initiator_id = %s
-            )
-            """
-            params.extend([user.department_id, user.id])
-        elif user.role == 'HOD':
-            role_filter = """
-            AND (
-                (kr.status = 'PENDING_OWN_HOD' AND kr.department_id = %s) OR
-                kr.status = 'PENDING_CROSS_HOD' OR
-                kr.status = 'APPROVED' OR
-                kr.status = 'REJECTED' OR
-                kr.initiator_id = %s
-            )
-            """
-            params.extend([user.department_id, user.id])
-        elif user.role == 'AGM':
-            role_filter = """
-            AND (
-                kr.status = 'PENDING_AGM' OR
-                kr.status = 'PENDING_GM' OR
-                kr.status = 'APPROVED' OR
-                kr.status = 'REJECTED' OR
-                kr.initiator_id = %s
-            )
-            """
-            params.append(user.id)
-        elif user.role == 'GM':
-            role_filter = """
-            AND (
-                kr.status = 'PENDING_GM' OR
-                kr.status = 'APPROVED' OR
-                kr.status = 'REJECTED' OR
-                kr.initiator_id = %s
-            )
-            """
-            params.append(user.id)
-        elif user.role == 'ADMIN':
-            role_filter = ""
 
-        final_query = f"{base_query} {role_filter} ORDER BY kr.created_at DESC"
+        # if designation and designation.upper() == "INITIATOR":
+        #     role_filter = " AND kr.initiator_id = %s"
+        #     params.append(user_id)
+
+        # elif designation and designation.upper() == "MANAGER":
+        #     role_filter = """
+        #         AND (
+        #             (kr.status = 'PENDING_OWN_MANAGER' AND kr.department_id = %s)
+        #             OR kr.status = 'PENDING_CROSS_MANAGER'
+        #             OR kr.status IN ('APPROVED', 'REJECTED')
+        #             OR kr.initiator_id = %s
+        #         )
+        #     """
+        #     params.extend([department_id, user_id])
+
+        # elif designation and designation.upper() == "HOD":
+        #     role_filter = """
+        #         AND (
+        #             (kr.status = 'PENDING_OWN_HOD' AND kr.department_id = %s)
+        #             OR kr.status = 'PENDING_CROSS_HOD'
+        #             OR kr.status IN ('APPROVED', 'REJECTED')
+        #             OR kr.initiator_id = %s
+        #         )
+        #     """
+        #     params.extend([department_id, user_id])
+
+        # elif designation and designation.upper() == "AGM":
+        #     role_filter = """
+        #         AND (
+        #             kr.status IN ('PENDING_AGM', 'PENDING_GM', 'APPROVED', 'REJECTED')
+        #             OR kr.initiator_id = %s
+        #         )
+        #     """
+        #     params.append(user_id)
+
+        # elif designation and designation.upper() == "GM":
+        #     role_filter = """
+        #         AND (
+        #             kr.status IN ('PENDING_GM', 'APPROVED', 'REJECTED')
+        #             OR kr.initiator_id = %s
+        #         )
+        #     """
+        #     params.append(user_id)
+
+        # elif designation and designation.upper() == "ADMIN":
+        #     role_filter = ""
+
+        # final_query = f"""
+        #     {base_query}
+        #     {role_filter}
+        #     ORDER BY kr.id ASC
+        # """
+        final_query = f"""
+            {base_query}
+            ORDER BY kr.id ASC
+        """
 
         with connection.cursor() as cursor:
             cursor.execute(final_query, params)
@@ -88,10 +115,10 @@ class KaizenRequestListView(generics.GenericAPIView):
             results = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
         return Response(results)
-
+    
     def post(self, request, *args, **kwargs):
         data = request.data
-        department_id = data.get('department_id')  # assume client sends department_id directly
+        department_id = data.get('department_id')
 
         insert_query = """
             INSERT INTO kaizen_requests_kaizenrequest (
