@@ -111,6 +111,7 @@ urlpatterns=[
         path("user-station-upsert", UserStationAssignmentUpsertAPI.as_view(), name="StationDropdownAPI"),
         path("user-by-vehicle", UserVehiclesCombinedAPI.as_view(), name="StationDropdownAPI"),
         path("user-by-vehicle-guidence", UserGuidedAssemblyVehiclesAPI.as_view(), name="StationDropdownAPI"),
+        path("polly-tts", PollyTTSView.as_view(), name="polly-tts"),
         
         
         

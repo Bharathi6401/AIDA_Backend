@@ -342,7 +342,7 @@ def get_modules_with_urls(user_id, usertype):
                         %s = 1
                      OR (%s = 2 AND b.base_url IN ('/account-setting'))
                      OR (%s = 5 AND b.base_url IN ('/account-setting', '/operator_panel'))
-                     OR (%s NOT IN (1,2,5) AND ua.read = true)
+                     OR (%s NOT IN (1,2) AND ua.read = true)
                   )
             ) u ON true
 
