@@ -119,6 +119,7 @@ MICROSERVICES = {
     "AI_EXTRACTOR_SERVICE": os.getenv("AI_EXTRACTOR_URL", "http://ai-extractor:8000"),
     "AI_AGENT_SERVICE": os.getenv("AI_AGENT_URL", "http://ai-agent:8000"),
     "ASSEMBLY_SERVICE": os.getenv("ASSEMBLY_SERVICE_URL", "http://assembly:8000"),
+    "KAIZEN_SERVICE":os.getenv("KAIZEN_SERVICE_URL","http://kaizen:8000"),
 }
 
 # logging configuration

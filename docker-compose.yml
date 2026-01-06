@@ -117,6 +117,26 @@ services:
       - postgres
     restart: always
 
+  kaizen:
+    build: ./kaizen
+    image: skyrichganapathy/kaizen-module-service-kaizen:latest
+    volumes:
+      - ./kaizen:/app
+      - ~/AIDA_Documents/uploads:/home/uploads
+    working_dir: /app
+    command: python manage.py runserver 0.0.0.0:8000
+    ports:
+      - "8008:8000"
+    env_file:
+      - .env
+    expose:
+      - "8000"
+    depends_on:
+      - redis
+      - postgres
+    restart: always
+
+
   # celery:
   #   build: ./user_service
   #   image: skyrichganapathy/assembly-module-service-celery:latest
