@@ -1634,166 +1634,168 @@ def get_last_shift_data(today, now_time, shift_clause="", shift_params=None):
 
 
 
-def get_daily_consumption(start_date, shift_clause="", shift_params=None):
+# def get_daily_consumption(start_date, shift_clause="", shift_params=None):
 
-    print('shift_params-z',shift_params)
-    """
-    Fetch daily totals up to *end of today* (no future/tomorrow data).
-    """
-    try:
-        today = localdate()  
-        end_of_today = make_aware(datetime.combine(today, time.max))  
+#     print('shift_params-z',shift_params)
+#     """
+#     Fetch daily totals up to *end of today* (no future/tomorrow data).
+#     """
+#     try:
+#         today = localdate()  
+#         end_of_today = make_aware(datetime.combine(today, time.max))  
 
-        # --- Build shift filter ---
-        if shift_params:
-            shift_clause = f"AND sm.id IN ({','.join(['%s'] * len(shift_params))})"
-        else:
-            shift_clause = ""
+#         # --- Build shift filter ---
+#         if shift_params:
+#             shift_clause = f"AND sm.id IN ({','.join(['%s'] * len(shift_params))})"
+#         else:
+#             shift_clause = ""
 
-        sql = f"""
-            SELECT DISTINCT ON (DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata'))
-                DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS date,
-                ar.value AS last_value
-            FROM asset_reading ar
-            WHERE ar.timestamp >= %s
-            AND ar.timestamp <= %s
-            AND ar.parameter_id IN (
-                SELECT id FROM asset_parameter
-                WHERE unit = 'kWh' AND is_active = TRUE
-            )
-            ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata'), ar.timestamp DESC, ar.id DESC;
-        """
-
-
-        params = []
-        if shift_params:
-            params.extend(shift_params)
-        params.extend([start_date, end_of_today])
-
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [start_date, end_of_today])
-            rows = cursor.fetchall()
-
-        return [{"date": row[0], "total": row[1] or 0.0} for row in rows]
+#         sql = f"""
+#             SELECT DISTINCT ON (DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata'))
+#                 DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS date,
+#                 ar.value AS last_value
+#             FROM asset_reading ar
+#             WHERE ar.timestamp >= %s
+#             AND ar.timestamp <= %s
+#             AND ar.parameter_id IN (
+#                 SELECT id FROM asset_parameter
+#                 WHERE unit = 'kWh' AND is_active = TRUE
+#             )
+#             ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata'), ar.timestamp DESC, ar.id DESC;
+#         """
 
 
-    except Exception as e:
-        raise Exception(f"get_daily_consumption failed: {e}")
+#         params = []
+#         if shift_params:
+#             params.extend(shift_params)
+#         params.extend([start_date, end_of_today])
+
+#         with connection.cursor() as cursor:
+#             cursor.execute(sql, [start_date, end_of_today])
+#             rows = cursor.fetchall()
+
+#         return [{"date": row[0], "total": row[1] or 0.0} for row in rows]
+
+
+#     except Exception as e:
+#         raise Exception(f"get_daily_consumption failed: {e}")
 
 
 
-# get today's consumption
-def get_today_consumption(today,shift_clause, shift_params):
-    """Return today's consumption (00:00–23:59)."""
+# # get today's consumption
+# def get_today_consumption(today,shift_clause, shift_params):
+#     """Return today's consumption (00:00–23:59)."""
     
-    try:
-        start_of_day = make_aware(datetime.combine(today, time.min))
-        print(start_of_day,'start_of_day')
-        end_of_day = make_aware(datetime.combine(today, time.max))
-        print(end_of_day,'end_of_day')
-        before_today = get_last_reading_before(start_of_day,shift_clause,shift_params)
-        latest_today = get_latest_reading_between(start_of_day, end_of_day,shift_clause,shift_params)
-        print(before_today,'before_today',latest_today,'latest_today')
-        return max(0, latest_today - before_today)
+#     try:
+#         start_of_day = make_aware(datetime.combine(today, time.min))
+#         print(start_of_day,'start_of_day')
+#         end_of_day = make_aware(datetime.combine(today, time.max))
+#         print(end_of_day,'end_of_day')
+#         before_today = get_last_reading_before(start_of_day,shift_clause,shift_params)
+#         latest_today = get_latest_reading_between(start_of_day, end_of_day,shift_clause,shift_params)
+#         print(before_today,'before_today',latest_today,'latest_today')
+#         return max(0, latest_today - before_today)
     
-    except Exception as e:
-        raise Exception(str(e))
+#     except Exception as e:
+#         raise Exception(str(e))
 
 
-# get last reading before a given datetime
-def get_last_reading_before(date: datetime) -> float:
-    """
-    Fetch the last value reading before the given date.
-    """
-    try:
-        sql = f"""
-            SELECT value
-            FROM asset_reading
-            WHERE timestamp < %s
-            AND parameter_id IN (
-                SELECT id FROM asset_parameter
-                WHERE unit = 'kWh' AND is_active = TRUE
-            )
-            ORDER BY timestamp DESC, id DESC
-            LIMIT 1
-        """
-        print(sql,'sql--1')
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [date])
-            print(cursor,'cursor---a')
-            row = cursor.fetchone()
-            print(row,'row--a')
-        return row[0] if row else 0.0
-
-    except Exception as e:
-        raise Exception(str(e))
 
 
-# get latest reading between two datetimes
-def get_latest_reading_between(start: datetime, end: datetime) -> float:
-    """
-    Fetch the latest value reading between start and end timestamps.
-    """
-    try:
-        sql = f"""
-            SELECT value
-            FROM asset_reading
-            WHERE timestamp >= %s AND timestamp <= %s
-            AND parameter_id IN (
-                SELECT id FROM asset_parameter
-                WHERE unit = 'kWh' AND is_active = TRUE
-            )
-            ORDER BY timestamp DESC, id DESC
-            LIMIT 1
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [start, end])
-            row = cursor.fetchone()
-        return row[0] if row else 0.0
+# # get last reading before a given datetime
+# def get_last_reading_before(date: datetime) -> float:
+#     """
+#     Fetch the last value reading before the given date.
+#     """
+#     try:
+#         sql = f"""
+#             SELECT value
+#             FROM asset_reading
+#             WHERE timestamp < %s
+#             AND parameter_id IN (
+#                 SELECT id FROM asset_parameter
+#                 WHERE unit = 'kWh' AND is_active = TRUE
+#             )
+#             ORDER BY timestamp DESC, id DESC
+#             LIMIT 1
+#         """
+#         print(sql,'sql--1')
+#         with connection.cursor() as cursor:
+#             cursor.execute(sql, [date])
+#             print(cursor,'cursor---a')
+#             row = cursor.fetchone()
+#             print(row,'row--a')
+#         return row[0] if row else 0.0
+
+#     except Exception as e:
+#         raise Exception(str(e))
+
+
+# # get latest reading between two datetimes
+# def get_latest_reading_between(start: datetime, end: datetime) -> float:
+#     """
+#     Fetch the latest value reading between start and end timestamps.
+#     """
+#     try:
+#         sql = f"""
+#             SELECT value
+#             FROM asset_reading
+#             WHERE timestamp >= %s AND timestamp <= %s
+#             AND parameter_id IN (
+#                 SELECT id FROM asset_parameter
+#                 WHERE unit = 'kWh' AND is_active = TRUE
+#             )
+#             ORDER BY timestamp DESC, id DESC
+#             LIMIT 1
+#         """
+#         with connection.cursor() as cursor:
+#             cursor.execute(sql, [start, end])
+#             row = cursor.fetchone()
+#         return row[0] if row else 0.0
     
-    except Exception as e:
-        raise Exception(str(e))
+#     except Exception as e:
+#         raise Exception(str(e))
 
 
 
 
 
-# Functions to fetch energy readings and calculate consumption
-def get_today_consumption(start: datetime, end: datetime) -> float:
-    """
-    Calculate today's consumption by summing all positive increments.
-    """
-    try:
-        sql = f"""
-            SELECT value
-            FROM asset_reading
-            WHERE timestamp >= %s AND timestamp <= %s
-            AND parameter_id IN (
-                SELECT id FROM asset_parameter
-                WHERE unit = 'kWh' AND is_active = TRUE
-            )
+# # Functions to fetch energy readings and calculate consumption
+# def get_today_consumption(start: datetime, end: datetime) -> float:
+#     """
+#     Calculate today's consumption by summing all positive increments.
+#     """
+#     try:
+#         sql = f"""
+#             SELECT value
+#             FROM asset_reading
+#             WHERE timestamp >= %s AND timestamp <= %s
+#             AND parameter_id IN (
+#                 SELECT id FROM asset_parameter
+#                 WHERE unit = 'kWh' AND is_active = TRUE
+#             )
 
-            ORDER BY timestamp ASC
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [start, end])
-            rows = [r[0] for r in cursor.fetchall()]
+#             ORDER BY timestamp ASC
+#         """
+#         with connection.cursor() as cursor:
+#             cursor.execute(sql, [start, end])
+#             rows = [r[0] for r in cursor.fetchall()]
 
-        if not rows:
-            return 0.0
+#         if not rows:
+#             return 0.0
 
-        total = 0.0
-        prev = rows[0]
-        for val in rows[1:]:
-            delta = val - prev
-            if delta > 0:
-                total += delta
-            prev = val
+#         total = 0.0
+#         prev = rows[0]
+#         for val in rows[1:]:
+#             delta = val - prev
+#             if delta > 0:
+#                 total += delta
+#             prev = val
 
-        return total
+#         return total
     
-    except Exception as e:
-        return ApiResponse.exception_error('false',str(e))
+#     except Exception as e:
+#         return ApiResponse.exception_error('false',str(e))
 
 
 
@@ -2025,83 +2027,83 @@ def get_shift_summary(today, shift_clause="", shift_params=None):
 
 
 
-# get total consumption for the current month
-def get_monthly_consumption(start_of_month: datetime) -> float:
-    """
-    Fetch total consumption (sum of values) for the current month.
-    Uses raw SQL on asset_reading table.
-    """
-    try:
-        sql = f"""
-            SELECT COALESCE(SUM(value), 0)
-            FROM asset_reading
-            WHERE timestamp >= %s
-            AND parameter_id IN (
-                SELECT id FROM asset_parameter
-                WHERE unit = 'kWh' AND is_active = TRUE
-            )
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [start_of_month])
-            row = cursor.fetchone()
-        return row[0] if row else 0.0
+# # get total consumption for the current month
+# def get_monthly_consumption(start_of_month: datetime) -> float:
+#     """
+#     Fetch total consumption (sum of values) for the current month.
+#     Uses raw SQL on asset_reading table.
+#     """
+#     try:
+#         sql = f"""
+#             SELECT COALESCE(SUM(value), 0)
+#             FROM asset_reading
+#             WHERE timestamp >= %s
+#             AND parameter_id IN (
+#                 SELECT id FROM asset_parameter
+#                 WHERE unit = 'kWh' AND is_active = TRUE
+#             )
+#         """
+#         with connection.cursor() as cursor:
+#             cursor.execute(sql, [start_of_month])
+#             row = cursor.fetchone()
+#         return row[0] if row else 0.0
     
-    except Exception as e:
-        print("Error in get_monthly_consumption:", e)
-        return 0.0
+#     except Exception as e:
+#         print("Error in get_monthly_consumption:", e)
+#         return 0.0
 
 
-def get_daily_consumption(start_date, shift_clause="", shift_params=None):
+# def get_daily_consumption(start_date, shift_clause="", shift_params=None):
     
-    print(start_date,'start_date----1')
-    print(shift_clause, 'shift_clause-------1')
-    print(shift_params, 'shift_params-----1')
+#     print(start_date,'start_date----1')
+#     print(shift_clause, 'shift_clause-------1')
+#     print(shift_params, 'shift_params-----1')
 
-    try:
-        # Build proper shift filter
-        if shift_params:
-            shift_clause = f"AND sm.id IN ({','.join(['%s'] * len(shift_params))})"
-        else:
-            shift_clause = ""
+#     try:
+#         # Build proper shift filter
+#         if shift_params:
+#             shift_clause = f"AND sm.id IN ({','.join(['%s'] * len(shift_params))})"
+#         else:
+#             shift_clause = ""
 
-        sql = f"""
-            SELECT 
-                DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS date,
-                SUM(ar.value) AS total
-            FROM asset_reading ar
-            JOIN shift_mst sm
-                ON TRUE
-                AND (
-                    (
-                        sm.end_time > sm.start_time
-                        AND ar.timestamp >= (DATE(ar.timestamp) + sm.start_time)
-                        AND ar.timestamp <  (DATE(ar.timestamp) + sm.end_time)
-                    )
-                    OR
-                    (
-                        sm.end_time < sm.start_time
-                        AND ar.timestamp >= (DATE(ar.timestamp) + sm.start_time)
-                        AND ar.timestamp <  (DATE(ar.timestamp) + INTERVAL '1 day' + sm.end_time)
-                    )
-                )
-                {shift_clause}
-            WHERE ar.timestamp >= %s
-            AND ar.parameter_id IN (
-                SELECT id FROM asset_parameter
-                WHERE unit = 'kWh' AND is_active = TRUE
-            )
-            GROUP BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
-            ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
-        """
+#         sql = f"""
+#             SELECT 
+#                 DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata') AS date,
+#                 SUM(ar.value) AS total
+#             FROM asset_reading ar
+#             JOIN shift_mst sm
+#                 ON TRUE
+#                 AND (
+#                     (
+#                         sm.end_time > sm.start_time
+#                         AND ar.timestamp >= (DATE(ar.timestamp) + sm.start_time)
+#                         AND ar.timestamp <  (DATE(ar.timestamp) + sm.end_time)
+#                     )
+#                     OR
+#                     (
+#                         sm.end_time < sm.start_time
+#                         AND ar.timestamp >= (DATE(ar.timestamp) + sm.start_time)
+#                         AND ar.timestamp <  (DATE(ar.timestamp) + INTERVAL '1 day' + sm.end_time)
+#                     )
+#                 )
+#                 {shift_clause}
+#             WHERE ar.timestamp >= %s
+#             AND ar.parameter_id IN (
+#                 SELECT id FROM asset_parameter
+#                 WHERE unit = 'kWh' AND is_active = TRUE
+#             )
+#             GROUP BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
+#             ORDER BY DATE(ar.timestamp AT TIME ZONE 'Asia/Kolkata')
+#         """
 
-        with connection.cursor() as cursor:
-            cursor.execute(sql, shift_params + [start_date] if shift_params else [start_date])
-            rows = cursor.fetchall()
+#         with connection.cursor() as cursor:
+#             cursor.execute(sql, shift_params + [start_date] if shift_params else [start_date])
+#             rows = cursor.fetchall()
 
-        return [{"date": row[0], "total": row[1]} for row in rows]
+#         return [{"date": row[0], "total": row[1]} for row in rows]
 
-    except Exception as e:
-        raise Exception(f"get_daily_consumption failed: {e}")
+#     except Exception as e:
+#         raise Exception(f"get_daily_consumption failed: {e}")
 
 
 
