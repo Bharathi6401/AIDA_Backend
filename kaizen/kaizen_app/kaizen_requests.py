@@ -1,12 +1,17 @@
+import os
 import json
 from django.db import connection, transaction
 from django.utils import timezone
+from datetime import datetime
+from django.conf import settings
 from rest_framework import generics, status
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.decorators import api_view, permission_classes
 from kaizen.response import *
+
+# Kaizen Requests Lists ::
 class KaizenRequestListView(generics.GenericAPIView):
     def get(self, request, *args, **kwargs):
        
@@ -51,7 +56,6 @@ class KaizenRequestListView(generics.GenericAPIView):
             LEFT JOIN users_mst u ON u.id = kr.initiator
             WHERE 1=1
         """
-
         role_filter = ""
 
         # if designation and designation.upper() == "INITIATOR":
@@ -106,11 +110,11 @@ class KaizenRequestListView(generics.GenericAPIView):
         #     {role_filter}
         #     ORDER BY kr.id ASC
         # """
+
         final_query = f"""
             {base_query}
             ORDER BY kr.id ASC
         """
-
         with connection.cursor() as cursor:
             cursor.execute(final_query, params)
             columns = [col[0] for col in cursor.description]
@@ -123,7 +127,9 @@ class ADDKaizenRequest(APIView):
     def post(self, request, *args, **kwargs):
         data = request.data
 
-        # Generate request_id: KZ-{year}-{001}
+        # uploaded_files = request.FILES.getlist("files")  # Multiple files
+        # file_categories = request.POST.getlist("file_categories")  # Parallel list
+
         year = timezone.now().year
         with connection.cursor() as cursor:
             cursor.execute("""
@@ -193,6 +199,44 @@ class ADDKaizenRequest(APIView):
 
                 cursor.execute(insert_query, params)
                 new_id = cursor.fetchone()[0]
+
+                #:Todo
+                # allowed_categories = {"Check Sheet", "PFMEA", "CRR", "Photos"}
+                # today = datetime.now().strftime("%Y-%m-%d")
+
+                # for uploaded_file, raw_category in zip(uploaded_files, file_categories):
+                #     category = raw_category.strip()
+                #     if category not in allowed_categories:
+                #         category = "Others"
+
+                #     upload_dir = os.path.join(
+                #         settings.MEDIA_ROOT,
+                #         category,
+                #         today,
+                #         request_id
+                #     )
+                #     os.makedirs(upload_dir, exist_ok=True)
+                #     filename = uploaded_file.name
+                #     file_path = os.path.join(upload_dir, filename)
+                #     relative_path = os.path.relpath(file_path, settings.MEDIA_ROOT).replace("\\", "/")
+                #     with open(file_path, 'wb+') as destination:
+                #         for chunk in uploaded_file.chunks():
+                #             destination.write(chunk)
+
+                #     file_sql = """
+                #         INSERT INTO kaizen_attachment 
+                #         (kaizen_request_id, file, file_name, file_type, file_size)
+                #         VALUES (%s, %s, %s, %s, %s)
+                #     """
+                #     with connection.cursor() as file_cursor:
+                #         file_cursor.execute(file_sql, [
+                #             new_id,
+                #             relative_path,
+                #             filename,
+                #             uploaded_file.content_type,
+                #             uploaded_file.size
+                #         ])
+
                 cursor.execute("SELECT * FROM kaizen_request WHERE id = %s", [new_id])
                 columns = [col[0] for col in cursor.description]
                 result = dict(zip(columns, cursor.fetchone()))
@@ -384,10 +428,11 @@ def my_requests(request):
 
     return Response(results)
 
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@api_view(['POST'])
+# @permission_classes([IsAuthenticated])
 def pending_approvals(request):
-    user = request.user
+    designation_id = request.data.get('designation_id')
+    department_id = request.data.get('department_id')
     params = []
     
     base_query = """
@@ -404,9 +449,9 @@ def pending_approvals(request):
             kr.customer_part_number,
             kr.date_of_origination,
             kr.department_id,
-            d.display_name AS department_name,
-            kr.initiator_id,
-            CONCAT(u.first_name, ' ', u.last_name) AS initiator_name,
+            d.department_name AS department_name,
+            kr.initiator,
+            u.username AS initiator_name,
             kr.feasibility_status,
             kr.feasibility_reason,
             kr.expected_benefits,
@@ -424,32 +469,36 @@ def pending_approvals(request):
             kr.rejected_by_department,
             kr.created_at,
             kr.updated_at
-        FROM kaizen_requests_kaizenrequest kr
-        LEFT JOIN departments_department d ON d.id = kr.department_id
-        LEFT JOIN auth_user u ON u.id = kr.initiator_id
+        FROM kaizen_request kr
+        LEFT JOIN department_mst d ON d.department_id = kr.department
+        LEFT JOIN users_mst u ON u.id = kr.initiator
         WHERE 1=1
     """
 
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT designation_name FROM designation_mst WHERE designation_id = %s", [designation_id])
+        designation = cursor.fetchone()[0]
+
     # Role-based filtering
-    if user.role == 'HOD' and user.department_id:
+    if designation == 'HOD' and department_id:
         role_filter = """
             AND (
                 (kr.status = 'PENDING_OWN_HOD' AND kr.department_id = %s) OR
                 kr.status = 'PENDING_CROSS_HOD'
             )
         """
-        params.append(user.department_id)
-    elif user.role == 'MANAGER' and user.department_id:
+        params.append(department_id)
+    elif designation == 'MANAGER' and department_id:
         role_filter = """
             AND (
                 (kr.status = 'PENDING_OWN_MANAGER' AND kr.department_id = %s) OR
                 kr.status = 'PENDING_CROSS_MANAGER'
             )
         """
-        params.append(user.department_id)
-    elif user.role == 'AGM':
+        params.append(department_id)
+    elif designation == 'AGM':
         role_filter = "AND kr.status = 'PENDING_AGM'"
-    elif user.role == 'GM':
+    elif designation == 'GM':
         role_filter = "AND kr.status = 'PENDING_GM'"
     else:
         # No pending approvals for other roles
@@ -465,10 +514,11 @@ def pending_approvals(request):
 
     return Response(results)
 
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
-def get_by_request_id(request, request_id):
-    query = """
+@api_view(['POST'])
+# @permission_classes([IsAuthenticated])
+def get_by_request_id(request):
+    request_id = request.data.get('request_id')
+    main_query = """
         SELECT
             kr.id,
             kr.request_id,
@@ -481,10 +531,10 @@ def get_by_request_id(request, request_id):
             kr.program,
             kr.customer_part_number,
             kr.date_of_origination,
-            kr.department_id,
-            d.display_name AS department_name,
-            kr.initiator_id,
-            CONCAT(u.first_name, ' ', u.last_name) AS initiator_name,
+            kr.department,
+            d.department_name AS department_name,
+            kr.initiator,
+            u.username AS initiator_name,
             kr.feasibility_status,
             kr.feasibility_reason,
             kr.expected_benefits,
@@ -502,15 +552,15 @@ def get_by_request_id(request, request_id):
             kr.rejected_by_department,
             kr.created_at,
             kr.updated_at
-        FROM kaizen_requests_kaizenrequest kr
-        LEFT JOIN departments_department d ON d.id = kr.department_id
-        LEFT JOIN auth_user u ON u.id = kr.initiator_id
-        WHERE kr.request_id = %s
+        FROM kaizen_request kr
+        LEFT JOIN department_mst d ON d.department_id = kr.department
+        LEFT JOIN users_mst u ON u.id = kr.initiator
+        WHERE kr.id = %s
         LIMIT 1
     """
 
     with connection.cursor() as cursor:
-        cursor.execute(query, [request_id])
+        cursor.execute(main_query, [request_id])
         row = cursor.fetchone()
         if not row:
             return Response({'error': 'Request not found'}, status=status.HTTP_404_NOT_FOUND)
@@ -518,4 +568,43 @@ def get_by_request_id(request, request_id):
         columns = [col[0] for col in cursor.description]
         kaizen = dict(zip(columns, row))
 
+    # # --- Fetch manager_approvals ---
+    # with connection.cursor() as cursor:
+    #     cursor.execute("SELECT * FROM manager_approvals WHERE kaizen_request_id = %s", [request_id])
+    #     cols = [col[0] for col in cursor.description]
+    #     kaizen['manager_approvals'] = [dict(zip(cols, r)) for r in cursor.fetchall()]
+
+    # # --- Fetch hod_approvals ---
+    # with connection.cursor() as cursor:
+    #     cursor.execute("SELECT * FROM hod_approvals WHERE kaizen_request_id = %s", [request_id])
+    #     cols = [col[0] for col in cursor.description]
+    #     kaizen['hod_approvals'] = [dict(zip(cols, r)) for r in cursor.fetchall()]
+
+    # # --- Fetch department_evaluations ---
+    # with connection.cursor() as cursor:
+    #     cursor.execute("SELECT * FROM department_evaluations WHERE kaizen_request_id = %s", [request_id])
+    #     cols = [col[0] for col in cursor.description]
+    #     kaizen['department_evaluations'] = [dict(zip(cols, r)) for r in cursor.fetchall()]
+
+    # # --- Fetch agm_approval (single record) ---
+    # with connection.cursor() as cursor:
+    #     cursor.execute("SELECT * FROM agm_approvals WHERE kaizen_request_id = %s LIMIT 1", [request_id])
+    #     row = cursor.fetchone()
+    #     cols = [col[0] for col in cursor.description]
+    #     kaizen['agm_approval'] = dict(zip(cols, row)) if row else None
+
+    # # --- Fetch gm_approval (single record) ---
+    # with connection.cursor() as cursor:
+    #     cursor.execute("SELECT * FROM gm_approvals WHERE kaizen_request_id = %s LIMIT 1", [request_id])
+    #     row = cursor.fetchone()
+    #     cols = [col[0] for col in cursor.description]
+    #     kaizen['gm_approval'] = dict(zip(cols, row)) if row else None
+
+    kaizen['manager_approvals'] = []
+    kaizen['hod_approvals'] = []
+    kaizen['department_evaluations'] = []
+    kaizen['agm_approval'] = []
+    kaizen['gm_approval'] = []
+
     return Response(kaizen)
+

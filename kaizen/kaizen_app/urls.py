@@ -30,10 +30,9 @@ urlpatterns=[
     path('settings/notifications/whatsapp/', save_whatsapp_settings, name='save_whatsapp_settings'),
     path('settings/notifications/test/email/', test_email, name='test_email'),
     path('settings/notifications/test/whatsapp/', test_whatsapp, name='test_whatsapp'),
-    path('', DepartmentListView.as_view(), name='department_list'),
-    path('<int:pk>/', DepartmentDetailView.as_view(), name='department_detail'),
-    path('dashboard/', report_dashboard, name='report_dashboard'),
-    path('my-requests/', MyKaizenRequestsReport.as_view(), name='my_requests_report'),
+    
+    
+    # Pending - Reports ::
     path('department-summary/', DepartmentKaizenSummaryReport.as_view(), name='department_summary_report'),
     path('evaluation-details/', DepartmentEvaluationDetailReport.as_view(), name='evaluation_details_report'),
     path('risk-heatmap/', EvaluationRiskHeatmapReport.as_view(), name='risk_heatmap_report'),
@@ -50,14 +49,21 @@ urlpatterns=[
     path('tat/', ApprovalTATReport.as_view(), name='tat_report'),
     path('notifications/', NotificationDeliveryReport.as_view(), name='notifications_report'),
     path('user-activity/', UserActivityReport.as_view(), name='user_activity_report'),
-    path('<int:pk>/', KaizenRequestDetailView.as_view(), name='kaizen_detail'),
+    
     path('<int:pk>/submit/', submit_request, name='kaizen_submit'),
     path('my/', my_requests, name='my_requests'),
-    path('pending/', pending_approvals, name='pending_approvals'),
-    path('by-request-id/<str:request_id>/', get_by_request_id, name='kaizen_by_request_id'),
-
+    path('<int:pk>/', KaizenRequestDetailView.as_view(), name='kaizen_detail'),
+    
+    # Development :::
     path('kaizen-request-list', KaizenRequestListView.as_view(), name='kaizen-request-list'),
     path('add-kaizen-request', ADDKaizenRequest.as_view(), name='add-kaizen-request'),
+    path('kaizen_by_request_id', get_by_request_id, name='kaizen_by_request_id'),
+    path('dept-eval-question', DepartmentListView.as_view(), name='dept-eval-question'),
+    path('report-dashboard', report_dashboard, name='report-dashboard'),
+    path('my-kaizen-requests', MyKaizenRequestsReport.as_view(), name='my-kaizen-requests'),
+    path('pending-approvals', pending_approvals, name='pending-approvals'),
+
+
 ]
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)    
