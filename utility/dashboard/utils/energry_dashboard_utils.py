@@ -1261,17 +1261,149 @@ def build_meter_difference_table(diff_rows, label, key_format=str):
     return output
 
 
-# get shiftwise energy for a date range
-def get_shiftwise(start_dt, end_dt, shift_clause="", shift_params=None):
-    print('11ss----shift_clause', shift_clause)
-    print(shift_params, 'shift_params----ff')
+# get shiftwise energy for a date range ---- > cheking
 
-    """Return shiftwise energy table for given date range (last reading per shift/date)."""
+# def get_shiftwise(start_dt, end_dt, shift_clause="", shift_params=None):
+#     print('11ss----shift_clause', shift_clause)
+#     print(shift_params, 'shift_params----ff')
+
+#     """Return shiftwise energy table for given date range (last reading per shift/date)."""
+
+#     try:
+#         shift_params = shift_params or []
+
+#         # Build shift filter for shift_mst.id using the passed shift_ids
+#         fixed_shift_clause = ""
+#         sql_params = []
+
+#         if shift_params:
+#             placeholders = ",".join(["%s"] * len(shift_params))
+#             fixed_shift_clause = f" AND id IN ({placeholders})"
+#             sql_params.extend(shift_params)
+
+#         # Use only date part for generate_series
+#         start_date = start_dt.date()
+#         end_date = end_dt.date()
+
+#         sql_shift = f"""
+#             WITH shifts AS (
+#                 SELECT
+#                     id,
+#                     shift_name,
+#                     start_time,
+#                     end_time
+#                 FROM shift_mst
+#                 WHERE 1=1 {fixed_shift_clause}
+#             ),
+#             dates AS (
+#                 SELECT generate_series(%s::date, %s::date, '1 day') AS shift_date
+#             ),
+#             shift_readings AS (
+#                 SELECT
+#                     s.id AS shift_id,
+#                     d.shift_date,
+#                     s.shift_name,
+#                     s.start_time,
+#                     s.end_time,
+#                     ar.value,
+#                     ROW_NUMBER() OVER (
+#                         PARTITION BY s.id, d.shift_date
+#                         ORDER BY ar.timestamp DESC
+#                     ) AS rn
+#                 FROM shifts s
+#                 CROSS JOIN dates d
+#                 LEFT JOIN asset_reading ar
+#                     ON ar.shift_id = s.id                -- 👈 IMPORTANT: tie reading to that shift
+#                     AND (
+#                         -- Day shift (start < end)
+#                         (s.end_time > s.start_time
+#                             AND ar.timestamp >= d.shift_date + s.start_time
+#                             AND ar.timestamp <  d.shift_date + s.end_time)
+#                         OR
+#                         -- Overnight shift (start >= end)
+#                         (s.end_time <= s.start_time
+#                             AND ar.timestamp >= d.shift_date + s.start_time
+#                             AND ar.timestamp <  (d.shift_date + s.end_time + INTERVAL '1 day'))
+#                     )
+#                     AND ar.parameter_id IN (
+#                         SELECT id FROM asset_parameter
+#                         WHERE unit = 'kWh' AND is_active = TRUE
+#                     )
+#             )
+#             SELECT
+#                 shift_id,
+#                 shift_date,
+#                 shift_name,
+#                 start_time,
+#                 end_time,
+#                 COALESCE(value, 0) AS last_value
+#             FROM shift_readings
+#             WHERE rn = 1
+#             ORDER BY shift_date, start_time, shift_id;
+#         """
+
+#         # params order: shift_ids (for shifts CTE), start_date, end_date
+#         params = sql_params + [start_date, end_date]
+#         print("get_shiftwise SQL params:", params)
+
+#         rows, colnames = fetch_all(sql_shift, params)
+#         print(rows,'rows----shiftwise')
+
+#         results = []
+#         prev_last_val = None
+
+#         for row in rows:
+#             shift_id   = row[0]
+#             shift_date = row[1]
+#             shift_name = row[2]
+#             start_time = row[3]
+#             end_time   = row[4]
+#             last_val   = float(row[5] or 0.0)
+
+#             # energy_kwh = last meter reading of this shift
+#             energy_kwh = last_val
+
+#             # cumulative_kwh = difference vs previous last reading (your logic)
+#             if prev_last_val is None:
+#                 cumulative_kwh = last_val
+#             else:
+#                 cumulative_kwh = max(0.0, last_val - prev_last_val)
+
+#             prev_last_val = last_val
+
+#             print(prev_last_val,'prev_last_val')
+
+#             results.append({
+#                 "shift_id": shift_id,
+#                 "date": (
+#                     shift_date.strftime("%Y-%m-%d")
+#                     if isinstance(shift_date, (datetime, date))
+#                     else str(shift_date)
+#                 ),
+#                 "shift": shift_name,
+#                 "start_time": str(start_time),
+#                 "end_time": str(end_time),
+#                 "energy_kwh": round(energy_kwh, 2),
+#                 "cumulative_kwh": round(cumulative_kwh, 2),
+#             })
+
+#         return results
+
+#     except Exception as e:
+#         raise Exception(str(e))
+
+
+#-----------------correctly fetched data----------------
+def get_shiftwise(start_dt, end_dt, shift_clause="", shift_params=None):
+    """
+    Return shiftwise energy table for given datetime range.
+    Uses LAST kWh reading within each shift window.
+    """
 
     try:
         shift_params = shift_params or []
 
-        # Build shift filter for shift_mst.id using the passed shift_ids
+        # ---- shift filter
         fixed_shift_clause = ""
         sql_params = []
 
@@ -1280,17 +1412,13 @@ def get_shiftwise(start_dt, end_dt, shift_clause="", shift_params=None):
             fixed_shift_clause = f" AND id IN ({placeholders})"
             sql_params.extend(shift_params)
 
-        # Use only date part for generate_series
+        # ---- dates only
         start_date = start_dt.date()
         end_date = end_dt.date()
 
         sql_shift = f"""
             WITH shifts AS (
-                SELECT
-                    id,
-                    shift_name,
-                    start_time,
-                    end_time
+                SELECT id, shift_name, start_time, end_time
                 FROM shift_mst
                 WHERE 1=1 {fixed_shift_clause}
             ),
@@ -1312,22 +1440,28 @@ def get_shiftwise(start_dt, end_dt, shift_clause="", shift_params=None):
                 FROM shifts s
                 CROSS JOIN dates d
                 LEFT JOIN asset_reading ar
-                    ON ar.shift_id = s.id                -- 👈 IMPORTANT: tie reading to that shift
-                    AND (
-                        -- Day shift (start < end)
-                        (s.end_time > s.start_time
-                            AND ar.timestamp >= d.shift_date + s.start_time
-                            AND ar.timestamp <  d.shift_date + s.end_time)
-                        OR
-                        -- Overnight shift (start >= end)
-                        (s.end_time <= s.start_time
-                            AND ar.timestamp >= d.shift_date + s.start_time
-                            AND ar.timestamp <  (d.shift_date + s.end_time + INTERVAL '1 day'))
+                  ON ar.shift_id = s.id
+                 AND (
+                    -- Day shift
+                    (s.end_time > s.start_time
+                     AND (ar.timestamp AT TIME ZONE 'Asia/Kolkata')
+                         >= (d.shift_date + s.start_time)
+                     AND (ar.timestamp AT TIME ZONE 'Asia/Kolkata')
+                         <  (d.shift_date + s.end_time)
                     )
-                    AND ar.parameter_id IN (
-                        SELECT id FROM asset_parameter
-                        WHERE unit = 'kWh' AND is_active = TRUE
+                    OR
+                    -- Night shift
+                    (s.end_time <= s.start_time
+                     AND (ar.timestamp AT TIME ZONE 'Asia/Kolkata')
+                         >= (d.shift_date + s.start_time)
+                     AND (ar.timestamp AT TIME ZONE 'Asia/Kolkata')
+                         <  (d.shift_date + s.end_time + INTERVAL '1 day')
                     )
+                 )
+                 AND ar.parameter_id IN (
+                    SELECT id FROM asset_parameter
+                    WHERE unit = 'kWh' AND is_active = TRUE
+                 )
             )
             SELECT
                 shift_id,
@@ -1341,27 +1475,16 @@ def get_shiftwise(start_dt, end_dt, shift_clause="", shift_params=None):
             ORDER BY shift_date, start_time, shift_id;
         """
 
-        # params order: shift_ids (for shifts CTE), start_date, end_date
         params = sql_params + [start_date, end_date]
-        print("get_shiftwise SQL params:", params)
-
-        rows, colnames = fetch_all(sql_shift, params)
+        rows, _ = fetch_all(sql_shift, params)
 
         results = []
         prev_last_val = None
 
         for row in rows:
-            shift_id   = row[0]
-            shift_date = row[1]
-            shift_name = row[2]
-            start_time = row[3]
-            end_time   = row[4]
-            last_val   = float(row[5] or 0.0)
+            shift_id, shift_date, shift_name, start_time, end_time, last_val = row
+            last_val = float(last_val or 0.0)
 
-            # energy_kwh = last meter reading of this shift
-            energy_kwh = last_val
-
-            # cumulative_kwh = difference vs previous last reading (your logic)
             if prev_last_val is None:
                 cumulative_kwh = last_val
             else:
@@ -1371,23 +1494,18 @@ def get_shiftwise(start_dt, end_dt, shift_clause="", shift_params=None):
 
             results.append({
                 "shift_id": shift_id,
-                "date": (
-                    shift_date.strftime("%Y-%m-%d")
-                    if isinstance(shift_date, (datetime, date))
-                    else str(shift_date)
-                ),
+                "date": shift_date.strftime("%Y-%m-%d"),
                 "shift": shift_name,
                 "start_time": str(start_time),
                 "end_time": str(end_time),
-                "energy_kwh": round(energy_kwh, 2),
+                "energy_kwh": round(last_val, 2),
                 "cumulative_kwh": round(cumulative_kwh, 2),
             })
 
         return results
 
     except Exception as e:
-        raise Exception(str(e))
-
+        raise Exception(f"get_shiftwise error: {str(e)}")
 
 
 
@@ -1800,6 +1918,7 @@ def get_last_shift_data(today, now_time, shift_clause="", shift_params=None):
 
 
 # get shiftwise energy for a date range
+
 # def get_shiftwise(start_dt, end_dt, shift_clause="", shift_params=None):
 #     """Return shiftwise energy table for given date range."""
     
