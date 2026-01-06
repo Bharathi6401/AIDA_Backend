@@ -50,13 +50,14 @@ urlpatterns=[
     path('tat/', ApprovalTATReport.as_view(), name='tat_report'),
     path('notifications/', NotificationDeliveryReport.as_view(), name='notifications_report'),
     path('user-activity/', UserActivityReport.as_view(), name='user_activity_report'),
-    path('kaizen-request-list', KaizenRequestListView.as_view(), name='kaizen-request-list'),
     path('<int:pk>/', KaizenRequestDetailView.as_view(), name='kaizen_detail'),
     path('<int:pk>/submit/', submit_request, name='kaizen_submit'),
     path('my/', my_requests, name='my_requests'),
     path('pending/', pending_approvals, name='pending_approvals'),
     path('by-request-id/<str:request_id>/', get_by_request_id, name='kaizen_by_request_id'),
 
+    path('kaizen-request-list', KaizenRequestListView.as_view(), name='kaizen-request-list'),
+    path('add-kaizen-request', ADDKaizenRequest.as_view(), name='add-kaizen-request'),
 ]
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)    

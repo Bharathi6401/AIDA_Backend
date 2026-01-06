@@ -1,11 +1,13 @@
+import json
 from django.db import connection, transaction
+from django.utils import timezone
 from rest_framework import generics, status
+from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.decorators import api_view, permission_classes
-
+from kaizen.response import *
 class KaizenRequestListView(generics.GenericAPIView):
-    
     def get(self, request, *args, **kwargs):
        
         # designation = request.data.get("designation")
@@ -116,28 +118,53 @@ class KaizenRequestListView(generics.GenericAPIView):
 
         return Response(results)
     
+# ADD Kaizen Requests ::
+class ADDKaizenRequest(APIView):
     def post(self, request, *args, **kwargs):
         data = request.data
-        department_id = data.get('department_id')
+
+        # Generate request_id: KZ-{year}-{001}
+        year = timezone.now().year
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT request_id FROM kaizen_request 
+                WHERE request_id LIKE %s 
+                ORDER BY id DESC 
+                LIMIT 1
+            """, [f'KZ-{year}-%'])
+            row = cursor.fetchone()
+            if row:
+                try:
+                    last_num = int(row[0].split('-')[-1])
+                    new_num = last_num + 1
+                except (ValueError, IndexError):
+                    new_num = 1
+            else:
+                new_num = 1
+            request_id = f'KZ-{year}-{new_num:03d}'
+
+        expected_benefits = json.dumps(data.get('expected_benefits', []))
+        effect_of_changes = json.dumps(data.get('effect_of_changes', []))
 
         insert_query = """
-            INSERT INTO kaizen_requests_kaizenrequest (
-                title, station_name, assembly_line,
+            INSERT INTO kaizen_request (
+                request_id, title, station_name, assembly_line,
                 issue_description, poka_yoke_description, reason_for_implementation,
                 program, customer_part_number, date_of_origination,
-                department_id, feasibility_status, feasibility_reason,
+                department, feasibility_status, feasibility_reason,
                 expected_benefits, effect_of_changes,
                 cost_estimate, cost_currency, cost_justification,
                 spare_cost_included, requires_process_addition, requires_manpower_addition,
-                initiator_id, status, current_stage, created_at, updated_at
+                initiator, status, current_stage, created_at, updated_at
             ) VALUES (
                 %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                %s, %s, %s, %s, %s, %s, %s, %s,
+                %s, %s, %s, %s, %s, %s, %s, %s, %s,
                 %s, %s, %s, %s, 'PENDING_OWN_HOD', 'OWN_HOD', NOW(), NOW()
             ) RETURNING id
         """
 
         params = [
+            request_id,
             data.get('title'),
             data.get('station_name'),
             data.get('assembly_line'),
@@ -147,30 +174,36 @@ class KaizenRequestListView(generics.GenericAPIView):
             data.get('program'),
             data.get('customer_part_number'),
             data.get('date_of_origination'),
-            department_id,
+            data.get('department'),
             data.get('feasibility_status'),
             data.get('feasibility_reason'),
-            data.get('expected_benefits'),
-            data.get('effect_of_changes'),
+            expected_benefits,           
+            effect_of_changes,      
             data.get('cost_estimate'),
             data.get('cost_currency'),
             data.get('cost_justification'),
             data.get('spare_cost_included', False),
             data.get('requires_process_addition', False),
             data.get('requires_manpower_addition', False),
-            request.user.id
+            data.get('initiator')   
         ]
 
-        with transaction.atomic(), connection.cursor() as cursor:
-            cursor.execute(insert_query, params)
-            new_id = cursor.fetchone()[0]
+        try:
+            with transaction.atomic(), connection.cursor() as cursor:
 
-            # Fetch newly created record
-            cursor.execute("SELECT * FROM kaizen_requests_kaizenrequest WHERE id = %s", [new_id])
-            columns = [col[0] for col in cursor.description]
-            result = dict(zip(columns, cursor.fetchone()))
+                cursor.execute(insert_query, params)
+                new_id = cursor.fetchone()[0]
+                cursor.execute("SELECT * FROM kaizen_request WHERE id = %s", [new_id])
+                columns = [col[0] for col in cursor.description]
+                result = dict(zip(columns, cursor.fetchone()))
+                result['expected_benefits'] = json.loads(result['expected_benefits'])
+                result['effect_of_changes'] = json.loads(result['effect_of_changes'])
 
-        return Response(result, status=status.HTTP_201_CREATED)
+        except Exception as e:
+            return ApiResponse.exception_error('false',str(e))
+
+        return ApiResponse.created('Kaizen Request sent successfully',"type_1",result)
+
 
 class KaizenRequestDetailView(generics.GenericAPIView):
     permission_classes = [IsAuthenticated]
