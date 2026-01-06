@@ -609,10 +609,60 @@ async def chat(query: ChatRequest):
                         "error": "step_not_accessible"
                     }
             
+            # Check if user wants to go to previous step
+            previous_keywords = ['previous', 'prev', 'back', 'previous step', 'go back', 'show previous']
+            is_previous = any(keyword in message_lower for keyword in previous_keywords)
+            
+            if is_previous:
+                # User wants to see previous step
+                if completed_steps:
+                    # Get the last completed step
+                    previous_step_index = completed_steps[-1]
+                    previous_step_number = previous_step_index + 1
+                    previous_step_text = steps[previous_step_index]
+                    
+                    reply_message = f"Previous Step (Step {previous_step_number} - Completed):\n{previous_step_text}\n\nThis step has been completed."
+                    
+                    return {
+                        "reply": reply_message,
+                        "current_step": current_step + 1,
+                        "total_steps": len(steps),
+                        "step_text": steps[current_step] if current_step < len(steps) else None,
+                        "completed_steps": completed_steps,
+                        "status": "viewing_previous_step",
+                        "session_id": session_id,
+                        "procedure_code": procedure.get('code', ''),
+                        "procedure_title": procedure.get('title', ''),
+                        "previous_step": previous_step_number,
+                        "previous_step_text": previous_step_text,
+                        "is_completed": True
+                    }
+                else:
+                    # No previous steps completed
+                    error_message = "There are no previous steps to view. You haven't completed any steps yet."
+                    
+                    return {
+                        "reply": error_message,
+                        "current_step": current_step + 1,
+                        "total_steps": len(steps),
+                        "step_text": steps[current_step] if current_step < len(steps) else None,
+                        "completed_steps": completed_steps,
+                        "status": "error",
+                        "session_id": session_id,
+                        "procedure_code": procedure.get('code', ''),
+                        "procedure_title": procedure.get('title', ''),
+                        "error": "no_previous_step"
+                    }
+            
+            # Check if user wants to go to next step
+            next_keywords = ['next', 'continue', 'proceed']
+            next_phrases = ['next step', 'go next', 'move next']
+            is_next = (message_lower.strip() in next_keywords) or any(phrase in message_lower for phrase in next_phrases)
+            
             # Check if user is confirming completion of current step
-            # Only accept exact matches: 'done', 'completed', or 'finished'
+            # Only accept exact matches: 'done', 'completed', or 'finished', or 'next'
             confirmation_keywords = ['done', 'completed', 'finished']
-            is_confirmation = message_lower.strip() in confirmation_keywords
+            is_confirmation = message_lower.strip() in confirmation_keywords or is_next
             
             # Check if user says step is NOT completed
             not_completed_keywords = ['not done', 'not completed', 'not finished', 'no', 'cannot', 'can\'t', 'unable', 'issue', 'problem', 'error']
