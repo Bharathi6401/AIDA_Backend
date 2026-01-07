@@ -1,4 +1,4 @@
-from django.db import connection, DatabaseError,IntegrityError
+from django.db import connection, DatabaseError, IntegrityError
 from rest_framework.views import APIView
 from django.http import JsonResponse
 from django.utils import timezone
@@ -6,6 +6,7 @@ from maintenance.utils.master_control_util import *
 from datetime import datetime
 from smart_maintenance.response import *
 from datetime import datetime, time
+
 
 class DepartmentView(APIView):
     def post(self, request):
@@ -29,7 +30,9 @@ class DepartmentView(APIView):
         created_by = user_id
 
         if not department_name or created_by is None:
-            return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
+            return ApiResponse.response_data(
+                "Missing required fields", status.HTTP_400_BAD_REQUEST
+            )
             # return JsonResponse({"status": "error", "message": "Missing required fields"}, status=400)
 
         updated_at = timezone.now()
@@ -48,8 +51,10 @@ class DepartmentView(APIView):
                     duplicate = cursor.fetchone()
                     if duplicate:
                         message = f"Department '{department_name}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-                       
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
+
                         # return JsonResponse(
                         #     {"status": "error", "message": f"Department '{department_name}' already exists"},
                         #     status=409
@@ -73,12 +78,17 @@ class DepartmentView(APIView):
                         )
                         log_msg = f"{username} updated department from '{old_dept_name}' to '{department_name}'"
                         user_activity_log(user_id, log_msg)
-                        response_data = {"status": "success", "message": "Department updated successfully"}
+                        response_data = {
+                            "status": "success",
+                            "message": "Department updated successfully",
+                        }
                         return ApiResponse.success("True", "type_2", response_data)
                         # return JsonResponse({"status": "success", "message": "Department updated"}, status=200)
                     else:
                         message = "Department ID not found"
-                        return ApiResponse.response_data(message, status.HTTP_404_NOT_FOUND)
+                        return ApiResponse.response_data(
+                            message, status.HTTP_404_NOT_FOUND
+                        )
                         # return JsonResponse(
                         #     {"status": "error", "message": "Department ID not found"},
                         #     status=404,
@@ -96,7 +106,9 @@ class DepartmentView(APIView):
 
                     if duplicate:
                         message = f"Department '{department_name}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
                         # return JsonResponse(
                         #     {
                         #         "status": "error",
@@ -126,7 +138,7 @@ class DepartmentView(APIView):
                         "status": "success",
                         "message": "Department created successfully",
                     }
-                    return ApiResponse.created('True','type_2',response_data)
+                    return ApiResponse.created("True", "type_2", response_data)
                     # return JsonResponse(
                     #     {
                     #         "status": "success",
@@ -136,14 +148,14 @@ class DepartmentView(APIView):
                     # )
 
         except DatabaseError as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
             # return JsonResponse(
             #     {"status": "error", "message": "Database error", "data": str(e)},
             #     status=500,
             # )
 
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
 
 
 class DesignationView(APIView):
@@ -160,8 +172,10 @@ class DesignationView(APIView):
         user_id = request.META.get("HTTP_X_USER_ID")
 
         if not designation_name or created_by is None:
-           
-            return ApiResponse.response_data("Missing required fields", status.HTTP_400_BAD_REQUEST)
+
+            return ApiResponse.response_data(
+                "Missing required fields", status.HTTP_400_BAD_REQUEST
+            )
             # return JsonResponse(
             #     {
             #         "status": "error",
@@ -186,7 +200,9 @@ class DesignationView(APIView):
                     duplicate = cursor.fetchone()
                     if duplicate:
                         message = f"Designation '{designation_name}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
                         # return JsonResponse(
                         #     {
                         #         "status": "error",
@@ -220,16 +236,19 @@ class DesignationView(APIView):
                         )
                         log_msg = f"{username} updated designation from '{old_designation}' to '{designation_name}'"
                         user_activity_log(user_id, log_msg)
-                        response_data={
-                            "status": "success", "message": "Designation updated successfully"
+                        response_data = {
+                            "status": "success",
+                            "message": "Designation updated successfully",
                         }
-                        return ApiResponse.success('True','type_2', response_data)
+                        return ApiResponse.success("True", "type_2", response_data)
                         # return JsonResponse(
                         #     {"status": "success", "message": "Designation updated"},
                         #     status=200,
                         # )
                     else:
-                        return ApiResponse.response_data('Designation ID not found', status.HTTP_404_NOT_FOUND)
+                        return ApiResponse.response_data(
+                            "Designation ID not found", status.HTTP_404_NOT_FOUND
+                        )
                         # return JsonResponse(
                         #     {"status": "error", "message": "Designation ID not found"},
                         #     status=404,
@@ -246,7 +265,9 @@ class DesignationView(APIView):
 
                     if duplicate:
                         message = f"Designation '{designation_name}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
                         # return JsonResponse(
                         #     {
                         #         "status": "error",
@@ -275,11 +296,11 @@ class DesignationView(APIView):
                     log_msg = f"{username} created new designation'{designation_name}'"
                     user_activity_log(user_id, log_msg)
 
-                    response_data={
-                         "status": "success",
-                         "message": "Department created successfully",
+                    response_data = {
+                        "status": "success",
+                        "message": "Department created successfully",
                     }
-                    return ApiResponse.created('True','type_2', response_data)
+                    return ApiResponse.created("True", "type_2", response_data)
                     # return JsonResponse(
                     #     {
                     #         "status": "success",
@@ -289,13 +310,10 @@ class DesignationView(APIView):
                     # )
 
         except DatabaseError as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
 
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
-
-
-
+            return ApiResponse.exception_error("false", str(e))
 
 
 class EmploymentView(APIView):
@@ -318,7 +336,9 @@ class EmploymentView(APIView):
         user_id = request.META.get("HTTP_X_USER_ID")
 
         if not employment_type or created_by is None:
-            return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
+            return ApiResponse.response_data(
+                "Missing required fields", status.HTTP_400_BAD_REQUEST
+            )
             # return JsonResponse(
             #     {"status": "error", "message": "Missing required fields"}, status=400
             # )
@@ -343,8 +363,10 @@ class EmploymentView(APIView):
                         #     "message": f"Employment Type '{employment_type}' already exists",
                         # },
                         message = f"Employment Type '{employment_type}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-                        
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
+
                     cursor.execute(
                         "SELECT employment_type FROM employment_mst WHERE employment_id = %s",
                         [employment_id],
@@ -366,10 +388,15 @@ class EmploymentView(APIView):
                             f"{username} updated {old_employment} to {employment_type}"
                         )
                         user_activity_log(user_id, log_msg)
-                        response_data =  {"status": "success", "message": "Employment updated successfully"}
-                        return ApiResponse.success('true','type_2',response_data)
+                        response_data = {
+                            "status": "success",
+                            "message": "Employment updated successfully",
+                        }
+                        return ApiResponse.success("true", "type_2", response_data)
                     else:
-                        return ApiResponse.response_data('Employment ID not found', status.HTTP_400_BAD_REQUEST)
+                        return ApiResponse.response_data(
+                            "Employment ID not found", status.HTTP_400_BAD_REQUEST
+                        )
                 else:
                     created_at = timezone.now()
 
@@ -389,7 +416,9 @@ class EmploymentView(APIView):
                         #     status=409,
                         # )
                         message = f"EmploymentType '{employment_type}'already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
 
                     cursor.execute(
                         """
@@ -411,13 +440,13 @@ class EmploymentView(APIView):
                     )
                     user_activity_log(user_id, log_msg)
                     response_data = {
-                            "status": "success",
-                            "message": "Employment created successfully",
+                        "status": "success",
+                        "message": "Employment created successfully",
                     }
-                    return ApiResponse.created('True','type_2',response_data)
-                    
+                    return ApiResponse.created("True", "type_2", response_data)
+
         except DatabaseError as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
 
 
 class GenderView(APIView):
@@ -437,8 +466,10 @@ class GenderView(APIView):
         created_by = data.get("created_by")
 
         if not gender or created_by is None:
-            return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
-            
+            return ApiResponse.response_data(
+                "Missing required fields", status.HTTP_400_BAD_REQUEST
+            )
+
         updated_at = timezone.now()
 
         try:
@@ -462,7 +493,9 @@ class GenderView(APIView):
                         #     status=409,
                         # )
                         message = f"Gender '{gender}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
                     cursor.execute(
                         "SELECT 1 FROM gender_mst WHERE gender_id = %s", [gender_id]
                     )
@@ -478,10 +511,15 @@ class GenderView(APIView):
                         """,
                             [gender, is_active, updated_at, gender_id],
                         )
-                        response_data = {"status": "success", "message": "Gender updated successfully"}
-                        return ApiResponse.success('true','type_2',response_data)
+                        response_data = {
+                            "status": "success",
+                            "message": "Gender updated successfully",
+                        }
+                        return ApiResponse.success("true", "type_2", response_data)
                     else:
-                        return ApiResponse.response_data('Gender ID not found', status.HTTP_404_NOT_FOUND)
+                        return ApiResponse.response_data(
+                            "Gender ID not found", status.HTTP_404_NOT_FOUND
+                        )
                 else:
 
                     created_at = timezone.now()
@@ -499,9 +537,11 @@ class GenderView(APIView):
                         #     },
                         #     status=409,
                         # )
-                        
+
                         message = f"Gender '{gender}'already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
 
                     cursor.execute(
                         """
@@ -513,16 +553,16 @@ class GenderView(APIView):
                     )
                     new_id = cursor.fetchone()[0]
                     response_data = {
-                            "status": "success",
-                            "message": "Gender created successfully",
+                        "status": "success",
+                        "message": "Gender created successfully",
                     }
-                    return ApiResponse.success('true','type_2',response_data)
+                    return ApiResponse.success("true", "type_2", response_data)
 
         except DatabaseError as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
 
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
 
 
 class LineView(APIView):
@@ -546,11 +586,15 @@ class LineView(APIView):
         user_id = request.META.get("HTTP_X_USER_ID")
 
         if not line_name or created_by in [None, ""]:
-            return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
-            
+            return ApiResponse.response_data(
+                "Missing required fields", status.HTTP_400_BAD_REQUEST
+            )
+
         if not area_id:
-            return ApiResponse.response_data('Area is required', status.HTTP_400_BAD_REQUEST)
-            
+            return ApiResponse.response_data(
+                "Area is required", status.HTTP_400_BAD_REQUEST
+            )
+
         updated_at = timezone.now()
 
         try:
@@ -575,8 +619,10 @@ class LineView(APIView):
                         #     status=409,
                         # )
                         message = f"Line '{line_name}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-               
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
+
                     cursor.execute(
                         "SELECT line_name FROM line_mst WHERE line_id = %s", [line_id]
                     )
@@ -604,25 +650,32 @@ class LineView(APIView):
                         )
                         log_msg = f"{username} updated line from '{old_line}' to '{line_name}'"
                         user_activity_log(user_id, log_msg)
-                        response_data = {"status": "success", "message": "Line updated successfully"}
-                        return ApiResponse.success('true','type_2',response_data)
+                        response_data = {
+                            "status": "success",
+                            "message": "Line updated successfully",
+                        }
+                        return ApiResponse.success("true", "type_2", response_data)
                     else:
-                        return ApiResponse.response_data('Line ID not found', status.HTTP_404_NOT_FOUND)
+                        return ApiResponse.response_data(
+                            "Line ID not found", status.HTTP_404_NOT_FOUND
+                        )
                 else:
                     created_at = timezone.now()
                     cursor.execute(
-                     """
+                        """
                             SELECT line_id 
                             FROM line_mst 
                             WHERE LOWER(line_name) = LOWER(%s)
                             """,
-                                            [line_name],
-                                        )
+                        [line_name],
+                    )
                     duplicate = cursor.fetchone()
 
                     if duplicate:
                         message = f"Line '{line_name}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
                         # return JsonResponse(
                         #     {
                         #         "status": "error",
@@ -650,16 +703,16 @@ class LineView(APIView):
                     log_msg = f"{username} created new line'{line_name}'"
                     user_activity_log(user_id, log_msg)
                     response_data = {
-                            "status": "success",
-                            "message": "Line created successfully",
+                        "status": "success",
+                        "message": "Line created successfully",
                     }
-                    return ApiResponse.success('True','type_2',response_data)
+                    return ApiResponse.success("True", "type_2", response_data)
 
         except DatabaseError as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
 
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
 
 
 class MaintenanceTypeView(APIView):
@@ -682,8 +735,10 @@ class MaintenanceTypeView(APIView):
         user_id = request.META.get("HTTP_X_USER_ID")
 
         if not service_name or created_by is None:
-            return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
-            
+            return ApiResponse.response_data(
+                "Missing required fields", status.HTTP_400_BAD_REQUEST
+            )
+
         updated_at = timezone.now()
 
         try:
@@ -707,7 +762,9 @@ class MaintenanceTypeView(APIView):
                         #     status=409,
                         # )
                         message = f"Maintenance '{service_name}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
                     cursor.execute(
                         "SELECT service_name FROM maintanence_type_mst WHERE service_id = %s",
                         [service_id],
@@ -727,11 +784,16 @@ class MaintenanceTypeView(APIView):
                         )
                         log_msg = f"{username} updated service type from '{old_main_type}' to '{service_name}'"
                         user_activity_log(user_id, log_msg)
-                        response_data = {"status": "success", "message": "Service updated successfully"}
-                        return ApiResponse.success('true','type_2',response_data)
+                        response_data = {
+                            "status": "success",
+                            "message": "Service updated successfully",
+                        }
+                        return ApiResponse.success("true", "type_2", response_data)
                     else:
-                        return ApiResponse.response_data('Service ID not found', status.HTTP_404_NOT_FOUND)
-                        
+                        return ApiResponse.response_data(
+                            "Service ID not found", status.HTTP_404_NOT_FOUND
+                        )
+
                 else:
                     created_at = timezone.now()
                     cursor.execute(
@@ -750,7 +812,9 @@ class MaintenanceTypeView(APIView):
                         #     status=409,
                         # )
                         message = f"Maintenance '{service_name}'already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
 
                     cursor.execute(
                         """
@@ -765,19 +829,16 @@ class MaintenanceTypeView(APIView):
                     log_msg = f"{username} created new  service type '{service_name}'"
                     user_activity_log(user_id, log_msg)
                     response_data = {
-                            "status": "success",
-                            "message": "Service created successfully",
+                        "status": "success",
+                        "message": "Service created successfully",
                     }
-                    return ApiResponse.success('True','type_2',response_data)
-
-
+                    return ApiResponse.success("True", "type_2", response_data)
 
         except DatabaseError as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
 
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
-        
+            return ApiResponse.exception_error("false", str(e))
 
 
 class ModuleMasterView(APIView):
@@ -801,8 +862,10 @@ class ModuleMasterView(APIView):
         user_id = request.META.get("HTTP_X_USER_ID")
 
         if not module_name or created_by is None:
-            return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
-            
+            return ApiResponse.response_data(
+                "Missing required fields", status.HTTP_400_BAD_REQUEST
+            )
+
         updated_at = timezone.now()
 
         try:
@@ -825,7 +888,9 @@ class ModuleMasterView(APIView):
                         #     status=409,
                         # )
                         message = f"Module '{module_name}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
 
                     cursor.execute(
                         "SELECT module_name FROM module_master WHERE id = %s",
@@ -847,11 +912,14 @@ class ModuleMasterView(APIView):
                         log_msg = f"{username} updated module from '{old_module}' to '{module_name}'"
                         user_activity_log(user_id, log_msg)
                         response_data = {
-                            "status": "success", "message": "Module updated successfully"
+                            "status": "success",
+                            "message": "Module updated successfully",
                         }
-                        return ApiResponse.success('True','type_1',response_data)
+                        return ApiResponse.success("True", "type_1", response_data)
                     else:
-                        return ApiResponse.response_data('False','Module ID not found', status.HTTP_404_NOT_FOUND)
+                        return ApiResponse.response_data(
+                            "False", "Module ID not found", status.HTTP_404_NOT_FOUND
+                        )
                 else:
                     created_at = timezone.now()
 
@@ -871,8 +939,9 @@ class ModuleMasterView(APIView):
                         #     status=409,
                         # )
                         message = f"EmploymentType '{module_name}'already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-                        
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
 
                     cursor.execute(
                         """
@@ -888,16 +957,16 @@ class ModuleMasterView(APIView):
                     user_activity_log(user_id, log_msg)
 
                     response_data = {
-                            "status": "success",
-                            "message": "Module created successfully",
-                        }
-                    return ApiResponse.created('true','type_2',data)
-                    
+                        "status": "success",
+                        "message": "Module created successfully",
+                    }
+                    return ApiResponse.created("true", "type_2", data)
+
         except DatabaseError as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
 
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
 
 
 class ShiftMasterView(APIView):
@@ -918,8 +987,10 @@ class ShiftMasterView(APIView):
         from datetime import datetime, time
 
         if not all([shift_name, start_time, end_time, created_by]):
-            return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
-            
+            return ApiResponse.response_data(
+                "Missing required fields", status.HTTP_400_BAD_REQUEST
+            )
+
         def normalize_to_hhmmss(t_str):
             if not isinstance(t_str, str):
                 raise ValueError("Time must be a string")
@@ -932,37 +1003,41 @@ class ShiftMasterView(APIView):
             else:
                 raise ValueError("Invalid time format")
             return f"{int(h):02d}:{int(m):02d}:{int(s):02d}"
-                    
+
         try:
             start_norm = normalize_to_hhmmss(start_time)
             end_norm = normalize_to_hhmmss(end_time)
 
         except (ValueError, AttributeError, TypeError):
             return ApiResponse.response_data(
-                'Invalid time format, expected HH:MM or HH:MM:SS',
-                status.HTTP_400_BAD_REQUEST
+                "Invalid time format, expected HH:MM or HH:MM:SS",
+                status.HTTP_400_BAD_REQUEST,
             )
-        
+
         if start_norm == end_norm:
             return ApiResponse.response_data(
-                'End time must be different from Start time',
-                status.HTTP_400_BAD_REQUEST
+                "End time must be different from Start time",
+                status.HTTP_400_BAD_REQUEST,
             )
-        
+
         try:
             start_dt = datetime.strptime(start_norm, "%H:%M:%S").time()
             end_dt = datetime.strptime(end_norm, "%H:%M:%S").time()
         except ValueError:
             return ApiResponse.response_data(
-                'Invalid time values (hour or minute out of range)',
-                status.HTTP_400_BAD_REQUEST
+                "Invalid time values (hour or minute out of range)",
+                status.HTTP_400_BAD_REQUEST,
             )
-        
+
         if not (time(0, 0, 0) <= start_dt <= time(23, 59, 59)):
-            return ApiResponse.response_data('Start time must be within 24 hours', status.HTTP_400_BAD_REQUEST)
+            return ApiResponse.response_data(
+                "Start time must be within 24 hours", status.HTTP_400_BAD_REQUEST
+            )
         if not (time(0, 0, 0) <= end_dt <= time(23, 59, 59)):
-            return ApiResponse.response_data('End time must be within 24 hours', status.HTTP_400_BAD_REQUEST)
-        
+            return ApiResponse.response_data(
+                "End time must be within 24 hours", status.HTTP_400_BAD_REQUEST
+            )
+
         updated_at = timezone.now()
         try:
             with connection.cursor() as cursor:
@@ -980,30 +1055,37 @@ class ShiftMasterView(APIView):
                         old_shift = result[0]
 
                         # Get the first shift against the plant
-                        cursor.execute("""
+                        cursor.execute(
+                            """
                             SELECT s.id, s.shift_name, s.plant, p.day_start_time
                             FROM shift_mst s
                             INNER JOIN plant_mst p ON s.plant = p.plant_id
                             WHERE s.plant = %s
                             ORDER BY s.id ASC
                             LIMIT 1
-                        """, (plant,))
+                        """,
+                            (plant,),
+                        )
 
                         first_record = cursor.fetchone()
                         if first_record:
                             first_shift_id = first_record[0]
-                            plant_with_day_start_time = first_record[3] 
+                            plant_with_day_start_time = first_record[3]
                         else:
                             first_shift_id = None
                             plant_with_day_start_time = None
 
                         # Compare two shift_ids is equal or not
-                        if first_shift_id is not None and int(first_shift_id) == int(shift_id):
+                        if first_shift_id is not None and int(first_shift_id) == int(
+                            shift_id
+                        ):
                             if start_dt != plant_with_day_start_time:
-                                expected = plant_with_day_start_time.strftime("%H:%M:%S")
+                                expected = plant_with_day_start_time.strftime(
+                                    "%H:%M:%S"
+                                )
                                 return ApiResponse.response_data(
-                                    f'First shift for this plant must start at {expected} -update',
-                                    status.HTTP_400_BAD_REQUEST
+                                    f"First shift for this plant must start at {expected} -update",
+                                    status.HTTP_400_BAD_REQUEST,
                                 )
 
                         cursor.execute(
@@ -1012,31 +1094,39 @@ class ShiftMasterView(APIView):
                         )
                         duplicate_count = cursor.fetchone()[0]
                         if duplicate_count > 0:
-                            return ApiResponse.response_data('Shift name already exists in this plant', status.HTTP_400_BAD_REQUEST)
-                        
+                            return ApiResponse.response_data(
+                                "Shift name already exists in this plant",
+                                status.HTTP_400_BAD_REQUEST,
+                            )
 
-                        # 1. Start time must be unique 
-                        cursor.execute("""
+                        # 1. Start time must be unique
+                        cursor.execute(
+                            """
                             SELECT 1 FROM shift_mst 
                             WHERE plant = %s AND start_time = %s AND id != %s
-                        """, [plant, start_time, shift_id])
+                        """,
+                            [plant, start_time, shift_id],
+                        )
                         if cursor.fetchone():
                             return ApiResponse.response_data(
-                                'Another shift with this start time already exists in this plant-update',
-                                status.HTTP_400_BAD_REQUEST
+                                "Another shift with this start time already exists in this plant-update",
+                                status.HTTP_400_BAD_REQUEST,
                             )
-                        
+
                         # 2. End time must be unique
-                        cursor.execute("""
+                        cursor.execute(
+                            """
                             SELECT 1 FROM shift_mst 
                             WHERE plant = %s AND start_time = %s
-                        """, [plant, end_time])
+                        """,
+                            [plant, end_time],
+                        )
                         if cursor.fetchone():
                             return ApiResponse.response_data(
-                                'End time conflicts with another shift\'s start time in this plant',
-                                status.HTTP_400_BAD_REQUEST
+                                "End time conflicts with another shift's start time in this plant",
+                                status.HTTP_400_BAD_REQUEST,
                             )
-                        
+
                         updated_at = timezone.now()
                         cursor.execute(
                             """
@@ -1057,95 +1147,112 @@ class ShiftMasterView(APIView):
                         log_msg = f"{username} updated shift from '{old_shift}' to '{shift_name}'"
                         user_activity_log(user_id, log_msg)
                         response_data = {
-                            "status": "success", "message": "Shift updated successfully"
+                            "status": "success",
+                            "message": "Shift updated successfully",
                         }
-                        return ApiResponse.success('true','type_2',response_data) 
+                        return ApiResponse.success("true", "type_2", response_data)
 
                     else:
-                        return ApiResponse.response_data('Shift ID not found', status.HTTP_404_NOT_FOUND)
-                
+                        return ApiResponse.response_data(
+                            "Shift ID not found", status.HTTP_404_NOT_FOUND
+                        )
+
                 else:
                     # ======================
                     #       CREATE LOGIC
                     # ======================
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         SELECT p.day_start_time, COUNT(s.id) AS shift_count
                         FROM plant_mst p
                         LEFT JOIN shift_mst s ON s.plant = p.plant_id
                         WHERE p.plant_id = %s
                         GROUP BY p.day_start_time
-                    """, [plant])
+                    """,
+                        [plant],
+                    )
                     row = cursor.fetchone()
 
                     if not row:
-                        return ApiResponse.response_data('Plant ID not found', status.HTTP_404_NOT_FOUND)
+                        return ApiResponse.response_data(
+                            "Plant ID not found", status.HTTP_404_NOT_FOUND
+                        )
 
                     plant_day_start_time, shift_count = row
-                    
+
                     # --- First Shift Rules ---
                     if shift_count == 0:
                         if start_dt != plant_day_start_time:
                             expected = plant_day_start_time.strftime("%H:%M:%S")
                             return ApiResponse.response_data(
-                                f'First shift for this plant must start at {expected}',
-                                status.HTTP_400_BAD_REQUEST
+                                f"First shift for this plant must start at {expected}",
+                                status.HTTP_400_BAD_REQUEST,
                             )
-                        
+
                     # --- Subsequent Shift Rules ---
                     else:
                         # 1. Start time must be unique
-                        cursor.execute("""
+                        cursor.execute(
+                            """
                             SELECT id FROM shift_mst 
                             WHERE plant = %s AND start_time = %s
-                        """, [plant, start_time])
+                        """,
+                            [plant, start_time],
+                        )
 
                         duplicate_start = cursor.fetchone()
                         if duplicate_start:
                             return ApiResponse.response_data(
-                                'A shift with this start time already exists for this plant',
-                                status.HTTP_400_BAD_REQUEST
+                                "A shift with this start time already exists for this plant",
+                                status.HTTP_400_BAD_REQUEST,
                             )
-                        
+
                         # if end_time matches ANY OTHER shift's START time
-                        cursor.execute("""
+                        cursor.execute(
+                            """
                             SELECT 1 FROM shift_mst 
                             WHERE plant = %s AND start_time = %s
-                        """, [plant, end_time])
+                        """,
+                            [plant, end_time],
+                        )
                         if cursor.fetchone():
                             return ApiResponse.response_data(
-                                'End time conflicts with another shift\'s start time in this plant',
-                                status.HTTP_400_BAD_REQUEST
+                                "End time conflicts with another shift's start time in this plant",
+                                status.HTTP_400_BAD_REQUEST,
                             )
 
                     created_at = timezone.now()
-                    
-                    cursor.execute("""
+
+                    cursor.execute(
+                        """
                         INSERT INTO shift_mst (shift_name, start_time, end_time, is_active, created_by, created_at, updated_at, plant)
                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                         RETURNING id
-                    """, [
-                        shift_name,
-                        start_time,
-                        end_time,
-                        is_active,
-                        created_by,
-                        created_at,
-                        updated_at,
-                        plant,
-                    ])
+                    """,
+                        [
+                            shift_name,
+                            start_time,
+                            end_time,
+                            is_active,
+                            created_by,
+                            created_at,
+                            updated_at,
+                            plant,
+                        ],
+                    )
 
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new shift '{shift_name}'"
 
                     user_activity_log(user_id, log_msg)
                     response_data = {
-                        "status": "success", "message": "Shift created successfully"
+                        "status": "success",
+                        "message": "Shift created successfully",
                     }
-                    return ApiResponse.success('true', 'type_2', response_data)
+                    return ApiResponse.success("true", "type_2", response_data)
 
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
-
+            return ApiResponse.exception_error("false", str(e))
 
 
 class PlantMasterView(APIView):
@@ -1178,7 +1285,9 @@ class PlantMasterView(APIView):
         user_id = request.META.get("HTTP_X_USER_ID")
 
         if not plant_name or created_by is None:
-            return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
+            return ApiResponse.response_data(
+                "Missing required fields", status.HTTP_400_BAD_REQUEST
+            )
 
         # if start_time and end_time:
         #     try:
@@ -1187,13 +1296,13 @@ class PlantMasterView(APIView):
         #         end_dt = datetime.strptime(end_time, fmt).time()
         #     except ValueError:
         #         return ApiResponse.response_data('Start time and End time must be within 24 hours (00:00:00 - 23:59:59)', status.HTTP_400_BAD_REQUEST)
-                
+
         #     if not (
         #         datetime.strptime("00:00:00", "%H:%M:%S").time()
         #         <= start_dt
         #         <= datetime.strptime("23:59:59", "%H:%M:%S").time()
         #     ):
-                
+
         #         return ApiResponse.response_data('Start time must be within 24 hours', status.HTTP_400_BAD_REQUEST)
 
         #     if not (
@@ -1201,7 +1310,7 @@ class PlantMasterView(APIView):
         #         <= end_dt
         #         <= datetime.strptime("23:59:59", "%H:%M:%S").time()
         #     ):
-        
+
         #         return ApiResponse.response_data('End time must be within 24 hours', status.HTTP_400_BAD_REQUEST)
 
         updated_at = timezone.now()
@@ -1226,8 +1335,10 @@ class PlantMasterView(APIView):
                             )
                             if cursor.fetchone()[0] > 0:
                                 message = f"Plant '{plant_name}' already exists"
-                                return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-                               
+                                return ApiResponse.response_data(
+                                    message, status.HTTP_409_CONFLICT
+                                )
+
                         cursor.execute(
                             """
                             UPDATE plant_mst
@@ -1253,12 +1364,17 @@ class PlantMasterView(APIView):
                         )
                         log_msg = f"{username} updated plant from '{old_plant}' to '{plant_name}'"
                         user_activity_log(user_id, log_msg)
-                        response_data = {"status": "success", "message": "Plant updated successfully"}
-                        return ApiResponse.success('true','type_2',response_data)
-                        
+                        response_data = {
+                            "status": "success",
+                            "message": "Plant updated successfully",
+                        }
+                        return ApiResponse.success("true", "type_2", response_data)
+
                     else:
-                        return ApiResponse.response_data('Plant ID not found', status.HTTP_404_NOT_FOUND)
-                       
+                        return ApiResponse.response_data(
+                            "Plant ID not found", status.HTTP_404_NOT_FOUND
+                        )
+
                 else:
                     created_at = timezone.now()
                     cursor.execute(
@@ -1270,8 +1386,10 @@ class PlantMasterView(APIView):
                     duplicate = cursor.fetchone()
                     if duplicate:
                         message = f"Plant '{plant_name}'already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-                        
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
+
                     cursor.execute(
                         """
                         INSERT INTO plant_mst (plant_name, is_active, created_by, created_at, updated_at, plant_location, plant_type, address, pincode, gst_number, business_registration_number, plant_manager,day_start_time)
@@ -1297,11 +1415,15 @@ class PlantMasterView(APIView):
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new plant'{plant_name}'"
                     user_activity_log(user_id, log_msg)
-                    response_data = {"status": "success", "message": "Plant created successfully"}
-                    return ApiResponse.success('true','type_2',response_data)
+                    response_data = {
+                        "status": "success",
+                        "message": "Plant created successfully",
+                    }
+                    return ApiResponse.success("true", "type_2", response_data)
 
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
+
 
 class BaseUrlMasterView(APIView):
     def post(self, request):
@@ -1324,8 +1446,10 @@ class BaseUrlMasterView(APIView):
         user_id = request.META.get("HTTP_X_USER_ID")
 
         if not all([base_url, url_name, module_id, created_by]):
-            return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
-           
+            return ApiResponse.response_data(
+                "Missing required fields", status.HTTP_400_BAD_REQUEST
+            )
+
         now = timezone.now()
 
         try:
@@ -1349,8 +1473,10 @@ class BaseUrlMasterView(APIView):
                             )
                             if cursor.fetchone()[0] > 0:
                                 message = f"Base URL '{base_url}' already exists"
-                                return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-                               
+                                return ApiResponse.response_data(
+                                    message, status.HTTP_409_CONFLICT
+                                )
+
                         cursor.execute(
                             """
                             UPDATE base_url_master
@@ -1365,10 +1491,15 @@ class BaseUrlMasterView(APIView):
                         )
                         log_msg = f"{username} updated baseURL from '{old_baseurl}' to '{base_url}'"
                         user_activity_log(user_id, log_msg)
-                        response_data = {"status": "success", "message": "Base URL updated successfully"}
-                        return ApiResponse.success('true','type_2',response_data)
+                        response_data = {
+                            "status": "success",
+                            "message": "Base URL updated successfully",
+                        }
+                        return ApiResponse.success("true", "type_2", response_data)
                     else:
-                        return ApiResponse.response_data('ID not found', status.HTTP_404_NOT_FOUND)
+                        return ApiResponse.response_data(
+                            "ID not found", status.HTTP_404_NOT_FOUND
+                        )
                 else:
 
                     cursor.execute(
@@ -1380,8 +1511,10 @@ class BaseUrlMasterView(APIView):
                     duplicate = cursor.fetchone()
                     if duplicate:
                         message = f"Base URL '{base_url}'already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-                        
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
+
                     cursor.execute(
                         """
                         INSERT INTO base_url_master (
@@ -1407,14 +1540,15 @@ class BaseUrlMasterView(APIView):
                         "status": "success",
                         "message": "Base URL created successfully",
                     }
-                    return ApiResponse.success('true','type_2',response_data)
+                    return ApiResponse.success("true", "type_2", response_data)
 
         except DatabaseError as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
 
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
-        
+            return ApiResponse.exception_error("false", str(e))
+
+
 class FaultView(APIView):
     def post(self, request):
         data = request.data
@@ -1427,7 +1561,9 @@ class FaultView(APIView):
         username = request.META.get("HTTP_X_USERNAME", "unknown")
 
         if not fault_name or not user_id:
-            return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
+            return ApiResponse.response_data(
+                "Missing required fields", status.HTTP_400_BAD_REQUEST
+            )
 
         now = timezone.now()
 
@@ -1439,7 +1575,10 @@ class FaultView(APIView):
                 )
                 usertype_result = cursor.fetchone()
                 if not usertype_result or usertype_result[0] != 2:
-                    return ApiResponse.response_data('Invalid user_id. Only employees (usertype 2) can be assigned to faults.', status.HTTP_403_FORBIDDEN)
+                    return ApiResponse.response_data(
+                        "Invalid user_id. Only employees (usertype 2) can be assigned to faults.",
+                        status.HTTP_403_FORBIDDEN,
+                    )
 
                 if fault_id:
                     cursor.execute(
@@ -1460,7 +1599,9 @@ class FaultView(APIView):
                             )
                             if cursor.fetchone()[0] > 0:
                                 message = f"Fault '{fault_name}' already exists"
-                                return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                                return ApiResponse.response_data(
+                                    message, status.HTTP_409_CONFLICT
+                                )
                         cursor.execute(
                             """
                             UPDATE fault_mst
@@ -1477,11 +1618,14 @@ class FaultView(APIView):
                         user_activity_log(user_id, log_msg)
 
                         response_data = {
-                            "status": "success", "message": "Fault updated successfully"
+                            "status": "success",
+                            "message": "Fault updated successfully",
                         }
-                        return ApiResponse.success('true','type_2',response_data)
+                        return ApiResponse.success("true", "type_2", response_data)
                     else:
-                        return ApiResponse.response_data('Fault ID not found', status.HTTP_404_NOT_FOUND)
+                        return ApiResponse.response_data(
+                            "Fault ID not found", status.HTTP_404_NOT_FOUND
+                        )
                 else:
 
                     cursor.execute(
@@ -1494,8 +1638,10 @@ class FaultView(APIView):
                     duplicate = cursor.fetchone()
                     if duplicate:
                         message = f"Fault '{fault_name}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-                        
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
+
                     cursor.execute(
                         """
                         INSERT INTO fault_mst (fault_name, is_active, user_id, created_on, updated_on)
@@ -1515,13 +1661,14 @@ class FaultView(APIView):
                         "message": "Fault created successfully",
                         "fault_id": new_id,
                     }
-                    return ApiResponse.success('true','type_2',response_data)
+                    return ApiResponse.success("true", "type_2", response_data)
 
         except DatabaseError as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
 
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
+
 
 class PlanttypeView(APIView):
     def post(self, request):
@@ -1534,7 +1681,9 @@ class PlanttypeView(APIView):
         user_id = request.META.get("HTTP_X_USER_ID")
 
         if not plant_type:
-            return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
+            return ApiResponse.response_data(
+                "Missing required fields", status.HTTP_400_BAD_REQUEST
+            )
 
         now = timezone.now()
 
@@ -1557,8 +1706,10 @@ class PlanttypeView(APIView):
                             )
                             if cursor.fetchone()[0] > 0:
                                 message = f"Plant type '{plant_type}' already exists"
-                                return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-                               
+                                return ApiResponse.response_data(
+                                    message, status.HTTP_409_CONFLICT
+                                )
+
                         cursor.execute(
                             """
                             UPDATE plant_type
@@ -1572,10 +1723,15 @@ class PlanttypeView(APIView):
                         log_msg = f"{username} updated plant type from'{old_type}'to '{plant_type}'"
                         user_activity_log(user_id, log_msg)
 
-                        response_data = {"status": "success", "message": "Plant type updated successfully"}
-                        return ApiResponse.success('true','type_2',response_data)
+                        response_data = {
+                            "status": "success",
+                            "message": "Plant type updated successfully",
+                        }
+                        return ApiResponse.success("true", "type_2", response_data)
                     else:
-                        return ApiResponse.response_data('Plant type ID not found', status.HTTP_404_NOT_FOUND)
+                        return ApiResponse.response_data(
+                            "Plant type ID not found", status.HTTP_404_NOT_FOUND
+                        )
                 else:
 
                     now = timezone.now()
@@ -1587,8 +1743,10 @@ class PlanttypeView(APIView):
 
                     if duplicate:
                         message = f"Plant type'{plant_type}'already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-                       
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
+
                     cursor.execute(
                         """
                         INSERT INTO plant_type (plant_type, created_at, updated_at, is_active)
@@ -1602,17 +1760,18 @@ class PlanttypeView(APIView):
                     user_activity_log(user_id, log_msg)
 
                     response_data = {
-                            "status": "success",
-                            "message": "Plant type created successfully",
-                        }
-                    return ApiResponse.created('true','type_2',response_data)
+                        "status": "success",
+                        "message": "Plant type created successfully",
+                    }
+                    return ApiResponse.created("true", "type_2", response_data)
 
         except DatabaseError as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
 
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
-       
+            return ApiResponse.exception_error("false", str(e))
+
+
 class AreaView(APIView):
     def post(self, request):
         data = request.data
@@ -1626,7 +1785,10 @@ class AreaView(APIView):
         user_id = request.META.get("HTTP_X_USER_ID")
 
         if not area_name or not plant_id:
-            return ApiResponse.response_data('Missing required fields (area_name and plant_id are required)', status.HTTP_400_BAD_REQUEST)
+            return ApiResponse.response_data(
+                "Missing required fields (area_name and plant_id are required)",
+                status.HTTP_400_BAD_REQUEST,
+            )
 
         now = timezone.now()
 
@@ -1655,8 +1817,10 @@ class AreaView(APIView):
                             )
                             if cursor.fetchone()[0] > 0:
                                 message = f"Area '{area_name}' already exists for plant"
-                                return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-                               
+                                return ApiResponse.response_data(
+                                    message, status.HTTP_409_CONFLICT
+                                )
+
                         cursor.execute(
                             """
                             UPDATE area_mst
@@ -1682,10 +1846,15 @@ class AreaView(APIView):
                             log_msg += f" with supervisor {area_supervisor}"
                         user_activity_log(user_id, log_msg)
 
-                        response_data = {"status": "success", "message": "Area updated successfully"}
-                        return ApiResponse.success('true','type_2',response_data)
+                        response_data = {
+                            "status": "success",
+                            "message": "Area updated successfully",
+                        }
+                        return ApiResponse.success("true", "type_2", response_data)
                     else:
-                        return ApiResponse.response_data('Area ID not found', status.HTTP_404_NOT_FOUND)
+                        return ApiResponse.response_data(
+                            "Area ID not found", status.HTTP_404_NOT_FOUND
+                        )
                 else:
 
                     cursor.execute(
@@ -1713,16 +1882,20 @@ class AreaView(APIView):
                             plant_name = None
 
                         message = f"The area '{area_name}' already exists for this {plant_name}"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-                        
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
+
                     cursor.execute(
                         "SELECT plant_id FROM plant_mst WHERE plant_id = %s", [plant_id]
                     )
                     plant_exists = cursor.fetchone()
                     if not plant_exists:
                         message = f"Plant ID {plant_id} does not exist"
-                        return ApiResponse.response_data(message, status.HTTP_404_NOT_FOUND)
-                        
+                        return ApiResponse.response_data(
+                            message, status.HTTP_404_NOT_FOUND
+                        )
+
                     cursor.execute(
                         """
                         INSERT INTO area_mst (area_name, plant, area_supervisor, created_at, updated_at, is_active)
@@ -1743,13 +1916,14 @@ class AreaView(APIView):
                         "message": "Area created successfully",
                         "area_id": new_id,
                     }
-                    return ApiResponse.created('true','type_2',response_data)
+                    return ApiResponse.created("true", "type_2", response_data)
 
         except DatabaseError as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
 
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
+
 
 class AssetCategoryView(APIView):
     def post(self, request):
@@ -1770,7 +1944,9 @@ class AssetCategoryView(APIView):
         print(user_id, "user_id")
 
         if not asset_name:
-            return ApiResponse.response_data('Missing required fields', status.HTTP_400_BAD_REQUEST)
+            return ApiResponse.response_data(
+                "Missing required fields", status.HTTP_400_BAD_REQUEST
+            )
 
         updated_at = timezone.now()
         now = timezone.now()
@@ -1794,8 +1970,10 @@ class AssetCategoryView(APIView):
                             )
                             if cursor.fetchone()[0] > 0:
                                 message = f"Asset '{asset_name}' already exists"
-                                return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-                                
+                                return ApiResponse.response_data(
+                                    message, status.HTTP_409_CONFLICT
+                                )
+
                         cursor.execute(
                             """
                              UPDATE asset_category
@@ -1809,10 +1987,15 @@ class AssetCategoryView(APIView):
                         )
                         log_msg = f"{username} updated designation from '{old_assetCatg}' to '{asset_name}'"
                         user_activity_log(user_id, log_msg)
-                        response_data = {"status": "success", "message": "Asset Category updated successfully"}
-                        return ApiResponse.success('true','type_2',response_data)
+                        response_data = {
+                            "status": "success",
+                            "message": "Asset Category updated successfully",
+                        }
+                        return ApiResponse.success("true", "type_2", response_data)
                     else:
-                        return ApiResponse.response_data('Asset ID not found', status.HTTP_404_NOT_FOUND)
+                        return ApiResponse.response_data(
+                            "Asset ID not found", status.HTTP_404_NOT_FOUND
+                        )
                 else:
                     print("jjjjjjjjj")
                     created_at = timezone.now()
@@ -1827,8 +2010,10 @@ class AssetCategoryView(APIView):
 
                     if duplicate:
                         message = f"Asset'{asset_name}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
-                        
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
+
                     cursor.execute(
                         """
                         INSERT INTO asset_category 
@@ -1848,14 +2033,15 @@ class AssetCategoryView(APIView):
                         "message": "Asset Category created successfully",
                         "asset_id": new_id,
                     }
-                    return ApiResponse.created('true','type_2',response_data)
+                    return ApiResponse.created("true", "type_2", response_data)
 
         except DatabaseError as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
 
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
-        
+            return ApiResponse.exception_error("false", str(e))
+
+
 class StationView(APIView):
     def post(self, request):
         data = request.data
@@ -1881,7 +2067,9 @@ class StationView(APIView):
         is_sub_assembly = to_bool(is_sub_assembly)
 
         if not station_name:
-            return ApiResponse.response_data("Missing required fields", status.HTTP_400_BAD_REQUEST)
+            return ApiResponse.response_data(
+                "Missing required fields", status.HTTP_400_BAD_REQUEST
+            )
 
         updated_at = timezone.now()
 
@@ -1907,13 +2095,18 @@ class StationView(APIView):
                         _, assembly_name = duplicate
                         return ApiResponse.response_data(
                             f"Station '{station_name}' already exists under Main Assembly '{assembly_name}'",
-                            status.HTTP_409_CONFLICT
+                            status.HTTP_409_CONFLICT,
                         )
 
-                    cursor.execute("SELECT station_name FROM station_mst WHERE id = %s", [station_id])
+                    cursor.execute(
+                        "SELECT station_name FROM station_mst WHERE id = %s",
+                        [station_id],
+                    )
                     result = cursor.fetchone()
                     if not result:
-                        return ApiResponse.response_data("Station ID not found", status.HTTP_404_NOT_FOUND)
+                        return ApiResponse.response_data(
+                            "Station ID not found", status.HTTP_404_NOT_FOUND
+                        )
 
                     old_name = result[0]
 
@@ -1923,7 +2116,8 @@ class StationView(APIView):
                         SET station_name = %s,
                             assembly_id = %s,
                             is_active = %s,
-                            updated_at = %s
+                            updated_at = %s,
+                            is_sub_assembly = %s
                         WHERE id = %s
                         """,
                         [
@@ -1931,6 +2125,7 @@ class StationView(APIView):
                             assembly_id,
                             is_active,
                             updated_at,
+                            is_sub_assembly,
                             station_id,
                         ],
                     )
@@ -1938,10 +2133,14 @@ class StationView(APIView):
                     log_msg = f"{username} updated station from '{old_name}' to '{station_name}'"
                     user_activity_log(user_id, log_msg)
 
-                    return ApiResponse.success("True", "type_2", {
-                        "status": "success",
-                        "message": "Station updated successfully",
-                    })
+                    return ApiResponse.success(
+                        "True",
+                        "type_2",
+                        {
+                            "status": "success",
+                            "message": "Station updated successfully",
+                        },
+                    )
 
                 else:
                     created_at = timezone.now()
@@ -1962,14 +2161,14 @@ class StationView(APIView):
                         _, assembly_name = duplicate
                         return ApiResponse.response_data(
                             f"Station '{station_name}' already exists under Main Assembly '{assembly_name}'",
-                            status.HTTP_409_CONFLICT
+                            status.HTTP_409_CONFLICT,
                         )
 
                     cursor.execute(
                         """
                         INSERT INTO station_mst 
-                        (station_name, assembly_id, is_active, created_at, updated_at)
-                        VALUES (%s, %s, %s, %s, %s)
+                        (station_name, assembly_id, is_active, created_at, updated_at, is_sub_assembly)
+                        VALUES (%s, %s, %s, %s, %s, %s)
                         RETURNING id
                         """,
                         [
@@ -1978,6 +2177,7 @@ class StationView(APIView):
                             is_active,
                             created_at,
                             updated_at,
+                            is_sub_assembly,
                         ],
                     )
 
@@ -1986,18 +2186,20 @@ class StationView(APIView):
                     log_msg = f"{username} created new station '{station_name}'"
                     user_activity_log(user_id, log_msg)
 
-                    return ApiResponse.created("True", "type_2", {
-                        "status": "success",
-                        "message": "Station created successfully",
-                    })
+                    return ApiResponse.created(
+                        "True",
+                        "type_2",
+                        {
+                            "status": "success",
+                            "message": "Station created successfully",
+                        },
+                    )
 
         except DatabaseError as e:
             return ApiResponse.exception_error("false", str(e))
 
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
-
-
 
 
 class AssemblyView(APIView):
@@ -2024,8 +2226,7 @@ class AssemblyView(APIView):
 
         if not assembly_name:
             return ApiResponse.response_data(
-                "Missing required field: assembly_name", 
-                status.HTTP_400_BAD_REQUEST
+                "Missing required field: assembly_name", status.HTTP_400_BAD_REQUEST
             )
 
         updated_at = timezone.now()
@@ -2035,7 +2236,8 @@ class AssemblyView(APIView):
 
                 if assembly_id:
 
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                                     SELECT a.id, p.plant_name
                 FROM main_assembly_mst a
                 JOIN plant_mst p ON a.plant = p.plant_id
@@ -2043,72 +2245,89 @@ class AssemblyView(APIView):
                 AND LOWER(TRIM(a.main_assembly)) = LOWER(TRIM(%s))
                 AND a.id != %s;
 
-                    """, [plant, assembly_name, assembly_id])
+                    """,
+                        [plant, assembly_name, assembly_id],
+                    )
                     duplicate = cursor.fetchone()
-
 
                     if duplicate:
                         return ApiResponse.response_data(
                             f"Assembly name '{assembly_name}' already exists for this Plant.",
-                            status.HTTP_409_CONFLICT
+                            status.HTTP_409_CONFLICT,
                         )
 
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         UPDATE main_assembly_mst
                         SET main_assembly = %s,
                             is_active = %s,
                             plant = %s,
                             updated_at = %s
                         WHERE id = %s
-                    """, [assembly_name, is_active, plant, updated_at, assembly_id])
+                    """,
+                        [assembly_name, is_active, plant, updated_at, assembly_id],
+                    )
 
                     log_msg = f"{username} updated Assembly '{assembly_name}'"
                     user_activity_log(user_id, log_msg)
 
-                    return ApiResponse.success("True", "type_2", {
-                        "status": "success",
-                        "message": "Assembly updated successfully"
-                    })
+                    return ApiResponse.success(
+                        "True",
+                        "type_2",
+                        {
+                            "status": "success",
+                            "message": "Assembly updated successfully",
+                        },
+                    )
 
                 else:
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         SELECT id 
                         FROM main_assembly_mst
                         WHERE plant = %s 
                         AND LOWER(TRIM(main_assembly)) = LOWER(TRIM(%s))
-                    """, [plant, assembly_name])
+                    """,
+                        [plant, assembly_name],
+                    )
                     duplicate = cursor.fetchone()
-
 
                     if duplicate:
                         return ApiResponse.response_data(
                             f"Assembly name '{assembly_name}' already exists for this Plant.",
-                            status.HTTP_409_CONFLICT
+                            status.HTTP_409_CONFLICT,
                         )
 
                     created_at = timezone.now()
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         INSERT INTO main_assembly_mst
                         (main_assembly, is_active, plant, created_at, updated_at)
                         VALUES (%s, %s, %s, %s, %s)
                         RETURNING id
-                    """, [assembly_name, is_active, plant, created_at, updated_at])
+                    """,
+                        [assembly_name, is_active, plant, created_at, updated_at],
+                    )
 
                     new_id = cursor.fetchone()[0]
 
                     log_msg = f"{username} created new Assembly '{assembly_name}'"
                     user_activity_log(user_id, log_msg)
 
-                    return ApiResponse.created("True", "type_2", {
-                        "status": "success",
-                        "message": "Assembly created successfully",
-                        "id": new_id
-                    })
+                    return ApiResponse.created(
+                        "True",
+                        "type_2",
+                        {
+                            "status": "success",
+                            "message": "Assembly created successfully",
+                            "id": new_id,
+                        },
+                    )
 
         except IntegrityError:
             return ApiResponse.response_data(
                 f"Assembly '{assembly_name}' already exists for this Plant.",
-                status.HTTP_409_CONFLICT
+                status.HTTP_409_CONFLICT,
             )
 
         except DatabaseError as e:
@@ -2116,7 +2335,6 @@ class AssemblyView(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
-
 
 
 class VehicleTypeView(APIView):
@@ -2140,7 +2358,9 @@ class VehicleTypeView(APIView):
             is_active = True
 
         if not name:
-            return ApiResponse.response_data("Missing required field: name", status.HTTP_400_BAD_REQUEST)
+            return ApiResponse.response_data(
+                "Missing required field: name", status.HTTP_400_BAD_REQUEST
+            )
 
         updated_at = timezone.now()
 
@@ -2159,7 +2379,9 @@ class VehicleTypeView(APIView):
                     duplicate = cursor.fetchone()
                     if duplicate:
                         message = f"Vehicle type '{name}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
 
                     # Get current vehicle type name for logging
                     cursor.execute(
@@ -2192,12 +2414,14 @@ class VehicleTypeView(APIView):
                         }
                         return ApiResponse.success("True", "type_2", response_data)
                     else:
-                        return ApiResponse.response_data("Vehicle type ID not found", status.HTTP_404_NOT_FOUND)
+                        return ApiResponse.response_data(
+                            "Vehicle type ID not found", status.HTTP_404_NOT_FOUND
+                        )
 
                 else:
                     # Insert new vehicle type
                     created_at = timezone.now()
-                    
+
                     # Check for duplicate name
                     cursor.execute(
                         """
@@ -2209,7 +2433,9 @@ class VehicleTypeView(APIView):
                     duplicate = cursor.fetchone()
                     if duplicate:
                         message = f"Vehicle type '{name}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
 
                     cursor.execute(
                         """
@@ -2230,7 +2456,7 @@ class VehicleTypeView(APIView):
                     response_data = {
                         "status": "success",
                         "message": "Vehicle type created successfully",
-                        "id": new_id
+                        "id": new_id,
                     }
                     return ApiResponse.created("True", "type_2", response_data)
 
@@ -2249,9 +2475,9 @@ class EnergySource(APIView):
         name = data.get("name")
         unit = data.get("unit")
         cost_per_unit = data.get("cost_per_unit")
-        currency=data.get("currency")
-        is_active=data.get("is_active",True)
-        is_renewable=data.get("is_renewable")
+        currency = data.get("currency")
+        is_active = data.get("is_active", True)
+        is_renewable = data.get("is_renewable")
 
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
@@ -2261,16 +2487,22 @@ class EnergySource(APIView):
             try:
                 cost_per_unit = float(cost_per_unit)
             except (TypeError, ValueError):
-                return ApiResponse.response_data("Invalid cost_per_unit value", status.HTTP_400_BAD_REQUEST)
+                return ApiResponse.response_data(
+                    "Invalid cost_per_unit value", status.HTTP_400_BAD_REQUEST
+                )
         else:
             cost_per_unit = None
 
         # Validate required fields
         if not name:
-            return ApiResponse.response_data("Missing required field: name", status.HTTP_400_BAD_REQUEST)
-        
+            return ApiResponse.response_data(
+                "Missing required field: name", status.HTTP_400_BAD_REQUEST
+            )
+
         if not unit:
-            return ApiResponse.response_data("Missing required field: unit", status.HTTP_400_BAD_REQUEST)
+            return ApiResponse.response_data(
+                "Missing required field: unit", status.HTTP_400_BAD_REQUEST
+            )
 
         updated_at = timezone.now()
 
@@ -2289,7 +2521,9 @@ class EnergySource(APIView):
                     duplicate = cursor.fetchone()
                     if duplicate:
                         message = f"Energy source '{name}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
 
                     # Get current energy source name for logging
                     cursor.execute(
@@ -2330,12 +2564,14 @@ class EnergySource(APIView):
                         }
                         return ApiResponse.success("True", "type_2", response_data)
                     else:
-                        return ApiResponse.response_data("Energy source ID not found", status.HTTP_404_NOT_FOUND)
+                        return ApiResponse.response_data(
+                            "Energy source ID not found", status.HTTP_404_NOT_FOUND
+                        )
 
                 else:
                     # Insert new energy source
                     created_at = timezone.now()
-                    
+
                     # Check for duplicate name
                     cursor.execute(
                         """
@@ -2347,7 +2583,9 @@ class EnergySource(APIView):
                     duplicate = cursor.fetchone()
                     if duplicate:
                         message = f"Energy source '{name}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
 
                     cursor.execute(
                         """
@@ -2371,7 +2609,7 @@ class EnergySource(APIView):
                     response_data = {
                         "status": "success",
                         "message": "Energy source created successfully",
-                        "id": new_id
+                        "id": new_id,
                     }
                     return ApiResponse.created("True", "type_2", response_data)
 
@@ -2380,6 +2618,7 @@ class EnergySource(APIView):
 
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
+
 
 class MTTRMTBFView(APIView):
     def post(self, request):
@@ -2397,7 +2636,7 @@ class MTTRMTBFView(APIView):
         if not mttr or not mtbf or not plant:
             return ApiResponse.response_data(
                 "Missing required fields (MTTR, MTBF, PLANT are required)",
-                status.HTTP_400_BAD_REQUEST
+                status.HTTP_400_BAD_REQUEST,
             )
 
         now = timezone.now()
@@ -2422,10 +2661,8 @@ class MTTRMTBFView(APIView):
                         _, plant_name = duplicate
                         return ApiResponse.response_data(
                             f"'{plant_name}' already has MTTR-MTBF limits",
-                            status.HTTP_409_CONFLICT
+                            status.HTTP_409_CONFLICT,
                         )
-
-
 
                     cursor.execute(
                         "SELECT mttr, mtbf, plant FROM mttr_mtbf_limits WHERE id=%s",
@@ -2435,8 +2672,7 @@ class MTTRMTBFView(APIView):
 
                     if not existing:
                         return ApiResponse.response_data(
-                            "Record ID not found",
-                            status.HTTP_404_NOT_FOUND
+                            "Record ID not found", status.HTTP_404_NOT_FOUND
                         )
 
                     old_mttr, old_mtbf, old_plant = existing
@@ -2485,8 +2721,8 @@ class MTTRMTBFView(APIView):
                         _, plant_name = duplicate
                         return ApiResponse.response_data(
                             f"MTTR-MTBF limits for'{plant_name}' already exist",
-                            status.HTTP_409_CONFLICT
-    )
+                            status.HTTP_409_CONFLICT,
+                        )
 
                     cursor.execute(
                         """
@@ -2517,14 +2753,15 @@ class MTTRMTBFView(APIView):
         except Exception as e:
             return ApiResponse.exception_error("False", str(e))
 
+
 class SubAssemblyView(APIView):
     def post(self, request):
         data = request.data
 
-        sub_id = data.get("id")     
+        sub_id = data.get("id")
         name = data.get("name")
         station_id = data.get("station_id")
-        is_station=data.get("is_station",True)
+        is_station = data.get("is_station", True)
         is_active = data.get("is_active", True)
 
         username = request.META.get("HTTP_X_USERNAME", "unknown")
@@ -2536,14 +2773,13 @@ class SubAssemblyView(APIView):
         try:
             with connection.cursor() as cursor:
 
-               
                 cursor.execute(
                     """
                     SELECT station_name, is_sub_assembly 
                     FROM station_mst 
                     WHERE id = %s
                     """,
-                    [station_id]
+                    [station_id],
                 )
                 station = cursor.fetchone()
 
@@ -2554,10 +2790,8 @@ class SubAssemblyView(APIView):
 
                 if not sub_flag:
                     return ApiResponse.response_data(
-                        f"Station '{station_name}' does not allow sub assemblies",
-                        400
+                        f"Station '{station_name}' does not allow sub assemblies", 400
                     )
-
 
                 if sub_id:
                     cursor.execute(
@@ -2567,13 +2801,13 @@ class SubAssemblyView(APIView):
                         AND station = %s
                         AND id != %s
                         """,
-                        [name, station_id, sub_id]
+                        [name, station_id, sub_id],
                     )
                     duplicate = cursor.fetchone()
                     if duplicate:
                         return ApiResponse.response_data(
                             f"Sub assembly '{name}' already exists under this station",
-                            409
+                            409,
                         )
 
                     cursor.execute(
@@ -2582,14 +2816,17 @@ class SubAssemblyView(APIView):
                         SET name=%s, station=%s, is_active=%s,is_station=%s, updated_at=NOW()
                         WHERE id=%s
                         """,
-                        [name, station_id, is_active, is_station,sub_id]
+                        [name, station_id, is_active, is_station, sub_id],
                     )
 
-                    user_activity_log(user_id, f"{username} updated sub assembly '{name}'")
+                    user_activity_log(
+                        user_id, f"{username} updated sub assembly '{name}'"
+                    )
 
                     return ApiResponse.success(
-                        "True", "type_2",
-                        {"message": "Sub Assembly updated successfully"}
+                        "True",
+                        "type_2",
+                        {"message": "Sub Assembly updated successfully"},
                     )
 
                 else:
@@ -2599,14 +2836,14 @@ class SubAssemblyView(APIView):
                         WHERE LOWER(name) = LOWER(%s)
                         AND station = %s
                         """,
-                        [name, station_id]
+                        [name, station_id],
                     )
                     duplicate = cursor.fetchone()
 
                     if duplicate:
                         return ApiResponse.response_data(
                             f"Sub assembly '{name}' already exists for this station",
-                            409
+                            409,
                         )
 
                     cursor.execute(
@@ -2615,16 +2852,19 @@ class SubAssemblyView(APIView):
                         VALUES (%s, %s, %s, %s, NOW(), NOW())
                         RETURNING id
                         """,
-                        [name, station_id, is_active,is_station]
+                        [name, station_id, is_active, is_station],
                     )
 
                     new_id = cursor.fetchone()[0]
 
-                    user_activity_log(user_id, f"{username} created sub assembly '{name}'")
+                    user_activity_log(
+                        user_id, f"{username} created sub assembly '{name}'"
+                    )
 
                     return ApiResponse.created(
-                        "True", "type_2",
-                        {"message": "Sub Assembly created successfully", "id": new_id}
+                        "True",
+                        "type_2",
+                        {"message": "Sub Assembly created successfully", "id": new_id},
                     )
 
         except Exception as e:
@@ -2644,15 +2884,20 @@ class Subassemblystation(APIView):
         user_id = request.META.get("HTTP_X_USER_ID")
 
         if not name or not sub_assembly_id:
-            return ApiResponse.response_data("Station name and Sub Assembly are required", 400)
+            return ApiResponse.response_data(
+                "Station name and Sub Assembly are required", 400
+            )
 
         try:
             with connection.cursor() as cursor:
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT name, is_station 
                     FROM sub_assembly_mst 
                     WHERE id = %s
-                """, [sub_assembly_id])
+                """,
+                    [sub_assembly_id],
+                )
 
                 row = cursor.fetchone()
 
@@ -2664,78 +2909,90 @@ class Subassemblystation(APIView):
                 if not is_station:
                     return ApiResponse.response_data(
                         f"Sub Assembly '{sub_assembly_name}' does not allow stations",
-                        400
+                        400,
                     )
                 if sub_station_id:
 
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         SELECT id FROM sub_assembly_station
                         WHERE LOWER(name) = LOWER(%s)
                         AND sub_assembly_id = %s 
                         AND id != %s
-                    """, [name, sub_assembly_id, sub_station_id])
+                    """,
+                        [name, sub_assembly_id, sub_station_id],
+                    )
 
                     duplicate = cursor.fetchone()
                     if duplicate:
                         return ApiResponse.response_data(
                             f"Station '{name}' already exists under this Sub Assembly",
-                            409
+                            409,
                         )
 
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         UPDATE sub_assembly_station
                         SET name = %s,
                             sub_assembly_id = %s,
                             is_active = %s,
                             updated_at = NOW()
                         WHERE id = %s
-                    """, [name, sub_assembly_id, is_active, sub_station_id])
+                    """,
+                        [name, sub_assembly_id, is_active, sub_station_id],
+                    )
 
                     user_activity_log(user_id, f"{username} updated station '{name}'")
 
                     return ApiResponse.success(
-                        "True", "type_2",
-                        {"message": "Station updated successfully"}
+                        "True", "type_2", {"message": "Station updated successfully"}
                     )
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT id FROM sub_assembly_station
                     WHERE LOWER(name) = LOWER(%s)
                     AND sub_assembly_id = %s
-                """, [name, sub_assembly_id])
+                """,
+                    [name, sub_assembly_id],
+                )
 
                 duplicate = cursor.fetchone()
                 if duplicate:
                     return ApiResponse.response_data(
-                        f"Station '{name}' already exists for this Sub Assembly",
-                        409
+                        f"Station '{name}' already exists for this Sub Assembly", 409
                     )
 
-                cursor.execute("""
+                cursor.execute(
+                    """
                     INSERT INTO sub_assembly_station 
                     (name, sub_assembly_id, is_active, created_at, updated_at)
                     VALUES (%s, %s, %s, NOW(), NOW())
                     RETURNING id
-                """, [name, sub_assembly_id, is_active])
+                """,
+                    [name, sub_assembly_id, is_active],
+                )
 
                 new_id = cursor.fetchone()[0]
 
                 user_activity_log(user_id, f"{username} created station '{name}'")
 
                 return ApiResponse.created(
-                    "True", "type_2",
-                    {"message": "Station created successfully", "id": new_id}
+                    "True",
+                    "type_2",
+                    {"message": "Station created successfully", "id": new_id},
                 )
 
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
 
-class VehicleModelView(APIView):
-    def post(self,request):
-        data=request.data
 
-        vehicle_model_id=data.get("vehicle_model_id")
-        name=data.get("name")
-        is_active=data.get("is_active")
+class VehicleModelView(APIView):
+    def post(self, request):
+        data = request.data
+
+        vehicle_model_id = data.get("vehicle_model_id")
+        name = data.get("name")
+        is_active = data.get("is_active")
 
         username = request.META.get("HTTP_X_USERNAME", "unknown")
         user_id = request.META.get("HTTP_X_USER_ID")
@@ -2750,12 +3007,14 @@ class VehicleModelView(APIView):
             is_active = True
 
         if not name:
-            return ApiResponse.response_data("Missing required field: name", status.HTTP_400_BAD_REQUEST)
-        
-        updated_at=timezone.now()
+            return ApiResponse.response_data(
+                "Missing required field: name", status.HTTP_400_BAD_REQUEST
+            )
+
+        updated_at = timezone.now()
 
         try:
-            with connection.cursor()as cursor:
+            with connection.cursor() as cursor:
                 if vehicle_model_id:
                     cursor.execute(
                         """
@@ -2763,16 +3022,21 @@ class VehicleModelView(APIView):
                         WHERE LOWER(name)=LOWER(%s)
                         AND id!=%s
                         """,
-                        [name,vehicle_model_id])
-                    duplicate=cursor.fetchone()
+                        [name, vehicle_model_id],
+                    )
+                    duplicate = cursor.fetchone()
                     if duplicate:
-                        message=f"vehicle model '{name}' already exists"
-                        return ApiResponse.response_data(message,status.HTTP_409_CONFLICT)
-                    cursor.execute("SELECT name FROM vehicle_model WHERE id=%s",
-                                   [vehicle_model_id],)
-                    result=cursor.fetchone()
+                        message = f"vehicle model '{name}' already exists"
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
+                    cursor.execute(
+                        "SELECT name FROM vehicle_model WHERE id=%s",
+                        [vehicle_model_id],
+                    )
+                    result = cursor.fetchone()
                     if result:
-                        old_name=result[0]
+                        old_name = result[0]
                         cursor.execute(
                             """
                             UPDATE vehicle_model SET name=%s,
@@ -2785,7 +3049,7 @@ class VehicleModelView(APIView):
                                 is_active,
                                 updated_at,
                                 vehicle_model_id,
-                            ]
+                            ],
                         )
                         log_msg = f"{username} updated vehicle model from '{old_name}' to '{name}'"
                         user_activity_log(user_id, log_msg)
@@ -2795,31 +3059,36 @@ class VehicleModelView(APIView):
                         }
                         return ApiResponse.success("True", "type_2", response_data)
                     else:
-                        return ApiResponse.response_data("Vehicle model ID not found", status.HTTP_404_NOT_FOUND)
+                        return ApiResponse.response_data(
+                            "Vehicle model ID not found", status.HTTP_404_NOT_FOUND
+                        )
                 else:
-                    created_at=timezone.now()
+                    created_at = timezone.now()
                     cursor.execute(
                         """
                          SELECT id FROM vehicle_model
                          WHERE LOWER(name)=LOWER(%s)
                          """,
-                         [name],
+                        [name],
                     )
                     duplicate = cursor.fetchone()
                     if duplicate:
                         message = f"Vehicle model '{name}' already exists"
-                        return ApiResponse.response_data(message, status.HTTP_409_CONFLICT)
+                        return ApiResponse.response_data(
+                            message, status.HTTP_409_CONFLICT
+                        )
 
                     cursor.execute(
                         """INSERT INTO vehicle_model(name,is_active,created_at,updated_at)
                            VALUES(%s,%s,%s,%s)
                            RETURNING id
                            """,
-                           [name,
+                        [
+                            name,
                             is_active,
                             created_at,
                             updated_at,
-                            ],
+                        ],
                     )
                     new_id = cursor.fetchone()[0]
                     log_msg = f"{username} created new vehicle type '{name}'"
@@ -2827,14 +3096,12 @@ class VehicleModelView(APIView):
                     response_data = {
                         "status": "success",
                         "message": "Vehicle model created successfully",
-                        "id": new_id
+                        "id": new_id,
                     }
                     return ApiResponse.created("True", "type_2", response_data)
 
         except DatabaseError as e:
             return ApiResponse.exception_error("false", str(e))
 
-
         except Exception as e:
             return ApiResponse.exception_error("false", str(e))
-
