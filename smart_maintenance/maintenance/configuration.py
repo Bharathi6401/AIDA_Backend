@@ -3,6 +3,7 @@ from rest_framework.views import APIView
 from django.http import JsonResponse
 from smart_maintenance.response import *
 
+
 class Designation(APIView):
     def get(self, request):
         try:
@@ -14,44 +15,51 @@ class Designation(APIView):
                 rows = cursor.fetchall()
 
             data = [dict(zip(columns, row)) for row in rows]
-            return ApiResponse.success('true','type_2',data)
-        
+            return ApiResponse.success("true", "type_2", data)
+
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
+
 
 class Department(APIView):
-    def get(self,request):
+    def get(self, request):
         try:
-            with connection.cursor()as cursor:
-                cursor.execute("SELECT department_id,department_name,is_active FROM public.department_mst ORDER BY department_id ASC")
-                columns=[col[0] for col in cursor.description]
-                rows=cursor.fetchall()
-            data=[dict(zip(columns,row)) for row in rows]
-            return ApiResponse.success('true','type_2',data)
-        
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT department_id,department_name,is_active FROM public.department_mst ORDER BY department_id ASC"
+                )
+                columns = [col[0] for col in cursor.description]
+                rows = cursor.fetchall()
+            data = [dict(zip(columns, row)) for row in rows]
+            return ApiResponse.success("true", "type_2", data)
+
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
 
 
 class Employment(APIView):
     def get(self, request):
         try:
             with connection.cursor() as cursor:
-                cursor.execute("SELECT employment_id, employment_type, is_active FROM employment_mst ORDER BY employment_id ASC")
+                cursor.execute(
+                    "SELECT employment_id, employment_type, is_active FROM employment_mst ORDER BY employment_id ASC"
+                )
                 columns = [col[0] for col in cursor.description]
                 rows = cursor.fetchall()
 
             data = [dict(zip(columns, row)) for row in rows]
-            return ApiResponse.success('true','type_2',data)
-        
+            return ApiResponse.success("true", "type_2", data)
+
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
+
 
 class Plant(APIView):
     def get(self, request):
         try:
             with connection.cursor() as cursor:
-                cursor.execute("""
+                cursor.execute(
+                    """
                                SELECT 
                                 pm.plant_id, 
                                 pm.plant_name, 
@@ -69,22 +77,25 @@ class Plant(APIView):
                             FROM plant_mst pm 
                             INNER JOIN plant_type pt ON pm.plant_type=pt.id
                             INNER JOIN users_mst um ON pm.plant_manager=um.id
-                            ORDER BY pm.plant_id ASC""")
-                
+                            ORDER BY pm.plant_id ASC"""
+                )
+
                 columns = [col[0] for col in cursor.description]
                 rows = cursor.fetchall()
 
-            data=  [dict(zip(columns, row)) for row in rows]
-            return ApiResponse.success('true','type_2',data)
-        
+            data = [dict(zip(columns, row)) for row in rows]
+            return ApiResponse.success("true", "type_2", data)
+
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
-    
+            return ApiResponse.exception_error("false", str(e))
+
+
 class Line(APIView):
     def get(self, request):
         try:
             with connection.cursor() as cursor:
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT 
                         l.line_id, 
                         l.line_name,
@@ -101,22 +112,24 @@ class Line(APIView):
                         users_mst um ON l.line_supervisor = um.id
                     ORDER BY 
                         l.line_id ASC
-                """)
+                """
+                )
                 columns = [col[0] for col in cursor.description]
                 rows = cursor.fetchall()
 
             data = [dict(zip(columns, row)) for row in rows]
-            return ApiResponse.success('true','type_2',data)
-        
-        except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.success("true", "type_2", data)
 
-    
+        except Exception as e:
+            return ApiResponse.exception_error("false", str(e))
+
+
 class Shift(APIView):
-    def get(self,request):
+    def get(self, request):
         try:
-            with connection.cursor()as cursor:
-                cursor.execute("""SELECT 
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """SELECT 
                             sm.id,
                             sm.shift_name,
                             sm.start_time,
@@ -128,30 +141,33 @@ class Shift(APIView):
                             INNER JOIN plant_mst pm ON sm.plant = pm.plant_id 
                             ORDER BY 
                             sm.id ASC
-                """)
-                columns=[col[0] for col in cursor.description]
-                rows=cursor.fetchall()
-            data=[dict(zip(columns,row)) for row in rows]
-            return ApiResponse.success('true','type_2',data)
-        
+                """
+                )
+                columns = [col[0] for col in cursor.description]
+                rows = cursor.fetchall()
+            data = [dict(zip(columns, row)) for row in rows]
+            return ApiResponse.success("true", "type_2", data)
+
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
-    
+            return ApiResponse.exception_error("false", str(e))
 
 
 class Fault(APIView):
-    def get(self,request):
+    def get(self, request):
         try:
-            with connection.cursor()as cursor:
-                cursor.execute("SELECT fm.fault_id, fm.fault_name, fm.is_active, fm.user_id FROM public.fault_mst fm WHERE fm.is_active=true ORDER BY fault_id ASC")
-                columns=[col[0] for col in cursor.description]
-                rows=cursor.fetchall()
-            data=[dict(zip(columns,row)) for row in rows]
-            return ApiResponse.success('true','type_2',data)
-        
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT fm.fault_id, fm.fault_name, fm.is_active, fm.user_id FROM public.fault_mst fm WHERE fm.is_active=true ORDER BY fault_id ASC"
+                )
+                columns = [col[0] for col in cursor.description]
+                rows = cursor.fetchall()
+            data = [dict(zip(columns, row)) for row in rows]
+            return ApiResponse.success("true", "type_2", data)
+
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
-    
+            return ApiResponse.exception_error("false", str(e))
+
+
 class Area(APIView):
     def get(self, request):
         try:
@@ -176,11 +192,10 @@ class Area(APIView):
                 rows = cursor.fetchall()
 
             data = [dict(zip(columns, row)) for row in rows]
-            return ApiResponse.success('true','type_2',data)
-        
+            return ApiResponse.success("true", "type_2", data)
+
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
-    
+            return ApiResponse.exception_error("false", str(e))
 
 
 class AllUser(APIView):
@@ -188,86 +203,103 @@ class AllUser(APIView):
         try:
             with connection.cursor() as cursor:
                 # Modify the SQL query to exclude the user with id = 1
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT id, username, employee_id 
                     FROM public.users_mst 
                     WHERE id != 1
                     ORDER BY id ASC
-                """)
+                """
+                )
                 columns = [col[0] for col in cursor.description]
                 rows = cursor.fetchall()
-            
+
             # Convert rows into a dictionary format
             data = [dict(zip(columns, row)) for row in rows]
-            return ApiResponse.success('true','type_2',data)
-        
+            return ApiResponse.success("true", "type_2", data)
+
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
+
 
 class Planttype(APIView):
-    def get(self,request):
+    def get(self, request):
         try:
             with connection.cursor() as cursor:
-                cursor.execute("SELECT id,plant_type,is_active FROM public.plant_type ORDER BY id ASC")
-                columns=[col[0]for col in cursor.description]
-                rows=cursor.fetchall()
-            data=[dict(zip(columns,row))for row in rows]
-            return ApiResponse.success('true','type_2',data)
-        
+                cursor.execute(
+                    "SELECT id,plant_type,is_active FROM public.plant_type ORDER BY id ASC"
+                )
+                columns = [col[0] for col in cursor.description]
+                rows = cursor.fetchall()
+            data = [dict(zip(columns, row)) for row in rows]
+            return ApiResponse.success("true", "type_2", data)
+
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
-    
+            return ApiResponse.exception_error("false", str(e))
+
+
 class Assetcategory(APIView):
     def get(self, request):
         try:
             with connection.cursor() as cursor:
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT id, name,
                         is_active
                     FROM asset_category
                     ORDER BY id ASC
-                """)
+                """
+                )
                 rows = cursor.fetchall()
-                data = [{"id": row[0], "asset_category": row[1], "is_active":row[2]} for row in rows]
+                data = [
+                    {"id": row[0], "asset_category": row[1], "is_active": row[2]}
+                    for row in rows
+                ]
 
             # return JsonResponse(data, safe=False)
-            return ApiResponse.success('true','type_2',data)
+            return ApiResponse.success("true", "type_2", data)
 
         except Exception as e:
-            return ApiResponse.exception_error('False', str(e))
+            return ApiResponse.exception_error("False", str(e))
+
 
 class Station(APIView):
     def get(self, request):
         try:
             with connection.cursor() as cursor:
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT 
                         s.id,
                         s.station_name,
                         s.assembly_id,
                         sa.main_assembly,
-                        s.is_active
+                        s.is_active,
+                        s.is_sub_assembly
                     FROM 
                         station_mst s
                     LEFT JOIN 
                         main_assembly_mst sa ON s.assembly_id = sa.id
                     ORDER BY 
                         s.id ASC
-                """)
+                """
+                )
                 columns = [col[0] for col in cursor.description]
                 rows = cursor.fetchall()
 
             data = [dict(zip(columns, row)) for row in rows]
-            return ApiResponse.success('true', 'type_2', data)
-        
+            return ApiResponse.success("true", "type_2", data)
+
         except Exception as e:
-            return ApiResponse.exception_error('false', str(e))
-        
+            return ApiResponse.exception_error("false", str(e))
+
+
 class Assembly(APIView):
     def get(self, request):
         try:
             with connection.cursor() as cursor:
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT 
                         ma.id,
                         ma.main_assembly,
@@ -280,21 +312,24 @@ class Assembly(APIView):
                         plant_mst pm ON ma.plant=pm.plant_id
                     ORDER BY 
                         ma.id ASC
-                """)
+                """
+                )
                 columns = [col[0] for col in cursor.description]
                 rows = cursor.fetchall()
 
             data = [dict(zip(columns, row)) for row in rows]
-            return ApiResponse.success('true', 'type_2', data)
-        
+            return ApiResponse.success("true", "type_2", data)
+
         except Exception as e:
-            return ApiResponse.exception_error('false', str(e))
-        
+            return ApiResponse.exception_error("false", str(e))
+
+
 class Vehicletype(APIView):
     def get(self, request):
         try:
             with connection.cursor() as cursor:
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT 
                         id, 
                         name, 
@@ -302,21 +337,24 @@ class Vehicletype(APIView):
                     FROM 
                         vehicle_type
                     ORDER BY id ASC
-                """)
+                """
+                )
                 columns = [col[0] for col in cursor.description]
                 rows = cursor.fetchall()
 
             data = [dict(zip(columns, row)) for row in rows]
-            return ApiResponse.success('true', 'type_2', data)
-        
+            return ApiResponse.success("true", "type_2", data)
+
         except Exception as e:
-            return ApiResponse.exception_error('false', str(e))
+            return ApiResponse.exception_error("false", str(e))
+
 
 class EnergysourceView(APIView):
     def get(self, request):
         try:
             with connection.cursor() as cursor:
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT 
                         es.id,
                         es.name,
@@ -330,21 +368,24 @@ class EnergysourceView(APIView):
                         energy_sources es
                     INNER JOIN currency_mst cm ON es.currency=cm.id
                     ORDER BY id ASC
-                """)
+                """
+                )
                 columns = [col[0] for col in cursor.description]
                 rows = cursor.fetchall()
 
             data = [dict(zip(columns, row)) for row in rows]
-            return ApiResponse.success('true', 'energy_sources_list', data)
+            return ApiResponse.success("true", "energy_sources_list", data)
 
         except Exception as e:
-            return ApiResponse.exception_error('false', str(e))
+            return ApiResponse.exception_error("false", str(e))
+
 
 class MTTR_MTBF(APIView):
-    def get (self,request):
+    def get(self, request):
         try:
             with connection.cursor() as cursor:
-                cursor.execute("""SELECT 
+                cursor.execute(
+                    """SELECT 
                             mm.id,
                             mm.mttr,
                             mm.mtbf,
@@ -353,20 +394,22 @@ class MTTR_MTBF(APIView):
                             pm.plant_name
                             FROM mttr_mtbf_limits mm
                     INNER JOIN plant_mst pm ON mm.plant=pm.plant_id ORDER BY id ASC
-                """)
-                columns=[col[0]for col in cursor.description]
-                rows=cursor.fetchall()
-            data=[dict(zip(columns,row)) for row in rows]
-            return ApiResponse.success('true','mttr_mtbf_list',data)
+                """
+                )
+                columns = [col[0] for col in cursor.description]
+                rows = cursor.fetchall()
+            data = [dict(zip(columns, row)) for row in rows]
+            return ApiResponse.success("true", "mttr_mtbf_list", data)
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
 
 
 class Subassembly(APIView):
-    def get(self,request):
+    def get(self, request):
         try:
             with connection.cursor() as cursor:
-                cursor.execute("""
+                cursor.execute(
+                    """
                             SELECT
                                sam.id,
                                sam.name,
@@ -375,38 +418,45 @@ class Subassembly(APIView):
                                sam.is_active,
                                sam.is_station
                             FROM sub_assembly_mst sam
-                            LEFT JOIN station_mst sm ON sam.station=sm.id""")
-                columns=[col[0] for col in cursor.description]
-                rows=cursor.fetchall()
-            data=[dict(zip(columns,row)) for row in rows]
-            return ApiResponse.success('true','type_2',data)
+                            LEFT JOIN station_mst sm ON sam.station=sm.id"""
+                )
+                columns = [col[0] for col in cursor.description]
+                rows = cursor.fetchall()
+            data = [dict(zip(columns, row)) for row in rows]
+            return ApiResponse.success("true", "type_2", data)
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
-        
+            return ApiResponse.exception_error("false", str(e))
+
+
 class SubAssemblystation(APIView):
-    def get(self,request):
-        try:
-            with connection.cursor()as cursor:
-                cursor.execute("""SELECT sa.id,sa.name,sa.sub_assembly_id,sam.name AS sub_assembly_name,sa.is_active
-                               FROM sub_assembly_station sa 
-                               LEFT JOIN sub_assembly_mst sam ON sa.sub_assembly_id=sam.id
-                                """)
-                columns=[col[0] for col in cursor.description]
-                rows=cursor.fetchall()
-            data=[dict(zip(columns,row)) for row in rows]
-            return ApiResponse.success('true','type_2',data)
-        except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
-        
-class VehicleModel(APIView):
-    def get(self,request):
+    def get(self, request):
         try:
             with connection.cursor() as cursor:
-                cursor.execute("""SELECT id,name,is_active
-                               FROM vehicle_model """)
-                columns=[col[0]for col in cursor.description]
-                rows=cursor.fetchall()
-            data=[dict(zip(columns,row)) for row in rows]
-            return ApiResponse.success('true','type_2',data)
+                cursor.execute(
+                    """SELECT sa.id,sa.name,sa.sub_assembly_id,sam.name AS sub_assembly_name,sa.is_active
+                               FROM sub_assembly_station sa 
+                               LEFT JOIN sub_assembly_mst sam ON sa.sub_assembly_id=sam.id
+                                """
+                )
+                columns = [col[0] for col in cursor.description]
+                rows = cursor.fetchall()
+            data = [dict(zip(columns, row)) for row in rows]
+            return ApiResponse.success("true", "type_2", data)
         except Exception as e:
-            return ApiResponse.exception_error('false',str(e))
+            return ApiResponse.exception_error("false", str(e))
+
+
+class VehicleModel(APIView):
+    def get(self, request):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """SELECT id,name,is_active
+                               FROM vehicle_model """
+                )
+                columns = [col[0] for col in cursor.description]
+                rows = cursor.fetchall()
+            data = [dict(zip(columns, row)) for row in rows]
+            return ApiResponse.success("true", "type_2", data)
+        except Exception as e:
+            return ApiResponse.exception_error("false", str(e))
