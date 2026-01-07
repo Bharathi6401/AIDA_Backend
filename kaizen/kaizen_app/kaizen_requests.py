@@ -598,42 +598,36 @@ def get_by_request_id(request):
         kaizen = dict(zip(columns, row))
 
     # # --- Fetch manager_approvals ---
-    # with connection.cursor() as cursor:
-    #     cursor.execute("SELECT * FROM manager_approvals WHERE kaizen_request_id = %s", [request_id])
-    #     cols = [col[0] for col in cursor.description]
-    #     kaizen['manager_approvals'] = [dict(zip(cols, r)) for r in cursor.fetchall()]
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT * FROM manager_approval WHERE kaizen_request = %s", [request_id])
+        cols = [col[0] for col in cursor.description]
+        kaizen['manager_approval'] = [dict(zip(cols, r)) for r in cursor.fetchall()]
 
     # # --- Fetch hod_approvals ---
-    # with connection.cursor() as cursor:
-    #     cursor.execute("SELECT * FROM hod_approvals WHERE kaizen_request_id = %s", [request_id])
-    #     cols = [col[0] for col in cursor.description]
-    #     kaizen['hod_approvals'] = [dict(zip(cols, r)) for r in cursor.fetchall()]
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT * FROM hod_approval WHERE kaizen_request = %s", [request_id])
+        cols = [col[0] for col in cursor.description]
+        kaizen['hod_approval'] = [dict(zip(cols, r)) for r in cursor.fetchall()]
 
     # # --- Fetch department_evaluations ---
     # with connection.cursor() as cursor:
-    #     cursor.execute("SELECT * FROM department_evaluations WHERE kaizen_request_id = %s", [request_id])
+    #     cursor.execute("SELECT * FROM department_evaluations WHERE kaizen_request = %s", [request_id])
     #     cols = [col[0] for col in cursor.description]
     #     kaizen['department_evaluations'] = [dict(zip(cols, r)) for r in cursor.fetchall()]
 
     # # --- Fetch agm_approval (single record) ---
-    # with connection.cursor() as cursor:
-    #     cursor.execute("SELECT * FROM agm_approvals WHERE kaizen_request_id = %s LIMIT 1", [request_id])
-    #     row = cursor.fetchone()
-    #     cols = [col[0] for col in cursor.description]
-    #     kaizen['agm_approval'] = dict(zip(cols, row)) if row else None
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT * FROM agm_approval WHERE kaizen_request = %s LIMIT 1", [request_id])
+        row = cursor.fetchone()
+        cols = [col[0] for col in cursor.description]
+        kaizen['agm_approval'] = dict(zip(cols, row)) if row else None
 
     # # --- Fetch gm_approval (single record) ---
-    # with connection.cursor() as cursor:
-    #     cursor.execute("SELECT * FROM gm_approvals WHERE kaizen_request_id = %s LIMIT 1", [request_id])
-    #     row = cursor.fetchone()
-    #     cols = [col[0] for col in cursor.description]
-    #     kaizen['gm_approval'] = dict(zip(cols, row)) if row else None
-
-    kaizen['manager_approvals'] = []
-    kaizen['hod_approvals'] = []
-    kaizen['department_evaluations'] = []
-    kaizen['agm_approval'] = []
-    kaizen['gm_approval'] = []
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT * FROM gm_approval WHERE kaizen_request = %s LIMIT 1", [request_id])
+        row = cursor.fetchone()
+        cols = [col[0] for col in cursor.description]
+        kaizen['gm_approval'] = dict(zip(cols, row)) if row else None
 
     return Response(kaizen)
 
