@@ -202,7 +202,7 @@ from datetime import date, timedelta
 #             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 class PlantReadingSummaryAPIView(APIView):
-    CATEGORY_IDS = [2, 4]
+    CATEGORY_IDS = [2, 4, 5]
 
     def get(self, request, *args, **kwargs):
         query = """
@@ -358,7 +358,7 @@ class PlantReadingSummaryAPIView(APIView):
 
 
 class PlantMachineStatusFilterAPIView(APIView):
-    CATEGORY_IDS = [2, 4]
+    CATEGORY_IDS = [2, 4, 5]
     def post(self, request):
         try:
             plant_data = request.data.get("Plant", [])
