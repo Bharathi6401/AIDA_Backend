@@ -11,111 +11,67 @@ import io
 from django.utils import timezone
 from django.db import connection
 
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
-def get_role_filter(request):
-    user = request.user
-    params = []
-    
-    base_query = """
-        SELECT
-            kr.id,
-            kr.request_id,
-            kr.title,
-            kr.station_name,
-            kr.assembly_line,
-            kr.issue_description,
-            kr.poka_yoke_description,
-            kr.reason_for_implementation,
-            kr.program,
-            kr.customer_part_number,
-            kr.date_of_origination,
-            kr.department_id,
-            d.display_name AS department_name,
-            kr.initiator_id,
-            CONCAT(u.first_name, ' ', u.last_name) AS initiator_name,
-            kr.feasibility_status,
-            kr.feasibility_reason,
-            kr.expected_benefits,
-            kr.effect_of_changes,
-            kr.cost_estimate,
-            kr.cost_currency,
-            kr.cost_justification,
-            kr.spare_cost_included,
-            kr.requires_process_addition,
-            kr.requires_manpower_addition,
-            kr.status,
-            kr.current_stage,
-            kr.rejection_reason,
-            kr.rejected_by,
-            kr.rejected_by_department,
-            kr.created_at,
-            kr.updated_at
-        FROM kaizen_requests_kaizenrequest kr
-        LEFT JOIN departments_department d ON d.id = kr.department_id
-        LEFT JOIN auth_user u ON u.id = kr.initiator_id
-        WHERE 1=1
+def get_role_filter(user_id, department_id, designation_name):
     """
+    Returns a SQL WHERE clause fragment and parameters based on user role.
+    """
+    filter_sql = ""
+    params = []
 
-    role_filter = ""
-    
-    if user.role == 'INITIATOR':
-        role_filter = "AND kr.initiator_id = %s"
-        params.append(user.id)
+    if designation_name == 'INITIATOR':
+        filter_sql = " AND kr.initiator = %s"
+        params = [user_id]
 
-    elif user.role == 'MANAGER':
-        # Own department OR PENDING_CROSS_MANAGER not approved yet by this department
-        role_filter = f"""
+    elif designation_name == 'MANAGER':
+        filter_sql = """
             AND (
-                kr.department_id = %s
+                kr.department = %s
                 OR (
                     kr.status = 'PENDING_CROSS_MANAGER'
-                    AND kr.id NOT IN (
-                        SELECT kaizen_request_id
-                        FROM approvals_managerapproval
-                        WHERE department_id = %s AND stage_type = 'CROSS_MANAGER'
+                    AND kr.department != %s
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM manager_approval ma
+                        WHERE ma.kaizen_request = kr.id
+                          AND ma.department = %s
+                          AND ma.stage_type = 'CROSS_MANAGER'
                     )
-                    AND kr.department_id != %s
                 )
             )
         """
-        params.extend([user.department_id, user.department_id, user.department_id])
+        params = [department_id, department_id, department_id]
 
-    elif user.role == 'HOD':
-        # Own department OR PENDING_CROSS_HOD not approved yet by this department
-        role_filter = f"""
+    elif designation_name == 'HOD':
+        filter_sql = """
             AND (
-                kr.department_id = %s
+                kr.department = %s
                 OR (
                     kr.status = 'PENDING_CROSS_HOD'
-                    AND kr.id NOT IN (
-                        SELECT kaizen_request_id
-                        FROM approvals_hodapproval
-                        WHERE department_id = %s AND stage_type = 'CROSS_HOD'
+                    AND kr.department != %s
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM hod_approval ha
+                        WHERE ha.kaizen_request = kr.id
+                          AND ha.department = %s
+                          AND ha.stage_type = 'CROSS_HOD'
                     )
-                    AND kr.department_id != %s
                 )
             )
         """
-        params.extend([user.department_id, user.department_id, user.department_id])
+        params = [department_id, department_id, department_id]
 
-    elif user.role in ['AGM', 'GM', 'ADMIN']:
-        role_filter = ""  # Full access, no filter
+    elif designation_name in ['AGM', 'GM', 'ADMIN']:
+        # No additional filter → full access
+        filter_sql = ""
+        params = []
 
     else:
-        # Default: Initiator only
-        role_filter = "AND kr.initiator_id = %s"
-        params.append(user.id)
+        # Fallback: treat unknown roles as INITIATOR
+        filter_sql = " AND kr.initiator = %s"
+        params = [user_id]
 
-    final_query = f"{base_query} {role_filter} ORDER BY kr.created_at DESC"
+    return filter_sql, params
 
-    with connection.cursor() as cursor:
-        cursor.execute(final_query, params)
-        rows = cursor.fetchall()
-        columns = [col[0] for col in cursor.description]
-        results = [dict(zip(columns, row)) for row in rows]
-
-    return Response(results)
 
 def apply_role_filter(queryset, user):
     """
@@ -258,7 +214,7 @@ class MyKaizenRequestsReport(APIView):
             left JOIN department_mst d ON d.department_id = kr.department
             WHERE kr.initiator = %s
         """
-        params = [request.data.get('initiator')]
+        params = [request.data.get('user_id')]
         base_query, filter_params = apply_common_filters(base_query, request)
         params.extend(filter_params)
 
@@ -2204,136 +2160,120 @@ class UserActivityReport(APIView):
 
         return Response(data)
 
+
 @api_view(['POST'])
-# @permission_classes([IsAuthenticated])
 def report_dashboard(request):
-    """Dashboard summary for the current user's role."""
-    designation_id = request.data.get('designation_id')
-    department = request.data.get('department')
+    """
+    Dashboard summary for the current user's role.
+    Expects: { "user_id": int, "department_id": int (optional for some roles) }
+    """
     user_id = request.data.get('user_id')
-    data = {}
-    total = 0
-    approved = 0
-    rejected = 0
-    pending = 0
+    department_id = request.data.get('department_id')
+
+    if not user_id:
+        return Response(
+            {"error": "user_id is required"},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Fetch user's designation name
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT usertype, designation FROM users_mst WHERE id = %s",
+            [user_id]
+        )
+        user_row = cursor.fetchone()
+        if not user_row:
+            return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        _, designation_id = user_row
+        if designation_id is None:
+            return Response(
+                {"error": "User has no designation assigned"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        cursor.execute(
+            "SELECT designation_name FROM designation_mst WHERE designation_id = %s",
+            [designation_id]
+        )
+        designation_row = cursor.fetchone()
+        if not designation_row:
+            return Response({"error": "Designation not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        designation_name = designation_row[0].upper()
+
+    # Get role-based SQL filter
+    base_filter_sql, params = get_role_filter(user_id, department_id, designation_name)
+
+    # Reusable FROM + JOINs
+    base_from = """
+        FROM kaizen_request kr
+        LEFT JOIN department_mst d ON d.department_id = kr.department
+        LEFT JOIN users_mst u ON u.id = kr.initiator
+    """
+    where_clause = "WHERE 1=1" + base_filter_sql
+
+    total = approved = rejected = 0
     by_status = []
-    recent = []
-
-    # --------------------------------------------------
-    # Build base filter SQL using get_role_filter logic
-    # --------------------------------------------------
-    base_filter_sql = ""
-    params = []
+    recent = []  # Currently unused; kept for API consistency
 
     with connection.cursor() as cursor:
-        cursor.execute("SELECT designation_name FROM designation_mst WHERE designation_id = %s", [designation_id])
-        designation = cursor.fetchone()[0]
-
-    if designation == 'Initiator':
-        base_filter_sql = "WHERE initiator = %s"
-        params = [user_id]
-    elif designation == 'MANAGER':
-        base_filter_sql = """
-        WHERE (department_id = %s AND status = 'PENDING_OWN_MANAGER')
-           OR status = 'PENDING_CROSS_MANAGER'
-           OR status IN ('APPROVED', 'REJECTED')
-           OR initiator_id = %s
-        """
-        params = [department, user_id]
-    elif designation == 'HOD':
-        base_filter_sql = """
-        WHERE (department_id = %s AND status = 'PENDING_OWN_HOD')
-           OR status = 'PENDING_CROSS_HOD'
-           OR status IN ('APPROVED', 'REJECTED')
-           OR initiator_id = %s
-        """
-        params = [department, user_id]
-    elif designation == 'AGM':
-        base_filter_sql = """
-        WHERE status IN ('PENDING_AGM', 'PENDING_GM', 'APPROVED', 'REJECTED')
-           OR initiator_id = %s
-        """
-        params = [user_id]
-    elif designation == 'GM':
-        base_filter_sql = """
-        WHERE status IN ('PENDING_GM', 'APPROVED', 'REJECTED')
-           OR initiator_id = %s
-        """
-        params = [user_id]
-    elif designation == 'ADMIN':
-        base_filter_sql = ""  # No filter, admin sees all
-
-    with connection.cursor() as cursor:
-        # --------------------------------------------------
         # Total count
-        # --------------------------------------------------
-        cursor.execute(f"SELECT COUNT(*) FROM kaizen_request {base_filter_sql}", params)
+        cursor.execute(f"SELECT COUNT(*) {base_from} {where_clause}", params)
         total = cursor.fetchone()[0]
 
-        # --------------------------------------------------
-        # Approved count
-        # --------------------------------------------------
-        cursor.execute(f"SELECT COUNT(*) FROM kaizen_request {base_filter_sql} AND status = 'APPROVED'", params)
+        # Approved
+        cursor.execute(
+            f"SELECT COUNT(*) {base_from} {where_clause} AND kr.status = %s",
+            params + ['APPROVED']
+        )
         approved = cursor.fetchone()[0]
 
-        # --------------------------------------------------
-        # Rejected count
-        # --------------------------------------------------
-        cursor.execute(f"SELECT COUNT(*) FROM kaizen_request {base_filter_sql} AND status = 'REJECTED'", params)
+        # Rejected
+        cursor.execute(
+            f"SELECT COUNT(*) {base_from} {where_clause} AND kr.status = %s",
+            params + ['REJECTED']
+        )
         rejected = cursor.fetchone()[0]
 
-        # --------------------------------------------------
-        # Pending count
-        # --------------------------------------------------
         pending = total - approved - rejected
 
-        # --------------------------------------------------
-        # Count by status
-        # --------------------------------------------------
-        cursor.execute(f"""
-            SELECT status, COUNT(*) 
-            FROM kaizen_request
-            {base_filter_sql}
-            GROUP BY status
-        """, params)
-        by_status = [{'status': row[0], 'count': row[1]} for row in cursor.fetchall()]
+        # Group by status
+        cursor.execute(
+            f"SELECT kr.status, COUNT(*) {base_from} {where_clause} GROUP BY kr.status",
+            params
+        )
+        by_status = [{"status": row[0], "count": row[1]} for row in cursor.fetchall()]
 
-        # --------------------------------------------------
-        # Recent 5 requests
-        # --------------------------------------------------
-        cursor.execute(f"""
-            SELECT request_id, title, status, created_at
-            FROM kaizen_request
-            {base_filter_sql}
-            ORDER BY created_at DESC
-            LIMIT 5
-        """, params)
-        recent = [
-            {'request_id': row[0], 'title': row[1], 'status': row[2], 'created_at': row[3].isoformat()}
-            for row in cursor.fetchall()
-        ]
-
-    # --------------------------------------------------
-    # Available reports by role
-    # --------------------------------------------------
+    # Determine available reports by role
+    role = designation_name
     available_reports = []
 
-    if designation == 'Initiator':
+    if role == 'INITIATOR':
         available_reports = ['my-requests']
-    elif designation == 'MANAGER':
+    elif role == 'MANAGER':
         available_reports = ['my-requests', 'department-summary', 'evaluation-details', 'cross-dept-status']
-    elif designation == 'HOD':
-        available_reports = ['my-requests', 'department-summary', 'evaluation-details', 'risk-heatmap',
-                             'cross-dept-status', 'rejection-analysis', 'high-risk', 'sla-delay']
-    elif designation in ['AGM', 'GM']:
-        available_reports = ['my-requests', 'department-summary', 'evaluation-details', 'risk-heatmap',
-                             'cross-dept-status', 'rejection-analysis', 'pipeline', 'cost-impact', 'budget',
-                             'manpower-process', 'high-risk', 'compliance', 'audit-trail', 'sla-delay', 'tat']
-    elif designation == 'ADMIN':
-        available_reports = ['my-requests', 'department-summary', 'evaluation-details', 'risk-heatmap',
-                             'cross-dept-status', 'rejection-analysis', 'pipeline', 'cost-impact', 'budget',
-                             'manpower-process', 'high-risk', 'compliance', 'audit-trail',
-                             'sla-delay', 'tat', 'notifications', 'user-activity']
+    elif role == 'HOD':
+        available_reports = [
+            'my-requests', 'department-summary', 'evaluation-details', 'risk-heatmap',
+            'cross-dept-status', 'rejection-analysis', 'high-risk', 'sla-delay'
+        ]
+    elif role in ['AGM', 'GM']:
+        available_reports = [
+            'my-requests', 'department-summary', 'evaluation-details', 'risk-heatmap',
+            'cross-dept-status', 'rejection-analysis', 'pipeline', 'cost-impact', 'budget',
+            'manpower-process', 'high-risk', 'compliance', 'audit-trail', 'sla-delay', 'tat'
+        ]
+    elif role == 'ADMIN':
+        available_reports = [
+            'my-requests', 'department-summary', 'evaluation-details', 'risk-heatmap',
+            'cross-dept-status', 'rejection-analysis', 'pipeline', 'cost-impact', 'budget',
+            'manpower-process', 'high-risk', 'compliance', 'audit-trail',
+            'sla-delay', 'tat', 'notifications', 'user-activity'
+        ]
+    else:
+        available_reports = ['my-requests']  # safe fallback
 
     return Response({
         'summary': {

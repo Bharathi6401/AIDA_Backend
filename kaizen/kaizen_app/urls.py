@@ -57,10 +57,10 @@ urlpatterns=[
     # Development :::
     path('kaizen-request-list', KaizenRequestListView.as_view(), name='kaizen-request-list'),
     path('add-kaizen-request', ADDKaizenRequest.as_view(), name='add-kaizen-request'),
-    path('kaizen_by_request_id', get_by_request_id, name='kaizen_by_request_id'),
     path('dept-eval-question', DepartmentListView.as_view(), name='dept-eval-question'),
-    path('report-dashboard', report_dashboard, name='report-dashboard'),
     path('my-kaizen-requests', MyKaizenRequestsReport.as_view(), name='my-kaizen-requests'),
+    path('report-dashboard', report_dashboard, name='report-dashboard'),
+    path('kaizen_by_request_id', get_by_request_id, name='kaizen_by_request_id'),
     path('pending-approvals', pending_approvals, name='pending-approvals'),
 
 

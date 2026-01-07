@@ -13,11 +13,45 @@ from kaizen.response import *
 
 # Kaizen Requests Lists ::
 class KaizenRequestListView(generics.GenericAPIView):
-    def get(self, request, *args, **kwargs):
+    def post(self, request, *args, **kwargs):
        
-        # designation = request.data.get("designation")
-        # user_id = request.data.get("user_id")
-        # department_id = request.data.get("department_id")
+        user_id = request.data.get("user_id")
+        department_id = request.data.get("department_id")
+
+        if not user_id:
+            return Response(
+                {"error": "user_id is required"}, 
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT usertype, designation FROM users_mst  WHERE id = %s", 
+                [user_id]
+            )
+            user_row = cursor.fetchone()
+            if user_row is None:
+                return Response(
+                    {"error": "User not found"}, 
+                    status=status.HTTP_404_NOT_FOUND
+                )
+            usertype, designation_id = user_row
+            if designation_id is None:
+                return Response(
+                    {"error": "User has no designation assigned"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            cursor.execute(
+                "SELECT designation_name FROM designation_mst WHERE designation_id = %s",
+                [designation_id]
+            )
+            designation_row = cursor.fetchone()
+            if designation_row is None:
+                return Response(
+                    {"error": "Designation not found"},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+            designation_name = designation_row[0]
+
         params = []
         base_query = """
             SELECT
@@ -58,63 +92,57 @@ class KaizenRequestListView(generics.GenericAPIView):
         """
         role_filter = ""
 
-        # if designation and designation.upper() == "INITIATOR":
-        #     role_filter = " AND kr.initiator_id = %s"
-        #     params.append(user_id)
+        if designation_name:
+            desig_upper = designation_name.upper()
+            if desig_upper == "INITIATOR":
+                role_filter = " AND kr.initiator = %s"
+                params.append(user_id)
 
-        # elif designation and designation.upper() == "MANAGER":
-        #     role_filter = """
-        #         AND (
-        #             (kr.status = 'PENDING_OWN_MANAGER' AND kr.department_id = %s)
-        #             OR kr.status = 'PENDING_CROSS_MANAGER'
-        #             OR kr.status IN ('APPROVED', 'REJECTED')
-        #             OR kr.initiator_id = %s
-        #         )
-        #     """
-        #     params.extend([department_id, user_id])
+            elif desig_upper == "MANAGER":
+                role_filter = """
+                    AND (
+                        (kr.status = 'PENDING_OWN_MANAGER' AND kr.department = %s)
+                        OR kr.status = 'PENDING_CROSS_MANAGER'
+                        OR kr.status IN ('APPROVED', 'REJECTED')
+                        OR kr.initiator = %s
+                    )
+                """
+                params.extend([department_id, user_id])
 
-        # elif designation and designation.upper() == "HOD":
-        #     role_filter = """
-        #         AND (
-        #             (kr.status = 'PENDING_OWN_HOD' AND kr.department_id = %s)
-        #             OR kr.status = 'PENDING_CROSS_HOD'
-        #             OR kr.status IN ('APPROVED', 'REJECTED')
-        #             OR kr.initiator_id = %s
-        #         )
-        #     """
-        #     params.extend([department_id, user_id])
+            elif desig_upper == "HOD":
+                role_filter = """
+                    AND (
+                        (kr.status = 'PENDING_OWN_HOD' AND kr.department = %s)
+                        OR kr.status = 'PENDING_CROSS_HOD'
+                        OR kr.status IN ('APPROVED', 'REJECTED')
+                        OR kr.initiator = %s
+                    )
+                """
+                params.extend([department_id, user_id])
 
-        # elif designation and designation.upper() == "AGM":
-        #     role_filter = """
-        #         AND (
-        #             kr.status IN ('PENDING_AGM', 'PENDING_GM', 'APPROVED', 'REJECTED')
-        #             OR kr.initiator_id = %s
-        #         )
-        #     """
-        #     params.append(user_id)
+            elif desig_upper == "AGM":
+                role_filter = """
+                    AND (
+                        kr.status IN ('PENDING_AGM', 'PENDING_GM', 'APPROVED', 'REJECTED')
+                        OR kr.initiator = %s
+                    )
+                """
+                params.append(user_id)
 
-        # elif designation and designation.upper() == "GM":
-        #     role_filter = """
-        #         AND (
-        #             kr.status IN ('PENDING_GM', 'APPROVED', 'REJECTED')
-        #             OR kr.initiator_id = %s
-        #         )
-        #     """
-        #     params.append(user_id)
+            elif desig_upper == "GM":
+                role_filter = """
+                    AND (
+                        kr.status IN ('PENDING_GM', 'APPROVED', 'REJECTED')
+                        OR kr.initiator = %s
+                    )
+                """
+                params.append(user_id)
 
-        # elif designation and designation.upper() == "ADMIN":
-        #     role_filter = ""
+            elif desig_upper == "ADMIN":
+                role_filter = "" 
 
-        # final_query = f"""
-        #     {base_query}
-        #     {role_filter}
-        #     ORDER BY kr.id ASC
-        # """
+        final_query = base_query + role_filter + " ORDER BY kr.id ASC"
 
-        final_query = f"""
-            {base_query}
-            ORDER BY kr.id ASC
-        """
         with connection.cursor() as cursor:
             cursor.execute(final_query, params)
             columns = [col[0] for col in cursor.description]
@@ -122,6 +150,7 @@ class KaizenRequestListView(generics.GenericAPIView):
 
         return Response(results)
     
+
 # ADD Kaizen Requests ::
 class ADDKaizenRequest(APIView):
     def post(self, request, *args, **kwargs):
