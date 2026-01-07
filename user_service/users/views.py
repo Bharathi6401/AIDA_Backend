@@ -149,9 +149,9 @@ class LoginUser(APIView):
                 logger.warning(f"Login failed: Inactive user {username}")
                 return ApiResponse.forbidden_error('False', 'User not active')
                 
-            if usertype == 3:
-                logger.warning(f"Login blocked: User {username} with usertype=3")
-                return ApiResponse.forbidden_error('False', 'Login not allowed for this user type')
+            # if usertype == 3:
+            #     logger.warning(f"Login blocked: User {username} with usertype=3")
+            #     return ApiResponse.forbidden_error('False', 'Login not allowed for this user type')
                 
             user = RawSQLUser(user_id, hashed_password)
             refresh = RefreshToken.for_user(user)
