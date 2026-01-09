@@ -156,9 +156,6 @@ class ADDKaizenRequest(APIView):
     def post(self, request, *args, **kwargs):
         data = request.data
 
-        # uploaded_files = request.FILES.getlist("files")  # Multiple files
-        # file_categories = request.POST.getlist("file_categories")  # Parallel list
-
         year = timezone.now().year
         with connection.cursor() as cursor:
             cursor.execute("""
@@ -230,41 +227,50 @@ class ADDKaizenRequest(APIView):
                 new_id = cursor.fetchone()[0]
 
                 #:Todo
-                # allowed_categories = {"Check Sheet", "PFMEA", "CRR", "Photos"}
+                # file_categories = request.data.get('file_categories')
+                # if file_categories == "PFMEA":
+                #     folder_name = "PFMEA"
+                # if file_categories == "Check Sheet":
+                #     folder_name = "Check Sheet"
+                # if file_categories == "CRR":
+                #     folder_name = "CRR"
+                # if file_categories == "Photos":
+                #     folder_name = "Photos"
+                # if file_categories == "Other":
+                #     folder_name = "Other"
+
                 # today = datetime.now().strftime("%Y-%m-%d")
-
-                # for uploaded_file, raw_category in zip(uploaded_files, file_categories):
-                #     category = raw_category.strip()
-                #     if category not in allowed_categories:
-                #         category = "Others"
-
-                #     upload_dir = os.path.join(
+                # media_data = data.get("kaizen_files", [])
+                # for idx,in enumerate(media_data):
+                #     media_files = request.FILES.getlist(f"files[{idx}].media")
+                #     for uploaded_file in media_files:
+                #         upload_dir = os.path.join(
                 #         settings.MEDIA_ROOT,
-                #         category,
+                #         folder_name,
                 #         today,
                 #         request_id
-                #     )
-                #     os.makedirs(upload_dir, exist_ok=True)
-                #     filename = uploaded_file.name
-                #     file_path = os.path.join(upload_dir, filename)
-                #     relative_path = os.path.relpath(file_path, settings.MEDIA_ROOT).replace("\\", "/")
-                #     with open(file_path, 'wb+') as destination:
-                #         for chunk in uploaded_file.chunks():
-                #             destination.write(chunk)
+                #         )
+                #         os.makedirs(upload_dir, exist_ok=True)
+                #         filename = uploaded_file.name
+                #         file_path = os.path.join(upload_dir, filename)
+                #         relative_path = os.path.relpath(file_path, settings.MEDIA_ROOT).replace("\\", "/")
+                #         with open(file_path, 'wb+') as destination:
+                #             for chunk in uploaded_file.chunks():
+                #                 destination.write(chunk)
 
-                #     file_sql = """
-                #         INSERT INTO kaizen_attachment 
-                #         (kaizen_request_id, file, file_name, file_type, file_size)
-                #         VALUES (%s, %s, %s, %s, %s)
-                #     """
-                #     with connection.cursor() as file_cursor:
-                #         file_cursor.execute(file_sql, [
-                #             new_id,
-                #             relative_path,
-                #             filename,
-                #             uploaded_file.content_type,
-                #             uploaded_file.size
-                #         ])
+                #         file_sql = """
+                #             INSERT INTO kaizen_attachment 
+                #             (kaizen_request_id, file, file_name, file_type, file_size)
+                #             VALUES (%s, %s, %s, %s, %s)
+                #         """
+                #         with connection.cursor() as file_cursor:
+                #             file_cursor.execute(file_sql, [
+                #                 new_id,
+                #                 relative_path,
+                #                 filename,
+                #                 uploaded_file.content_type,
+                #                 uploaded_file.size
+                #             ])
 
                 cursor.execute("SELECT * FROM kaizen_request WHERE id = %s", [new_id])
                 columns = [col[0] for col in cursor.description]
