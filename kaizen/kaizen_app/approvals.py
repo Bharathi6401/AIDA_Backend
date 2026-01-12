@@ -3,36 +3,76 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from django.db import connection, transaction
+from django.core.exceptions import ObjectDoesNotExist
 from django.utils.timezone import now
 import json
+from django.utils import timezone
 
-def create_audit_log(request, kaizen, action, details=None):
+# Create Audit LOG ::
+def create_audit_log(
+    request_id: int,
+    user_id: int,
+    action: str,
+    details: str,
+    ip_address: str = None,
+    user_agent: str = None
+) -> None:
+    """
+    Inserts an audit log record into audit_logs table.
+    """
+
+    with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO audit_logs (
+                    kaizen_request,
+                    user,
+                    action,
+                    details,
+                    ip_address,
+                    user_agent,
+                    created_at
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                """,
+                [
+                    request_id,
+                    user_id,
+                    action,
+                    details,
+                    ip_address,
+                    user_agent,
+                    timezone.now()
+                ]
+            )
+
+# Get Kaizen REquest ::
+def get_kaizen_request(request_id: int) -> dict:
+    """
+    Fetch a kaizen request by ID and return it as a dictionary.
+    Raises ObjectDoesNotExist if not found.
+    """
+
     with connection.cursor() as cursor:
         cursor.execute(
             """
-            INSERT INTO audit_auditlog
-            (
-                kaizen_request,
-                user,
-                action,
-                details,
-                ip_address,
-                user_agent,
-                created_at
-            )
-            VALUES
-            (%s, %s, %s, %s, %s, %s, NOW())
+            SELECT *
+            FROM kaizen_request
+            WHERE id = %s
             """,
-            [
-                kaizen.id,
-                request.user.id,
-                action,
-                json.dumps(details or {}),
-                request.META.get('REMOTE_ADDR'),
-                request.META.get('HTTP_USER_AGENT', '')[:500]
-            ]
+            [request_id]
         )
 
+        row = cursor.fetchone()
+
+        if not row:
+            raise ObjectDoesNotExist("Kaizen request not found")
+
+        columns = [col[0] for col in cursor.description]
+        return dict(zip(columns, row))
+
+# Calculate Risk ::
 def _calculate_risk(answers):
     if not answers:
         return 'LOW'
@@ -46,6 +86,7 @@ def _calculate_risk(answers):
         return 'MEDIUM'
     return 'LOW'
 
+# Require AGM ::
 def _requires_agm(kaizen):
     cost = float(kaizen.cost_estimate or 0)
     return (
@@ -54,9 +95,52 @@ def _requires_agm(kaizen):
         kaizen.requires_manpower_addition
     )
 
+# Require Gm ::
 def _requires_gm(kaizen):
     cost = float(kaizen.cost_estimate or 0)
     return cost > 100000
+
+# Get User Designation ::
+def get_user_designation(user_id: int) -> str:
+    """
+    Returns designation name in UPPERCASE for a given user_id.
+    Raises exceptions if not found.
+    """
+    with connection.cursor() as cursor:
+        # Get user designation id
+        cursor.execute(
+            """
+            SELECT designation
+            FROM users_mst
+            WHERE id = %s
+            """,
+            [user_id]
+        )
+        user_row = cursor.fetchone()
+
+        if not user_row:
+            raise ObjectDoesNotExist("User not found")
+
+        designation_id = user_row[0]
+
+        if designation_id is None:
+            raise ValueError("User has no designation assigned")
+
+        # Get designation name
+        cursor.execute(
+            """
+            SELECT designation_name
+            FROM designation_mst
+            WHERE designation_id = %s
+            """,
+            [designation_id]
+        )
+        designation_row = cursor.fetchone()
+
+        if not designation_row:
+            raise ObjectDoesNotExist("Designation not found")
+
+        return designation_row[0].upper()
 
 # Own Dept Manager Approval or Rejected ::
 @api_view(['POST'])
@@ -82,37 +166,13 @@ def own_manager_decision_by_request_id(request):
             status=status.HTTP_400_BAD_REQUEST
         )
     
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT usertype, designation FROM users_mst WHERE id = %s",
-            [user_id]
-        )
-        user_row = cursor.fetchone()
-        if not user_row:
-            return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        _, designation_id = user_row
-        if designation_id is None:
-            return Response(
-                {"error": "User has no designation assigned"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        cursor.execute(
-            "SELECT designation_name FROM designation_mst WHERE designation_id = %s",
-            [designation_id]
-        )
-        designation_row = cursor.fetchone()
-        if not designation_row:
-            return Response({"error": "Designation not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        designation_name = designation_row[0].upper()
+    designation_name = get_user_designation()
 
     # Role check: must be 'MANAGER'
     if designation_name != 'MANAGER':
         return Response({'error': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
 
-    # 2️⃣ MANUAL VALIDATION
+    # MANUAL VALIDATION
     decision = request.data.get('decision')
     remarks = request.data.get('remarks', '').strip()
     answers = request.data.get('answers', [])
@@ -123,7 +183,7 @@ def own_manager_decision_by_request_id(request):
     if answers and not isinstance(answers, list):
         return Response({'answers': 'Must be a list'}, status=status.HTTP_400_BAD_REQUEST)
 
-    # 3️⃣ FETCH KAIZEN
+    # FETCH KAIZEN
     with connection.cursor() as cursor:
         cursor.execute(
             """
@@ -142,10 +202,10 @@ def own_manager_decision_by_request_id(request):
 
     kaizen_id = row[0]
 
-    # 4️⃣ TRANSACTION
+    # TRANSACTION
     with transaction.atomic():
 
-        # 5️⃣ INSERT/UPSERT MANAGER APPROVAL
+        # INSERT/UPSERT MANAGER APPROVAL
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -171,7 +231,7 @@ def own_manager_decision_by_request_id(request):
                 [request_id, user_id, department_id, decision, remarks]
             )
 
-        # 6️⃣ INSERT/UPSERT DEPARTMENT EVALUATION
+        # INSERT/UPSERT DEPARTMENT EVALUATION
         # if answers:
         #     overall_risk = _calculate_risk(answers)
         #     with connection.cursor() as cursor:
@@ -199,7 +259,7 @@ def own_manager_decision_by_request_id(request):
         #             [kaizen_id, request.user.department_id, request.user.id, json.dumps(answers), overall_risk]
         #         )
 
-        # 7️⃣ UPDATE KAIZEN STATUS
+        # UPDATE KAIZEN STATUS
         with connection.cursor() as cursor:
             if decision == 'APPROVED':
                 cursor.execute(
@@ -228,40 +288,19 @@ def own_manager_decision_by_request_id(request):
                 )
                 action = 'OWN_MANAGER_REJECTED'
 
-        # 8️⃣ INSERT AUDIT LOG
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                INSERT INTO audit_logs
-                (
-                    kaizen_request,
-                    user,
-                    action,
-                    details,
-                    ip_address,
-                    user_agent,
-                    created_at
-                )
-                VALUES (%s, %s, %s, %s, %s, %s, NOW())
-                """,
-                [request_id, user_id, action, json.dumps({'remarks': remarks}),
-                 request.META.get('REMOTE_ADDR'), request.META.get('HTTP_USER_AGENT', '')[:500]]
-            )
-
-    # 9️⃣ RESPONSE (RAW SQL)
-    with connection.cursor() as cursor:
-        cursor.execute(
-            """
-            SELECT id, status, current_stage, updated_at
-            FROM kaizen_request
-            WHERE id = %s
-            """,
-            [request_id]
+        # INSERT AUDIT LOG
+        create_audit_log(request_id,user_id,action,
+            json.dumps({'remarks': remarks}),
+            request.META.get('REMOTE_ADDR'),
+            request.META.get('HTTP_USER_AGENT', '')[:500]
         )
-        columns = [col[0] for col in cursor.description]
-        data = dict(zip(columns, cursor.fetchone()))
-
-    return Response(data, status=status.HTTP_200_OK)
+        
+    # RESPONSE
+    kaizen_request = get_kaizen_request(request_id)
+    return Response(
+        kaizen_request,
+        status=status.HTTP_200_OK
+    )
 
 # Own Dept HOD Approval or Rejected ::
 @api_view(['POST'])
@@ -287,37 +326,13 @@ def own_hod_decision_by_request_id(request):
             status=status.HTTP_400_BAD_REQUEST
         )
     
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT usertype, designation FROM users_mst WHERE id = %s",
-            [user_id]
-        )
-        user_row = cursor.fetchone()
-        if not user_row:
-            return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        _, designation_id = user_row
-        if designation_id is None:
-            return Response(
-                {"error": "User has no designation assigned"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        cursor.execute(
-            "SELECT designation_name FROM designation_mst WHERE designation_id = %s",
-            [designation_id]
-        )
-        designation_row = cursor.fetchone()
-        if not designation_row:
-            return Response({"error": "Designation not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        designation_name = designation_row[0].upper()
+    designation_name = get_user_designation()
     
     # Role check: must be 'HOD'
     if designation_name != 'HOD':
         return Response({'error': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
 
-    # 2️⃣ MANUAL VALIDATION
+    # MANUAL VALIDATION
     decision = request.data.get('decision')
     remarks = request.data.get('remarks', '').strip()
     answers = request.data.get('answers', [])
@@ -328,7 +343,7 @@ def own_hod_decision_by_request_id(request):
     if answers and not isinstance(answers, list):
         return Response({'answers': 'Must be a list'}, status=status.HTTP_400_BAD_REQUEST)
 
-    # 3️⃣ FETCH KAIZEN
+    # FETCH KAIZEN
     with connection.cursor() as cursor:
         cursor.execute(
             """
@@ -347,7 +362,7 @@ def own_hod_decision_by_request_id(request):
 
     kaizen_id = row[0]
 
-    # 4️⃣ TRANSACTION
+    # TRANSACTION
     with transaction.atomic():
 
         # 5️⃣ INSERT/UPSERT HOD APPROVAL
@@ -376,7 +391,7 @@ def own_hod_decision_by_request_id(request):
                 [request_id, user_id,department_id, decision, remarks]
             )
 
-        # 6️⃣ INSERT/UPSERT DEPARTMENT EVALUATION
+        # INSERT/UPSERT DEPARTMENT EVALUATION
         # if answers:
         #     overall_risk = _calculate_risk(answers)
         #     with connection.cursor() as cursor:
@@ -404,7 +419,7 @@ def own_hod_decision_by_request_id(request):
         #             [kaizen_id, request.user.department_id, request.user.id, json.dumps(answers), overall_risk]
         #         )
 
-        # 7️⃣ UPDATE KAIZEN STATUS
+        # UPDATE KAIZEN STATUS
         with connection.cursor() as cursor:
             if decision == 'APPROVED':
                 cursor.execute(
@@ -424,7 +439,7 @@ def own_hod_decision_by_request_id(request):
                     UPDATE kaizen_request
                     SET status = 'REJECTED',
                         rejection_reason = %s,
-                        rejected_by_id = %s,
+                        rejected_by = %s,
                         rejected_by_department = %s,
                         updated_at = NOW()
                     WHERE id = %s
@@ -433,40 +448,19 @@ def own_hod_decision_by_request_id(request):
                 )
                 action = 'OWN_HOD_REJECTED'
 
-        # 8️⃣ INSERT AUDIT LOG
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                INSERT INTO audit_logs
-                (
-                    kaizen_request,
-                    user,
-                    action,
-                    details,
-                    ip_address,
-                    user_agent,
-                    created_at
-                )
-                VALUES (%s, %s, %s, %s, %s, %s, NOW())
-                """,
-                [request_id, user_id, action, json.dumps({'remarks': remarks}),
-                 request.META.get('REMOTE_ADDR'), request.META.get('HTTP_USER_AGENT', '')[:500]]
-            )
-
-    # 9️⃣ RESPONSE (RAW SQL)
-    with connection.cursor() as cursor:
-        cursor.execute(
-            """
-            SELECT id, status, current_stage, updated_at
-            FROM kaizen_request
-            WHERE id = %s
-            """,
-            [request_id]
+        # INSERT AUDIT LOG
+        create_audit_log(request_id,user_id,action,
+            json.dumps({'remarks': remarks}),
+            request.META.get('REMOTE_ADDR'),
+            request.META.get('HTTP_USER_AGENT', '')[:500]
         )
-        columns = [col[0] for col in cursor.description]
-        data = dict(zip(columns, cursor.fetchone()))
 
-    return Response(data, status=status.HTTP_200_OK)
+    # RESPONSE 
+    kaizen_request = get_kaizen_request(request_id)
+    return Response(
+        kaizen_request,
+        status=status.HTTP_200_OK
+    )
 
 # Other Dept Manager Approval or Rejected ::
 @api_view(['POST'])
@@ -492,37 +486,13 @@ def manager_evaluation_by_request_id(request):
             status=status.HTTP_400_BAD_REQUEST
         )
     
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT usertype, designation FROM users_mst WHERE id = %s",
-            [user_id]
-        )
-        user_row = cursor.fetchone()
-        if not user_row:
-            return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        _, designation_id = user_row
-        if designation_id is None:
-            return Response(
-                {"error": "User has no designation assigned"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        cursor.execute(
-            "SELECT designation_name FROM designation_mst WHERE designation_id = %s",
-            [designation_id]
-        )
-        designation_row = cursor.fetchone()
-        if not designation_row:
-            return Response({"error": "Designation not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        designation_name = designation_row[0].upper()
+    designation_name = get_user_designation()
 
     # Role check: must be 'MANAGER'
     if designation_name != 'MANAGER':
         return Response({'error': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
 
-    # 2️⃣ MANUAL VALIDATION
+    # MANUAL VALIDATION
     decision = request.data.get('decision')
     remarks = request.data.get('remarks', '').strip()
     answers = request.data.get('answers', [])
@@ -533,7 +503,7 @@ def manager_evaluation_by_request_id(request):
     if answers and not isinstance(answers, list):
         return Response({'answers': 'Must be a list'}, status=status.HTTP_400_BAD_REQUEST)
 
-    # 3️⃣ FETCH KAIZEN
+    # FETCH KAIZEN
     with connection.cursor() as cursor:
         cursor.execute(
             """
@@ -552,10 +522,10 @@ def manager_evaluation_by_request_id(request):
     kaizen_id = row[0]
     kaizen_department_id = row[1]
 
-    # 4️⃣ TRANSACTION
+    # TRANSACTION
     with transaction.atomic():
 
-        # 5️⃣ UPSERT MANAGER APPROVAL
+        # UPSERT MANAGER APPROVAL
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -581,7 +551,7 @@ def manager_evaluation_by_request_id(request):
                 [request_id, user_id, department_id, decision, remarks]
             )
 
-        # 6️⃣ UPSERT DEPARTMENT EVALUATION
+        #  UPSERT DEPARTMENT EVALUATION
         # if answers:
         #     overall_risk = _calculate_risk(answers)
         #     with connection.cursor() as cursor:
@@ -609,7 +579,7 @@ def manager_evaluation_by_request_id(request):
         #             [kaizen_id, request.user.department_id, request.user.id, json.dumps(answers), overall_risk]
         #         )
 
-        # 7️⃣ FETCH OTHER DEPARTMENTS COUNT
+        # FETCH OTHER DEPARTMENTS COUNT
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT COUNT(*) FROM department_mst WHERE id != %s",
@@ -617,7 +587,7 @@ def manager_evaluation_by_request_id(request):
             )
             other_departments_count = cursor.fetchone()[0]
 
-        # 8️⃣ FETCH APPROVED CROSS_MANAGER COUNT
+        # FETCH APPROVED CROSS_MANAGER COUNT
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -631,7 +601,7 @@ def manager_evaluation_by_request_id(request):
             )
             cross_approvals_count = cursor.fetchone()[0]
 
-        # 9️⃣ UPDATE KAIZEN STATUS & INSERT AUDIT
+        # UPDATE KAIZEN STATUS & INSERT AUDIT
         with connection.cursor() as cursor:
             if decision == 'REJECTED':
                 cursor.execute(
@@ -664,38 +634,18 @@ def manager_evaluation_by_request_id(request):
                 action = 'MANAGER_APPROVED'
 
             # Insert audit log
-            cursor.execute(
-                """
-                INSERT INTO audit_logs
-                (
-                    kaizen_request,
-                    user,
-                    action,
-                    details,
-                    ip_address,
-                    user_agent,
-                    created_at
-                )
-                VALUES (%s, %s, %s, %s, %s, %s, NOW())
-                """,
-                [request_id, user_id, action, json.dumps({'department': request.user.department.name}),
-                 request.META.get('REMOTE_ADDR'), request.META.get('HTTP_USER_AGENT', '')[:500]]
+            create_audit_log(request_id,user_id,action,
+                json.dumps({'department': request.user.department.name}),
+                request.META.get('REMOTE_ADDR'),
+                request.META.get('HTTP_USER_AGENT', '')[:500]
             )
-
-    # 10️⃣ RESPONSE
-    with connection.cursor() as cursor:
-        cursor.execute(
-            """
-            SELECT id, status, current_stage, updated_at
-            FROM kaizen_request
-            WHERE id = %s
-            """,
-            [request_id]
-        )
-        columns = [col[0] for col in cursor.description]
-        data = dict(zip(columns, cursor.fetchone()))
-
-    return Response(data, status=status.HTTP_200_OK)
+            
+    # RESPONSE
+    kaizen_request = get_kaizen_request(request_id)
+    return Response(
+        kaizen_request,
+        status=status.HTTP_200_OK
+    )
 
 # Other Dept HOD Approval or Rejected ::
 @api_view(['POST'])
@@ -721,31 +671,7 @@ def cross_hod_evaluation_by_request_id(request):
             status=status.HTTP_400_BAD_REQUEST
         )
     
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT usertype, designation FROM users_mst WHERE id = %s",
-            [user_id]
-        )
-        user_row = cursor.fetchone()
-        if not user_row:
-            return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        _, designation_id = user_row
-        if designation_id is None:
-            return Response(
-                {"error": "User has no designation assigned"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        cursor.execute(
-            "SELECT designation_name FROM designation_mst WHERE designation_id = %s",
-            [designation_id]
-        )
-        designation_row = cursor.fetchone()
-        if not designation_row:
-            return Response({"error": "Designation not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        designation_name = designation_row[0].upper()
+    designation_name = get_user_designation()
 
     # Role check: must be 'HOD'
     if designation_name != 'HOD':
@@ -905,38 +831,18 @@ def cross_hod_evaluation_by_request_id(request):
                 action = 'CROSS_HOD_APPROVED'
 
             # Insert audit log
-            cursor.execute(
-                """
-                INSERT INTO audit_logs
-                (
-                    kaizen_request,
-                    user,
-                    action,
-                    details,
-                    ip_address,
-                    user_agent,
-                    created_at
-                )
-                VALUES (%s, %s, %s, %s, %s, %s, NOW())
-                """,
-                [request_id, user_id, action, json.dumps({'department': request.user.department.name}),
-                 request.META.get('REMOTE_ADDR'), request.META.get('HTTP_USER_AGENT', '')[:500]]
+            create_audit_log(request_id,user_id,action,
+                json.dumps({'department': request.user.department.name}),
+                request.META.get('REMOTE_ADDR'),
+                request.META.get('HTTP_USER_AGENT', '')[:500]
             )
-
-    # 10️⃣ RESPONSE
-    with connection.cursor() as cursor:
-        cursor.execute(
-            """
-            SELECT id, status, current_stage, updated_at
-            FROM kaizen_request
-            WHERE id = %s
-            """,
-            [request_id]
-        )
-        columns = [col[0] for col in cursor.description]
-        data = dict(zip(columns, cursor.fetchone()))
-
-    return Response(data, status=status.HTTP_200_OK)
+            
+    # RESPONSE
+    kaizen_request = get_kaizen_request(request_id)
+    return Response(
+        kaizen_request,
+        status=status.HTTP_200_OK
+    )
 
 # AGM Approval or Rejected ::
 @api_view(['POST'])
@@ -956,31 +862,7 @@ def agm_decision_by_request_id(request):
             status=status.HTTP_400_BAD_REQUEST
         )
     
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT usertype, designation FROM users_mst WHERE id = %s",
-            [user_id]
-        )
-        user_row = cursor.fetchone()
-        if not user_row:
-            return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        _, designation_id = user_row
-        if designation_id is None:
-            return Response(
-                {"error": "User has no designation assigned"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        cursor.execute(
-            "SELECT designation_name FROM designation_mst WHERE designation_id = %s",
-            [designation_id]
-        )
-        designation_row = cursor.fetchone()
-        if not designation_row:
-            return Response({"error": "Designation not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        designation_name = designation_row[0].upper()
+    designation_name = get_user_designation()
 
     # Role check: must be 'AGM'
     if designation_name != 'AGM':
@@ -1073,38 +955,19 @@ def agm_decision_by_request_id(request):
                 action = 'AGM_REJECTED'
 
             # 7️⃣ INSERT AUDIT LOG
-            cursor.execute(
-                """
-                INSERT INTO audit_logs
-                (
-                    kaizen_request,
-                    user,
-                    action,
-                    details,
-                    ip_address,
-                    user_agent,
-                    created_at
-                )
-                VALUES (%s, %s, %s, %s, %s, %s, NOW())
-                """,
-                [kaizen_id, user_id, action, json.dumps({'comments': comments}),
-                 request.META.get('REMOTE_ADDR'), request.META.get('HTTP_USER_AGENT', '')[:500]]
+            create_audit_log(request_id,user_id,action,
+                json.dumps({'comments': comments}),
+                request.META.get('REMOTE_ADDR'),
+                request.META.get('HTTP_USER_AGENT', '')[:500]
             )
+            
 
-    # 8️⃣ RETURN KAIZEN DATA
-    with connection.cursor() as cursor:
-        cursor.execute(
-            """
-            SELECT id, status, current_stage, updated_at
-            FROM kaizen_request
-            WHERE id = %s
-            """,
-            [kaizen_id]
-        )
-        columns = [col[0] for col in cursor.description]
-        data = dict(zip(columns, cursor.fetchone()))
-
-    return Response(data, status=status.HTTP_200_OK)
+    # RETURN KAIZEN DATA
+    kaizen_request = get_kaizen_request(request_id)
+    return Response(
+        kaizen_request,
+        status=status.HTTP_200_OK
+    )
 
 # GM Approval or Rejected ::
 @api_view(['POST'])
@@ -1124,31 +987,7 @@ def gm_decision_by_request_id(request):
             status=status.HTTP_400_BAD_REQUEST
         )
     
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT usertype, designation FROM users_mst WHERE id = %s",
-            [user_id]
-        )
-        user_row = cursor.fetchone()
-        if not user_row:
-            return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        _, designation_id = user_row
-        if designation_id is None:
-            return Response(
-                {"error": "User has no designation assigned"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        cursor.execute(
-            "SELECT designation_name FROM designation_mst WHERE designation_id = %s",
-            [designation_id]
-        )
-        designation_row = cursor.fetchone()
-        if not designation_row:
-            return Response({"error": "Designation not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        designation_name = designation_row[0].upper()
+    designation_name = get_user_designation()
 
     # Role check: must be 'GM'
     if designation_name != 'GM':
@@ -1231,44 +1070,18 @@ def gm_decision_by_request_id(request):
                 action = 'GM_REJECTED'
 
             # 7️⃣ INSERT AUDIT LOG
-            cursor.execute(
-                """
-                INSERT INTO audit_logs
-                (
-                    kaizen_request,
-                    user,
-                    action,
-                    details,
-                    ip_address,
-                    user_agent,
-                    created_at
-                )
-                VALUES (%s, %s, %s, %s, %s, %s, NOW())
-                """,
-                [
-                    request_id,
-                    user_id,
-                    action,
-                    json.dumps({'comments': comments}),
-                    request.META.get('REMOTE_ADDR'),
-                    request.META.get('HTTP_USER_AGENT', '')[:500]
-                ]
+            create_audit_log(request_id,user_id,action,
+                json.dumps({'comments': comments}),
+                request.META.get('REMOTE_ADDR'),
+                request.META.get('HTTP_USER_AGENT', '')[:500]
             )
-
-    # 8️⃣ RETURN KAIZEN DATA
-    with connection.cursor() as cursor:
-        cursor.execute(
-            """
-            SELECT id, status, current_stage, updated_at
-            FROM kaizen_request
-            WHERE id = %s
-            """,
-            [kaizen_id]
-        )
-        columns = [col[0] for col in cursor.description]
-        data = dict(zip(columns, cursor.fetchone()))
-
-    return Response(data, status=status.HTTP_200_OK)
+            
+    # RETURN KAIZEN DATA
+    kaizen_request = get_kaizen_request(request_id)
+    return Response(
+        kaizen_request,
+        status=status.HTTP_200_OK
+    )
 
 
 
