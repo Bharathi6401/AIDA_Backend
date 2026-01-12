@@ -46,11 +46,10 @@ class AssemblyProcessAPI(APIView):
     def handle_component_scan(self, data):
         """
         Handle component scanning with automatic job_card_id propagation
-        Logic:
-        1. If job_card_id is provided in request, use it
-        2. If job_card_id is not provided, check if any previous component 
-           for the same vehicle has a job_card_id and use it
-        3. Store the job_card_id for future components
+        Updated logic:
+        1. If component is already COMPLETED (status=2), check if job_card_id matches
+        2. If new job_card_id is provided and doesn't match completed record, create new process
+        3. If component is IN PROGRESS (status=1), allow update with new job_card_id if needed
         """
         required_fields = ['vehicle_id', 'assembly_type', 'assembly_id', 'station_id', 'component_id']
         
@@ -107,30 +106,7 @@ class AssemblyProcessAPI(APIView):
                 
                 existing_record = cursor.fetchone()
                 
-                if existing_record:
-                    existing_id, existing_status, existing_job_card = existing_record
-                    if existing_status == 1:
-                        return JsonResponse({
-                            'status': 'info',
-                            'message': 'Component already scanned. Please enter torque value.',
-                            'data': {
-                                'id': existing_id, 
-                                'status': existing_status,
-                                'job_card_id': existing_job_card
-                            }
-                        })
-                    elif existing_status == 2:
-                        return JsonResponse({
-                            'status': 'info',
-                            'message': 'Component already completed. No action needed.',
-                            'data': {
-                                'id': existing_id, 
-                                'status': existing_status,
-                                'job_card_id': existing_job_card
-                            }
-                        })
-                
-                # CHECK 2: If job_card_id not provided, get from previous components of same vehicle
+                # Determine final job_card_id
                 final_job_card_id = job_card_id
                 job_card_source = "provided_in_request"
                 
@@ -160,84 +136,157 @@ class AssemblyProcessAPI(APIView):
                 else:
                     message = f"Job Card ID provided: {final_job_card_id}"
                 
-                # Insert new record with job_card_id
-                cursor.execute("""
-                    INSERT INTO assembly_process (
-                        vehicle_id, 
-                        assembly_id, 
-                        station_id, 
-                        component_id, 
-                        torque_spec, 
-                        tool_id, 
-                        start_time, 
-                        end_time, 
-                        created_at, 
-                        updated_at, 
+                # DECISION LOGIC: When to create new record vs use existing
+                if existing_record:
+                    existing_id, existing_status, existing_job_card = existing_record
+                    
+                    # CASE 1: Component is already completed (status=2)
+                    if existing_status == 2:
+                        # Check if job_card_id matches
+                        if existing_job_card == final_job_card_id:
+                            # Same job card, same process - don't allow re-scanning completed component
+                            return JsonResponse({
+                                'status': 'info',
+                                'message': f'Component already completed for Job Card: {existing_job_card}. Please start a new assembly process with a new Job Card ID.',
+                                'data': {
+                                    'id': existing_id, 
+                                    'status': existing_status,
+                                    'job_card_id': existing_job_card
+                                }
+                            })
+                        else:
+                            # NEW job card for completed component - create new record
+                            # This allows starting a new assembly process with a different job card
+                            should_create_new = True
+                            message = f'Starting new assembly process with Job Card: {final_job_card_id}'
+                    
+                    # CASE 2: Component is in progress (status=1)
+                    elif existing_status == 1:
+                        # If job_card_id is different, update the existing record with new job_card_id
+                        if existing_job_card != final_job_card_id:
+                            # Update the existing record with new job_card_id
+                            cursor.execute("""
+                                UPDATE assembly_process 
+                                SET job_card_id = %s,
+                                    updated_at = %s
+                                WHERE id = %s
+                                RETURNING id, status, job_card_id
+                            """, [final_job_card_id, current_time, existing_id])
+                            
+                            updated_record = cursor.fetchone()
+                            
+                            if updated_record:
+                                updated_id, updated_status, updated_job_card = updated_record
+                                return JsonResponse({
+                                    'status': 'info',
+                                    'message': f'Component already scanned. Updated Job Card ID to: {final_job_card_id}',
+                                    'data': {
+                                        'id': updated_id, 
+                                        'status': updated_status,
+                                        'job_card_id': updated_job_card
+                                    }
+                                })
+                        
+                        # If job_card_id matches, return existing record
+                        return JsonResponse({
+                            'status': 'info',
+                            'message': 'Component already scanned. Please enter torque value.',
+                            'data': {
+                                'id': existing_id, 
+                                'status': existing_status,
+                                'job_card_id': existing_job_card
+                            }
+                        })
+                else:
+                    # No existing record found - always create new
+                    should_create_new = True
+                
+                # CREATE NEW RECORD (if needed)
+                if should_create_new:
+                    # Insert new record with job_card_id
+                    cursor.execute("""
+                        INSERT INTO assembly_process (
+                            vehicle_id, 
+                            assembly_id, 
+                            station_id, 
+                            component_id, 
+                            torque_spec, 
+                            tool_id, 
+                            start_time, 
+                            end_time, 
+                            created_at, 
+                            updated_at, 
+                            assembly_type,
+                            status,
+                            job_card_id
+                        ) VALUES (
+                            %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+                        )
+                        RETURNING id
+                    """, [
+                        vehicle_id,
+                        assembly_id,
+                        station_id,
+                        component_id,
+                        None,  # torque_spec initially null
+                        tool_id,
+                        current_time,  # start_time
+                        current_time,  # end_time (same as start_time initially)
+                        current_time,  # created_at
+                        current_time,  # updated_at
                         assembly_type,
-                        status,
-                        job_card_id
-                    ) VALUES (
-                        %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
-                    )
-                    RETURNING id
-                """, [
-                    vehicle_id,
-                    assembly_id,
-                    station_id,
-                    component_id,
-                    None,  # torque_spec initially null
-                    tool_id,
-                    current_time,  # start_time
-                    current_time,  # end_time (same as start_time initially)
-                    current_time,  # created_at
-                    current_time,  # updated_at
-                    assembly_type,
-                    1,  # status=1 (component scanned)
-                    final_job_card_id
-                ])
-                
-                record_id = cursor.fetchone()[0]
-                
-                # Fetch the complete record
-                cursor.execute("""
-                    SELECT 
-                        ap.*,
-                        cm.name as component_name,
-                        cm.part_number
-                    FROM assembly_process ap
-                    LEFT JOIN component_mst cm ON ap.component_id = cm.id
-                    WHERE ap.id = %s
-                """, [record_id])
-                
-                record = cursor.fetchone()
-                
-                # Get column names
-                cursor.execute("""
-                    SELECT column_name 
-                    FROM information_schema.columns 
-                    WHERE table_name = 'assembly_process' 
-                    ORDER BY ordinal_position
-                """)
-                columns = [col[0] for col in cursor.fetchall()]
-                columns.extend(['component_name', 'part_number'])
-                
-                response_data = dict(zip(columns, record))
-                
-                # Convert datetime objects to ISO format strings
-                for key, value in response_data.items():
-                    if hasattr(value, 'isoformat'):
-                        response_data[key] = value.isoformat()
-                
-                return JsonResponse({
-                    'status': 'success',
-                    'message': f'Component scanned successfully. {message}',
-                    'data': response_data,
-                    'job_card_info': {
-                        'job_card_id': final_job_card_id,
-                        'source': job_card_source
-                    }
-                })
-                
+                        1,  # status=1 (component scanned)
+                        final_job_card_id
+                    ])
+                    
+                    record_id = cursor.fetchone()[0]
+                    
+                    # Fetch the complete record
+                    cursor.execute("""
+                        SELECT 
+                            ap.*,
+                            cm.name as component_name,
+                            cm.part_number
+                        FROM assembly_process ap
+                        LEFT JOIN component_mst cm ON ap.component_id = cm.id
+                        WHERE ap.id = %s
+                    """, [record_id])
+                    
+                    record = cursor.fetchone()
+                    
+                    # Get column names
+                    cursor.execute("""
+                        SELECT column_name 
+                        FROM information_schema.columns 
+                        WHERE table_name = 'assembly_process' 
+                        ORDER BY ordinal_position
+                    """)
+                    columns = [col[0] for col in cursor.fetchall()]
+                    columns.extend(['component_name', 'part_number'])
+                    
+                    response_data = dict(zip(columns, record))
+                    
+                    # Convert datetime objects to ISO format strings
+                    for key, value in response_data.items():
+                        if hasattr(value, 'isoformat'):
+                            response_data[key] = value.isoformat()
+                    
+                    return JsonResponse({
+                        'status': 'success',
+                        'message': f'Component scanned successfully. {message}',
+                        'data': response_data,
+                        'job_card_info': {
+                            'job_card_id': final_job_card_id,
+                            'source': job_card_source
+                        }
+                    })
+                else:
+                    # Should not reach here, but just in case
+                    return JsonResponse({
+                        'status': 'error',
+                        'message': 'Unexpected condition in component scanning logic'
+                    }, status=500)
+                    
         except Exception as e:
             return JsonResponse({
                 'status': 'error',
@@ -535,7 +584,6 @@ class GetJobCardForVehicleAPI(APIView):
 class ComponentStatusByIDAPI(APIView):
 
     def post(self, request):
-
         try:
             data = json.loads(request.body)
             
@@ -547,8 +595,12 @@ class ComponentStatusByIDAPI(APIView):
                         'message': f'{field} is required'
                     }, status=400)
             
+            # Get job_card_id from request (optional)
+            job_card_id = data.get('job_card_id')
+            
             with connection.cursor() as cursor:
-                cursor.execute("""
+                # Base query without job_card_id filter
+                base_query = """
                     SELECT 
                         ap.id,
                         ap.status,
@@ -559,7 +611,8 @@ class ComponentStatusByIDAPI(APIView):
                         ap.updated_at,
                         cm.name as component_name,
                         cm.part_number,
-                        cm.torque as target_torque
+                        cm.torque as target_torque,
+                        ap.job_card_id
                     FROM assembly_process ap
                     LEFT JOIN component_mst cm ON ap.component_id = cm.id
                     WHERE ap.vehicle_id = %s 
@@ -567,22 +620,33 @@ class ComponentStatusByIDAPI(APIView):
                     AND ap.assembly_id = %s
                     AND ap.station_id = %s
                     AND ap.component_id = %s
-                    ORDER BY ap.created_at DESC
-                    LIMIT 1
-                """, [
+                """
+                
+                query_params = [
                     data['vehicle_id'],
                     data['assembly_type'],
                     data['assembly_id'],
                     data['station_id'],
                     data['component_id']
-                ])
+                ]
+                
+                # If job_card_id is provided, filter by it
+                if job_card_id:
+                    base_query += " AND ap.job_card_id = %s"
+                    query_params.append(job_card_id)
+                
+                # Always get the latest record
+                base_query += " ORDER BY ap.created_at DESC LIMIT 1"
+                
+                cursor.execute(base_query, query_params)
                 
                 record = cursor.fetchone()
                 
                 if record:
                     columns = [
                         'id', 'status', 'torque_spec', 'start_time', 'end_time',
-                        'created_at', 'updated_at', 'component_name', 'part_number', 'target_torque'
+                        'created_at', 'updated_at', 'component_name', 'part_number', 
+                        'target_torque', 'job_card_id'
                     ]
                     record_dict = dict(zip(columns, record))
                     
@@ -599,7 +663,7 @@ class ComponentStatusByIDAPI(APIView):
                     return JsonResponse({
                         'status': 'success',
                         'data': None,
-                        'message': 'Component not yet scanned'
+                        'message': 'Component not yet scanned' + (f' for job card {job_card_id}' if job_card_id else '')
                     })
                     
         except json.JSONDecodeError:
@@ -840,7 +904,8 @@ class CheckAssemblyCompletionAPI(APIView):
         try:
             data = json.loads(request.body)
             
-            required_fields = ['vehicle_id', 'assembly_type', 'station_id']
+            # Updated required fields to include job_card_id
+            required_fields = ['vehicle_id', 'assembly_type', 'station_id', 'job_card_id']
             
             for field in required_fields:
                 if field not in data:
@@ -852,6 +917,7 @@ class CheckAssemblyCompletionAPI(APIView):
             vehicle_id = data.get('vehicle_id')
             assembly_type = data.get('assembly_type')
             station_id = data.get('station_id')
+            job_card_id = data.get('job_card_id')
             
             if assembly_type not in [1, 2]:
                 return JsonResponse({
@@ -887,20 +953,21 @@ class CheckAssemblyCompletionAPI(APIView):
                 total_result = cursor.fetchone()
                 total_components = total_result[0] if total_result else 0
                 
-                # Get completed components from assembly_process
+                # Get completed components from assembly_process FOR SPECIFIC JOB CARD
                 cursor.execute("""
                     SELECT COUNT(DISTINCT component_id) as completed_components
                     FROM assembly_process 
                     WHERE vehicle_id = %s 
                     AND assembly_type = %s
                     AND station_id = %s
+                    AND job_card_id = %s  -- FILTER BY JOB CARD ID
                     AND status = 2  -- Completed status
-                """, [vehicle_id, assembly_type, station_id])
+                """, [vehicle_id, assembly_type, station_id, job_card_id])
                 
                 completed_result = cursor.fetchone()
                 completed_components = completed_result[0] if completed_result else 0
                 
-                # Check if all components are completed
+                # Check if all components are completed FOR THIS JOB CARD
                 all_completed = (total_components > 0) and (completed_components >= total_components)
                 
                 return JsonResponse({
@@ -909,7 +976,8 @@ class CheckAssemblyCompletionAPI(APIView):
                         'total_components': total_components,
                         'completed_components': completed_components,
                         'all_completed': all_completed,
-                        'pending_components': total_components - completed_components
+                        'pending_components': total_components - completed_components,
+                        'job_card_id': job_card_id  # Return the job card ID for reference
                     }
                 })
                 
