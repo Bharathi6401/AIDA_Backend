@@ -419,233 +419,233 @@ class UserStationAssignmentUpsertAPI(APIView):
                 status=500
             )
   
-class UserVehiclesCombinedAPI(APIView):
-    """
-    API to get vehicles for a logged-in user using a single combined query
-    - user_id taken from HTTP header: X-User-ID
-    - user_id = 1 → ADMIN → fetch ALL stations & vehicles
-    - other users → fetch ONLY assigned stations
-    """
-    def post(self, request):
-        try:
-            # 1️⃣ Get user_id from header
-            user_id = request.META.get("HTTP_X_USER_ID")
+# class UserVehiclesCombinedAPI(APIView):
+#     """
+#     API to get vehicles for a logged-in user using a single combined query
+#     - user_id taken from HTTP header: X-User-ID
+#     - user_id = 1 → ADMIN → fetch ALL stations & vehicles
+#     - other users → fetch ONLY assigned stations
+#     """
+#     def post(self, request):
+#         try:
+#             # 1️⃣ Get user_id from header
+#             user_id = request.META.get("HTTP_X_USER_ID")
 
-            if not user_id:
-                return JsonResponse({
-                    "status": "error",
-                    "message": "X-User-ID header is required"
-                }, status=400)
+#             if not user_id:
+#                 return JsonResponse({
+#                     "status": "error",
+#                     "message": "X-User-ID header is required"
+#                 }, status=400)
 
-            try:
-                user_id = int(user_id)
-            except (ValueError, TypeError):
-                return JsonResponse({
-                    "status": "error",
-                    "message": "Invalid X-User-ID"
-                }, status=400)
+#             try:
+#                 user_id = int(user_id)
+#             except (ValueError, TypeError):
+#                 return JsonResponse({
+#                     "status": "error",
+#                     "message": "Invalid X-User-ID"
+#                 }, status=400)
 
-            vehicles_list = []
-            stations_by_type = {}
-            total_stations = 0
+#             vehicles_list = []
+#             stations_by_type = {}
+#             total_stations = 0
 
-            with connection.cursor() as cursor:
+#             with connection.cursor() as cursor:
 
-                if user_id == 1:
-                    # ADMIN: Get all stations and vehicles
-                    cursor.execute("""
-                        -- Main assembly stations (type 1)
-                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
-                               vm.department, masm.time AS assembly_time,
-                               1 AS station_type,
-                               masm.station AS station_id,
-                               sm.station_name AS station_name,
-                               'main_assembly' AS station_category
-                        FROM main_assembly_station_mapping masm
-                        INNER JOIN vehicle_mst vm ON masm.vehicle_id = vm.id
-                        INNER JOIN station_mst sm ON masm.station = sm.id
-                        WHERE vm.is_active = true
-                          AND sm.is_active = true
+#                 if user_id == 1:
+#                     # ADMIN: Get all stations and vehicles
+#                     cursor.execute("""
+#                         -- Main assembly stations (type 1)
+#                         SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
+#                                vm.department, masm.time AS assembly_time,
+#                                1 AS station_type,
+#                                masm.station AS station_id,
+#                                sm.station_name AS station_name,
+#                                'main_assembly' AS station_category
+#                         FROM main_assembly_station_mapping masm
+#                         INNER JOIN vehicle_mst vm ON masm.vehicle_id = vm.id
+#                         INNER JOIN station_mst sm ON masm.station = sm.id
+#                         WHERE vm.is_active = true
+#                           AND sm.is_active = true
 
-                        UNION ALL
+#                         UNION ALL
 
-                        -- Sub assemblies that ARE stations themselves (is_station = false)
-                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
-                               vm.department, sasm.time AS assembly_time,
-                               2 AS station_type,
-                               sasm.station_id AS station_id,
-                               sam.name AS station_name,
-                               'sub_assembly' AS station_category
-                        FROM sub_assembly_station_mapping sasm
-                        INNER JOIN vehicle_mst vm ON sasm.vehicle_id = vm.id
-                        INNER JOIN sub_assembly_mst sam ON sasm.station_id = sam.id
-                        WHERE vm.is_active = true
-                          AND sam.is_active = true
-                          AND sam.is_station = false
+#                         -- Sub assemblies that ARE stations themselves (is_station = false)
+#                         SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
+#                                vm.department, sasm.time AS assembly_time,
+#                                2 AS station_type,
+#                                sasm.station_id AS station_id,
+#                                sam.name AS station_name,
+#                                'sub_assembly' AS station_category
+#                         FROM sub_assembly_station_mapping sasm
+#                         INNER JOIN vehicle_mst vm ON sasm.vehicle_id = vm.id
+#                         INNER JOIN sub_assembly_mst sam ON sasm.station_id = sam.id
+#                         WHERE vm.is_active = true
+#                           AND sam.is_active = true
+#                           AND sam.is_station = false
 
-                        UNION ALL
+#                         UNION ALL
 
-                        -- Sub assemblies that HAVE stations (is_station = true)
-                        -- Check if station_id exists in sub_assembly_station
-                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
-                               vm.department, sasm.time AS assembly_time,
-                               3 AS station_type,
-                               sasm.station_id AS station_id,
-                               COALESCE(sas.name, sam.name) AS station_name,
-                               'sub_assembly' AS station_category
-                        FROM sub_assembly_station_mapping sasm
-                        INNER JOIN vehicle_mst vm ON sasm.vehicle_id = vm.id
-                        LEFT JOIN sub_assembly_station sas ON sasm.station_id = sas.id
-                        LEFT JOIN sub_assembly_mst sam ON 
-                            CASE 
-                                WHEN sas.id IS NOT NULL THEN sas.sub_assembly_id
-                                ELSE sasm.station_id
-                            END = sam.id
-                        WHERE vm.is_active = true
-                          AND (sas.id IS NOT NULL OR sam.id IS NOT NULL)
-                          AND (sam.is_active = true OR sam.id IS NULL)
+#                         -- Sub assemblies that HAVE stations (is_station = true)
+#                         -- Check if station_id exists in sub_assembly_station
+#                         SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
+#                                vm.department, sasm.time AS assembly_time,
+#                                3 AS station_type,
+#                                sasm.station_id AS station_id,
+#                                COALESCE(sas.name, sam.name) AS station_name,
+#                                'sub_assembly' AS station_category
+#                         FROM sub_assembly_station_mapping sasm
+#                         INNER JOIN vehicle_mst vm ON sasm.vehicle_id = vm.id
+#                         LEFT JOIN sub_assembly_station sas ON sasm.station_id = sas.id
+#                         LEFT JOIN sub_assembly_mst sam ON 
+#                             CASE 
+#                                 WHEN sas.id IS NOT NULL THEN sas.sub_assembly_id
+#                                 ELSE sasm.station_id
+#                             END = sam.id
+#                         WHERE vm.is_active = true
+#                           AND (sas.id IS NOT NULL OR sam.id IS NOT NULL)
+#                           AND (sam.is_active = true OR sam.id IS NULL)
 
-                        ORDER BY station_type, station_id, name
-                    """)
+#                         ORDER BY station_type, station_id, name
+#                     """)
 
-                else:
-                    # Regular user: Get only assigned stations
-                    cursor.execute("""
-                        -- Main assembly stations (type 1)
-                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
-                               vm.department, masm.time AS assembly_time,
-                               usa.station_type,
-                               usa.station_id,
-                               sm.station_name AS station_name,
-                               'main_assembly' AS station_category
-                        FROM user_station_assignment usa
-                        INNER JOIN main_assembly_station_mapping masm
-                            ON usa.station_id = masm.station
-                        INNER JOIN vehicle_mst vm
-                            ON masm.vehicle_id = vm.id
-                        INNER JOIN station_mst sm
-                            ON usa.station_id = sm.id
-                        WHERE usa.user_id = %s
-                          AND usa.station_type = 1
-                          AND vm.is_active = true
-                          AND sm.is_active = true
+#                 else:
+#                     # Regular user: Get only assigned stations
+#                     cursor.execute("""
+#                         -- Main assembly stations (type 1)
+#                         SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
+#                                vm.department, masm.time AS assembly_time,
+#                                usa.station_type,
+#                                usa.station_id,
+#                                sm.station_name AS station_name,
+#                                'main_assembly' AS station_category
+#                         FROM user_station_assignment usa
+#                         INNER JOIN main_assembly_station_mapping masm
+#                             ON usa.station_id = masm.station
+#                         INNER JOIN vehicle_mst vm
+#                             ON masm.vehicle_id = vm.id
+#                         INNER JOIN station_mst sm
+#                             ON usa.station_id = sm.id
+#                         WHERE usa.user_id = %s
+#                           AND usa.station_type = 1
+#                           AND vm.is_active = true
+#                           AND sm.is_active = true
 
-                        UNION ALL
+#                         UNION ALL
 
-                        -- Sub assemblies that ARE stations themselves (is_station = false)
-                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
-                               vm.department, sasm.time AS assembly_time,
-                               usa.station_type,
-                               usa.station_id,
-                               sam.name AS station_name,
-                               'sub_assembly' AS station_category
-                        FROM user_station_assignment usa
-                        INNER JOIN sub_assembly_station_mapping sasm
-                            ON usa.station_id = sasm.station_id
-                        INNER JOIN vehicle_mst vm
-                            ON sasm.vehicle_id = vm.id
-                        INNER JOIN sub_assembly_mst sam
-                            ON usa.station_id = sam.id
-                        WHERE usa.user_id = %s
-                          AND usa.station_type = 2
-                          AND vm.is_active = true
-                          AND sam.is_active = true
-                          AND sam.is_station = false
+#                         -- Sub assemblies that ARE stations themselves (is_station = false)
+#                         SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
+#                                vm.department, sasm.time AS assembly_time,
+#                                usa.station_type,
+#                                usa.station_id,
+#                                sam.name AS station_name,
+#                                'sub_assembly' AS station_category
+#                         FROM user_station_assignment usa
+#                         INNER JOIN sub_assembly_station_mapping sasm
+#                             ON usa.station_id = sasm.station_id
+#                         INNER JOIN vehicle_mst vm
+#                             ON sasm.vehicle_id = vm.id
+#                         INNER JOIN sub_assembly_mst sam
+#                             ON usa.station_id = sam.id
+#                         WHERE usa.user_id = %s
+#                           AND usa.station_type = 2
+#                           AND vm.is_active = true
+#                           AND sam.is_active = true
+#                           AND sam.is_station = false
 
-                        UNION ALL
+#                         UNION ALL
 
-                        -- Sub assemblies that HAVE stations (is_station = true)
-                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
-                               vm.department, sasm.time AS assembly_time,
-                               usa.station_type,
-                               usa.station_id,
-                               sas.name AS station_name,
-                               'sub_assembly' AS station_category
-                        FROM user_station_assignment usa
-                        INNER JOIN sub_assembly_station_mapping sasm
-                            ON usa.station_id = sasm.station_id
-                        INNER JOIN vehicle_mst vm
-                            ON sasm.vehicle_id = vm.id
-                        INNER JOIN sub_assembly_station sas
-                            ON usa.station_id = sas.id
-                        WHERE usa.user_id = %s
-                          AND usa.station_type = 3
-                          AND vm.is_active = true
+#                         -- Sub assemblies that HAVE stations (is_station = true)
+#                         SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
+#                                vm.department, sasm.time AS assembly_time,
+#                                usa.station_type,
+#                                usa.station_id,
+#                                sas.name AS station_name,
+#                                'sub_assembly' AS station_category
+#                         FROM user_station_assignment usa
+#                         INNER JOIN sub_assembly_station_mapping sasm
+#                             ON usa.station_id = sasm.station_id
+#                         INNER JOIN vehicle_mst vm
+#                             ON sasm.vehicle_id = vm.id
+#                         INNER JOIN sub_assembly_station sas
+#                             ON usa.station_id = sas.id
+#                         WHERE usa.user_id = %s
+#                           AND usa.station_type = 3
+#                           AND vm.is_active = true
 
-                        ORDER BY station_type, station_id, name
-                    """, [user_id, user_id, user_id])
+#                         ORDER BY station_type, station_id, name
+#                     """, [user_id, user_id, user_id])
 
-                vehicles = cursor.fetchall()
+#                 vehicles = cursor.fetchall()
 
-                for row in vehicles:
-                    vehicles_list.append({
-                        "id": row[0],
-                        "name": row[1],
-                        "model_id": row[2],
-                        "vehicle_type": row[3],
-                        "department": row[4],
-                        "assembly_time": row[5],
-                        "station_type": row[6],
-                        "station_id": row[7],
-                        "station_name": row[8],
-                        "station_category": row[9]
-                    })
+#                 for row in vehicles:
+#                     vehicles_list.append({
+#                         "id": row[0],
+#                         "name": row[1],
+#                         "model_id": row[2],
+#                         "vehicle_type": row[3],
+#                         "department": row[4],
+#                         "assembly_time": row[5],
+#                         "station_type": row[6],
+#                         "station_id": row[7],
+#                         "station_name": row[8],
+#                         "station_category": row[9]
+#                     })
 
-                if user_id == 1:
-                    # ADMIN: Count all stations
-                    cursor.execute("""
-                        -- Count main assembly stations (type 1)
-                        SELECT 1 AS station_type, COUNT(DISTINCT sm.id)
-                        FROM station_mst sm
-                        WHERE sm.is_active = true
+#                 if user_id == 1:
+#                     # ADMIN: Count all stations
+#                     cursor.execute("""
+#                         -- Count main assembly stations (type 1)
+#                         SELECT 1 AS station_type, COUNT(DISTINCT sm.id)
+#                         FROM station_mst sm
+#                         WHERE sm.is_active = true
                         
-                        UNION ALL
+#                         UNION ALL
                         
-                        -- Count sub assemblies that ARE stations (type 2)
-                        SELECT 2 AS station_type, COUNT(DISTINCT sam.id)
-                        FROM sub_assembly_mst sam
-                        WHERE sam.is_active = true 
-                          AND sam.is_station = false
+#                         -- Count sub assemblies that ARE stations (type 2)
+#                         SELECT 2 AS station_type, COUNT(DISTINCT sam.id)
+#                         FROM sub_assembly_mst sam
+#                         WHERE sam.is_active = true 
+#                           AND sam.is_station = false
                         
-                        UNION ALL
+#                         UNION ALL
                         
-                        -- Count sub assembly stations (type 3)
-                        SELECT 3 AS station_type, COUNT(DISTINCT sas.id)
-                        FROM sub_assembly_station sas
-                        INNER JOIN sub_assembly_mst sam ON sas.sub_assembly_id = sam.id
-                        WHERE sam.is_active = true 
-                          AND sam.is_station = true
-                    """)
-                else:
-                    # Regular user: Count assigned stations
-                    cursor.execute("""
-                        SELECT station_type, COUNT(DISTINCT station_id)
-                        FROM user_station_assignment
-                        WHERE user_id = %s
-                        GROUP BY station_type
-                    """, [user_id])
+#                         -- Count sub assembly stations (type 3)
+#                         SELECT 3 AS station_type, COUNT(DISTINCT sas.id)
+#                         FROM sub_assembly_station sas
+#                         INNER JOIN sub_assembly_mst sam ON sas.sub_assembly_id = sam.id
+#                         WHERE sam.is_active = true 
+#                           AND sam.is_station = true
+#                     """)
+#                 else:
+#                     # Regular user: Count assigned stations
+#                     cursor.execute("""
+#                         SELECT station_type, COUNT(DISTINCT station_id)
+#                         FROM user_station_assignment
+#                         WHERE user_id = %s
+#                         GROUP BY station_type
+#                     """, [user_id])
 
-                station_counts = cursor.fetchall()
+#                 station_counts = cursor.fetchall()
 
-                for station_type, count in station_counts:
-                    stations_by_type[str(station_type)] = count
-                    total_stations += count
+#                 for station_type, count in station_counts:
+#                     stations_by_type[str(station_type)] = count
+#                     total_stations += count
 
-            return JsonResponse({
-                "status": "success",
-                "data": vehicles_list,
-                "summary": {
-                    "total_vehicles": len(vehicles_list),
-                    "total_stations": total_stations,
-                    "stations_by_type": stations_by_type
-                }
-            })
+#             return JsonResponse({
+#                 "status": "success",
+#                 "data": vehicles_list,
+#                 "summary": {
+#                     "total_vehicles": len(vehicles_list),
+#                     "total_stations": total_stations,
+#                     "stations_by_type": stations_by_type
+#                 }
+#             })
 
-        except Exception as e:
-            return JsonResponse({
-                "status": "error",
-                "message": str(e)
-            }, status=500)
+#         except Exception as e:
+#             return JsonResponse({
+#                 "status": "error",
+#                 "message": str(e)
+#             }, status=500)
           
 class UserGuidedAssemblyVehiclesAPI(APIView):
     """

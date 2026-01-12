@@ -778,9 +778,8 @@ import json
 class UserVehiclesCombinedAPI(APIView):
     """
     API to get vehicles for a logged-in user using a single combined query
-    - user_id taken from HTTP header: X-User-ID
-    - user_id = 1 → ADMIN → fetch ALL stations & vehicles
-    - other users → fetch ONLY assigned stations
+    - assembly_type: 1=Main, 2=Sub (NOT assembly_id from vehicle_mst!)
+    - station_type: 1=Main Station, 2=Sub Assembly, 3=Sub Assembly Station
     """
 
     def post(self, request):
@@ -808,31 +807,78 @@ class UserVehiclesCombinedAPI(APIView):
             with connection.cursor() as cursor:
 
                 # ======================================================
-                # 2️⃣ VEHICLE QUERY
+                # 2️⃣ VEHICLE QUERY - CORRECT ASSEMBLY_TYPE
                 # ======================================================
                 if user_id == 1:
                     # 🔥 ADMIN → ALL stations
                     cursor.execute(
                         """
-                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
-                               vm.department, masm.time AS assembly_time,
-                               1 AS station_type,
-                               masm.station AS station_id,
-                               'main_assembly' AS station_category
+                        -- ===========================================
+                        -- 1. MAIN ASSEMBLY VEHICLES (assembly_type = 1)
+                        -- ===========================================
+                        SELECT 
+                            vm.id, 
+                            vm.name, 
+                            vm.model_id, 
+                            vm.vehicle_type,
+                            vm.department, 
+                            masm.time AS assembly_time,
+                            1 AS station_type,           -- Main Station
+                            masm.station AS station_id,
+                            vm.assembly_id AS assembly_id,
+                            1 AS assembly_type,          -- FIXED: Main Assembly = 1
+                            'main_assembly' AS station_category
                         FROM main_assembly_station_mapping masm
                         INNER JOIN vehicle_mst vm ON masm.vehicle_id = vm.id
                         WHERE vm.is_active = true
 
                         UNION ALL
 
-                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
-                               vm.department, sasm.time AS assembly_time,
-                               2 AS station_type,
-                               sasm.station_id AS station_id,
-                               'sub_assembly' AS station_category
+                        -- ===========================================
+                        -- 2. SUB ASSEMBLY VEHICLES (assembly_type = 2)
+                        --    Both Sub Assembly and Sub Assembly Station
+                        -- ===========================================
+                        
+                        -- 2a) SUB ASSEMBLY WITH STATION (station_type = 3, assembly_type = 2)
+                        SELECT 
+                            vm.id, 
+                            vm.name, 
+                            vm.model_id, 
+                            vm.vehicle_type,
+                            vm.department, 
+                            sasm.time AS assembly_time,
+                            3 AS station_type,           -- Sub Assembly Station
+                            sasm.station_id AS station_id,
+                            vm.assembly_id AS assembly_id,
+                            2 AS assembly_type,          -- FIXED: Sub Assembly = 2
+                            'sub_assembly' AS station_category
                         FROM sub_assembly_station_mapping sasm
                         INNER JOIN vehicle_mst vm ON sasm.vehicle_id = vm.id
-                        WHERE vm.is_active = true
+                        INNER JOIN sub_assembly_station sas ON sasm.station_id = sas.id
+                        INNER JOIN sub_assembly_mst sam ON sas.sub_assembly_id = sam.id
+                        WHERE sam.is_station = true
+                          AND vm.is_active = true
+
+                        UNION ALL
+
+                        -- 2b) SUB ASSEMBLY WITHOUT STATION (station_type = 2, assembly_type = 2)
+                        SELECT 
+                            vm.id, 
+                            vm.name, 
+                            vm.model_id, 
+                            vm.vehicle_type,
+                            vm.department, 
+                            sasm.time AS assembly_time,
+                            2 AS station_type,           -- Sub Assembly (no station)
+                            sasm.station_id AS station_id,
+                            vm.assembly_id AS assembly_id,
+                            2 AS assembly_type,          -- FIXED: Sub Assembly = 2
+                            'sub_assembly' AS station_category
+                        FROM sub_assembly_station_mapping sasm
+                        INNER JOIN vehicle_mst vm ON sasm.vehicle_id = vm.id
+                        INNER JOIN sub_assembly_mst sam ON sasm.station_id = sam.id
+                        WHERE sam.is_station = false
+                          AND vm.is_active = true
 
                         ORDER BY station_type, station_id, name
                     """
@@ -842,34 +888,55 @@ class UserVehiclesCombinedAPI(APIView):
                     # 👤 NORMAL USER → assigned stations only
                     cursor.execute(
                         """
-                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
-                               vm.department, masm.time AS assembly_time,
-                               usa.station_type,
-                               usa.station_id,
-                               'main_assembly' AS station_category
+                        -- ===========================================
+                        -- 1. MAIN ASSEMBLY VEHICLES (assembly_type = 1)
+                        -- ===========================================
+                        SELECT 
+                            vm.id, 
+                            vm.name, 
+                            vm.model_id, 
+                            vm.vehicle_type,
+                            vm.department, 
+                            masm.time AS assembly_time,
+                            usa.station_type,
+                            usa.station_id,
+                            vm.assembly_id AS assembly_id,
+                            1 AS assembly_type,          -- FIXED: Main Assembly = 1
+                            'main_assembly' AS station_category
                         FROM user_station_assignment usa
                         INNER JOIN main_assembly_station_mapping masm
                             ON usa.station_id = masm.station
                         INNER JOIN vehicle_mst vm
                             ON masm.vehicle_id = vm.id
                         WHERE usa.user_id = %s
-                          AND usa.station_type = 1
+                          AND usa.station_type = 1       -- Only Main Stations
                           AND vm.is_active = true
 
                         UNION ALL
 
-                        SELECT vm.id, vm.name, vm.model_id, vm.vehicle_type,
-                               vm.department, sasm.time AS assembly_time,
-                               usa.station_type,
-                               usa.station_id,
-                               'sub_assembly' AS station_category
+                        -- ===========================================
+                        -- 2. SUB ASSEMBLY VEHICLES (assembly_type = 2)
+                        --    Both station_type 2 and 3 use assembly_type = 2
+                        -- ===========================================
+                        SELECT 
+                            vm.id, 
+                            vm.name, 
+                            vm.model_id, 
+                            vm.vehicle_type,
+                            vm.department, 
+                            sasm.time AS assembly_time,
+                            usa.station_type,
+                            usa.station_id,
+                            vm.assembly_id AS assembly_id,
+                            2 AS assembly_type,          -- FIXED: Sub Assembly = 2
+                            'sub_assembly' AS station_category
                         FROM user_station_assignment usa
                         INNER JOIN sub_assembly_station_mapping sasm
                             ON usa.station_id = sasm.station_id
                         INNER JOIN vehicle_mst vm
                             ON sasm.vehicle_id = vm.id
                         WHERE usa.user_id = %s
-                          AND usa.station_type = 2
+                          AND usa.station_type IN (2, 3)  -- Both Sub Assembly types
                           AND vm.is_active = true
 
                         ORDER BY station_type, station_id, name
@@ -879,31 +946,51 @@ class UserVehiclesCombinedAPI(APIView):
 
                 vehicles = cursor.fetchall()
 
+                # ======================================================
+                # 3️⃣ PROCESS RESULTS
+                # ======================================================
                 for row in vehicles:
-                    vehicles_list.append(
-                        {
-                            "id": row[0],
-                            "name": row[1],
-                            "model_id": row[2],
-                            "vehicle_type": row[3],
-                            "department": row[4],
-                            "assembly_time": row[5],
-                            "station_type": row[6],
-                            "station_id": row[7],
-                            "station_category": row[8],
-                        }
-                    )
+                    vehicle_data = {
+                        "id": row[0],
+                        "name": row[1],
+                        "model_id": row[2],
+                        "vehicle_type": row[3],
+                        "department": row[4],
+                        "assembly_time": row[5],
+                        "station_type": row[6],      # 1, 2, or 3
+                        "station_id": row[7],
+                        "assembly_id": row[8],       # From vehicle_mst.assembly_id (e.g., 54)
+                        "assembly_type": row[9],     # FIXED: 1=Main, 2=Sub
+                        "station_category": row[10],
+                    }
+                    vehicles_list.append(vehicle_data)
 
                 # ======================================================
-                # 3️⃣ STATION SUMMARY
+                # 4️⃣ STATION SUMMARY
                 # ======================================================
                 if user_id == 1:
-                    # ADMIN summary
                     cursor.execute(
                         """
-                        SELECT 1 AS station_type, COUNT(*) FROM main_assembly_station_mapping
+                        -- Count stations by type for ADMIN
+                        SELECT 1 AS station_type, COUNT(DISTINCT station) 
+                        FROM main_assembly_station_mapping
+                        
                         UNION ALL
-                        SELECT 2 AS station_type, COUNT(*) FROM sub_assembly_station_mapping
+                        
+                        -- Sub Assembly Stations (type 3)
+                        SELECT 3 AS station_type, COUNT(DISTINCT sasm.station_id)
+                        FROM sub_assembly_station_mapping sasm
+                        INNER JOIN sub_assembly_station sas ON sasm.station_id = sas.id
+                        INNER JOIN sub_assembly_mst sam ON sas.sub_assembly_id = sam.id
+                        WHERE sam.is_station = true
+                        
+                        UNION ALL
+                        
+                        -- Sub Assemblies without stations (type 2)
+                        SELECT 2 AS station_type, COUNT(DISTINCT sasm.station_id)
+                        FROM sub_assembly_station_mapping sasm
+                        INNER JOIN sub_assembly_mst sam ON sasm.station_id = sam.id
+                        WHERE sam.is_station = false
                     """
                     )
                 else:
@@ -924,7 +1011,7 @@ class UserVehiclesCombinedAPI(APIView):
                     total_stations += count
 
             # ======================================================
-            # 4️⃣ RESPONSE
+            # 5️⃣ RESPONSE
             # ======================================================
             return JsonResponse(
                 {
