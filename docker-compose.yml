@@ -136,7 +136,6 @@ services:
       - postgres
     restart: always
 
-
   # celery:
   #   build: ./user_service
   #   image: skyrichganapathy/assembly-module-service-celery:latest
@@ -203,13 +202,11 @@ services:
   #   depends_on:
   #     - postgres
   #   restart: always
-    # deploy:
-    #   resources:
-    #     reservations:
-    #         devices:
-    #         - capabilities: [gpu]
-
-
+  # deploy:
+  #   resources:
+  #     reservations:
+  #         devices:
+  #         - capabilities: [gpu]
   # ai-chat:
   #   build: ./ai
   #   image: skyrichganapathy/assembly-module-service-ai-chat:latest
@@ -217,11 +214,8 @@ services:
   #   command: python chat.py
   #   env_file:
   #     - .env
-  #   environment:
-  #     - LLM_MODEL_PATH=/models/Phi-3-mini-4k-instruct-q4.gguf
   #   volumes:
   #     - ./ai:/app
-  #     - ./model:/models
   #   ports:
   #     - "8004:8000"
   #   depends_on:

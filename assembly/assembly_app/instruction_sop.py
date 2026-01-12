@@ -134,7 +134,7 @@ class MainAssemblySOPCreateAPI(APIView):
                     cursor.execute(
                         """
                         INSERT INTO main_assembly_sop_main (
-                            plant, main_assembly, station, vehicle, created_at, updated_at
+                            plant, main_assembly, station, vehicle_model, created_at, updated_at
                         ) VALUES (%s, %s, %s, %s, %s, %s)
                         RETURNING id
                     """,
@@ -377,7 +377,7 @@ class MainAssemblySOPUpdateAPI(APIView):
                         """
                         SELECT id FROM main_assembly_sop_main
                         WHERE plant=%s AND main_assembly=%s AND station=%s 
-                        AND vehicle=%s
+                        AND vehicle_model=%s
                     """,
                         [plant, main_assembly, station, vehicle],
                     )
@@ -707,7 +707,7 @@ class MainAssemblySOPEXistingAPI(APIView):
                     WHERE plant = %s
                       AND main_assembly = %s
                       AND station = %s
-                      AND vehicle = %s
+                      AND vehicle_model = %s
                 """,
                     [plant, main_assembly, station, vehicle],
                 )
@@ -965,13 +965,24 @@ class MainAssemblySOPGuideAPI(APIView):
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
+                    SELECT vehicle_model_id as vehicle_model
+                    FROM vehicle_mst
+                    WHERE id = %s
+                    """,
+                    [vehicle],
+                )
+                row = cursor.fetchone()
+                vehicle_model = row
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
                     SELECT id FROM main_assembly_sop_main
                     WHERE plant = %s
                       AND main_assembly = %s
                       AND station = %s
-                      AND vehicle = %s
+                      AND vehicle_model = %s
                 """,
-                    [plant, main_assembly, station, vehicle],
+                    [plant, main_assembly, station, vehicle_model],
                 )
 
                 row = cursor.fetchone()
@@ -1116,13 +1127,13 @@ class SubAssemblySOPEXistingAPI(APIView):
                 status=400,
             )
         try:
-             with connection.cursor() as cursor:
+            with connection.cursor() as cursor:
                 query = """
                     SELECT id
                     FROM sub_assembly_sop_main
                     WHERE plant = %s
                     AND sub_assembly = %s
-                    AND vehicle = %s
+                    AND vehicle_model = %s
                 """
                 params = [plant, sub_assembly, vehicle]
 
@@ -1283,7 +1294,7 @@ class SubAssemblySOPCreateAPI(APIView):
                     cursor.execute(
                         """
                         INSERT INTO sub_assembly_sop_main (
-                            plant, station, sub_assembly, vehicle, created_at, updated_at, sub_assembly_station
+                            plant, station, sub_assembly, vehicle_model, created_at, updated_at, sub_assembly_station
                         ) VALUES (%s, %s, %s, %s, %s, %s, %s)
                         RETURNING id
                     """,
@@ -1542,7 +1553,7 @@ class SubAssemblySOPUpdateAPI(APIView):
                         FROM sub_assembly_sop_main
                         WHERE plant = %s
                         AND sub_assembly = %s
-                        AND vehicle = %s
+                        AND vehicle_model = %s
                     """
                     params = [plant, sub_assembly, vehicle]
 
@@ -2117,14 +2128,25 @@ class SubAssemblySOPGuideAPI(APIView):
 
         try:
             with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT vehicle_model_id as vehicle_model
+                    FROM vehicle_mst
+                    WHERE id = %s
+                    """,
+                    [vehicle],
+                )
+                row = cursor.fetchone()
+                vehicle_model = row
+            with connection.cursor() as cursor:
                 query = """
                     SELECT id
                     FROM sub_assembly_sop_main
                     WHERE plant = %s
                     AND sub_assembly = %s
-                    AND vehicle = %s
+                    AND vehicle_model = %s
                 """
-                params = [plant, sub_assembly, vehicle]
+                params = [plant, sub_assembly, vehicle_model]
 
                 if station is not None:
                     query += " AND station = %s"
