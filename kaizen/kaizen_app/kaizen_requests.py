@@ -25,7 +25,7 @@ class KaizenRequestListView(generics.GenericAPIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
-        designation_name = get_user_designation()
+        designation_name = get_user_designation(user_id)
         params = []
         base_query = """
             SELECT
