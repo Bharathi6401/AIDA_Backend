@@ -11,7 +11,7 @@ from kaizen_app.kaizen_requests import *
 urlpatterns=[
     
     path('logs/', AuditLogListView.as_view(), name='audit_logs'),
-    path('settings/', get_settings, name='get_settings'),
+    
     path('settings/update/', update_setting, name='update_setting'),
     path('settings/notifications/', get_notification_settings, name='notification_settings'),
     path('settings/notifications/email/', save_email_settings, name='save_email_settings'),
@@ -57,6 +57,7 @@ urlpatterns=[
     path('cross-hod-request-decision', cross_hod_evaluation_by_request_id, name='cross_hod_evaluation_by_request_id'),
     path('agm-request-decision', agm_decision_by_request_id, name='agm-request-decision'),
     path('gm-request-decision', gm_decision_by_request_id, name='gm-request-decision'),
+    path('settings', get_settings, name='settings'),
 
 ]
 if settings.DEBUG:

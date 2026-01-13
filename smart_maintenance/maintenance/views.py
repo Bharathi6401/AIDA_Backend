@@ -577,8 +577,6 @@ class UserCreateView(APIView):
             data = request.data
             files = request.FILES
 
-            print(data,'data------1')
-
         except json.JSONDecodeError:
             return ApiResponse.validation_error('False', 'Invalid JSON format')
         

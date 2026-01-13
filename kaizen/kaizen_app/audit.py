@@ -51,18 +51,15 @@ class AuditLogListView(APIView):
         return Response(logs)
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
 def get_settings(request):
-    import json
-    from django.db import connection
-
+    
     flat_settings = {}
 
     # 🔹 RAW SQL QUERY
     with connection.cursor() as cursor:
         cursor.execute("""
             SELECT key, value
-            FROM core_setting
+            FROM settings
         """)
         rows = cursor.fetchall()
 

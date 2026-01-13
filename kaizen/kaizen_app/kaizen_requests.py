@@ -10,7 +10,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.decorators import api_view, permission_classes
 from kaizen.response import *
-from kaizen.kaizen_app.approvals import *
+from kaizen_app.approvals import *
 
 # Kaizen Requests Lists ::
 class KaizenRequestListView(generics.GenericAPIView):
@@ -165,7 +165,7 @@ class ADDKaizenRequest(APIView):
             ) VALUES (
                 %s, %s, %s, %s, %s, %s, %s, %s, %s,
                 %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                %s, %s, %s, %s, 'PENDING_OWN_HOD', 'OWN_HOD', NOW(), NOW()
+                %s, %s, %s, %s, 'PENDING_OWN_MANAGER', 'OWN_MANAGER', NOW(), NOW()
             ) RETURNING id
         """
 

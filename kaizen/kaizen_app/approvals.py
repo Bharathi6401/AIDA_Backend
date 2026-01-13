@@ -7,6 +7,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.utils.timezone import now
 import json
 from django.utils import timezone
+from kaizen.response  import *
 
 # Create Audit LOG ::
 def create_audit_log(
@@ -27,7 +28,7 @@ def create_audit_log(
                 """
                 INSERT INTO audit_logs (
                     kaizen_request,
-                    user,
+                    "user",          -- ← double quotes added here
                     action,
                     details,
                     ip_address,
@@ -146,161 +147,166 @@ def get_user_designation(user_id: int) -> str:
 @api_view(['POST'])
 def own_manager_decision_by_request_id(request):
 
-    request_id = request.data.get('request_id')
-    user_id = request.data.get('user_id')
-    department_id = request.data.get('department_id')
+    try:
+        request_id = request.data.get('request_id')
+        user_id = request.data.get('user_id')
+        department_id = request.data.get('department_id')
 
-    if not user_id:
-        return Response(
-            {"error": "user_id is required"},
-            status=status.HTTP_400_BAD_REQUEST
-        )
-    if not request_id:
-        return Response(
-            {"error": "request_id is required"},
-            status=status.HTTP_400_BAD_REQUEST
-        )
-    if not department_id:
-        return Response(
-            {"error": "department_id is required"},
-            status=status.HTTP_400_BAD_REQUEST
-        )
-    
-    designation_name = get_user_designation()
+        if not user_id:
+            return Response(
+                {"error": "user_id is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        if not request_id:
+            return Response(
+                {"error": "request_id is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        if not department_id:
+            return Response(
+                {"error": "department_id is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        designation_name = get_user_designation(user_id)
 
-    # Role check: must be 'MANAGER'
-    if designation_name != 'MANAGER':
-        return Response({'error': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
+        # Role check: must be 'MANAGER'
+        if designation_name != 'MANAGER':
+            return Response({'error': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
 
-    # MANUAL VALIDATION
-    decision = request.data.get('decision')
-    remarks = request.data.get('remarks', '').strip()
-    answers = request.data.get('answers', [])
+        # MANUAL VALIDATION
+        decision = request.data.get('decision')
+        remarks = request.data.get('remarks', '').strip()
+        answers = request.data.get('answers', [])
 
-    if decision not in ('APPROVED', 'REJECTED'):
-        return Response({'decision': 'Must be APPROVED or REJECTED'}, status=status.HTTP_400_BAD_REQUEST)
+        if decision not in ('APPROVED', 'REJECTED'):
+            return Response({'decision': 'Must be APPROVED or REJECTED'}, status=status.HTTP_400_BAD_REQUEST)
 
-    if answers and not isinstance(answers, list):
-        return Response({'answers': 'Must be a list'}, status=status.HTTP_400_BAD_REQUEST)
+        if answers and not isinstance(answers, list):
+            return Response({'answers': 'Must be a list'}, status=status.HTTP_400_BAD_REQUEST)
 
-    # FETCH KAIZEN
-    with connection.cursor() as cursor:
-        cursor.execute(
-            """
-            SELECT id, department
-            FROM kaizen_request
-            WHERE request_id = %s
-              AND status = 'PENDING_OWN_MANAGER'
-              AND department = %s
-            """,
-            [request_id, department_id]
-        )
-        row = cursor.fetchone()
-
-    if not row:
-        return Response({'error': 'Request not found or not pending your approval'}, status=status.HTTP_404_NOT_FOUND)
-
-    kaizen_id = row[0]
-
-    # TRANSACTION
-    with transaction.atomic():
-
-        # INSERT/UPSERT MANAGER APPROVAL
+        # FETCH KAIZEN
         with connection.cursor() as cursor:
             cursor.execute(
                 """
-                INSERT INTO manager_approval
-                (
-                    kaizen_request,
-                    manager,
-                    department,
-                    stage_type,
-                    decision,
-                    remarks,
-                    created_at,
-                    updated_at
-                )
-                VALUES (%s, %s, %s, 'OWN_MANAGER', %s, %s, NOW(), NOW())
-                ON CONFLICT (kaizen_request, department, stage_type)
-                DO UPDATE SET
-                    manager = EXCLUDED.manager,
-                    decision = EXCLUDED.decision,
-                    remarks = EXCLUDED.remarks,
-                    updated_at = NOW()
+                SELECT id, department
+                FROM kaizen_request
+                WHERE id = %s
+                AND status = 'PENDING_OWN_MANAGER'
+                AND department = %s
                 """,
-                [request_id, user_id, department_id, decision, remarks]
+                [request_id, department_id]
             )
+            row = cursor.fetchone()
 
-        # INSERT/UPSERT DEPARTMENT EVALUATION
-        # if answers:
-        #     overall_risk = _calculate_risk(answers)
-        #     with connection.cursor() as cursor:
-        #         cursor.execute(
-        #             """
-        #             INSERT INTO department_evaluation
-        #             (
-        #                 kaizen_request_id,
-        #                 department_id,
-        #                 evaluator_role,
-        #                 evaluator_id,
-        #                 answers,
-        #                 overall_risk,
-        #                 created_at,
-        #                 updated_at
-        #             )
-        #             VALUES (%s, %s, 'MANAGER', %s, %s, %s, NOW(), NOW())
-        #             ON CONFLICT (kaizen_request_id, department_id, evaluator_role)
-        #             DO UPDATE SET
-        #                 evaluator_id = EXCLUDED.evaluator_id,
-        #                 answers = EXCLUDED.answers,
-        #                 overall_risk = EXCLUDED.overall_risk,
-        #                 updated_at = NOW()
-        #             """,
-        #             [kaizen_id, request.user.department_id, request.user.id, json.dumps(answers), overall_risk]
-        #         )
+        if not row:
+            return Response({'error': 'Request not found or not pending your approval'}, status=status.HTTP_404_NOT_FOUND)
 
-        # UPDATE KAIZEN STATUS
-        with connection.cursor() as cursor:
-            if decision == 'APPROVED':
+        kaizen_id = row[0]
+
+        # TRANSACTION
+        with transaction.atomic():
+
+            # INSERT/UPSERT MANAGER APPROVAL
+            with connection.cursor() as cursor:
                 cursor.execute(
                     """
-                    UPDATE kaizen_request
-                    SET status = 'PENDING_OWN_HOD',
-                        current_stage = 'OWN_HOD',
+                    INSERT INTO manager_approval
+                    (
+                        kaizen_request,
+                        manager,
+                        department,
+                        stage_type,
+                        decision,
+                        remarks,
+                        created_at,
+                        updated_at
+                    )
+                    VALUES (%s, %s, %s, 'OWN_MANAGER', %s, %s, NOW(), NOW())
+                    ON CONFLICT (kaizen_request, department, stage_type)
+                    DO UPDATE SET
+                        manager = EXCLUDED.manager,
+                        decision = EXCLUDED.decision,
+                        remarks = EXCLUDED.remarks,
                         updated_at = NOW()
-                    WHERE id = %s
                     """,
-                    [request_id]
+                    [request_id, user_id, department_id, decision, remarks]
                 )
-                action = 'OWN_MANAGER_APPROVED'
-            else:
-                cursor.execute(
-                    """
-                    UPDATE kaizen_request
-                    SET status = 'REJECTED',
-                        rejection_reason = %s,
-                        rejected_by_id = %s,
-                        rejected_by_department = %s,
-                        updated_at = NOW()
-                    WHERE id = %s
-                    """,
-                    [remarks, user_id, department_id, request_id]
-                )
-                action = 'OWN_MANAGER_REJECTED'
 
-        # INSERT AUDIT LOG
-        create_audit_log(request_id,user_id,action,
-            json.dumps({'remarks': remarks}),
-            request.META.get('REMOTE_ADDR'),
-            request.META.get('HTTP_USER_AGENT', '')[:500]
+            # INSERT/UPSERT DEPARTMENT EVALUATION
+            if answers:
+                overall_risk = _calculate_risk(answers)
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        """
+                        INSERT INTO department_evaluations
+                        (
+                            kaizen_request,
+                            department,
+                            evaluator_role,
+                            evaluator,
+                            answers,
+                            overall_risk,
+                            created_at,
+                            updated_at
+                        )
+                        VALUES (%s, %s, 'MANAGER', %s, %s, %s, NOW(), NOW())
+                        ON CONFLICT (kaizen_request, department, evaluator_role)
+                        DO UPDATE SET
+                            evaluator = EXCLUDED.evaluator,
+                            answers = EXCLUDED.answers,
+                            overall_risk = EXCLUDED.overall_risk,
+                            updated_at = NOW()
+                        """,
+                        [request_id, department_id, user_id, json.dumps(answers), overall_risk]
+                    )
+
+            # UPDATE KAIZEN STATUS
+            with connection.cursor() as cursor:
+                if decision == 'APPROVED':
+                    cursor.execute(
+                        """
+                        UPDATE kaizen_request
+                        SET status = 'PENDING_OWN_HOD',
+                            current_stage = 'OWN_HOD',
+                            updated_at = NOW()
+                        WHERE id = %s
+                        """,
+                        [request_id]
+                    )
+                    action = 'OWN_MANAGER_APPROVED'
+                else:
+                    cursor.execute(
+                        """
+                        UPDATE kaizen_request
+                        SET status = 'REJECTED',
+                            rejection_reason = %s,
+                            rejected_by = %s,
+                            rejected_by_department = %s,
+                            updated_at = NOW()
+                        WHERE id = %s
+                        """,
+                        [remarks, user_id, department_id, request_id]
+                    )
+                    action = 'OWN_MANAGER_REJECTED'
+
+            # INSERT AUDIT LOG
+            create_audit_log(request_id,user_id,action,
+                json.dumps({'remarks': remarks}),
+                request.META.get('REMOTE_ADDR'),
+                request.META.get('HTTP_USER_AGENT', '')[:500]
+            )
+            
+        # RESPONSE
+        kaizen_request = get_kaizen_request(request_id)
+        return Response(
+            kaizen_request,
+            status=status.HTTP_200_OK
         )
-        
-    # RESPONSE
-    kaizen_request = get_kaizen_request(request_id)
-    return Response(
-        kaizen_request,
-        status=status.HTTP_200_OK
-    )
+    except Exception as e:
+        return ApiResponse.exception_error('false', str(e))
+
+
 
 # Own Dept HOD Approval or Rejected ::
 @api_view(['POST'])
@@ -326,7 +332,7 @@ def own_hod_decision_by_request_id(request):
             status=status.HTTP_400_BAD_REQUEST
         )
     
-    designation_name = get_user_designation()
+    designation_name = get_user_designation(user_id)
     
     # Role check: must be 'HOD'
     if designation_name != 'HOD':
@@ -349,7 +355,7 @@ def own_hod_decision_by_request_id(request):
             """
             SELECT id, department
             FROM kaizen_request
-            WHERE request_id = %s
+            WHERE id = %s
               AND status = 'PENDING_OWN_HOD'
               AND department = %s
             """,
@@ -392,32 +398,32 @@ def own_hod_decision_by_request_id(request):
             )
 
         # INSERT/UPSERT DEPARTMENT EVALUATION
-        # if answers:
-        #     overall_risk = _calculate_risk(answers)
-        #     with connection.cursor() as cursor:
-        #         cursor.execute(
-        #             """
-        #             INSERT INTO kaizen_requests_departmentevaluation
-        #             (
-        #                 kaizen_request_id,
-        #                 department_id,
-        #                 evaluator_role,
-        #                 evaluator_id,
-        #                 answers,
-        #                 overall_risk,
-        #                 created_at,
-        #                 updated_at
-        #             )
-        #             VALUES (%s, %s, 'HOD', %s, %s, %s, NOW(), NOW())
-        #             ON CONFLICT (kaizen_request_id, department_id, evaluator_role)
-        #             DO UPDATE SET
-        #                 evaluator_id = EXCLUDED.evaluator_id,
-        #                 answers = EXCLUDED.answers,
-        #                 overall_risk = EXCLUDED.overall_risk,
-        #                 updated_at = NOW()
-        #             """,
-        #             [kaizen_id, request.user.department_id, request.user.id, json.dumps(answers), overall_risk]
-        #         )
+        if answers:
+            overall_risk = _calculate_risk(answers)
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO department_evaluations
+                    (
+                        kaizen_request,
+                        department,
+                        evaluator_role,
+                        evaluator,
+                        answers,
+                        overall_risk,
+                        created_at,
+                        updated_at
+                    )
+                    VALUES (%s, %s, 'HOD', %s, %s, %s, NOW(), NOW())
+                    ON CONFLICT (kaizen_request, department, evaluator_role)
+                    DO UPDATE SET
+                        evaluator = EXCLUDED.evaluator,
+                        answers = EXCLUDED.answers,
+                        overall_risk = EXCLUDED.overall_risk,
+                        updated_at = NOW()
+                    """,
+                    [request_id, department_id, user_id, json.dumps(answers), overall_risk]
+                )
 
         # UPDATE KAIZEN STATUS
         with connection.cursor() as cursor:
@@ -486,7 +492,7 @@ def manager_evaluation_by_request_id(request):
             status=status.HTTP_400_BAD_REQUEST
         )
     
-    designation_name = get_user_designation()
+    designation_name = get_user_designation(user_id)
 
     # Role check: must be 'MANAGER'
     if designation_name != 'MANAGER':
@@ -509,7 +515,7 @@ def manager_evaluation_by_request_id(request):
             """
             SELECT id, department
             FROM kaizen_request
-            WHERE request_id = %s
+            WHERE id = %s
               AND status = 'PENDING_CROSS_MANAGER'
             """,
             [request_id]
@@ -552,40 +558,49 @@ def manager_evaluation_by_request_id(request):
             )
 
         #  UPSERT DEPARTMENT EVALUATION
-        # if answers:
-        #     overall_risk = _calculate_risk(answers)
-        #     with connection.cursor() as cursor:
-        #         cursor.execute(
-        #             """
-        #             INSERT INTO kaizen_requests_departmentevaluation
-        #             (
-        #                 kaizen_request_id,
-        #                 department_id,
-        #                 evaluator_role,
-        #                 evaluator_id,
-        #                 answers,
-        #                 overall_risk,
-        #                 created_at,
-        #                 updated_at
-        #             )
-        #             VALUES (%s, %s, 'MANAGER', %s, %s, %s, NOW(), NOW())
-        #             ON CONFLICT (kaizen_request_id, department_id, evaluator_role)
-        #             DO UPDATE SET
-        #                 evaluator_id = EXCLUDED.evaluator_id,
-        #                 answers = EXCLUDED.answers,
-        #                 overall_risk = EXCLUDED.overall_risk,
-        #                 updated_at = NOW()
-        #             """,
-        #             [kaizen_id, request.user.department_id, request.user.id, json.dumps(answers), overall_risk]
-        #         )
+        if answers:
+            overall_risk = _calculate_risk(answers)
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO department_evaluations
+                    (
+                        kaizen_request,
+                        department,
+                        evaluator_role,
+                        evaluator,
+                        answers,
+                        overall_risk,
+                        created_at,
+                        updated_at
+                    )
+                    VALUES (%s, %s, 'MANAGER', %s, %s, %s, NOW(), NOW())
+                    ON CONFLICT (kaizen_request, department, evaluator_role)
+                    DO UPDATE SET
+                        evaluator = EXCLUDED.evaluator,
+                        answers = EXCLUDED.answers,
+                        overall_risk = EXCLUDED.overall_risk,
+                        updated_at = NOW()
+                    """,
+                    [request_id, department_id, user_id, json.dumps(answers), overall_risk]
+                )
 
         # FETCH OTHER DEPARTMENTS COUNT
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT COUNT(*) FROM department_mst WHERE id != %s",
+                "SELECT COUNT(*) FROM department_mst WHERE department_id != %s",
                 [kaizen_department_id]
             )
             other_departments_count = cursor.fetchone()[0]
+
+        # Get department name for the given ID
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT department_name FROM department_mst WHERE department_id = %s",
+                [department_id]
+            )
+            row = cursor.fetchone()
+            department_name = row[0] if row else None
 
         # FETCH APPROVED CROSS_MANAGER COUNT
         with connection.cursor() as cursor:
@@ -635,7 +650,7 @@ def manager_evaluation_by_request_id(request):
 
             # Insert audit log
             create_audit_log(request_id,user_id,action,
-                json.dumps({'department': request.user.department.name}),
+                json.dumps({'department': department_name}),
                 request.META.get('REMOTE_ADDR'),
                 request.META.get('HTTP_USER_AGENT', '')[:500]
             )
@@ -671,7 +686,7 @@ def cross_hod_evaluation_by_request_id(request):
             status=status.HTTP_400_BAD_REQUEST
         )
     
-    designation_name = get_user_designation()
+    designation_name = get_user_designation(user_id)
 
     # Role check: must be 'HOD'
     if designation_name != 'HOD':
@@ -694,7 +709,7 @@ def cross_hod_evaluation_by_request_id(request):
             """
             SELECT id, department
             FROM kaizen_request
-            WHERE request_id = %s
+            WHERE id = %s
               AND status = 'PENDING_CROSS_HOD'
             """,
             [request_id]
@@ -736,33 +751,33 @@ def cross_hod_evaluation_by_request_id(request):
                 [request_id, user_id, department_id, decision, remarks]
             )
 
-        # 6️⃣ UPSERT DEPARTMENT EVALUATION
-        # if answers:
-        #     overall_risk = _calculate_risk(answers)
-        #     with connection.cursor() as cursor:
-        #         cursor.execute(
-        #             """
-        #             INSERT INTO kaizen_requests_departmentevaluation
-        #             (
-        #                 kaizen_request_id,
-        #                 department_id,
-        #                 evaluator_role,
-        #                 evaluator_id,
-        #                 answers,
-        #                 overall_risk,
-        #                 created_at,
-        #                 updated_at
-        #             )
-        #             VALUES (%s, %s, 'HOD', %s, %s, %s, NOW(), NOW())
-        #             ON CONFLICT (kaizen_request_id, department_id, evaluator_role)
-        #             DO UPDATE SET
-        #                 evaluator_id = EXCLUDED.evaluator_id,
-        #                 answers = EXCLUDED.answers,
-        #                 overall_risk = EXCLUDED.overall_risk,
-        #                 updated_at = NOW()
-        #             """,
-        #             [kaizen_id, request.user.department_id, request.user.id, json.dumps(answers), overall_risk]
-        #         )
+        # UPSERT DEPARTMENT EVALUATION
+        if answers:
+            overall_risk = _calculate_risk(answers)
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO department_evaluations
+                    (
+                        kaizen_request,
+                        department,
+                        evaluator_role,
+                        evaluator,
+                        answers,
+                        overall_risk,
+                        created_at,
+                        updated_at
+                    )
+                    VALUES (%s, %s, 'HOD', %s, %s, %s, NOW(), NOW())
+                    ON CONFLICT (kaizen_request, department, evaluator_role)
+                    DO UPDATE SET
+                        evaluator = EXCLUDED.evaluator,
+                        answers = EXCLUDED.answers,
+                        overall_risk = EXCLUDED.overall_risk,
+                        updated_at = NOW()
+                    """,
+                    [request_id, department_id, user_id, json.dumps(answers), overall_risk]
+                )
 
         # 7️⃣ FETCH OTHER DEPARTMENTS COUNT
         with connection.cursor() as cursor:
@@ -771,6 +786,15 @@ def cross_hod_evaluation_by_request_id(request):
                 [kaizen_department_id]
             )
             other_departments_count = cursor.fetchone()[0]
+
+        # Get department name for the given ID
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT department_name FROM department_mst WHERE department_id = %s",
+                [department_id]
+            )
+            row = cursor.fetchone()
+            department_name = row[0] if row else None
 
         # 8️⃣ FETCH APPROVED CROSS_HOD COUNT
         with connection.cursor() as cursor:
@@ -832,7 +856,7 @@ def cross_hod_evaluation_by_request_id(request):
 
             # Insert audit log
             create_audit_log(request_id,user_id,action,
-                json.dumps({'department': request.user.department.name}),
+                json.dumps({'department': department_name}),
                 request.META.get('REMOTE_ADDR'),
                 request.META.get('HTTP_USER_AGENT', '')[:500]
             )
@@ -862,7 +886,7 @@ def agm_decision_by_request_id(request):
             status=status.HTTP_400_BAD_REQUEST
         )
     
-    designation_name = get_user_designation()
+    designation_name = get_user_designation(user_id)
 
     # Role check: must be 'AGM'
     if designation_name != 'AGM':
@@ -882,7 +906,7 @@ def agm_decision_by_request_id(request):
             """
             SELECT id
             FROM kaizen_request
-            WHERE request_id = %s
+            WHERE id = %s
               AND status = 'PENDING_AGM'
             """,
             [request_id]
@@ -987,7 +1011,7 @@ def gm_decision_by_request_id(request):
             status=status.HTTP_400_BAD_REQUEST
         )
     
-    designation_name = get_user_designation()
+    designation_name = get_user_designation(user_id)
 
     # Role check: must be 'GM'
     if designation_name != 'GM':
@@ -1007,7 +1031,7 @@ def gm_decision_by_request_id(request):
             """
             SELECT id
             FROM kaizen_request
-            WHERE request_id = %s
+            WHERE id = %s
               AND status = 'PENDING_GM'
             """,
             [request_id]

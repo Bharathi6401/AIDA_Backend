@@ -167,8 +167,8 @@ def apply_common_filters(queryset, request):
     if query_params.get('risk_level'):
         filters.append("""
             kr.id IN (
-                SELECT kaizen_request_id
-                FROM approvals_departmentevaluation
+                SELECT kaizen_request
+                FROM department_evaluations
                 WHERE overall_risk = %s
             )
         """)
