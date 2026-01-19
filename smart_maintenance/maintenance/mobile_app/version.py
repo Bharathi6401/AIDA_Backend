@@ -28,13 +28,13 @@ class AppVersionCheckView(APIView):
                 ORDER BY created_at DESC
                 LIMIT 1
             """)
-            row = cursor.fetchone()
+            row = cursor.fetchone() 
 
         if not row:
             return ApiResponse.not_found_error('False','No version info found in database')
            
         CURRENT_VERSION, APK_URL, FORCE_UPDATE = row
-
+    
         # Compare versions
         def version_greater(v1, v2):
             try:
@@ -61,7 +61,7 @@ class AppVersionCheckView(APIView):
 
 from datetime import datetime
 
-from django.http import JsonResponse
+from django.http import JsonResponseok
 from django.db import connection
 from datetime import datetime
 from django.conf import settings
@@ -153,7 +153,17 @@ def get_apk_file_path(app_version_id):
         return apk_url, module_active
 
 
+import os
+from django.conf import settings
+from django.http import StreamingHttpResponse, JsonResponse
+from rest_framework.views import APIView
+import mimetypes
+
+CHUNK_SIZE = 1024 * 1024  # 1 MB
+
+
 class DownloadAppVersionAPIView(APIView):
+
     def post(self, request):
         try:
             version_id = request.data.get("id")
@@ -161,52 +171,54 @@ class DownloadAppVersionAPIView(APIView):
                 return JsonResponse({"success": False, "error": "Missing id"}, status=400)
 
             apk_url, module_active = get_apk_file_path(version_id)
-            
+
             if apk_url is None:
                 return JsonResponse({"success": False, "error": "App version not found"}, status=404)
 
             if not module_active:
                 return JsonResponse({"success": False, "message": "Purchase this module"}, status=403)
 
-            # Clean path
+            # Clean and resolve path
             apk_url = apk_url.strip().lstrip("/")
-            full_path = os.path.join(settings.MEDIA_ROOT, apk_url)
-            logger.info("============", full_path)
-            # Validate file exists
-            if not os.path.exists(full_path):
+            file_path = os.path.join(settings.MEDIA_ROOT, apk_url)
+
+            if not os.path.exists(file_path):
                 return JsonResponse({"success": False, "error": "APK file not found"}, status=404)
 
-            # Get file info for debugging
-            file_size = os.path.getsize(full_path)
-            filename = os.path.basename(full_path)
-            
-            print("=== DOWNLOAD DEBUG ===")
-            print(f"File path: {full_path}")
-            print(f"File exists: {os.path.exists(full_path)}")
-            print(f"File size: {file_size} bytes")
-            print(f"File name: {filename}")
-            
-            # Verify it's a valid APK by checking magic bytes
-            with open(full_path, 'rb') as f:
-                first_bytes = f.read(4)
-                # Check if it starts with PK (ZIP file signature)
-                is_valid_apk = first_bytes[:2] == b'PK' and first_bytes[2:] == b'\x03\x04'
-                print(f"First 4 bytes: {first_bytes}")
-                print(f"Is valid ZIP/APK: {is_valid_apk}")
+            file_size = os.path.getsize(file_path)
+            filename = os.path.basename(file_path)
 
-            # Serve file using FileResponse
-            response = FileResponse(
-                open(full_path, 'rb'),
-                content_type='application/vnd.android.package-archive',
-                as_attachment=True,
-                filename=filename
+            def file_stream_generator(path):
+                with open(path, "rb") as f:
+                    while True:
+                        chunk = f.read(CHUNK_SIZE)
+                        if not chunk:
+                            break
+                        yield chunk
+
+            content_type, _ = mimetypes.guess_type(filename)
+            content_type = content_type or "application/vnd.android.package-archive"
+
+            response = StreamingHttpResponse(
+                streaming_content=file_stream_generator(file_path),
+                content_type=content_type,
             )
-            
-            # Set appropriate headers
-            response['Content-Disposition'] = f'attachment; filename="{filename}"'
-            
+
+            response["Content-Length"] = str(file_size)
+            response["Accept-Ranges"] = "bytes"
+            response["Cache-Control"] = "no-cache, no-store, must-revalidate"
+            response["Pragma"] = "no-cache"
+            response["Expires"] = "0"
+            response["X-Content-Type-Options"] = "nosniff"
+
+            # Set inline disposition for direct download
+            response["Content-Disposition"] = f'inline; filename="{filename}"'
+
             return response
 
         except Exception as e:
-            print(f"Error in download: {str(e)}")
-            return JsonResponse({"success": False, "error": str(e)}, status=500)
+            print(f"Streaming error: {str(e)}")
+            return JsonResponse(
+                {"success": False, "error": "Download failed"},
+                status=500
+            )

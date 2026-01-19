@@ -30,7 +30,8 @@ class JWTAuthMiddleware:
             "/api/chat/ask",
             "/api/file_manager",
             "/api/maintenance/fetch-item/get_machine_by_id",
-            "/api/maintenance/upsert-item/app-version"
+            "/api/maintenance/upsert-item/app-version",
+            "/api/maintenance/fetch-item/apk-file-path"
         ]
 
     def __call__(self, request):
