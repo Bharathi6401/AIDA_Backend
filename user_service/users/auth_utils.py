@@ -193,7 +193,8 @@ def find_URL_by_user(user_id):
                 COALESCE(array_agg(DISTINCT ul.line_id) FILTER (WHERE ul.line_id IS NOT NULL), '{}') AS line_ids,
                 COALESCE(array_agg(DISTINCT TRIM(lm.line_name)) FILTER (WHERE lm.line_name IS NOT NULL), '{}') AS line_names,
                 COALESCE(array_agg(DISTINCT up.plant_id) FILTER (WHERE up.plant_id IS NOT NULL), '{}') AS plant_ids,
-                COALESCE(array_agg(DISTINCT pm.plant_name) FILTER (WHERE pm.plant_name IS NOT NULL), '{}') AS plant_names
+                COALESCE(array_agg(DISTINCT pm.plant_name) FILTER (WHERE pm.plant_name IS NOT NULL), '{}') AS plant_names,
+                COALESCE(array_agg(DISTINCT ud.dept_id) FILTER (WHERE ud.dept_id IS NOT NULL), '{}') AS department_ids
             FROM users_mst u
             LEFT JOIN gender_mst gm ON u.gender = gm.gender_id
             LEFT JOIN user_type ut ON u.usertype = ut.id
@@ -206,6 +207,7 @@ def find_URL_by_user(user_id):
             LEFT JOIN plant_mst pm ON up.plant_id = pm.plant_id
             LEFT JOIN user_area ua ON u.id = ua.user_id
             LEFT JOIN area_mst am ON ua.id = am.area_id
+            LEFT JOIN user_department ud ON u.id = ud.user_id
             WHERE u.id = %s
             GROUP BY u.id
         """,

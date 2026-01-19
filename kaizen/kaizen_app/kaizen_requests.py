@@ -10,6 +10,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.decorators import api_view, permission_classes
 from kaizen.response import *
+from kaizen_app.approvals import *
 
 # Kaizen Requests Lists ::
 class KaizenRequestListView(generics.GenericAPIView):
@@ -23,35 +24,8 @@ class KaizenRequestListView(generics.GenericAPIView):
                 {"error": "user_id is required"}, 
                 status=status.HTTP_400_BAD_REQUEST
             )
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT usertype, designation FROM users_mst  WHERE id = %s", 
-                [user_id]
-            )
-            user_row = cursor.fetchone()
-            if user_row is None:
-                return Response(
-                    {"error": "User not found"}, 
-                    status=status.HTTP_404_NOT_FOUND
-                )
-            usertype, designation_id = user_row
-            if designation_id is None:
-                return Response(
-                    {"error": "User has no designation assigned"},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-            cursor.execute(
-                "SELECT designation_name FROM designation_mst WHERE designation_id = %s",
-                [designation_id]
-            )
-            designation_row = cursor.fetchone()
-            if designation_row is None:
-                return Response(
-                    {"error": "Designation not found"},
-                    status=status.HTTP_404_NOT_FOUND
-                )
-            designation_name = designation_row[0]
-
+        
+        designation_name = get_user_designation(user_id)
         params = []
         base_query = """
             SELECT
@@ -191,7 +165,7 @@ class ADDKaizenRequest(APIView):
             ) VALUES (
                 %s, %s, %s, %s, %s, %s, %s, %s, %s,
                 %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                %s, %s, %s, %s, 'PENDING_OWN_HOD', 'OWN_HOD', NOW(), NOW()
+                %s, %s, %s, %s, 'PENDING_OWN_MANAGER', 'OWN_MANAGER', NOW(), NOW()
             ) RETURNING id
         """
 
