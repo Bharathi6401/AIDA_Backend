@@ -60,8 +60,6 @@ class AppVersionCheckView(APIView):
 
 
 from datetime import datetime
-
-from django.http import JsonResponseok
 from django.db import connection
 from datetime import datetime
 from django.conf import settings
