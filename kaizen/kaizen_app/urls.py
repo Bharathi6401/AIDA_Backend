@@ -58,6 +58,8 @@ urlpatterns=[
     path('agm-request-decision', agm_decision_by_request_id, name='agm-request-decision'),
     path('gm-request-decision', gm_decision_by_request_id, name='gm-request-decision'),
     path('settings', get_settings, name='settings'),
+    path('department-list', DepartmentMasterListView.as_view(), name='department-list'),
+    
 
 ]
 if settings.DEBUG:
